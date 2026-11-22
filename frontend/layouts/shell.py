@@ -14,6 +14,7 @@ def navbar(user: dict | None) -> dbc.Navbar:
     if user:
         links = [
             dbc.NavItem(dbc.NavLink("Dashboard", href="/", external_link=True)),
+            dbc.NavItem(dbc.NavLink("Submit calculation", href="/submit", external_link=True)),
             dbc.NavItem(dbc.NavLink("Account", href="/account", external_link=True)),
         ]
         right = [

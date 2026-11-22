@@ -31,6 +31,11 @@ integration changes.
 | `app_users` | Accounts: username, Argon2 password hash, full name, company, position, role, status | unique `username_normalized` |
 | `app_auth_sessions` | Login sessions behind the JWTs (current refresh `jti`, expiry) | unique `sid`; `user_id`; TTL on `expires_at` |
 | `app_calculations` | Application calculation records (written from Phase 3) | unique `calculation_id`; `(owner_id, submitted_at)` |
+| `app_materials` | Uploaded structures: pymatgen dict, summary, facts, content hash, source filename | unique `material_id`; `(owner_id, created_at)`; `(owner_id, content_hash)` |
+| `app_modeling_programs` | Programs: parameter schema, estimation model, pricing, resource constraints, `workflow_implementation` | unique `program_id` |
+| `app_properties` | Per-program properties: stages, relaxation rule, validation status, pricing | unique `(program_id, property_id)` |
+| `app_methods` | Per-program methods: cost factor, supported properties, program settings | unique `(program_id, method_id)` |
+| `app_profiles` | Per-program profiles: parameter defaults, whether editable (Custom) | unique `(program_id, profile_id)` |
 | `app_notifications` | Per-user in-app notifications | `(user_id, created_at)` |
 | `app_audit_logs` | Append-only audit trail | `created_at`, `(actor_id, created_at)` |
 | `app_idempotency_keys` | Submission idempotency (Phase 3) | unique `(user_id, key)`; TTL |
@@ -78,6 +83,69 @@ MongoDB's TTL deletion runs about once a minute, so the application also checks
 Visibility rule: a user can read a calculation only when `owner_id == user` or
 `user ∈ shared_with`. Any other calculation returns 404, so its existence is not
 revealed.
+
+### Materials
+
+- **Accepted files:** CIF (`.cif`), and POSCAR/CONTCAR (`POSCAR*`, `CONTCAR*`, `.vasp`, `.poscar`), sent
+  as text in JSON. Default maximum size 2 MB.
+- **Rejected structures:**
+  - unreadable files, or CIFs that contain several structures
+  - disorder (partial occupancies) and dummy species
+  - lattice lengths outside 1–100 Å, angles outside 10–170°, or a non-positive volume
+  - atoms closer than 0.5 Å
+  - more than 500 sites
+- **Duplicates:** `content_hash` is the SHA-256 of the lattice, species and
+  fractional coordinates (rounded, independent of site order).
+  - Re-uploading an identical structure returns the existing material (`duplicate: true`).
+  - A structure that only shares its formula is never treated as a duplicate.
+- **Facts** (stored for estimation): number of sites, elements, a/b/c, angles,
+  reciprocal lengths (with 2π, as in VASP KSPACING), volume, space group, and
+  number of inequivalent sites.
+- **Scene:** the backend builds the scene JSON for `CrystalToolkitScene`
+  (spheres, unit-cell lines, half-bond cylinders) with pymatgen, without the
+  `crystal-toolkit` package.
+
+### Catalog rules
+
+- **Seeding:** `manage.py seed_catalog` loads the version-controlled defaults from
+  `workflow_engine/adapters/vasp/catalog.py`. Existing documents are left
+  unchanged unless `--update` is passed.
+- **Program visibility:** a program is usable only when it is `enabled` and its
+  `workflow_implementation` names an adapter registered in
+  `workflow_engine/adapters/registry.py`.
+- **Property visibility:** a property is visible when it is `enabled` and has
+  `validation_status == "validated"`. `CATALOG_INCLUDE_UNVALIDATED` (development
+  only) also shows unvalidated properties, flagged in the UI and returned as a
+  validation warning. Every seeded property is `testing` until Phase 3 validates it on the cluster.
+- **Parameters:**
+  - Parameters are declared per program (`parameter_schema`), each with `applies_to` property IDs.
+  - Undeclared parameters are rejected.
+  - Values are type-checked and range-checked.
+  - Non-Custom profiles reject any change from their defaults.
+
+### Estimation model (VASP)
+
+Each stage's core-hours are calculated as:
+
+```
+stage_core_hours[stage] × (atoms/10)^2 × (ENCUT/520)^1.5 × (k-points/64)
+  × 1.6 (if spin-polarized) × method cost factor
+```
+
+- **k-points:** VASP's KSPACING rule.
+- **Phonons:** a supercell with every edge at least `phonon_min_length`. The number
+  of displacements is the number of inequivalent sites × 1 (cubic), 2 (tetragonal
+  to hexagonal) or 3 (lower symmetry).
+- **Shared stages:** the stages requested by all properties are merged, so each
+  shared stage runs once.
+- **Runtime:** the longest dependency path, with parallel jobs run in waves of
+  `CLUSTER_MAX_CONCURRENT_JOBS`.
+- **Walltime:** core-hours ÷ cores × 1.5, rounded up to 15 minutes. A job moves
+  to more nodes above `CLUSTER_SINGLE_NODE_WALLTIME_HOURS`.
+- **Credits:** the sum of each property's `base_credits`, plus
+  `credits_per_core_hour` × total core-hours.
+- **Calibration:** all coefficients are stored in MongoDB and are uncalibrated
+  starting points. Calibrate them from `sacct` data.
 
 ## 2. Authentication model (JWT, no Django ORM)
 
@@ -128,7 +196,7 @@ revealed.
 - **Account enumeration:** a failed login returns the same error and takes
   similar time, whether or not the username exists.
 
-## 3. REST API implemented in Phase 1
+## 3. REST API implemented in Phases 1–2
 
 | Method and path | Auth | Notes |
 |---|---|---|
@@ -142,6 +210,13 @@ revealed.
 | `GET /api/v1/calculations/` | access JWT | `search`, `status`, `program`, `page`, `page_size` (max 100) |
 | `GET /api/v1/calculations/{id}/` | access JWT | Ownership enforced |
 | `GET /api/v1/dashboard/summary/` | access JWT | Counts, recent activity and results, notifications |
+| `POST /api/v1/materials/upload/` | access JWT | `{filename, content, name?}`; 201 if new, 200 with `duplicate: true` if already uploaded |
+| `GET /api/v1/materials/` and `{id}/`, `{id}/structure/`, `{id}/scene/` | access JWT | Owner only; other users' materials return 404 |
+| `GET /api/v1/modeling-programs/` and `{program}/` | access JWT | Usable programs with at least one visible property |
+| `GET /api/v1/modeling-programs/{program}/properties/`, `methods/?properties=a,b`, `profiles/` | access JWT | Methods are filtered to those that support every selected property |
+| `GET /api/v1/modeling-programs/{program}/parameters/?properties=a,b&profile=p` and `parameters/{property}/` | access JWT | Merged schema, with defaults resolved from the profile, plus `editable` |
+| `POST /api/v1/calculations/validate/` | access JWT | `{material_id, program_id, properties[], method_id, profile_id, parameters{}}` → `{valid, errors[], warnings[], request}` |
+| `POST /api/v1/calculations/estimate/` | access JWT | The validation report plus `estimate` (stages, total core-hours, runtime, credits) |
 | `GET /api/v1/notifications/`, `POST /api/v1/notifications/mark-read/` | access JWT | |
 
 Error format: `{"error": {"code": "...", "message": "...", "details": {...} | null}}`.
@@ -152,6 +227,7 @@ Error format: `{"error": {"code": "...", "message": "...", "details": {...} | nu
   - `CrystalToolkitScene` imports, serializes, and its JS bundle is served under Dash 4.5.1.
   - Visual confirmation in a browser is still needed: open `/dev/scene-check`.
 - Django 5.2.19, DRF 3.18.3, PyJWT 2.15.1, pymongo 4.10.1 (kept below 4.11 for jobflow-remote 1.0.1).
+- pymatgen 2026.10.24 for development. In Phase 3, pin it to the version installed on the HPC.
 - MongoDB 8.0.38 for local development.
 - The `crystal-toolkit` package is not used: every release requires `dash<4`.
 
@@ -161,3 +237,8 @@ Error format: `{"error": {"code": "...", "message": "...", "details": {...} | nu
 - Map jobflow-remote states to `WorkflowStatus` for the installed release (Phase 3).
 - Detect the SLURM version and whether accounting is available on the head node (Phase 3/4).
 - Add an admin API and UI for password resets and enabling or disabling accounts (Phase 6).
+- Materials search in external databases (`GET /materials/search/`, for example Materials
+  Project). Needs a decision on API keys and outbound network access from the head node.
+- Workflow preview DAG and the submit button (Phase 3). The estimate stages already
+  carry `depends_on`, which the DAG will use.
+- Calibrate the estimation coefficients against real accounting data.

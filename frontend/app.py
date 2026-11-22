@@ -6,6 +6,8 @@
 
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
 
 import dash
@@ -13,7 +15,7 @@ from flask import Flask
 
 from frontend.config import FrontendSettings, load_settings, set_settings
 from frontend.layouts.shell import serve_layout
-from frontend.pages import account, auth_pages, dashboard, not_found, scene_check
+from frontend.pages import account, auth_pages, dashboard, not_found, scene_check, submit
 from frontend.security import init_security
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -23,6 +25,7 @@ PAGES = [
     ("dashboard", "/", "Dashboard", dashboard.layout),
     ("login", "/login", "Log in", auth_pages.login_layout),
     ("register", "/register", "Register", auth_pages.register_layout),
+    ("submit", "/submit", "Submit calculation", submit.layout),
     ("account", "/account", "Account", account.layout),
     ("scene_check", "/dev/scene-check", "Scene check", scene_check.layout),
     ("not_found_404", "/404", "Not found", not_found.layout),
@@ -56,10 +59,19 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     return app
 
 
+def _use_reloader(settings: FrontendSettings) -> bool:
+    """Werkzeug's auto-reloader fails on Windows (WinError 10038 when the child process
+    re-opens the listening socket), so it is off there unless FRONTEND_RELOAD=true."""
+    value = os.environ.get("FRONTEND_RELOAD", "").strip().lower()
+    if value:
+        return value in {"1", "true", "yes", "on"}
+    return settings.debug and sys.platform != "win32"
+
+
 def main() -> None:
     settings = load_settings()
     app = create_app(settings)
-    app.run(host=settings.host, port=settings.port, debug=settings.debug)
+    app.run(host=settings.host, port=settings.port, debug=settings.debug, use_reloader=_use_reloader(settings))
 
 
 if __name__ == "__main__":

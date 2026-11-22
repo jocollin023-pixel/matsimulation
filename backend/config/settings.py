@@ -41,6 +41,8 @@ INSTALLED_APPS = [
     "rest_framework",
     "backend.apps.authentication",
     "backend.apps.users",
+    "backend.apps.materials",
+    "backend.apps.modeling_programs",
     "backend.apps.calculations",
     "backend.apps.notifications",
     "backend.apps.dashboard",
@@ -117,6 +119,32 @@ if len(JWT["SIGNING_KEY"].encode()) < 32:
 if IS_PRODUCTION and JWT["SIGNING_KEY"] == SECRET_KEY:
     raise ImproperlyConfigured("JWT_SIGNING_KEY must differ from DJANGO_SECRET_KEY.")
 
+# --- Materials (webapp.md 4.3 step 1) ------------------------------------------
+MATERIALS = {
+    "MAX_UPLOAD_BYTES": env_int("MATERIALS_MAX_UPLOAD_BYTES", 2 * 1024 * 1024),
+    "MAX_SITES": env_int("MATERIALS_MAX_SITES", 500),
+    "MIN_INTERATOMIC_DISTANCE": float(env_str("MATERIALS_MIN_INTERATOMIC_DISTANCE", "0.5")),
+    "SYMPREC": float(env_str("MATERIALS_SYMPREC", "0.1")),
+}
+
+# --- Catalog (webapp.md 5.2, 5.3) ------------------------------------------------
+CATALOG = {
+    # Users see only "validated" properties. In development, unvalidated ones are
+    # shown too (flagged) so the submission UI can be built before Phase 3.
+    "INCLUDE_UNVALIDATED": env_bool("CATALOG_INCLUDE_UNVALIDATED", not IS_PRODUCTION),
+}
+
+# --- Resource policy for estimation (webapp.md 5.6) ------------------------------
+# Application policy only; SLURM enforces the real limits. Cluster monitoring
+# (webapp.md 2.5) will later report the actual node sizes.
+CLUSTER_LIMITS = {
+    "CORES_PER_NODE": env_int("CLUSTER_CORES_PER_NODE", 32),
+    "MAX_NODES": env_int("CLUSTER_MAX_NODES", 8),
+    "MAX_CONCURRENT_JOBS": env_int("CLUSTER_MAX_CONCURRENT_JOBS", 8),
+    "MAX_WALLTIME_HOURS": float(env_str("CLUSTER_MAX_WALLTIME_HOURS", "48")),
+    "SINGLE_NODE_WALLTIME_HOURS": float(env_str("CLUSTER_SINGLE_NODE_WALLTIME_HOURS", "12")),
+}
+
 # --- Feature flags ------------------------------------------------------------
 FEATURES = {
     # Phase 5 (credits) is not implemented yet.
@@ -162,7 +190,8 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = IS_PRODUCTION
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SECURE_REFERRER_POLICY = "same-origin"
 X_FRAME_OPTIONS = "DENY"
-DATA_UPLOAD_MAX_MEMORY_SIZE = env_int("API_MAX_REQUEST_BYTES", 2 * 1024 * 1024)
+# Must exceed MATERIALS_MAX_UPLOAD_BYTES plus JSON overhead.
+DATA_UPLOAD_MAX_MEMORY_SIZE = env_int("API_MAX_REQUEST_BYTES", 4 * 1024 * 1024)
 
 # --- Logging ---------------------------------------------------------------------
 LOGGING = {

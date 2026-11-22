@@ -142,6 +142,49 @@ class ApiClient:
     def notifications(self) -> dict:
         return self._request("GET", "notifications/")
 
+    # --- materials ------------------------------------------------------------
+    def upload_material(self, filename: str, content: str, name: str = "") -> dict:
+        return self._request("POST", "materials/upload/", json={"filename": filename, "content": content, "name": name})
+
+    def list_materials(self, search: str = "", page_size: int = 100) -> dict:
+        params = {"page_size": page_size}
+        if search:
+            params["search"] = search
+        return self._request("GET", "materials/", params=params)
+
+    def material(self, material_id: str) -> dict:
+        return self._request("GET", f"materials/{material_id}/")["material"]
+
+    def material_scene(self, material_id: str) -> dict:
+        return self._request("GET", f"materials/{material_id}/scene/")["scene"]
+
+    # --- catalog ---------------------------------------------------------------
+    def programs(self) -> list[dict]:
+        return self._request("GET", "modeling-programs/")["results"]
+
+    def program_properties(self, program_id: str) -> list[dict]:
+        return self._request("GET", f"modeling-programs/{program_id}/properties/")["results"]
+
+    def program_methods(self, program_id: str, properties: list[str] | None = None) -> list[dict]:
+        params = {"properties": ",".join(properties)} if properties else None
+        return self._request("GET", f"modeling-programs/{program_id}/methods/", params=params)["results"]
+
+    def program_profiles(self, program_id: str) -> list[dict]:
+        return self._request("GET", f"modeling-programs/{program_id}/profiles/")["results"]
+
+    def parameter_schema(self, program_id: str, properties: list[str], profile_id: str | None) -> dict:
+        params = {"properties": ",".join(properties)}
+        if profile_id:
+            params["profile"] = profile_id
+        return self._request("GET", f"modeling-programs/{program_id}/parameters/", params=params)
+
+    # --- request validation / estimation ---------------------------------------
+    def validate_calculation(self, payload: dict) -> dict:
+        return self._request("POST", "calculations/validate/", json=payload)
+
+    def estimate_calculation(self, payload: dict) -> dict:
+        return self._request("POST", "calculations/estimate/", json=payload)
+
 
 def public_client() -> ApiClient:
     """Unauthenticated client (login, registration)."""

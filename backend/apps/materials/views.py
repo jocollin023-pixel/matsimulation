@@ -1,0 +1,95 @@
+"""Materials API (webapp.md 8: /api/v1/materials/...). Users only ever see their own materials."""
+
+from __future__ import annotations
+
+from django.conf import settings
+from pymatgen.core import Structure
+from rest_framework import serializers, status
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from backend.apps.administration.audit import AuditLog
+from backend.apps.materials.repository import MaterialRepository, to_public
+from backend.common.exceptions import NotFound
+from integrations.structure_scene.builder import build_scene
+from workflow_engine.structures import StructureError, StructureLimits, parse_structure
+
+
+def structure_limits() -> StructureLimits:
+    cfg = settings.MATERIALS
+    return StructureLimits(max_bytes=cfg["MAX_UPLOAD_BYTES"], max_sites=cfg["MAX_SITES"],
+                           min_interatomic_distance=cfg["MIN_INTERATOMIC_DISTANCE"], symprec=cfg["SYMPREC"])
+
+
+class UploadSerializer(serializers.Serializer):
+    filename = serializers.CharField(max_length=255)
+    content = serializers.CharField(trim_whitespace=False)
+    name = serializers.CharField(max_length=200, required=False, allow_blank=True, default="")
+
+
+class ListQuerySerializer(serializers.Serializer):
+    search = serializers.CharField(max_length=100, required=False, allow_blank=True, default="")
+    page = serializers.IntegerField(min_value=1, required=False, default=1)
+    page_size = serializers.IntegerField(min_value=1, max_value=100, required=False, default=25)
+
+
+def _owned_or_404(request, material_id: str, *, with_structure: bool = False) -> dict:
+    doc = MaterialRepository().get_owned(request.user.id, material_id, with_structure=with_structure)
+    if doc is None:
+        raise NotFound("Material not found.")
+    return doc
+
+
+class MaterialUploadView(APIView):
+    """POST /api/v1/materials/upload/ - CIF or POSCAR/CONTCAR text. Identical uploads are de-duplicated."""
+
+    def post(self, request):
+        s = UploadSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        data = s.validated_data
+        try:
+            parsed = parse_structure(data["filename"], data["content"], structure_limits())
+        except StructureError as exc:
+            raise ValidationError({"file": [str(exc)]}) from exc
+
+        repo = MaterialRepository()
+        existing = repo.find_duplicate(request.user.id, parsed.content_hash)
+        if existing:
+            return Response({"material": to_public(existing), "duplicate": True})
+        name = data["name"].strip() or parsed.summary["reduced_formula"]
+        doc = repo.create(request.user.id, parsed, name=name, filename=data["filename"])
+        AuditLog().record("material.uploaded", actor_id=request.user.id, target_type="material",
+                          target_id=doc["material_id"], details={"formula": doc["formula"]})
+        return Response({"material": to_public(doc), "duplicate": False}, status=status.HTTP_201_CREATED)
+
+
+class MaterialListView(APIView):
+    def get(self, request):
+        q = ListQuerySerializer(data=request.query_params)
+        q.is_valid(raise_exception=True)
+        p = q.validated_data
+        items, total = MaterialRepository().list_for_owner(request.user.id, search=p["search"], page=p["page"],
+                                                           page_size=p["page_size"])
+        return Response({"results": [to_public(d) for d in items], "count": total, "page": p["page"],
+                         "page_size": p["page_size"]})
+
+
+class MaterialDetailView(APIView):
+    def get(self, request, material_id: str):
+        return Response({"material": to_public(_owned_or_404(request, material_id))})
+
+
+class MaterialStructureView(APIView):
+    def get(self, request, material_id: str):
+        doc = _owned_or_404(request, material_id, with_structure=True)
+        return Response({"material_id": material_id, "structure": doc["structure"], "summary": doc["summary"]})
+
+
+class MaterialSceneView(APIView):
+    """Scene JSON for the CrystalToolkitScene viewer (webapp.md 2.4)."""
+
+    def get(self, request, material_id: str):
+        doc = _owned_or_404(request, material_id, with_structure=True)
+        structure = Structure.from_dict(doc["structure"])
+        return Response({"material_id": material_id, "scene": build_scene(structure, name=doc["name"])})

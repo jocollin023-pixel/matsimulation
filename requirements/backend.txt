@@ -7,6 +7,8 @@ pymongo>=4.4,<4.11
 argon2-cffi>=23.1
 python-dotenv>=1.0
 PyJWT>=2.10,<3
+# Structure parsing, symmetry and scene building. Phase 3: pin to the HPC version.
+pymatgen>=2025.1
 
 # Phase 3 (workflow integration): pin atomate2, jobflow, jobflow-remote,
 # pymatgen, emmet-core and custodian to the EXACT versions installed in the

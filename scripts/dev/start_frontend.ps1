@@ -1,0 +1,1 @@
+.\.venv-frontend\Scripts\python.exe -m frontend.app

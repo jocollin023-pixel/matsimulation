@@ -30,6 +30,23 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
         IndexModel([("owner_id", ASCENDING), ("status", ASCENDING)], name="owner_status"),
         IndexModel([("shared_with", ASCENDING)], name="shared_with"),
     ],
+    c.MATERIALS: [
+        IndexModel([("material_id", ASCENDING)], unique=True, name="uniq_material_id"),
+        IndexModel([("owner_id", ASCENDING), ("created_at", DESCENDING)], name="owner_created"),
+        IndexModel([("owner_id", ASCENDING), ("content_hash", ASCENDING)], name="owner_hash"),
+    ],
+    c.MODELING_PROGRAMS: [
+        IndexModel([("program_id", ASCENDING)], unique=True, name="uniq_program_id"),
+    ],
+    c.PROPERTIES: [
+        IndexModel([("program_id", ASCENDING), ("property_id", ASCENDING)], unique=True, name="uniq_program_property"),
+    ],
+    c.METHODS: [
+        IndexModel([("program_id", ASCENDING), ("method_id", ASCENDING)], unique=True, name="uniq_program_method"),
+    ],
+    c.PROFILES: [
+        IndexModel([("program_id", ASCENDING), ("profile_id", ASCENDING)], unique=True, name="uniq_program_profile"),
+    ],
     c.NOTIFICATIONS: [
         IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created"),
         IndexModel([("user_id", ASCENDING), ("read", ASCENDING)], name="user_read"),

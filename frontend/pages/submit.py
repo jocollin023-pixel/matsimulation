@@ -1,0 +1,85 @@
+"""Guided calculation submission (webapp.md 4.3), steps 1-6 plus validation and estimate.
+
+Workflow preview (DAG) and final submission arrive with workflow integration (Phase 3).
+"""
+
+from __future__ import annotations
+
+import dash_bootstrap_components as dbc
+import dash_mp_components as dmc
+from dash import dcc, html
+
+from frontend import session as auth_session
+from frontend.api_client import ApiError, AuthExpired, session_client
+from frontend.components.common import login_required_notice
+from frontend.components.submission import EMPTY_SCENE, material_option, step_card
+
+MAX_UPLOAD_BYTES = 2 * 1024 * 1024
+
+
+def layout(**_):
+    if not auth_session.is_logged_in():
+        return login_required_notice()
+    try:
+        client = session_client()
+        materials = client.list_materials().get("results", [])
+        programs = client.programs()
+    except AuthExpired:
+        auth_session.logout_session()
+        return login_required_notice()
+    except ApiError as exc:
+        return dbc.Alert(exc.message, color="danger")
+
+    step1 = step_card(1, "Select a material", [
+        dbc.Row([
+            dbc.Col([
+                dbc.Label("Upload a structure (CIF, POSCAR or CONTCAR)"),
+                dcc.Upload(id="material-upload", max_size=MAX_UPLOAD_BYTES, multiple=False,
+                           children=html.Div(["Drag and drop or ", html.A("choose a file")]),
+                           className="border border-2 rounded p-3 text-center bg-light mb-2",
+                           style={"borderStyle": "dashed", "cursor": "pointer"}),
+                dbc.Input(id="material-name", placeholder="Name (optional, defaults to the formula)", maxLength=200,
+                          className="mb-2"),
+                html.Div(id="material-upload-alert", className="mb-3"),
+                dbc.Label("Or select a previously uploaded material"),
+                dcc.Dropdown(id="material-select", options=[material_option(m) for m in materials],
+                             placeholder="Select a material", className="mb-3"),
+                html.Div(id="material-summary"),
+            ], lg=5),
+            dbc.Col(html.Div(dmc.CrystalToolkitScene(id="material-scene", data=EMPTY_SCENE, sceneSize="100%"),
+                             style={"height": "420px"}, className="border rounded"), lg=7),
+        ]),
+    ])
+
+    step2 = step_card(2, "Select a modeling program", [
+        dbc.RadioItems(id="program-select", value=programs[0]["program_id"] if len(programs) == 1 else None,
+                       options=[{"label": html.Span([html.Span(p["name"], className="fw-semibold"),
+                                                     html.Div(p.get("description", ""), className="small text-muted")]),
+                                 "value": p["program_id"]} for p in programs]),
+        html.Div("No modeling programs are available yet. Ask an administrator to seed the catalog.",
+                 className="text-muted") if not programs else None,
+    ])
+    step3 = step_card(3, "Select properties", [
+        html.Div("Select a program first.", id="property-hint", className="small text-muted mb-2"),
+        dbc.Checklist(id="property-select", options=[], value=[]),
+    ])
+    step4 = step_card(4, "Select a calculation method", [dbc.RadioItems(id="method-select", options=[], value=None)])
+    step5 = step_card(5, "Select a calculation profile", [dbc.RadioItems(id="profile-select", options=[], value=None)])
+    step6 = step_card(6, "Parameters", [
+        dcc.Store(id="param-schema"),
+        html.Div("Select a program, properties and profile to see the parameters.", id="parameter-form",
+                 className="text-muted"),
+    ])
+    step7 = step_card(7, "Review and estimate", [
+        html.P("The backend validates the full request and estimates resources, runtime and credits.",
+               className="small text-muted"),
+        dbc.Button("Validate and estimate", id="estimate-button", color="primary", n_clicks=0, className="me-2"),
+        dbc.Button("Submit calculation", id="submit-button", color="success", disabled=True,
+                   title="Submission is enabled once workflow integration (Phase 3) is in place."),
+        html.Div("Submission becomes available once workflow integration is complete.",
+                 className="small text-muted mt-2"),
+        dcc.Loading(html.Div(id="estimate-result", className="mt-3")),
+    ])
+
+    return html.Div([html.H2("Submit a calculation", className="mb-4"), step1, step2, step3, step4, step5, step6,
+                     step7])

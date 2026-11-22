@@ -5,16 +5,22 @@ calculations on an existing HPC cluster. The specification is in
 [webapp.md](webapp.md). Integration contracts and assumptions are in
 [docs/integration-contracts.md](docs/integration-contracts.md).
 
-**Status: Phase 1 (application foundation).** This phase includes:
-- MongoDB-only persistence
-- JWT authentication with username login, revocable sessions and refresh-token rotation
-- a profile with full name, company and position
-- rate limiting and the audit log
-- a dashboard with a searchable calculation table, notifications, and an account page
+**Status: Phases 1–2 done.**
 
-No email addresses are stored, so there is no self-service password reset;
-administrators reset passwords. Calculation submission (Phases 2–3) is not
-implemented yet.
+- **Phase 1:**
+  - MongoDB-only persistence
+  - JWT authentication with username login, revocable sessions and refresh-token rotation
+  - a profile with full name, company and position
+  - rate limiting and the audit log
+  - a dashboard and an account page
+- **Phase 2:**
+  - structure upload (CIF and POSCAR/CONTCAR), with validation and a 3D preview
+  - the VASP program, property, method and profile catalog
+  - schema-driven parameters
+  - request validation, and resource, runtime and credit estimates
+
+Workflow submission to the cluster is Phase 3. No email addresses are stored,
+so there is no self-service password reset; administrators reset passwords.
 
 ## Layout
 
@@ -26,7 +32,8 @@ backend/        Django + DRF API (no ORM, DATABASES = {})
 frontend/       Dash 4 UI (talks only to the REST API)
   app.py        app factory; pages are registered explicitly
   pages/ callbacks/ components/ layouts/ api_client/ assets/
-integrations/   framework-independent integrations (mongodb/ so far)
+integrations/   framework-independent integrations (mongodb/, structure_scene/)
+workflow_engine/ parameter rules, program adapters (vasp/: catalog defaults, checks, estimation), structures
 shared/         stdlib-only code used by both (enums)
 scripts/dev/    development helpers (portable MongoDB start script)
 tests/          backend/ and frontend/ suites (run in their own venvs)
@@ -65,7 +72,13 @@ powershell -ExecutionPolicy Bypass -File scripts\dev\start_mongodb.ps1
 ```
 
 Data is kept in `%LOCALAPPDATA%\mongodb\data` and the log in
-`%LOCALAPPDATA%\mongodb\log\mongod.log`. MongoDB 8.0 is used because PyMongo
+`%LOCALAPPDATA%\mongodb\log\mongod.log`.
+
+`mongod.exe` needs the Microsoft Visual C++ runtime. If it exits immediately
+with code `-1073741515` (DLL not found), do one of the following:
+- Run the bundled `vc_redist.x64.exe` from the MongoDB `bin` folder. This needs admin rights.
+- Copy Microsoft-signed `msvcp140.dll`, `msvcp140_1.dll`, `vcruntime140.dll` and
+  `vcruntime140_1.dll` into that `bin` folder. This is how this PC is set up. MongoDB 8.0 is used because PyMongo
 4.10, the driver version jobflow-remote allows, officially supports servers up
 to 8.0.
 
@@ -76,7 +89,9 @@ to 8.0.
 .venv-backend/bin/python backend/manage.py setup_indexes --dry-run
 # 2. Create the application indexes (idempotent; only app_* collections).
 .venv-backend/bin/python backend/manage.py setup_indexes
-# 3. Create the first administrator.
+# 3. Load the default VASP catalog (idempotent; keeps admin edits unless --update).
+.venv-backend/bin/python backend/manage.py seed_catalog
+# 4. Create the first administrator.
 .venv-backend/bin/python backend/manage.py create_admin --username admin --full-name "Admin" --company "HPC Center"
 ```
 
@@ -90,6 +105,16 @@ Both commands prompt for the password, or read it from `ADMIN_PASSWORD` when
 run non-interactively.
 
 ## Run (development)
+
+On Windows, start MongoDB and then the backend with the helper scripts:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\dev\start_mongodb.ps1         # terminal 1
+powershell -ExecutionPolicy Bypass -File scripts\dev\start_backend.ps1 -Init   # terminal 2 (-Init only needed once)
+```
+
+`start_backend.ps1` checks that MongoDB is reachable before starting. It accepts
+`-Port` (default 8000) and `-BindHost` (default 127.0.0.1). Or run the servers directly:
 
 ```bash
 .venv-backend/bin/python backend/manage.py runserver 127.0.0.1:8000
@@ -123,4 +148,6 @@ Neither service starts background workers. All work happens inside requests
 ```bash
 .venv-backend/bin/python -m pytest tests/backend     # MongoDB replaced by mongomock
 .venv-frontend/bin/python -m pytest tests/frontend   # backend replaced by a fake HTTP layer
+# Optional: also run against a real MongoDB (uses and drops a throwaway mp_test_* database)
+MONGODB_TEST_URI=mongodb://127.0.0.1:27017 .venv-backend/bin/python -m pytest tests/backend/test_real_mongodb.py
 ```

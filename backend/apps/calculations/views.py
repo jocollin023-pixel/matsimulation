@@ -2,6 +2,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from backend.apps.calculations.repository import CalculationRepository
+from backend.apps.calculations.request_service import (
+    CalculationRequestSerializer,
+    estimate_request,
+    validate_request,
+)
 from backend.apps.calculations.serializers import CalculationListQuerySerializer, calculation_summary
 from backend.common.exceptions import NotFound
 
@@ -39,3 +44,23 @@ class CalculationDetailView(APIView):
         if doc is None:
             raise NotFound("Calculation not found.")
         return Response({"calculation": calculation_summary(doc)})
+
+
+def _request_data(request) -> dict:
+    s = CalculationRequestSerializer(data=request.data)
+    s.is_valid(raise_exception=True)
+    return s.validated_data
+
+
+class CalculationValidateView(APIView):
+    """POST /api/v1/calculations/validate/ -> {valid, errors[], warnings[], request}."""
+
+    def post(self, request):
+        return Response(validate_request(request.user.id, _request_data(request)).to_dict())
+
+
+class CalculationEstimateView(APIView):
+    """POST /api/v1/calculations/estimate/ -> validation report plus resources, runtime and credits."""
+
+    def post(self, request):
+        return Response(estimate_request(request.user.id, _request_data(request)))

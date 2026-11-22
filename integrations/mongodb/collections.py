@@ -8,6 +8,11 @@ only references those records and never creates or indexes them.
 USERS = "users"
 AUTH_SESSIONS = "auth_sessions"
 CALCULATIONS = "calculations"
+MATERIALS = "materials"
+MODELING_PROGRAMS = "modeling_programs"
+PROPERTIES = "properties"
+METHODS = "methods"
+PROFILES = "profiles"
 NOTIFICATIONS = "notifications"
 AUDIT_LOGS = "audit_logs"
 IDEMPOTENCY_KEYS = "idempotency_keys"
@@ -18,6 +23,11 @@ ALL = (
     USERS,
     AUTH_SESSIONS,
     CALCULATIONS,
+    MATERIALS,
+    MODELING_PROGRAMS,
+    PROPERTIES,
+    METHODS,
+    PROFILES,
     NOTIFICATIONS,
     AUDIT_LOGS,
     IDEMPOTENCY_KEYS,

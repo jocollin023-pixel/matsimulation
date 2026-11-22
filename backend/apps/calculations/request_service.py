@@ -1,0 +1,144 @@
+"""Calculation request validation and estimation (webapp.md 4.3 steps 1-7, 6.1 steps 3-11).
+
+All validation happens here, on the backend. The frontend's checks are only for
+convenience. Errors and warnings are field-addressed lists, so the submission
+wizard can show each one next to the step it belongs to.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from django.conf import settings
+from rest_framework import serializers
+
+from backend.apps.materials.repository import MaterialRepository
+from backend.apps.modeling_programs.service import VALIDATED, CatalogService, method_supports
+from workflow_engine.adapters.base import CalculationRequest, ClusterLimits, Issue, StructureFacts
+from workflow_engine.adapters.registry import get_adapter
+from workflow_engine.registry.parameters import resolve_defaults, schema_for, validate_parameters
+
+_ID = r"^[a-z0-9_\-]{1,64}$"
+
+
+class CalculationRequestSerializer(serializers.Serializer):
+    material_id = serializers.RegexField(r"^[A-Za-z0-9_\-]{1,64}$")
+    program_id = serializers.RegexField(_ID)
+    properties = serializers.ListField(child=serializers.RegexField(_ID), min_length=1, max_length=10)
+    method_id = serializers.RegexField(_ID)
+    profile_id = serializers.RegexField(_ID)
+    parameters = serializers.DictField(required=False, default=dict)
+
+    def validate_properties(self, value):
+        if len(set(value)) != len(value):
+            raise serializers.ValidationError("Each property may be selected only once.")
+        return value
+
+    def validate_parameters(self, value):
+        if len(value) > 50:
+            raise serializers.ValidationError("Too many parameters.")
+        return value
+
+
+def cluster_limits() -> ClusterLimits:
+    c = settings.CLUSTER_LIMITS
+    return ClusterLimits(cores_per_node=c["CORES_PER_NODE"], max_nodes=c["MAX_NODES"],
+                         max_concurrent_jobs=c["MAX_CONCURRENT_JOBS"], max_walltime_hours=c["MAX_WALLTIME_HOURS"],
+                         single_node_walltime_hours=c["SINGLE_NODE_WALLTIME_HOURS"])
+
+
+@dataclass
+class ValidationReport:
+    errors: list[Issue] = field(default_factory=list)
+    warnings: list[Issue] = field(default_factory=list)
+    request: CalculationRequest | None = None
+    normalized: dict | None = None
+
+    @property
+    def valid(self) -> bool:
+        return not self.errors and self.request is not None
+
+    def to_dict(self) -> dict:
+        return {"valid": self.valid, "errors": [e.to_dict() for e in self.errors],
+                "warnings": [w.to_dict() for w in self.warnings], "request": self.normalized}
+
+
+def validate_request(user_id: str, data: dict) -> ValidationReport:
+    report = ValidationReport()
+    catalog = CatalogService()
+    err = report.errors.append
+
+    material = MaterialRepository().get_owned(user_id, data["material_id"])
+    if material is None:
+        err(Issue("material_id", "Material not found."))
+
+    program = catalog.repo.program(data["program_id"])
+    if not catalog.program_usable(program):
+        err(Issue("program_id", "This modeling program is not available."))
+        return report
+    adapter = get_adapter(program["workflow_implementation"])
+    pid = program["program_id"]
+
+    visible = {p["property_id"]: p for p in catalog.visible_properties(pid)}
+    properties = []
+    for prop_id in data["properties"]:
+        if prop_id not in visible:
+            err(Issue("properties", f"'{prop_id}' is not available for {program['name']}."))
+        else:
+            properties.append(visible[prop_id])
+    property_ids = [p["property_id"] for p in properties]
+
+    method = next((m for m in catalog.repo.methods(pid) if m["method_id"] == data["method_id"] and m.get("enabled")),
+                  None)
+    if method is None:
+        err(Issue("method_id", f"This method is not available for {program['name']}."))
+    elif property_ids and not method_supports(method, property_ids):
+        unsupported = [p for p in property_ids if p not in (method.get("supported_properties") or [])]
+        err(Issue("method_id", f"{method['name']} does not support: {', '.join(unsupported)}."))
+
+    profile = catalog.get_profile(pid, data["profile_id"])
+    if profile is None:
+        err(Issue("profile_id", "This calculation profile is not available."))
+
+    params: dict = {}
+    if properties and profile is not None:
+        schema = schema_for(program.get("parameter_schema", []), property_ids)
+        defaults = resolve_defaults(schema, profile.get("defaults", {}))
+        overrides = data.get("parameters") or {}
+        if not profile.get("editable"):
+            changed = [k for k, v in overrides.items() if k not in defaults or v != defaults[k]]
+            if changed:
+                err(Issue("parameters", "Parameters can only be changed with the Custom profile "
+                                        f"(changed: {', '.join(sorted(changed))})."))
+                overrides = {}
+        result = validate_parameters(schema, defaults, overrides)
+        report.errors.extend(Issue(e.field, e.message) for e in result.errors)
+        params = result.values
+
+    if report.errors:
+        return report
+
+    request = CalculationRequest(program=program, properties=properties, method=method, profile=profile,
+                                 parameters=params, structure=StructureFacts.from_dict(material["facts"]))
+    errors, warnings = adapter.check_request(request, cluster_limits())
+    report.errors.extend(errors)
+    report.warnings.extend(warnings)
+    unvalidated = [p["name"] for p in properties if p.get("validation_status") != VALIDATED]
+    if unvalidated:
+        report.warnings.append(Issue("properties", "Not yet validated on this cluster: " + ", ".join(unvalidated)
+                                     + ". Submission will be enabled after validation."))
+    report.request = request
+    report.normalized = {"material_id": material["material_id"], "program_id": pid, "properties": property_ids,
+                         "method_id": method["method_id"], "profile_id": profile["profile_id"], "parameters": params}
+    return report
+
+
+def estimate_request(user_id: str, data: dict) -> dict:
+    report = validate_request(user_id, data)
+    body = report.to_dict()
+    body["estimate"] = None
+    if report.valid:
+        adapter = get_adapter(report.request.program["workflow_implementation"])
+        body["estimate"] = adapter.estimate(report.request, cluster_limits()).to_dict()
+        body["estimate"]["credits_enabled"] = settings.FEATURES["CREDITS_ENABLED"]
+    return body
