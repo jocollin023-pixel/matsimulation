@@ -1,18 +1,15 @@
-"""Guided calculation submission (webapp.md 4.3), steps 1-6 plus validation and estimate.
-
-Workflow preview (DAG) and final submission arrive with workflow integration (Phase 3).
-"""
+"""Guided calculation submission (webapp.md 4.3): steps 1-8 on one page."""
 
 from __future__ import annotations
 
 import dash_bootstrap_components as dbc
-import dash_mp_components as dmc
 from dash import dcc, html
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, session_client
 from frontend.components.common import login_required_notice
-from frontend.components.submission import EMPTY_SCENE, material_option, step_card
+from frontend.components.structure_viewer import viewer_layout
+from frontend.components.submission import material_option, step_card
 
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 
@@ -46,8 +43,7 @@ def layout(**_):
                              placeholder="Select a material", className="mb-3"),
                 html.Div(id="material-summary"),
             ], lg=5),
-            dbc.Col(html.Div(dmc.CrystalToolkitScene(id="material-scene", data=EMPTY_SCENE, sceneSize="100%"),
-                             style={"height": "420px"}, className="border rounded"), lg=7),
+            dbc.Col(viewer_layout(), lg=7),
         ]),
     ])
 
@@ -70,14 +66,18 @@ def layout(**_):
         html.Div("Select a program, properties and profile to see the parameters.", id="parameter-form",
                  className="text-muted"),
     ])
-    step7 = step_card(7, "Review and estimate", [
-        html.P("The backend validates the full request and estimates resources, runtime and credits.",
-               className="small text-muted"),
-        dbc.Button("Validate and estimate", id="estimate-button", color="primary", n_clicks=0, className="me-2"),
-        dbc.Button("Submit calculation", id="submit-button", color="success", disabled=True,
-                   title="Submission is enabled once workflow integration (Phase 3) is in place."),
-        html.Div("Submission becomes available once workflow integration is complete.",
+    step7 = step_card(7, "Workflow preview, review and submit", [
+        dcc.Store(id="plan-payload"),
+        dcc.Store(id="idempotency-key"),
+        dcc.Location(id="submit-redirect", refresh=True),
+        html.P("The backend validates the full request, plans the workflow (shared stages run once) and estimates "
+               "resources, runtime and credits.", className="small text-muted"),
+        dbc.Button("Preview workflow and estimate", id="estimate-button", color="primary", n_clicks=0,
+                   className="me-2"),
+        dbc.Button("Submit calculation", id="submit-button", color="success", disabled=True, n_clicks=0),
+        html.Div("Preview the workflow first; then confirm the summary and submit.", id="submit-hint",
                  className="small text-muted mt-2"),
+        html.Div(id="submit-alert", className="mt-2"),
         dcc.Loading(html.Div(id="estimate-result", className="mt-3")),
     ])
 

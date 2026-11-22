@@ -1,7 +1,7 @@
 """Security for the Dash/Flask server (webapp.md 2.2, 9).
 
 * Session cookie: signed, HttpOnly, Secure (production), SameSite=Lax.
-* CSRF: double-submit token. Dash 4's renderer reads the ``_csrf_token``
+* CSRF: double-submit token. Dash's renderer reads the ``_csrf_token``
   cookie and sends it in the ``X-CSRFToken`` header on every callback; the
   server compares it with the value stored in the signed session.
 * Origin check on every state-changing request.

@@ -37,9 +37,9 @@ Use the following application technologies:
 
 | Component | Technology |
 |---|---|
-| Frontend | Python Dash ~4.0 |
+| Frontend | Python Dash 3.x (see 2.4) |
 | UI components | Dash Bootstrap Components 2.x |
-| Structure visualization | Crystal Toolkit scene component from `dash-mp-components` (see 2.4) |
+| Structure visualization | Crystal Toolkit (`crystal-toolkit`) components |
 | Plotting | Plotly |
 | Backend | Django (no ORM, no SQL database) |
 | REST API | Django REST Framework |
@@ -78,7 +78,7 @@ MongoDB is the only database. There is no SQL database of any kind, including SQ
 - **CSRF:** the Django API is a token-authenticated API that does not use cookies, so Django CSRF middleware does not apply. Protect the Dash server's own state-changing requests with three measures:
   - The session cookie's `SameSite` policy.
   - An origin check.
-  - A double-submit CSRF token. Dash 4's renderer sends the `_csrf_token` cookie value in the `X-CSRFToken` header, and the server compares it with the value in the signed session. Rotate the token on login.
+  - A double-submit CSRF token. Dash's renderer sends the `_csrf_token` cookie value in the `X-CSRFToken` header, and the server compares it with the value in the signed session. Rotate the token on login.
 - **Short-lived records:** store login sessions and idempotency keys in MongoDB with TTL indexes.
 - **Rate limiting:** implement DRF throttling backed by MongoDB, using counters with TTL indexes. Do not use Django's local-memory cache, because it is not shared between processes, and do not use Redis.
 - **Uniqueness and atomicity:** enforce them with MongoDB unique indexes and atomic single-document operations. Use multi-document transactions only where the deployment supports them (a replica set).
@@ -102,26 +102,29 @@ All backend work happens inside an HTTP request:
 
 ### 2.4 Version Compatibility
 
-The frontend is fixed to **Dash ~4.0** (`dash>=4.0,<5`). Every other frontend package must be compatible with it.
+The frontend uses **Dash 3.x** (`dash>=3.0,<4`), because it uses the official Crystal Toolkit package. Every `crystal-toolkit` release requires `dash<4.0.0`, up to and including 2026.7.20. Every other frontend package must be compatible with the locked Dash 3 release. Move to Dash 4 only when a `crystal-toolkit` release supports it.
 
-**Crystal Toolkit:** every `crystal-toolkit` release on PyPI requires `dash<4.0.0`, up to and including 2026.7.20 and the 2026.8.28rc4 prerelease. It therefore cannot be installed in the Dash 4 frontend environment.
+**Crystal Toolkit:**
 
-- Do not install the `crystal-toolkit` package in either environment.
-- For interactive 3D structure display, use the `CrystalToolkitScene` component from `dash-mp-components`. That is the React component Crystal Toolkit itself renders with, and the package does not pin Dash.
-- The backend generates the scene JSON from pymatgen structures with its own scene builder, which covers atoms, unit cell, and bonds. The frontend only renders it.
-- Phase 1 must include a compatibility check of `CrystalToolkitScene` under the pinned Dash 4.x release. If it does not work, fall back to a Plotly 3D structure viewer that uses the same backend scene data.
-- Re-evaluate the official `crystal-toolkit` package once a release supports Dash 4.
+- Install `crystal-toolkit` in the frontend environment only.
+- Use its components for interactive structure visualization. For structures, use `StructureMoleculeComponent`, which provides bonding, coordination polyhedra, a colour legend, and display options such as the unit cell, bonding algorithm, colour scheme and atomic radii.
+- Crystal Toolkit components are created once when the app starts, because their ids must be unique. Their callbacks are registered on the app, and their hidden state stores are added to every page layout. Do not use `CrystalToolkitPlugin`: it makes the layout static, while the layout here is built per request. It also loads Bulma and Font Awesome from a CDN; style the components locally instead.
+- The backend serves structures as pymatgen `Structure.as_dict()` JSON. The frontend passes them to the component, so it renders them with its own bonding and scene generation.
+- The frontend pymatgen version must match the backend and HPC workflow environment.
+- Known incompatibility: `crystal-toolkit` 2026.7.20 still calls the pymatgen graph constructors `with_local_env_strategy`, `with_empty_graph` and `with_edges`. Current pymatgen renamed these to `from_*`. The frontend provides aliases until Crystal Toolkit is updated.
 
-**Separate environments:** the frontend and backend use separate Python 3.12 virtual environments with separate requirement files. The frontend environment does not install pymatgen, atomate2, or jobflow.
+**Separate environments:** the frontend and backend use separate Python 3.12 virtual environments with separate requirement files. The frontend environment installs pymatgen, which Crystal Toolkit requires, but not atomate2, jobflow, or jobflow-remote.
 
 Frontend environment (`requirements/frontend.txt`):
 
 | Package | Constraint | Notes |
 |---|---|---|
-| `dash` | `>=4.0,<5` | Lock the tested release (4.5.1 at the time of writing) |
-| `dash-bootstrap-components` | `>=2.0.4,<3` | Declares `dash>=3.0.4`; verify under the locked Dash 4 release |
+| `dash` | `>=3.0,<4` | Required by `crystal-toolkit`; lock the tested release (3.4.0 at the time of writing) |
+| `crystal-toolkit` | `==2026.7.20` | Structure (and later band structure, DOS, phonon) visualization |
+| `dash-bootstrap-components` | `>=2.0.4,<3` | Declares `dash>=3.0.4` |
 | `plotly` | `>=6,<8` | Lock the tested release (7.1.0 at the time of writing) |
-| `dash-mp-components` | `>=0.5.2,<0.6` | Provides `CrystalToolkitScene` |
+| `dash-mp-components` | `>=0.5.2,<0.6` | React components used by Crystal Toolkit |
+| `pymatgen` | same version as the backend | Required by Crystal Toolkit |
 | `requests` or `httpx` | current | Backend API client |
 
 Backend environment (`requirements/backend.txt`):
@@ -320,7 +323,7 @@ Allow users to:
 - Select a previously uploaded material.
 - Preview the crystal structure.
 
-Use the `CrystalToolkitScene` component (from `dash-mp-components`) for interactive structure visualization. It renders scene JSON produced by the backend (see 2.4).
+Use Crystal Toolkit's `StructureMoleculeComponent` for interactive structure visualization (see 2.4). The frontend loads the structure as pymatgen JSON from the backend.
 
 Validate:
 - File type.
@@ -564,7 +567,7 @@ Sensitive or licensed files, such as VASP POTCAR files, must not be exposed for 
 
 ### 4.5 Results Visualization
 
-Use Plotly and the `CrystalToolkitScene` component.
+Use Plotly and Crystal Toolkit components.
 
 Provide visualization components for supported result types:
 
@@ -970,8 +973,7 @@ Password resets are performed by administrators (see 5.1). There are no email-ba
 - `GET /api/v1/materials/search/`
 - `GET /api/v1/materials/`
 - `GET /api/v1/materials/{material_id}/`
-- `GET /api/v1/materials/{material_id}/structure/`
-- `GET /api/v1/materials/{material_id}/scene/` (structure scene JSON for `CrystalToolkitScene`)
+- `GET /api/v1/materials/{material_id}/structure/` (pymatgen structure JSON, rendered by Crystal Toolkit in the frontend)
 
 ### Modeling Programs
 
@@ -1150,7 +1152,6 @@ materials_platform/
 │   ├── jobflow/
 │   ├── jobflow_remote/
 │   ├── slurm_monitoring/
-│   ├── structure_scene/
 │   └── materials_databases/
 │
 ├── workflow_engine/
@@ -1200,7 +1201,7 @@ Develop the application incrementally.
 ### Phase 1: Application Foundation
 
 - Create the project structure, with separate frontend and backend environments and lock files.
-- Verify version compatibility (see 2.4), including a `CrystalToolkitScene` check under Dash 4.
+- Verify version compatibility (see 2.4), including Crystal Toolkit under the locked Dash 3 release.
 - Implement the Django REST backend with `DATABASES = {}`.
 - Implement the Dash frontend.
 - Implement MongoDB-backed authentication, tokens, sessions, and throttling.

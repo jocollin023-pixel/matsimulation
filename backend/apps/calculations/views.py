@@ -1,14 +1,21 @@
+from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from backend.apps.calculations import submission_service
 from backend.apps.calculations.repository import CalculationRepository
 from backend.apps.calculations.request_service import (
     CalculationRequestSerializer,
     estimate_request,
     validate_request,
 )
-from backend.apps.calculations.serializers import CalculationListQuerySerializer, calculation_summary
+from backend.apps.calculations.serializers import (
+    CalculationListQuerySerializer,
+    calculation_detail,
+    calculation_summary,
+)
 from backend.common.exceptions import NotFound
+from backend.common.throttling import SubmitThrottle
 
 
 class CalculationListView(APIView):
@@ -37,13 +44,57 @@ class CalculationListView(APIView):
 
 
 class CalculationDetailView(APIView):
-    """GET /api/v1/calculations/{id}/ - 404 (not 403) for calculations the user may not see."""
+    """GET /api/v1/calculations/{id}/ - synchronizes status on demand (webapp.md 2.3).
+
+    Returns 404 (not 403) for calculations the user may not see. Administrators see all.
+    """
 
     def get(self, request, calculation_id: str):
-        doc = CalculationRepository().get_visible(request.user.id, calculation_id)
+        repo = CalculationRepository()
+        doc = repo.get(calculation_id) if request.user.is_admin else repo.get_visible(request.user.id,
+                                                                                      calculation_id)
         if doc is None:
             raise NotFound("Calculation not found.")
-        return Response({"calculation": calculation_summary(doc)})
+        doc = submission_service.sync(doc)
+        return Response({"calculation": calculation_detail(doc, viewer_id=request.user.id,
+                                                           viewer_is_admin=request.user.is_admin)})
+
+
+class CalculationPlanView(APIView):
+    """POST /api/v1/calculations/plan/ -> validation report, workflow DAG, reuse candidates, estimate."""
+
+    def post(self, request):
+        return Response(submission_service.plan_request(request.user.id, _request_data(request)))
+
+
+class CalculationSubmitView(APIView):
+    """POST /api/v1/calculations/submit/ with an ``Idempotency-Key`` header.
+
+    201 for a new calculation, 200 when the same key and request are replayed.
+    """
+
+    throttle_classes = [SubmitThrottle]
+
+    def post(self, request):
+        doc, created = submission_service.submit(request.user, _request_data(request),
+                                                 request.headers.get("Idempotency-Key"))
+        body = {"calculation": calculation_detail(doc, viewer_id=request.user.id,
+                                                  viewer_is_admin=request.user.is_admin), "created": created}
+        return Response(body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+
+class CalculationCancelView(APIView):
+    def post(self, request, calculation_id: str):
+        doc = submission_service.cancel(request.user, calculation_id)
+        return Response({"calculation": calculation_detail(doc, viewer_id=request.user.id,
+                                                           viewer_is_admin=request.user.is_admin)})
+
+
+class CalculationRetryView(APIView):
+    def post(self, request, calculation_id: str):
+        doc = submission_service.retry(request.user, calculation_id)
+        return Response({"calculation": calculation_detail(doc, viewer_id=request.user.id,
+                                                           viewer_is_admin=request.user.is_admin)})
 
 
 def _request_data(request) -> dict:

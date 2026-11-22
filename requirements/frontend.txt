@@ -1,9 +1,11 @@
-# Frontend environment (Dash UI). Must stay on Dash ~4.0 (webapp.md 2.4).
-# Do NOT add crystal-toolkit: every release pins dash<4.0.0.
-dash>=4.0,<5
+# Frontend environment (Dash UI). Dash 3.x, because crystal-toolkit requires dash<4 (webapp.md 2.4).
+dash>=3.0,<4
+crystal-toolkit==2026.7.20
 dash-bootstrap-components>=2.0.4,<3
 plotly>=6,<8
 dash-mp-components>=0.5.2,<0.6
+# Must match the backend and HPC pymatgen (structures are exchanged as pymatgen dicts).
+pymatgen==2026.10.24
 requests>=2.31
 python-dotenv>=1.0
 

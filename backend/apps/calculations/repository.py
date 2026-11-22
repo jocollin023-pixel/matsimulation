@@ -82,3 +82,27 @@ class CalculationRepository:
     def recent_results(self, user_id: str, limit: int = 5) -> list[dict]:
         query = {"$and": [visible_to(user_id), {"status": str(WorkflowStatus.COMPLETED)}]}
         return list(self.col.find(query, {"_id": 0}).sort("completed_at", DESCENDING).limit(limit))
+
+    # --- Phase 3: submission records ---------------------------------------------
+    def insert(self, doc: dict) -> None:
+        self.col.insert_one(doc)
+        doc.pop("_id", None)
+
+    def get(self, calculation_id: str) -> dict | None:
+        return self.col.find_one({"calculation_id": calculation_id}, {"_id": 0})
+
+    def update_if(self, calculation_id: str, expected: dict, fields: dict, push: dict | None = None) -> bool:
+        """Conditional atomic update: applies only if the document still matches ``expected``."""
+        update: dict = {"$set": fields}
+        if push:
+            update["$push"] = push
+        return self.col.update_one({"calculation_id": calculation_id, **expected}, update).modified_count == 1
+
+    def find_completed_stage(self, owner_id: str, fingerprint: str) -> str | None:
+        doc = self.col.find_one({"owner_id": owner_id,
+                                 "stages": {"$elemMatch": {"fingerprint": fingerprint, "state": "completed"}}},
+                                {"calculation_id": 1}, sort=[("completed_at", DESCENDING)])
+        return doc["calculation_id"] if doc else None
+
+    def non_terminal(self, statuses: list[str], limit: int) -> list[dict]:
+        return list(self.col.find({"status": {"$nin": statuses}}, {"_id": 0}).sort("updated_at", 1).limit(limit))

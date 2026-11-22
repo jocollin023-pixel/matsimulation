@@ -61,23 +61,18 @@ def test_materials_are_private(auth_client, col):
     alice, _ = auth_client("alice")
     bob, _ = auth_client("bob")
     mid = upload(alice, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
-    for path in ("", "structure/", "scene/"):
+    for path in ("", "structure/"):
         assert bob.get(f"/api/v1/materials/{mid}/{path}").status_code == 404
     assert bob.get("/api/v1/materials/").json()["count"] == 0
     assert col(MATERIALS).count_documents({}) == 1
 
 
-def test_scene_contains_atoms_cell_and_bonds(auth_client):
+def test_structure_endpoint_returns_pymatgen_dict(auth_client):
     client, _ = auth_client()
     mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
-    scene = client.get(f"/api/v1/materials/{mid}/scene/").json()["scene"]
-    groups = {g["name"]: g["contents"] for g in scene["contents"]}
-    spheres = groups["atoms"][0]
-    assert spheres["type"] == "spheres" and spheres["tooltip"] == "Si" and spheres["color"].startswith("#")
-    assert len(spheres["positions"]) >= 8  # in-cell atoms plus boundary images
-    assert len(groups["unit_cell"][0]["positions"]) == 24
-    assert groups["bonds"][0]["type"] == "cylinders" and groups["bonds"][0]["positionPairs"]
-    assert scene["origin"] == pytest.approx([-2.715] * 3)
+    body = client.get(f"/api/v1/materials/{mid}/structure/").json()
+    structure = Structure.from_dict(body["structure"])  # what the Crystal Toolkit viewer receives
+    assert body["structure"]["@class"] == "Structure" and structure.composition.reduced_formula == "Si"
 
 
 @pytest.mark.parametrize("filename,content,fragment", [

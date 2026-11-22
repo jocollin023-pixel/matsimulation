@@ -54,8 +54,9 @@ class ApiClient:
         self.http = http or requests.Session()
 
     # --- transport ----------------------------------------------------------
-    def _send(self, method: str, path: str, *, json: dict | None, params: dict | None, token: str | None):
-        headers = {"Accept": "application/json"}
+    def _send(self, method: str, path: str, *, json: dict | None, params: dict | None, token: str | None,
+              extra_headers: dict | None = None):
+        headers = {"Accept": "application/json", **(extra_headers or {})}
         if token:
             headers["Authorization"] = f"Bearer {token}"
         try:
@@ -92,11 +93,12 @@ class ApiClient:
             self.on_tokens(body)
         return body
 
-    def _request(self, method: str, path: str, *, json: dict | None = None, params: dict | None = None):
-        resp = self._send(method, path, json=json, params=params, token=self.token)
+    def _request(self, method: str, path: str, *, json: dict | None = None, params: dict | None = None,
+                 headers: dict | None = None):
+        resp = self._send(method, path, json=json, params=params, token=self.token, extra_headers=headers)
         if resp.status_code == 401 and self.token and self.refresh_token:
             self.refresh()
-            resp = self._send(method, path, json=json, params=params, token=self.token)
+            resp = self._send(method, path, json=json, params=params, token=self.token, extra_headers=headers)
         body = self._parse(resp)
         if resp.ok:
             return body
@@ -155,8 +157,9 @@ class ApiClient:
     def material(self, material_id: str) -> dict:
         return self._request("GET", f"materials/{material_id}/")["material"]
 
-    def material_scene(self, material_id: str) -> dict:
-        return self._request("GET", f"materials/{material_id}/scene/")["scene"]
+    def material_structure(self, material_id: str) -> dict:
+        """pymatgen ``Structure.as_dict()`` of an uploaded material."""
+        return self._request("GET", f"materials/{material_id}/structure/")["structure"]
 
     # --- catalog ---------------------------------------------------------------
     def programs(self) -> list[dict]:
@@ -184,6 +187,29 @@ class ApiClient:
 
     def estimate_calculation(self, payload: dict) -> dict:
         return self._request("POST", "calculations/estimate/", json=payload)
+
+    def plan_calculation(self, payload: dict) -> dict:
+        return self._request("POST", "calculations/plan/", json=payload)
+
+    def submit_calculation(self, payload: dict, idempotency_key: str) -> dict:
+        return self._request("POST", "calculations/submit/", json=payload,
+                             headers={"Idempotency-Key": idempotency_key})
+
+    def calculation(self, calculation_id: str) -> dict:
+        return self._request("GET", f"calculations/{calculation_id}/")["calculation"]
+
+    def cancel_calculation(self, calculation_id: str) -> dict:
+        return self._request("POST", f"calculations/{calculation_id}/cancel/")["calculation"]
+
+    def retry_calculation(self, calculation_id: str) -> dict:
+        return self._request("POST", f"calculations/{calculation_id}/retry/")["calculation"]
+
+    def calculation_resource_usage(self, calculation_id: str) -> dict:
+        return self._request("GET", f"calculations/{calculation_id}/resource-usage/")
+
+    # --- cluster ------------------------------------------------------------------
+    def cluster_summary(self) -> dict:
+        return self._request("GET", "cluster/summary/")
 
 
 def public_client() -> ApiClient:

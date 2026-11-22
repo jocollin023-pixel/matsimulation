@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
@@ -44,6 +45,7 @@ INSTALLED_APPS = [
     "backend.apps.materials",
     "backend.apps.modeling_programs",
     "backend.apps.calculations",
+    "backend.apps.cluster",
     "backend.apps.notifications",
     "backend.apps.dashboard",
     "backend.apps.administration",
@@ -145,6 +147,36 @@ CLUSTER_LIMITS = {
     "SINGLE_NODE_WALLTIME_HOURS": float(env_str("CLUSTER_SINGLE_NODE_WALLTIME_HOURS", "12")),
 }
 
+# --- Workflow execution via jobflow-remote (webapp.md 2.3, 3.3) ----------------
+# The project file is generated and maintained on the HPC head node (`jf project generate`).
+# jobflow-remote reads JFREMOTE_* variables when it is imported, so they are set here,
+# before any import of jobflow_remote.
+JOBFLOW_REMOTE = {
+    "PROJECT": env_str("JOBFLOW_REMOTE_PROJECT", ""),
+    "PROJECTS_FOLDER": env_str("JOBFLOW_REMOTE_PROJECTS_FOLDER", ""),
+    "WORKER_SINGLE_NODE": env_str("JOBFLOW_REMOTE_WORKER_SINGLE", "vasp_single"),
+    "WORKER_MULTI_NODE": env_str("JOBFLOW_REMOTE_WORKER_MULTI", "vasp_multi"),
+    "STATUS_SYNC_MIN_INTERVAL_SECONDS": env_int("STATUS_SYNC_MIN_INTERVAL_SECONDS", 30),
+    "SUBMISSION_STALE_SECONDS": env_int("SUBMISSION_STALE_SECONDS", 120),
+    "RECONCILE_BATCH_SIZE": env_int("RECONCILE_BATCH_SIZE", 50),
+    # Development only: allow submitting properties that are not validated on the cluster yet.
+    "ALLOW_UNVALIDATED_SUBMISSION": env_bool("ALLOW_UNVALIDATED_SUBMISSION", not IS_PRODUCTION),
+}
+if IS_PRODUCTION and JOBFLOW_REMOTE["ALLOW_UNVALIDATED_SUBMISSION"]:
+    raise ImproperlyConfigured("ALLOW_UNVALIDATED_SUBMISSION must be false in production.")
+if JOBFLOW_REMOTE["PROJECTS_FOLDER"]:
+    os.environ.setdefault("JFREMOTE_PROJECTS_FOLDER", JOBFLOW_REMOTE["PROJECTS_FOLDER"])
+if JOBFLOW_REMOTE["PROJECT"]:
+    os.environ.setdefault("JFREMOTE_PROJECT", JOBFLOW_REMOTE["PROJECT"])
+
+# --- Read-only cluster monitoring (webapp.md 2.5) ---------------------------------
+SLURM_MONITORING = {
+    "ENABLED": env_bool("SLURM_MONITORING_ENABLED", True),
+    "BIN_DIR": env_str("SLURM_BIN_DIR", "/usr/bin"),
+    "TIMEOUT_SECONDS": env_int("SLURM_COMMAND_TIMEOUT_SECONDS", 10),
+    "CACHE_TTL_SECONDS": env_int("SLURM_CACHE_TTL_SECONDS", 30),
+}
+
 # --- Feature flags ------------------------------------------------------------
 FEATURES = {
     # Phase 5 (credits) is not implemented yet.
@@ -173,6 +205,7 @@ REST_FRAMEWORK = {
         "auth_login_username": env_str("THROTTLE_AUTH_LOGIN_USERNAME", "10/hour"),
         "auth_register": env_str("THROTTLE_AUTH_REGISTER", "10/hour"),
         "auth_refresh": env_str("THROTTLE_AUTH_REFRESH", "60/min"),
+        "calc_submit": env_str("THROTTLE_CALC_SUBMIT", "30/hour"),
     },
     # Number of trusted reverse proxies in front of the API (used for client IPs).
     "NUM_PROXIES": env_int("API_NUM_PROXIES", 1 if IS_PRODUCTION else 0),

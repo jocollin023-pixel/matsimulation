@@ -101,9 +101,10 @@ revealed.
 - **Facts** (stored for estimation): number of sites, elements, a/b/c, angles,
   reciprocal lengths (with 2π, as in VASP KSPACING), volume, space group, and
   number of inequivalent sites.
-- **Scene:** the backend builds the scene JSON for `CrystalToolkitScene`
-  (spheres, unit-cell lines, half-bond cylinders) with pymatgen, without the
-  `crystal-toolkit` package.
+- **Visualization:** `GET /materials/{id}/structure/` returns the pymatgen
+  `Structure.as_dict()`. The frontend renders it with Crystal Toolkit's
+  `StructureMoleculeComponent`, which computes the bonding (CrystalNN by default),
+  coordination polyhedra and legend. See `frontend/components/structure_viewer.py`.
 
 ### Catalog rules
 
@@ -146,6 +147,104 @@ stage_core_hours[stage] × (atoms/10)^2 × (ENCUT/520)^1.5 × (k-points/64)
   `credits_per_core_hour` × total core-hours.
 - **Calibration:** all coefficients are stored in MongoDB and are uncalibrated
   starting points. Calibrate them from `sacct` data.
+
+### Workflow execution (Phase 3, verified with atomate2 0.1.7, jobflow 0.4.0, jobflow-remote 1.0.1)
+
+**Planner** (`workflow_engine/planner.py`):
+- Builds the stage DAG from the stages the properties need. Each stage appears
+  once, even when several properties need it.
+- Fingerprints each stage with SHA-256 over: the structure content hash, the
+  program and `workflow_version`, the method and its settings, the parameters
+  that affect that stage, and the fingerprints of its upstream stages.
+- A completed stage of the same owner with an identical fingerprint is reported
+  as `reusable_from`. Execution does not skip stages yet.
+
+**Stage → atomate2 job:**
+
+| Stage | atomate2 job |
+|---|---|
+| `relax` | `RelaxMaker` |
+| `static` | `StaticMaker`, with `prev_dir` = relax |
+| `nscf_line` | `NonSCFMaker(mode="line", line_density)`, from static |
+| `nscf_uniform` | `NonSCFMaker(mode="uniform", reciprocal_density = 1/dos_kspacing³)`, from static |
+| `phonon_displacement` | `PhononMaker`: `bulk_relax_maker=None` (the relax stage is used), `static_energy_maker=None`, `born_maker=None` (no LO-TO splitting yet) |
+| `phonon_analysis` | `PhononMaker`'s `generate_frequencies_eigenvectors` job |
+
+- **INCAR:** only these keys reach INCAR: `ENCUT`, `KSPACING`, `EDIFF`, `EDIFFG` (relax), `ISMEAR`,
+  `SIGMA`, `ISPIN`, plus the method keys `GGA`, `METAGGA`, `LHFCALC`, `HFSCREEN`, `AEXX`, `LASPH`,
+  `ALGO` and `PRECFOCK`.
+- **Non-SCF and phonon displacement runs:** these use explicit KPOINTS, so KSPACING is
+  removed there and converted to the equivalent density.
+
+**Resources:**
+- Each compute job gets its own `QResources` (nodes, processes per node, time
+  limit) and worker through `jobflow_remote.set_run_config`.
+- Phonon displacement jobs are created at runtime. They get theirs through a
+  dynamic name filter (`"phonon static"`).
+- Helper jobs get 1 process for 30 minutes on the single-node worker.
+- Workers come from configuration: `JOBFLOW_REMOTE_WORKER_SINGLE` and
+  `JOBFLOW_REMOTE_WORKER_MULTI`. The multi-node worker is used when a stage
+  needs more than one node.
+
+**Submission protocol** (`backend/apps/calculations/submission_service.py`):
+1. The client sends the `Idempotency-Key` header. The key is reserved with a unique
+   `(user_id, key)` index.
+   - The same key with the same request returns the same calculation (HTTP 200).
+   - The same key with a different request returns HTTP 409.
+2. The calculation record is created with `submission.state = pending`.
+3. Durable intent: the flow UUID and the job → stage map are saved, and
+   `submission.state` becomes `submitting`.
+4. `submit_flow(...)`. Every flow carries `{"mp_calculation_id": <id>}` in its metadata.
+5. On success: `submitted`, with status `queued`. On an exception, the queue is
+   searched by `mp_calculation_id`:
+   - flow found → `submitted`
+   - no flow → `failed` (status `recovery_required`)
+   - queue unreachable → `uncertain`
+6. Recovery happens on later requests, with no background process. A `pending` or
+   `submitting` record older than `SUBMISSION_STALE_SECONDS`, or any `failed` or
+   `uncertain` record, is first looked up in the queue. It is resubmitted only when
+   it is not there, with at most 3 attempts.
+
+**Status mapping** (`workflow_engine/status.py`):
+
+| jobflow-remote job state | Stage state |
+|---|---|
+| COMPLETED | completed |
+| FAILED, REMOTE_ERROR | failed |
+| USER_STOPPED, STOPPED | stopped |
+| CHECKED_OUT…DOWNLOADED, BATCH_* | running |
+| WAITING, READY, PAUSED | queued |
+
+- **Flow COMPLETED:** the calculation becomes `completed`. jobflow-remote marks a flow
+  COMPLETED only after outputs are stored.
+- **Flow FAILED:** `partially_completed` if some properties finished, otherwise `failed`.
+  The outcome is classified from the error text.
+- **Flow STOPPED:** `cancelled` if a cancellation was requested.
+- **Status updates:** they run when the calculation's detail endpoint is called, at most
+  once per `STATUS_SYNC_MIN_INTERVAL_SECONDS`. Transitions are conditional updates on the
+  previous status, and a notification is created once per terminal transition.
+
+**Cancel and retry:**
+- **Cancel:** `JobController.stop_jobs` on READY and running jobs. jobflow-remote cancels
+  the SLURM process itself; the application never runs `scancel`.
+- **Retry:** `retry_jobs` for REMOTE_ERROR and `rerun_jobs` for FAILED. Input errors cannot be retried.
+
+### Cluster monitoring (Phase 3)
+
+Read-only commands are run with an absolute path from `SLURM_BIN_DIR`, with
+`shell=False`, a timeout and a minimal environment:
+
+```
+sinfo --Node --noheader --format "%N|%P|%T|%C|%m|%e|%O"
+squeue --noheader --all --format "%T|%P|%r"
+sacct --noheader --parsable2 --jobs <validated ids> --format JobID,JobName,State,Elapsed,TotalCPU,AllocCPUS,NNodes,MaxRSS,ExitCode
+```
+
+- **Caching:** results are cached in `app_cluster_cache` for `SLURM_CACHE_TTL_SECONDS`.
+- **Visibility:** users see aggregated counts only. The per-node view is for
+  administrators. `squeue` is never shown per user.
+- **Unavailable SLURM:** if the commands are missing or fail, the result is
+  `{"available": false, "reason": ...}`.
 
 ## 2. Authentication model (JWT, no Django ORM)
 
@@ -190,13 +289,13 @@ stage_core_hours[stage] × (atoms/10)^2 × (ENCUT/520)^1.5 × (k-points/64)
     expiry, and again on any 401. It then writes the new pair back to the session.
 - **CSRF on the Dash server:**
   - Double-submit token: the `_csrf_token` cookie must match the `X-CSRFToken`
-    header. Dash 4's renderer sends this header automatically.
+    header. Dash's renderer sends this header automatically.
   - An Origin check applies to every state-changing request.
   - The token is rotated on login.
 - **Account enumeration:** a failed login returns the same error and takes
   similar time, whether or not the username exists.
 
-## 3. REST API implemented in Phases 1–2
+## 3. REST API implemented in Phases 1–3
 
 | Method and path | Auth | Notes |
 |---|---|---|
@@ -211,25 +310,36 @@ stage_core_hours[stage] × (atoms/10)^2 × (ENCUT/520)^1.5 × (k-points/64)
 | `GET /api/v1/calculations/{id}/` | access JWT | Ownership enforced |
 | `GET /api/v1/dashboard/summary/` | access JWT | Counts, recent activity and results, notifications |
 | `POST /api/v1/materials/upload/` | access JWT | `{filename, content, name?}`; 201 if new, 200 with `duplicate: true` if already uploaded |
-| `GET /api/v1/materials/` and `{id}/`, `{id}/structure/`, `{id}/scene/` | access JWT | Owner only; other users' materials return 404 |
+| `GET /api/v1/materials/` and `{id}/`, `{id}/structure/` | access JWT | Owner only; other users' materials return 404 |
 | `GET /api/v1/modeling-programs/` and `{program}/` | access JWT | Usable programs with at least one visible property |
 | `GET /api/v1/modeling-programs/{program}/properties/`, `methods/?properties=a,b`, `profiles/` | access JWT | Methods are filtered to those that support every selected property |
 | `GET /api/v1/modeling-programs/{program}/parameters/?properties=a,b&profile=p` and `parameters/{property}/` | access JWT | Merged schema, with defaults resolved from the profile, plus `editable` |
 | `POST /api/v1/calculations/validate/` | access JWT | `{material_id, program_id, properties[], method_id, profile_id, parameters{}}` → `{valid, errors[], warnings[], request}` |
 | `POST /api/v1/calculations/estimate/` | access JWT | The validation report plus `estimate` (stages, total core-hours, runtime, credits) |
+| `POST /api/v1/calculations/plan/` | access JWT | The validation report plus `plan` (stages with fingerprints, `shared`, `reusable_from`, positions, edges, estimate) and `submission_allowed` |
+| `POST /api/v1/calculations/submit/` | access JWT + `Idempotency-Key` | 201 if new, 200 on replay, 409 on key conflict or unvalidated property; rate-limited by `calc_submit` |
+| `GET /api/v1/calculations/{id}/` | access JWT | Full detail; updates the status from the queue first. Owner, shared users and admins |
+| `POST /api/v1/calculations/{id}/cancel/`, `retry/` | access JWT | Owner or admin; 409 when not allowed in the current status |
+| `GET /api/v1/calculations/{id}/resource-usage/` | access JWT | `sacct` data for the calculation's SLURM jobs |
+| `GET /api/v1/cluster/summary/` | access JWT | Aggregated cluster status |
+| `GET /api/v1/admin/cluster/nodes/` | admin | Per-node details |
+| `POST /api/v1/admin/calculations/reconcile/` | admin | Updates up to `RECONCILE_BATCH_SIZE` non-terminal calculations |
 | `GET /api/v1/notifications/`, `POST /api/v1/notifications/mark-read/` | access JWT | |
 
 Error format: `{"error": {"code": "...", "message": "...", "details": {...} | null}}`.
 
 ## 4. Versions verified (2026-11-22)
 
-- Dash 4.5.1, dash-bootstrap-components 2.0.4, plotly 7.1.0, dash-mp-components 0.5.2.
-  - `CrystalToolkitScene` imports, serializes, and its JS bundle is served under Dash 4.5.1.
-  - Visual confirmation in a browser is still needed: open `/dev/scene-check`.
+- Dash 3.4.0, crystal-toolkit 2026.7.20, dash-bootstrap-components 2.0.4, plotly 7.1.0,
+  dash-mp-components 0.5.2, pymatgen 2026.10.24 (frontend).
+  - Dash 3 because every `crystal-toolkit` release requires `dash<4`.
+  - The structure viewer was checked in headless Chrome on the Submit page.
+  - crystal-toolkit 2026.7.20 calls the old pymatgen graph constructors
+    (`StructureGraph.with_*`). The frontend adds aliases to the new `from_*` names;
+    remove them once Crystal Toolkit is updated.
 - Django 5.2.19, DRF 3.18.3, PyJWT 2.15.1, pymongo 4.10.1 (kept below 4.11 for jobflow-remote 1.0.1).
 - pymatgen 2026.10.24 for development. In Phase 3, pin it to the version installed on the HPC.
 - MongoDB 8.0.38 for local development.
-- The `crystal-toolkit` package is not used: every release requires `dash<4`.
 
 ## 5. Open items for later phases
 
@@ -239,6 +349,11 @@ Error format: `{"error": {"code": "...", "message": "...", "details": {...} | nu
 - Add an admin API and UI for password resets and enabling or disabling accounts (Phase 6).
 - Materials search in external databases (`GET /materials/search/`, for example Materials
   Project). Needs a decision on API keys and outbound network access from the head node.
-- Workflow preview DAG and the submit button (Phase 3). The estimate stages already
-  carry `depends_on`, which the DAG will use.
+- Apply reuse during execution: feed reusable stage outputs (`prev_dir` / output
+  references) into new flows instead of only reporting them.
+- Phonons for polar materials: enable `born_maker` (DielectricMaker) and validate it.
+- Validate each property end to end on the cluster with the Runner and VASP, then set
+  `validation_status = "validated"`.
+- The HPC administrator must confirm `PrivateData` and accounting (`slurmdbd`).
+  Monitoring degrades without them.
 - Calibrate the estimation coefficients against real accounting data.

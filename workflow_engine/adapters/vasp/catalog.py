@@ -54,8 +54,9 @@ PROGRAM = {
          "description": "Energy change that stops the electronic self-consistency loop."},
         {"key": "ediffg", "label": "Force convergence", "program_key": "EDIFFG", "type": "float", "unit": "eV/Å",
          "min": -0.2, "max": -0.001, "default": -0.05, "recommended": -0.02,
-         "applies_to": ["relaxation", "phonons"], "advanced": True,
-         "description": "Geometry optimization stops when all forces are below this magnitude (negative = forces)."},
+         "applies_to": ["*"], "advanced": True,
+         "description": "Geometry optimization stops when all forces are below this magnitude (negative = forces). "
+                        "Used whenever the structure is relaxed first."},
         {"key": "ismear", "label": "Smearing method", "program_key": "ISMEAR", "type": "choice",
          "choices": [{"value": -5, "label": "Tetrahedron (Blöchl)"}, {"value": 0, "label": "Gaussian"},
                      {"value": 1, "label": "Methfessel-Paxton"}],

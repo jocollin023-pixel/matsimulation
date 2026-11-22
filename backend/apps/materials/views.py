@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from django.conf import settings
-from pymatgen.core import Structure
 from rest_framework import serializers, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
@@ -12,7 +11,6 @@ from rest_framework.views import APIView
 from backend.apps.administration.audit import AuditLog
 from backend.apps.materials.repository import MaterialRepository, to_public
 from backend.common.exceptions import NotFound
-from integrations.structure_scene.builder import build_scene
 from workflow_engine.structures import StructureError, StructureLimits, parse_structure
 
 
@@ -85,11 +83,3 @@ class MaterialStructureView(APIView):
         doc = _owned_or_404(request, material_id, with_structure=True)
         return Response({"material_id": material_id, "structure": doc["structure"], "summary": doc["summary"]})
 
-
-class MaterialSceneView(APIView):
-    """Scene JSON for the CrystalToolkitScene viewer (webapp.md 2.4)."""
-
-    def get(self, request, material_id: str):
-        doc = _owned_or_404(request, material_id, with_structure=True)
-        structure = Structure.from_dict(doc["structure"])
-        return Response({"material_id": material_id, "scene": build_scene(structure, name=doc["name"])})

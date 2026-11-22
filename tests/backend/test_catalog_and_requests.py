@@ -14,11 +14,6 @@ from .test_materials import upload
 
 
 @pytest.fixture
-def catalog():
-    call_command("seed_catalog", stdout=StringIO())
-
-
-@pytest.fixture
 def user_with_si(auth_client, catalog):
     client, user = auth_client()
     mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
@@ -95,7 +90,8 @@ def test_parameter_schema_depends_on_properties_and_profile(auth_client, catalog
                       {"properties": "band_structure", "profile": "accurate"}).json()
     keys = {p["key"]: p for p in body["parameters"]}
     assert "band_line_density" in keys and "relax_first" in keys
-    assert not {"phonon_min_length", "dos_kspacing", "ediffg"} & set(keys)
+    assert not {"phonon_min_length", "dos_kspacing"} & set(keys)
+    assert "ediffg" in keys  # band structure relaxes first by default
     assert keys["encut"]["default"] == 600 and keys["encut"]["unit"] == "eV"
     assert keys["encut"]["min"] == 300 and keys["encut"]["recommended"] == 520 and keys["encut"]["description"]
     assert body["editable"] is False

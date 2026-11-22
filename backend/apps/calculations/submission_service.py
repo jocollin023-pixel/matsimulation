@@ -1,0 +1,432 @@
+"""Planning, idempotent submission, on-demand status sync, cancel, retry, reconciliation.
+
+webapp.md 2.3, 6.1 and 9 (submission reliability). There are no background
+workers: everything below runs inside an API request.
+
+Submission states (``submission.state``):
+
+    pending -> submitting -> submitted
+                      \\-> uncertain   (the submit call failed; the queue could not be checked)
+                      \\-> failed      (the queue was checked: the flow is not there)
+
+* Before the queue is touched, the flow uuid and the job -> stage map are saved
+  (durable intent).
+* Every flow carries ``mp_calculation_id`` in its metadata. A request that finds
+  a submission in ``pending``, ``submitting`` or ``uncertain`` first searches the
+  queue by that id. It resubmits only when the queue was checked and holds no
+  flow, and the record is older than ``SUBMISSION_STALE_SECONDS``.
+* All status transitions are conditional updates on the previous status, so
+  concurrent requests cannot move a calculation backwards or report a transition twice.
+"""
+
+from __future__ import annotations
+
+import logging
+import uuid
+import warnings
+from datetime import timedelta
+
+from django.conf import settings
+from rest_framework import status as http
+from rest_framework.exceptions import ValidationError
+
+from backend.apps.administration.audit import AuditLog
+from backend.apps.calculations.idempotency import KEY_PATTERN, IdempotencyRepository, request_hash
+from backend.apps.calculations.repository import CalculationRepository
+from backend.apps.calculations.request_service import cluster_limits, validate_request
+from backend.apps.materials.repository import MaterialRepository
+from backend.apps.modeling_programs.service import VALIDATED
+from backend.apps.notifications.repository import NotificationRepository
+from backend.common.exceptions import AppError, NotFound
+from backend.common.timeutils import ensure_aware, utc_now
+from integrations.jobflow_remote.gateway import GatewayUnavailable, SubmissionSpec, get_gateway
+from shared.enums import TERMINAL_STATUSES, ScientificOutcome, WorkflowStatus
+from workflow_engine.adapters.base import HELPER_RESOURCES, resource_assignments
+from workflow_engine.adapters.registry import get_adapter
+from workflow_engine.planner import build_plan
+from workflow_engine.status import derive_status
+
+logger = logging.getLogger(__name__)
+
+MAX_SUBMISSION_ATTEMPTS = 3
+CANCELLABLE = {WorkflowStatus.SUBMITTED, WorkflowStatus.VALIDATING, WorkflowStatus.QUEUED, WorkflowStatus.RUNNING,
+               WorkflowStatus.RECOVERY_REQUIRED}
+RETRYABLE = {WorkflowStatus.FAILED, WorkflowStatus.PARTIALLY_COMPLETED}
+NOT_RETRYABLE_OUTCOMES = {ScientificOutcome.INPUT_ERROR}
+TERMINAL = {str(s) for s in TERMINAL_STATUSES}
+NOTIFY = {WorkflowStatus.COMPLETED: ("success", "completed"), WorkflowStatus.PARTIALLY_COMPLETED:
+          ("warning", "partially completed"), WorkflowStatus.FAILED: ("danger", "failed"),
+          WorkflowStatus.CANCELLED: ("info", "was cancelled")}
+
+
+class IdempotencyConflict(AppError):
+    status_code = http.HTTP_409_CONFLICT
+    default_code = "idempotency_conflict"
+    default_detail = "This Idempotency-Key was already used for a different request."
+
+
+class PropertyNotValidated(AppError):
+    status_code = http.HTTP_409_CONFLICT
+    default_code = "property_not_validated"
+    default_detail = "A selected property has not been validated on the cluster yet."
+
+
+class ActionNotAllowed(AppError):
+    status_code = http.HTTP_409_CONFLICT
+    default_code = "action_not_allowed"
+
+
+class WorkflowManagerUnavailable(AppError):
+    status_code = http.HTTP_503_SERVICE_UNAVAILABLE
+    default_code = "workflow_manager_unavailable"
+    default_detail = "The workflow manager is not reachable. Please try again later."
+
+
+def _cfg() -> dict:
+    return settings.JOBFLOW_REMOTE
+
+
+def _gateway():
+    return get_gateway(_cfg()["PROJECT"] or None)
+
+
+def _event(name: str, **details) -> dict:
+    return {"history": {"at": utc_now(), "event": name, **details}}
+
+
+# --- planning ----------------------------------------------------------------------
+
+def _plan(owner_id: str, report):
+    adapter = get_adapter(report.request.program["workflow_implementation"])
+    material = MaterialRepository().get_owned(owner_id, report.normalized["material_id"])
+    repo = CalculationRepository()
+    return adapter, build_plan(adapter, report.request, cluster_limits(), structure_hash=material["content_hash"],
+                               find_reusable=lambda fp: repo.find_completed_stage(owner_id, fp))
+
+
+def plan_request(user_id: str, data: dict) -> dict:
+    report = validate_request(user_id, data)
+    body = report.to_dict()
+    body["plan"] = None
+    body["submission_allowed"] = False
+    if report.valid:
+        _, plan = _plan(user_id, report)
+        body["plan"] = plan.to_dict()
+        body["submission_allowed"] = _submission_allowed(report)
+    return body
+
+
+def _submission_allowed(report) -> bool:
+    if _cfg()["ALLOW_UNVALIDATED_SUBMISSION"]:
+        return True
+    return all(p.get("validation_status") == VALIDATED for p in report.request.properties)
+
+
+# --- submission ----------------------------------------------------------------------
+
+def submit(user, data: dict, idempotency_key: str | None) -> tuple[dict, bool]:
+    if not idempotency_key or not KEY_PATTERN.match(idempotency_key):
+        raise ValidationError({"Idempotency-Key": ["Header required: 8-100 characters [A-Za-z0-9_-]."]})
+    report = validate_request(user.id, data)
+    if not report.valid:
+        raise ValidationError({"request": [f"{e.field}: {e.message}" for e in report.errors]})
+    if not _submission_allowed(report):
+        raise PropertyNotValidated()
+
+    calc_id = "calc-" + uuid.uuid4().hex[:12]
+    existing = IdempotencyRepository().reserve(user.id, idempotency_key, request_hash(report.normalized), calc_id)
+    repo = CalculationRepository()
+    if existing is not None:
+        if existing["request_hash"] != request_hash(report.normalized):
+            raise IdempotencyConflict()
+        doc = repo.get(existing["calculation_id"])
+        if doc is None:  # reservation made but the request died before the record was written
+            doc = _create_record(user, report, existing["calculation_id"], idempotency_key)
+            return _submit_to_queue(doc), True
+        return sync(doc, force=True), False
+
+    doc = _create_record(user, report, calc_id, idempotency_key)
+    return _submit_to_queue(doc), True
+
+
+def _create_record(user, report, calc_id: str, key: str) -> dict:
+    adapter, plan = _plan(user.id, report)
+    material = MaterialRepository().get_owned(user.id, report.normalized["material_id"])
+    now = utc_now()
+    doc = {
+        "calculation_id": calc_id,
+        "owner_id": user.id,
+        "shared_with": [],
+        "material": {"material_id": material["material_id"], "name": material["name"],
+                     "formula": material["formula"]},
+        "program_id": report.normalized["program_id"],
+        "properties": report.normalized["properties"],
+        "method": report.request.method["name"],
+        "method_id": report.normalized["method_id"],
+        "profile_id": report.normalized["profile_id"],
+        "parameters": report.normalized["parameters"],
+        "request": report.normalized,
+        "plan": plan.to_dict(),
+        "stages": [{"key": s.key, "label": s.label, "properties": s.properties, "depends_on": s.depends_on,
+                    "fingerprint": s.fingerprint, "state": "pending", "jobs": []} for s in plan.stages],
+        "status": str(WorkflowStatus.SUBMITTED),
+        "outcome": None,
+        "submission": {"state": "pending", "idempotency_key": key, "attempts": 0, "error": None},
+        "workflow": {"flow_uuid": None, "job_stages": {}, "project": _cfg()["PROJECT"] or None,
+                     "implementation": report.request.program["workflow_implementation"],
+                     "workflow_version": plan.workflow_version},
+        "credits": {"estimated": plan.estimate.credits, "consumed": None},
+        "estimate": plan.estimate.to_dict(),
+        "cancellation_requested": False,
+        "retry_count": 0,
+        "diagnostics": {"errors": [], "failed_stage": None},
+        "completed_properties": [],
+        "submitted_at": now, "started_at": None, "completed_at": None, "updated_at": now, "synced_at": None,
+        "history": [{"at": now, "event": "created"}],
+    }
+    CalculationRepository().insert(doc)
+    AuditLog().record("calculation.submitted", actor_id=user.id, target_type="calculation", target_id=calc_id,
+                      details={"properties": doc["properties"], "program": doc["program_id"]})
+    return doc
+
+
+def _rebuild(doc: dict):
+    """Re-validate the stored request (as its owner) to rebuild the flow."""
+    report = validate_request(doc["owner_id"], doc["request"])
+    if not report.valid:
+        return None, None, None
+    adapter, plan = _plan(doc["owner_id"], report)
+    return report, adapter, plan
+
+
+def _submit_to_queue(doc: dict) -> dict:
+    repo = CalculationRepository()
+    calc_id = doc["calculation_id"]
+    report, adapter, plan = _rebuild(doc)
+    if report is None:
+        repo.update_if(calc_id, {}, {"submission.state": "failed", "status": str(WorkflowStatus.FAILED),
+                                     "outcome": str(ScientificOutcome.INPUT_ERROR), "updated_at": utc_now(),
+                                     "submission.error": "The request is no longer valid."}, _event("submit_failed"))
+        return repo.get(calc_id)
+
+    from pymatgen.core import Structure
+    material = MaterialRepository().get_owned(doc["owner_id"], doc["material"]["material_id"], with_structure=True)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        built = adapter.build_workflow(report.request, [s.key for s in plan.stages],
+                                       Structure.from_dict(material["structure"]), name=calc_id)
+    job_res, dyn_res = resource_assignments(built, plan.stages, cluster_limits())
+    cfg = _cfg()
+    spec = SubmissionSpec(
+        calculation_id=calc_id,
+        workers={"single": cfg["WORKER_SINGLE_NODE"], "multi": cfg["WORKER_MULTI_NODE"]},
+        default_resources=HELPER_RESOURCES.to_dict(),
+        job_resources=[(job, r.to_dict()) for job, r in job_res],
+        dynamic_resources=[(flt, r.to_dict()) for flt, r in dyn_res],
+    )
+    # Durable intent: record what is about to be submitted before touching the queue.
+    if not repo.update_if(calc_id, {"submission.state": {"$in": ["pending", "submitting", "uncertain", "failed"]}},
+                          {"submission.state": "submitting", "workflow.flow_uuid": built.flow.uuid,
+                           "workflow.job_stages": built.job_stages, "updated_at": utc_now()},
+                          {"history": {"at": utc_now(), "event": "submitting"}}):
+        return repo.get(calc_id)
+    repo.col.update_one({"calculation_id": calc_id}, {"$inc": {"submission.attempts": 1}})
+
+    try:
+        db_ids = _gateway().submit(built.flow, spec)
+    except Exception as exc:  # noqa: BLE001 - the outcome is uncertain until the queue is checked
+        logger.exception("Submission of %s failed", calc_id)
+        return _resolve_uncertain(calc_id, str(exc)[:500])
+
+    repo.update_if(calc_id, {"submission.state": "submitting"},
+                   {"submission.state": "submitted", "submission.error": None, "workflow.db_ids": db_ids,
+                    "status": str(WorkflowStatus.QUEUED), "updated_at": utc_now()}, _event("queued"))
+    return repo.get(calc_id)
+
+
+def _resolve_uncertain(calc_id: str, error: str) -> dict:
+    repo = CalculationRepository()
+    try:
+        flows = _gateway().find_flows(calc_id)
+    except Exception:  # noqa: BLE001 - cannot tell: keep it for later reconciliation
+        repo.update_if(calc_id, {}, {"submission.state": "uncertain", "submission.error": error,
+                                     "status": str(WorkflowStatus.RECOVERY_REQUIRED), "updated_at": utc_now()},
+                       _event("submission_uncertain"))
+        return repo.get(calc_id)
+    if flows:
+        repo.update_if(calc_id, {}, {"submission.state": "submitted", "submission.error": None,
+                                     "workflow.flow_uuid": flows[0].flow_uuid,
+                                     "status": str(WorkflowStatus.QUEUED), "updated_at": utc_now()},
+                       _event("queued", reconciled=True))
+    else:
+        repo.update_if(calc_id, {}, {"submission.state": "failed", "submission.error": error,
+                                     "status": str(WorkflowStatus.RECOVERY_REQUIRED), "updated_at": utc_now()},
+                       _event("submission_failed"))
+    return repo.get(calc_id)
+
+
+def _resume_submission(doc: dict) -> dict:
+    """Finish an interrupted submission (request-driven recovery)."""
+    state = doc["submission"]["state"]
+    if state == "submitted" or doc.get("cancellation_requested"):
+        return doc
+    stale = utc_now() - ensure_aware(doc["updated_at"]) > timedelta(seconds=_cfg()["SUBMISSION_STALE_SECONDS"])
+    if state in ("pending", "submitting") and not stale:
+        return doc  # another request may be submitting right now
+    try:
+        flows = _gateway().find_flows(doc["calculation_id"])
+    except Exception:  # noqa: BLE001
+        return doc
+    repo = CalculationRepository()
+    if flows:
+        repo.update_if(doc["calculation_id"], {"submission.state": state},
+                       {"submission.state": "submitted", "workflow.flow_uuid": flows[0].flow_uuid,
+                        "status": str(WorkflowStatus.QUEUED), "updated_at": utc_now()},
+                       _event("queued", reconciled=True))
+        return repo.get(doc["calculation_id"])
+    # The queue was checked and holds no flow for this calculation: submitting again is safe.
+    if doc["submission"].get("attempts", 0) >= MAX_SUBMISSION_ATTEMPTS:
+        repo.update_if(doc["calculation_id"], {"status": doc["status"]},
+                       {"status": str(WorkflowStatus.RECOVERY_REQUIRED), "updated_at": utc_now()})
+        return repo.get(doc["calculation_id"])
+    return _submit_to_queue(doc)
+
+
+# --- status synchronization ----------------------------------------------------------
+
+def sync(doc: dict, *, force: bool = False) -> dict:
+    if "submission" not in doc or "workflow" not in doc:
+        return doc  # not created by the submission pipeline (nothing to synchronize)
+    doc = _resume_submission(doc)
+    if doc["submission"]["state"] != "submitted" or doc["status"] in TERMINAL:
+        return doc
+    synced_at = ensure_aware(doc.get("synced_at"))
+    if not force and synced_at and utc_now() - synced_at < timedelta(
+            seconds=_cfg()["STATUS_SYNC_MIN_INTERVAL_SECONDS"]):
+        return doc
+    try:
+        gateway = _gateway()
+        flow = gateway.flow_status(doc["workflow"]["flow_uuid"])
+        jobs = gateway.jobs(doc["workflow"]["flow_uuid"])
+    except Exception:  # noqa: BLE001 - show the last known state
+        logger.warning("Status sync failed for %s", doc["calculation_id"], exc_info=True)
+        return {**doc, "sync_error": "The workflow manager could not be reached; showing the last known state."}
+
+    adapter = get_adapter(doc["workflow"].get("implementation"))
+    job_stages = doc["workflow"].get("job_stages") or {}
+    planned = [s["key"] for s in doc["stages"]]
+    by_stage: dict[str, list[dict]] = {k: [] for k in planned}
+    for job in jobs:
+        stage = job_stages.get(job.uuid) or (adapter.stage_for_job_name(job.name) if adapter else None)
+        by_stage.setdefault(stage if stage in by_stage else "other", []).append(job.to_dict())
+
+    derived = derive_status(flow_state=flow.state if flow else None,
+                            jobs_by_stage={k: v for k, v in by_stage.items() if k != "other"},
+                            property_stages=doc["plan"]["property_stages"],
+                            cancellation_requested=doc.get("cancellation_requested", False))
+    starts = [j.start_time for j in jobs if j.start_time]
+    ends = [j.end_time for j in jobs if j.end_time]
+    now = utc_now()
+    new_status = str(derived.status)
+    stages = [{**s, "state": derived.stage_states.get(s["key"], "queued"),
+               "jobs": [_job_view(j) for j in by_stage.get(s["key"], [])]} for s in doc["stages"]]
+    fields = {
+        "status": new_status, "outcome": str(derived.outcome) if derived.outcome else None, "stages": stages,
+        "completed_properties": derived.completed_properties,
+        "diagnostics": {"errors": derived.errors[:20], "failed_stage": derived.failed_stage},
+        "started_at": min(starts) if starts else None, "synced_at": now, "updated_at": now,
+        "slurm_job_ids": sorted({j.slurm_job_id for j in jobs if j.slurm_job_id}),
+    }
+    if new_status in TERMINAL:
+        fields["completed_at"] = max(ends) if ends else now
+    push = _event("status", status=new_status) if new_status != doc["status"] else None
+    repo = CalculationRepository()
+    if repo.update_if(doc["calculation_id"], {"status": doc["status"]}, fields, push) and push:
+        _notify(doc, derived.status)
+    return repo.get(doc["calculation_id"])
+
+
+def _job_view(job: dict) -> dict:
+    return {k: job.get(k) for k in ("uuid", "index", "name", "state", "worker", "slurm_job_id", "queue_state",
+                                    "start_time", "end_time", "error")}
+
+
+def _notify(doc: dict, status: WorkflowStatus) -> None:
+    if status in NOTIFY:
+        kind, verb = NOTIFY[status]
+        NotificationRepository().create(doc["owner_id"], f"Calculation {doc['calculation_id']} "
+                                                         f"({doc['material']['formula']}) {verb}.",
+                                        kind=kind, calculation_id=doc["calculation_id"])
+
+
+# --- actions -------------------------------------------------------------------------
+
+def _actionable(user, calc_id: str) -> dict:
+    doc = CalculationRepository().get(calc_id)
+    if doc is None or (doc["owner_id"] != user.id and not user.is_admin):
+        raise NotFound("Calculation not found.")
+    return doc
+
+
+def cancel(user, calc_id: str) -> dict:
+    doc = _actionable(user, calc_id)
+    if "submission" not in doc or WorkflowStatus(doc["status"]) not in CANCELLABLE:
+        raise ActionNotAllowed(f"A calculation in status '{doc['status']}' cannot be cancelled.")
+    repo = CalculationRepository()
+    if not repo.update_if(calc_id, {"status": doc["status"]},
+                          {"cancellation_requested": True, "status": str(WorkflowStatus.CANCELLATION_REQUESTED),
+                           "updated_at": utc_now()}, _event("cancellation_requested", by=user.id)):
+        return repo.get(calc_id)
+    AuditLog().record("calculation.cancel", actor_id=user.id, target_type="calculation", target_id=calc_id)
+    flow_uuid = doc["workflow"].get("flow_uuid")
+    if doc["submission"]["state"] != "submitted" or not flow_uuid:
+        # Not (known to be) in the queue: stop anything that did reach it, then cancel locally.
+        try:
+            gateway = _gateway()
+            for flow in gateway.find_flows(calc_id):
+                gateway.stop(flow.flow_uuid)
+        except Exception:  # noqa: BLE001 - nothing reachable to stop
+            pass
+        repo.update_if(calc_id, {}, {"status": str(WorkflowStatus.CANCELLED), "completed_at": utc_now(),
+                                     "updated_at": utc_now()}, _event("status", status="cancelled"))
+        _notify(doc, WorkflowStatus.CANCELLED)
+        return repo.get(calc_id)
+    try:
+        _gateway().stop(flow_uuid)
+    except GatewayUnavailable as exc:
+        raise WorkflowManagerUnavailable() from exc
+    return sync(repo.get(calc_id), force=True)
+
+
+def retry(user, calc_id: str) -> dict:
+    doc = sync(_actionable(user, calc_id), force=True)
+    status = WorkflowStatus(doc["status"])
+    if status not in RETRYABLE or doc["submission"]["state"] != "submitted":
+        raise ActionNotAllowed(f"A calculation in status '{doc['status']}' cannot be retried.")
+    if doc.get("outcome") and ScientificOutcome(doc["outcome"]) in NOT_RETRYABLE_OUTCOMES:
+        raise ActionNotAllowed("Input errors cannot be fixed by retrying; submit a corrected calculation.")
+    try:
+        retried = _gateway().retry_failed(doc["workflow"]["flow_uuid"])
+    except GatewayUnavailable as exc:
+        raise WorkflowManagerUnavailable() from exc
+    if not retried:
+        raise ActionNotAllowed("There are no failed jobs to retry.")
+    repo = CalculationRepository()
+    repo.update_if(calc_id, {"status": doc["status"]},
+                   {"status": str(WorkflowStatus.QUEUED), "outcome": None, "completed_at": None,
+                    "retry_count": doc.get("retry_count", 0) + 1, "updated_at": utc_now()},
+                   _event("retried", by=user.id, jobs=len(retried)))
+    AuditLog().record("calculation.retry", actor_id=user.id, target_type="calculation", target_id=calc_id,
+                      details={"jobs": len(retried)})
+    return sync(repo.get(calc_id), force=True)
+
+
+def reconcile_all() -> dict:
+    """Admin 'reconcile now': synchronize non-terminal calculations in one bounded batch."""
+    repo = CalculationRepository()
+    docs = repo.non_terminal(sorted(TERMINAL), _cfg()["RECONCILE_BATCH_SIZE"])
+    changed = 0
+    for doc in docs:
+        after = sync(doc, force=True)
+        changed += after["status"] != doc["status"]
+    return {"checked": len(docs), "changed": changed}

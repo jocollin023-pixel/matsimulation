@@ -3,11 +3,12 @@ import json
 
 import plotly
 import pytest
-from dash_mp_components import CrystalToolkitScene
+from dash import no_update
 
 from frontend import session as auth_session
 from frontend.callbacks import submission as cb
-from frontend.components.submission import EMPTY_SCENE, parameter_form
+from frontend.components import structure_viewer
+from frontend.components.submission import parameter_form
 from frontend.pages import submit
 
 from .conftest import USER, token_pair
@@ -48,7 +49,7 @@ def test_submit_page_layout(logged_in, fake_api):
     fake_api({("GET", "/materials/"): (200, {"results": [MAT], "count": 1}),
               ("GET", "/modeling-programs/"): (200, {"results": [{"program_id": "vasp", "name": "VASP"}]})}, submit)
     rendered = _render(submit.layout())
-    for cid in ("material-upload", "material-select", "material-scene", "program-select", "property-select",
+    for cid in ("material-upload", "material-select", "structure-viewer", "program-select", "property-select",
                 "method-select", "profile-select", "parameter-form", "estimate-button", "submit-button"):
         assert cid in rendered
     assert "Fd-3m" in rendered and '"value": "vasp"' in rendered  # single program preselected
@@ -80,13 +81,21 @@ def test_upload_material_shows_validation_error(logged_in, fake_api):
     assert "partial occupancies" in _render(alert_)
 
 
-def test_show_material_loads_summary_and_scene(logged_in, fake_api):
-    scene = {"name": "Si", "contents": [{"name": "atoms", "contents": []}]}
+def test_show_material_loads_summary_and_structure(logged_in, fake_api):
+    structure = {"@module": "pymatgen.core.structure", "@class": "Structure", "lattice": {}, "sites": []}
     fake_api({("GET", "/materials/mat-1/"): (200, {"material": MAT}),
-              ("GET", "/materials/mat-1/scene/"): (200, {"scene": scene})}, cb)
-    summary, data = cb.show_material("mat-1")
-    assert data == scene and "Fd-3m" in _render(summary) and "5.4300" in _render(summary)
-    assert cb.show_material(None) == (None, EMPTY_SCENE)
+              ("GET", "/materials/mat-1/structure/"): (200, {"structure": structure})}, cb)
+    summary, data, style = cb.show_material("mat-1")
+    assert data == structure and style == {} and "Fd-3m" in _render(summary) and "5.4300" in _render(summary)
+    summary, data, style = cb.show_material(None)
+    assert summary is None and data is no_update and style == cb.HIDDEN
+
+
+def test_show_material_hides_viewer_on_error(logged_in, fake_api):
+    fake_api({("GET", "/materials/mat-1/"): (404, {"error": {"code": "not_found", "message": "Material not found."}})},
+             cb)
+    summary, data, style = cb.show_material("mat-1")
+    assert "Material not found" in _render(summary) and data is no_update and style == cb.HIDDEN
 
 
 def test_program_change_clears_incompatible_properties(logged_in, fake_api):
@@ -131,35 +140,75 @@ def test_estimate_requires_selections(logged_in):
     assert "material" in _render(out) and "at least one property" in _render(out)
 
 
-def test_estimate_renders_result(logged_in, fake_api):
-    body = {"valid": True, "errors": [], "warnings": [{"field": "properties", "message": "Not yet validated"}],
-            "request": {}, "estimate": {
-                "stages": [{"key": "static", "label": "Static SCF", "properties": ["band_structure", "dos"],
-                            "depends_on": ["relax"], "jobs": 1, "core_hours_per_job": 2.0, "nodes": 1, "cores": 32,
-                            "walltime_hours_per_job": 0.25, "core_hours": 2.0}],
-                "total_core_hours": 2.0, "estimated_runtime_hours": 0.5, "credits": 6.0, "notes": ["Approximate"],
-                "credits_enabled": False}}
-    http = fake_api({("POST", "/calculations/estimate/"): (200, body)}, cb)
+STAGE = {"key": "static", "label": "Static SCF", "properties": ["band_structure", "dos"], "depends_on": ["relax"],
+         "jobs": 1, "core_hours_per_job": 2.0, "nodes": 1, "cores": 32, "walltime_hours_per_job": 0.25,
+         "core_hours": 2.0}
+PLAN = {
+    "program_id": "vasp", "workflow_version": "v1", "edges": [["relax", "static"]],
+    "property_stages": {"band_structure": ["relax", "static"]},
+    "stages": [{**STAGE, "key": "relax", "label": "Geometry optimization", "depends_on": [], "shared": True,
+                "fingerprint": "a", "reusable_from": "calc-old", "position": [0, 0]},
+               {**STAGE, "shared": True, "fingerprint": "b", "reusable_from": None, "position": [1, 0]}],
+    "estimate": {"stages": [STAGE], "total_core_hours": 2.0, "estimated_runtime_hours": 0.5, "credits": 6.0,
+                 "notes": ["Approximate"]},
+}
+PLAN_BODY = {"valid": True, "errors": [], "warnings": [{"field": "properties", "message": "Not yet validated"}],
+             "request": {"program_id": "vasp", "properties": ["band_structure", "dos"], "method_id": "pbe",
+                         "profile_id": "custom", "parameters": {"encut": 600}},
+             "plan": PLAN, "submission_allowed": True}
+
+
+def test_preview_renders_dag_review_and_enables_submit(logged_in, fake_api):
+    http = fake_api({("POST", "/calculations/plan/"): (200, PLAN_BODY)}, cb)
     ids = [{"type": "param", "key": "encut"}]
-    out = _render(cb.estimate(1, "mat-1", "vasp", ["band_structure", "dos"], "pbe", "custom", SCHEMA, ids, [600]))
-    assert "Static SCF" in out and "Not yet validated" in out and "credits not enabled" in out
+    view, disabled, payload, key, hint = cb.estimate(1, "mat-1", "vasp", ["band_structure", "dos"], "pbe", "custom",
+                                                     SCHEMA, ids, [600])
+    out = _render(view)
+    assert "Static SCF" in out and "Not yet validated" in out and "calc-old" in out and "encut=600" in out
+    assert '"type": "Graph"' in out
+    assert disabled is False and payload["parameters"] == {"encut": 600} and len(key) == 32
     assert http.calls[0][2]["json"]["parameters"] == {"encut": 600}
+    _, _, _, key2, _ = cb.estimate(1, "mat-1", "vasp", ["band_structure", "dos"], "pbe", "custom", SCHEMA, ids, [600])
+    assert key2 != key  # every preview gets a fresh idempotency key
 
 
-def test_estimate_renders_errors(logged_in, fake_api):
+def test_preview_blocks_submit_when_not_allowed(logged_in, fake_api):
+    fake_api({("POST", "/calculations/plan/"): (200, {**PLAN_BODY, "submission_allowed": False})}, cb)
+    view, disabled, payload, key, _ = cb.estimate(1, "mat-1", "vasp", ["dos"], "pbe", "standard", None, [], [])
+    assert disabled is True and payload is None and "not yet validated" in _render(view)
+
+
+def test_preview_renders_errors(logged_in, fake_api):
     body = {"valid": False, "errors": [{"field": "parameters.encut", "message": "must be ≤ 1000 eV"}],
-            "warnings": [], "request": None, "estimate": None}
-    fake_api({("POST", "/calculations/estimate/"): (200, body)}, cb)
-    out = _render(cb.estimate(1, "mat-1", "vasp", ["dos"], "pbe", "standard", None, [], []))
-    assert "parameters.encut" in out and "valid." not in out
+            "warnings": [], "request": None, "plan": None, "submission_allowed": False}
+    fake_api({("POST", "/calculations/plan/"): (200, body)}, cb)
+    view, disabled, *_ = cb.estimate(1, "mat-1", "vasp", ["dos"], "pbe", "standard", None, [], [])
+    assert "parameters.encut" in _render(view) and disabled is True
 
 
-def test_submit_page_embeds_scene_viewer(logged_in, fake_api):
+def test_submit_sends_idempotency_key_and_redirects(logged_in, fake_api):
+    http = fake_api({("POST", "/calculations/submit/"): (201, {"calculation": {"calculation_id": "calc-abc"},
+                                                                "created": True})}, cb)
+    href, alert_ = cb.submit_calculation(1, {"material_id": "mat-1"}, "k" * 32)
+    assert href == "/calculations/calc-abc" and alert_ is None
+    assert http.calls[0][2]["headers"]["Idempotency-Key"] == "k" * 32
+
+
+def test_submit_shows_conflict(logged_in, fake_api):
+    fake_api({("POST", "/calculations/submit/"): (409, {"error": {"code": "property_not_validated",
+                                                                   "message": "Not validated."}})}, cb)
+    href, alert_ = cb.submit_calculation(1, {"material_id": "mat-1"}, "k" * 32)
+    assert "Not validated" in _render(alert_)
+    assert cb.submit_calculation(1, None, None)[1] is not None
+
+
+def test_submit_page_embeds_crystal_toolkit_viewer(logged_in, fake_api):
     fake_api({("GET", "/materials/"): (200, {"results": []}),
               ("GET", "/modeling-programs/"): (200, {"results": []})}, submit)
-    page = submit.layout()
-    viewers = [c for c in _walk(page) if isinstance(c, CrystalToolkitScene)]
-    assert len(viewers) == 1 and viewers[0].data == EMPTY_SCENE
+    ids = {getattr(c, "id", None) for c in _walk(submit.layout())}
+    viewer = structure_viewer.viewer()
+    assert "structure-viewer" in ids and viewer.id("scene") in ids
+    assert viewer.id("bonding_algorithm") in ids  # display options are part of the page
 
 
 def _walk(component):

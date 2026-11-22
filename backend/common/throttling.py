@@ -106,6 +106,16 @@ class RegisterIpThrottle(_IpScopedThrottle):
     scope = "auth_register"
 
 
+class SubmitThrottle(MongoRateThrottle):
+    """Calculation submissions per user."""
+
+    scope = "calc_submit"
+
+    def get_ident_key(self, request, view):
+        user = request.user
+        return f"u:{user.id}" if user is not None and getattr(user, "is_authenticated", False) else None
+
+
 class RefreshIpThrottle(_IpScopedThrottle):
     scope = "auth_refresh"
 

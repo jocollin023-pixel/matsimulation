@@ -10,9 +10,14 @@ PyJWT>=2.10,<3
 # Structure parsing, symmetry and scene building. Phase 3: pin to the HPC version.
 pymatgen>=2025.1
 
-# Phase 3 (workflow integration): pin atomate2, jobflow, jobflow-remote,
-# pymatgen, emmet-core and custodian to the EXACT versions installed in the
-# HPC workflow environment (record them with `pip freeze` there).
+# Workflow stack. In production pin atomate2, jobflow, jobflow-remote,
+# pymatgen, phonopy, seekpath, emmet-core and custodian to the EXACT versions installed in the
+# HPC workflow environment (record them with `pip freeze` there). Verified with:
+atomate2==0.1.7
+jobflow==0.4.0
+jobflow-remote==1.0.1
+phonopy>=2.20
+seekpath>=2.1
 
 # Production WSGI server (Linux head node; not used on Windows dev machines).
 gunicorn>=23; sys_platform != "win32"

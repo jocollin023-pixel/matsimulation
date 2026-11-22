@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from abc import ABC, abstractmethod
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field  # noqa: F401  (field used by BuiltWorkflow)
 from typing import Any
 
 
@@ -108,8 +108,48 @@ def round_walltime(hours: float) -> float:
     return max(0.25, math.ceil(hours * 4) / 4)
 
 
+@dataclass
+class BuiltWorkflow:
+    """A jobflow Flow plus where each job belongs.
+
+    * ``job_stages``: uuid -> stage key, for every job known at build time.
+    * ``compute_jobs``: stage key -> the jobs that run the program (get stage resources).
+    * ``dynamic_filters``: stage key -> job-name filter for compute jobs created at runtime.
+    Every other job is a light helper (parsing, analysis, bookkeeping).
+    """
+
+    flow: Any
+    job_stages: dict[str, str]
+    compute_jobs: dict[str, list[Any]] = field(default_factory=dict)
+    dynamic_filters: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class JobResources:
+    worker_kind: str          # "single" or "multi"
+    nodes: int
+    processes_per_node: int
+    time_limit_seconds: int
+
+    def to_dict(self) -> dict:
+        return {"worker_kind": self.worker_kind, "nodes": self.nodes, "processes_per_node": self.processes_per_node,
+                "time_limit_seconds": self.time_limit_seconds}
+
+
+HELPER_RESOURCES = JobResources(worker_kind="single", nodes=1, processes_per_node=1, time_limit_seconds=1800)
+
+
+def stage_resources(stage: Any, limits: ClusterLimits) -> JobResources:
+    hours = min(stage.walltime_hours_per_job, limits.max_walltime_hours)
+    if stage.cores <= 1:
+        return JobResources("single", 1, 1, int(math.ceil(hours * 3600)))
+    return JobResources(worker_kind="multi" if stage.nodes > 1 else "single", nodes=stage.nodes,
+                        processes_per_node=limits.cores_per_node, time_limit_seconds=int(math.ceil(hours * 3600)))
+
+
 class ProgramAdapter(ABC):
     program_id: str
+    workflow_version: str  # bump when generated workflows change; part of every stage fingerprint
 
     @abstractmethod
     def check_request(self, request: CalculationRequest, limits: ClusterLimits) -> tuple[list[Issue], list[Issue]]:
@@ -118,3 +158,27 @@ class ProgramAdapter(ABC):
     @abstractmethod
     def estimate(self, request: CalculationRequest, limits: ClusterLimits) -> Estimate:
         """Resource, runtime and credit estimate for a request that passed validation."""
+
+    @abstractmethod
+    def stage_parameters(self, stage_key: str, parameters: dict[str, Any]) -> dict[str, Any]:
+        """The parameters that influence one stage's result (used in the stage fingerprint)."""
+
+    @abstractmethod
+    def build_workflow(self, request: CalculationRequest, stage_keys: list[str], structure: Any,
+                       name: str) -> BuiltWorkflow:
+        """Construct the jobflow Flow for the planned stages (atomate2 where supported)."""
+
+    @abstractmethod
+    def stage_for_job_name(self, job_name: str) -> str | None:
+        """Stage of a job created at runtime (unknown uuid), from its name."""
+
+
+def resource_assignments(built: BuiltWorkflow, stages: list[Any], limits: ClusterLimits
+                         ) -> tuple[list[tuple[Any, JobResources]], list[tuple[str, JobResources]]]:
+    """(job, resources) for compute jobs and (name filter, resources) for dynamic jobs, per planned stage."""
+    by_key = {s.key: s for s in stages}
+    static = [(job, stage_resources(by_key[key], limits)) for key, jobs in built.compute_jobs.items()
+              if key in by_key for job in jobs]
+    dynamic = [(flt, stage_resources(by_key[key], limits)) for key, flt in built.dynamic_filters.items()
+               if key in by_key]
+    return static, dynamic

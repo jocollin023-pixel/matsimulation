@@ -1,12 +1,11 @@
 import json
 
 import plotly
-from dash_mp_components import CrystalToolkitScene
 
 from frontend import session as auth_session
 from frontend.api_client import client as client_module
 from frontend.layouts.shell import serve_layout
-from frontend.pages import account, auth_pages, dashboard, scene_check
+from frontend.pages import account, auth_pages, dashboard
 from frontend.security import CSRF_COOKIE, CSRF_HEADER
 
 from .conftest import USER, FakeHttp, iso_in, token_pair
@@ -49,7 +48,7 @@ def test_session_cookie_is_httponly(client):
 
 
 def test_pages_require_login(client):
-    for path in ("/", "/account", "/dev/scene-check"):
+    for path in ("/", "/account", "/submit"):
         resp = client.get(path)
         assert resp.status_code == 302 and resp.headers["Location"].endswith("/login")
     _login(client)
@@ -168,20 +167,26 @@ def test_account_layout_handles_expired_session(app, fake_api):
         assert auth_session.current_token() is None
 
 
-def test_scene_check_page():
-    scene = scene_check.sample_scene()
-    spheres = [c for c in scene["contents"][0]["contents"] if c["type"] == "spheres"]
-    assert sum(len(s["positions"]) for s in spheres) == 8
-    assert len(scene["contents"][1]["contents"][0]["positions"]) == 24  # 12 edges
-    viewer = scene_check.layout().children[2].children
-    assert isinstance(viewer, CrystalToolkitScene)
-    assert viewer.data == scene
+def test_layout_includes_crystal_toolkit_stores(app):
+    from frontend.components import structure_viewer
+    with app.server.test_request_context("/"):
+        ids = {getattr(c, "id", None) for c in _walk(serve_layout())}
+    assert structure_viewer.data_id() in ids
+
+
+def _walk(component):
+    yield component
+    children = getattr(component, "children", None)
+    for child in children if isinstance(children, (list, tuple)) else [children]:
+        if child is not None and hasattr(child, "to_plotly_json"):
+            yield from _walk(child)
 
 
 def test_registered_pages(app):
     import dash
     paths = {p["path"] for p in dash.page_registry.values()}
-    assert {"/", "/login", "/register", "/account", "/dev/scene-check"} <= paths
+    assert {"/", "/login", "/register", "/account", "/submit", "/cluster"} <= paths
+    assert "/dev/scene-check" not in paths
     assert not paths & {"/forgot-password", "/reset-password", "/verify-email"}
 
 

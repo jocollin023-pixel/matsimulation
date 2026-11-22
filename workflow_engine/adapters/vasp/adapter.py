@@ -67,8 +67,31 @@ def displacements_per_site(spacegroup_number: int) -> int:
     return 3
 
 
+STAGE_PARAMETERS = {
+    "relax": ("encut", "kspacing", "ediff", "ediffg", "ismear", "sigma", "ispin"),
+    "static": ("encut", "kspacing", "ediff", "ismear", "sigma", "ispin"),
+    "nscf_line": ("encut", "ediff", "ismear", "sigma", "ispin", "band_line_density"),
+    "nscf_uniform": ("encut", "ediff", "ismear", "sigma", "ispin", "dos_kspacing"),
+    "phonon_displacement": ("encut", "kspacing", "ediff", "ismear", "sigma", "ispin", "phonon_min_length",
+                            "phonon_displacement"),
+    "phonon_analysis": ("phonon_min_length", "phonon_displacement"),
+}
+
+
 class VaspAdapter(ProgramAdapter):
     program_id = "vasp"
+    workflow_version = "vasp-atomate2-0.1.7/1"
+
+    def stage_parameters(self, stage_key, parameters):
+        return {k: parameters.get(k) for k in STAGE_PARAMETERS.get(stage_key, ())}
+
+    def build_workflow(self, request, stage_keys, structure, name):
+        from workflow_engine.adapters.vasp.workflow import build_vasp_flow
+        return build_vasp_flow(request, stage_keys, structure, name)
+
+    def stage_for_job_name(self, job_name):
+        from workflow_engine.adapters.vasp.workflow import stage_for_job_name
+        return stage_for_job_name(job_name)
 
     # --- planning helpers ----------------------------------------------------
     def required_stages(self, request: CalculationRequest) -> dict[str, list[str]]:

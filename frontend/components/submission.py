@@ -5,7 +5,6 @@ from __future__ import annotations
 import dash_bootstrap_components as dbc
 from dash import html
 
-EMPTY_SCENE = {"name": "empty", "contents": []}
 CATEGORY_LABELS = {"structural": "Structural", "electronic": "Electronic", "vibrational": "Vibrational",
                    "advanced": "Advanced"}
 
@@ -121,6 +120,41 @@ def issues_list(issues: list[dict], color: str) -> dbc.Alert | None:
         return None
     return dbc.Alert(html.Ul([html.Li([html.Code(i["field"]), " — ", i["message"]]) for i in issues],
                              className="mb-0"), color=color, className="mb-2")
+
+
+def plan_view(body: dict, payload_summary: list) -> html.Div:
+    """Workflow preview (webapp.md 4.3 step 7) and review summary (step 8)."""
+    from dash import dcc
+
+    from frontend.components.workflow_graph import workflow_figure
+
+    plan = body.get("plan")
+    if not plan:
+        return estimate_view(body)
+    reusable = [s for s in plan["stages"] if s.get("reusable_from")]
+    legend = html.Div([
+        dbc.Badge("shared stage", color="primary", className="me-1", style={"backgroundColor": "#6f42c1"}),
+        dbc.Badge("single property", color="primary", className="me-1"),
+        dbc.Badge("identical completed stage exists", color="success", className="me-1",
+                  style={"backgroundColor": "#20c997"}),
+    ], className="small mb-1")
+    reuse_note = dbc.Alert(
+        [html.Strong("Compatible results found: "),
+         ", ".join(f"{s['label']} ({s['reusable_from']})" for s in reusable),
+         ". They are listed for reference; this calculation still runs every stage."],
+        color="info", className="py-2 small") if reusable else None
+    review = dbc.Card(dbc.CardBody([html.H6("Review", className="mb-2"),
+                                    html.Ul([html.Li(item) for item in payload_summary], className="small mb-0")]),
+                      className="mb-3 bg-light")
+    not_allowed = None if body.get("submission_allowed") else dbc.Alert(
+        "One or more selected properties are not yet validated on the cluster, so submission is disabled.",
+        color="warning", className="py-2")
+    return html.Div([
+        legend,
+        dcc.Graph(figure=workflow_figure(plan), config={"displayModeBar": False}),
+        reuse_note, review, not_allowed,
+        estimate_view({**body, "estimate": {**plan["estimate"], "credits_enabled": False}}),
+    ])
 
 
 def estimate_view(body: dict) -> html.Div:

@@ -10,4 +10,6 @@ urlpatterns = [
     path("api/v1/calculations/", include("backend.apps.calculations.urls")),
     path("api/v1/notifications/", include("backend.apps.notifications.urls")),
     path("api/v1/dashboard/", include("backend.apps.dashboard.urls")),
+    path("api/v1/cluster/", include("backend.apps.cluster.urls")),
+    path("api/v1/admin/", include("backend.apps.administration.urls")),
 ]

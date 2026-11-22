@@ -7,6 +7,7 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from frontend import session as auth_session
+from frontend.components import structure_viewer
 
 
 def navbar(user: dict | None) -> dbc.Navbar:
@@ -15,6 +16,7 @@ def navbar(user: dict | None) -> dbc.Navbar:
         links = [
             dbc.NavItem(dbc.NavLink("Dashboard", href="/", external_link=True)),
             dbc.NavItem(dbc.NavLink("Submit calculation", href="/submit", external_link=True)),
+            dbc.NavItem(dbc.NavLink("Cluster", href="/cluster", external_link=True)),
             dbc.NavItem(dbc.NavLink("Account", href="/account", external_link=True)),
         ]
         right = [
@@ -42,4 +44,5 @@ def serve_layout():
         dcc.Location(id="global-redirect", refresh=True),
         navbar(auth_session.current_user()),
         dbc.Container(dash.page_container, fluid="lg", className="pb-5"),
+        html.Div(structure_viewer.stores(), style={"display": "none"}),  # Crystal Toolkit state
     ])

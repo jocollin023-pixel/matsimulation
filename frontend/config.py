@@ -38,7 +38,6 @@ class FrontendSettings:
     session_lifetime_hours: int
     allowed_origins: tuple[str, ...]
     behind_proxy: bool
-    enable_dev_pages: bool
     host: str
     port: int
 
@@ -74,7 +73,6 @@ def load_settings() -> FrontendSettings:
         session_lifetime_hours=int(_get("SESSION_LIFETIME_HOURS", "12")),
         allowed_origins=origins,
         behind_proxy=_bool("FRONTEND_BEHIND_PROXY", prod),
-        enable_dev_pages=_bool("ENABLE_DEV_PAGES", app_env == "development"),
         host=_get("FRONTEND_HOST", "127.0.0.1"),
         port=int(_get("FRONTEND_PORT", "8050")),
     )

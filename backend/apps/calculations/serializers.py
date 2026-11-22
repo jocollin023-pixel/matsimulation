@@ -13,6 +13,48 @@ class CalculationListQuerySerializer(serializers.Serializer):
     page_size = serializers.IntegerField(min_value=1, max_value=MAX_PAGE_SIZE, required=False, default=25)
 
 
+def _job_public(job: dict) -> dict:
+    return {**job, "start_time": iso(job.get("start_time")), "end_time": iso(job.get("end_time"))}
+
+
+def calculation_detail(doc: dict, *, viewer_id: str, viewer_is_admin: bool) -> dict:
+    """Full calculation view (webapp.md 4.4). Internal paths and fingerprints of other users are never exposed."""
+    from backend.apps.calculations.submission_service import CANCELLABLE, NOT_RETRYABLE_OUTCOMES, RETRYABLE
+    from shared.enums import ScientificOutcome, WorkflowStatus
+
+    status = WorkflowStatus(doc["status"])
+    is_owner = doc.get("owner_id") == viewer_id
+    can_act = is_owner or viewer_is_admin
+    outcome = doc.get("outcome")
+    return {
+        **calculation_summary(doc),
+        "material": doc.get("material"),
+        "method_id": doc.get("method_id"),
+        "profile_id": doc.get("profile_id"),
+        "parameters": doc.get("parameters", {}),
+        "plan": doc.get("plan"),
+        "stages": [{**s, "jobs": [_job_public(j) for j in s.get("jobs", [])]} for s in doc.get("stages", [])],
+        "estimate": doc.get("estimate"),
+        "submission_state": (doc.get("submission") or {}).get("state"),
+        "submission_error": (doc.get("submission") or {}).get("error"),
+        "workflow_id": (doc.get("workflow") or {}).get("flow_uuid"),
+        "workflow_version": (doc.get("workflow") or {}).get("workflow_version"),
+        "slurm_job_ids": doc.get("slurm_job_ids", []),
+        "completed_properties": doc.get("completed_properties", []),
+        "diagnostics": doc.get("diagnostics", {}),
+        "cancellation_requested": doc.get("cancellation_requested", False),
+        "retry_count": doc.get("retry_count", 0),
+        "started_at": iso(doc.get("started_at")),
+        "synced_at": iso(doc.get("synced_at")),
+        "history": [{**h, "at": iso(h.get("at"))} for h in doc.get("history", [])][-50:],
+        "is_owner": is_owner,
+        "can_cancel": can_act and status in CANCELLABLE,
+        "can_retry": can_act and status in RETRYABLE and not (
+            outcome and ScientificOutcome(outcome) in NOT_RETRYABLE_OUTCOMES),
+        "sync_error": doc.get("sync_error"),
+    }
+
+
 def calculation_summary(doc: dict) -> dict:
     """Row for the calculation table (webapp.md 4.2)."""
     material = doc.get("material") or {}
@@ -28,5 +70,5 @@ def calculation_summary(doc: dict) -> dict:
         "submitted_at": iso(doc.get("submitted_at")),
         "completed_at": iso(doc.get("completed_at")),
         "updated_at": iso(doc.get("updated_at")),
-        "credits": credits.get("consumed", credits.get("estimated")),
+        "credits": credits["consumed"] if credits.get("consumed") is not None else credits.get("estimated"),
     }

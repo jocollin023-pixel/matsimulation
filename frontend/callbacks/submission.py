@@ -8,19 +8,21 @@ from __future__ import annotations
 
 import base64
 import binascii
+import uuid
 
 from dash import ALL, Input, Output, State, callback, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
 from frontend.components.common import alert, login_required_notice
+from frontend.components import structure_viewer
 from frontend.components.submission import (
-    EMPTY_SCENE,
     estimate_view,
     material_option,
     material_summary,
     method_options,
     parameter_form,
+    plan_view,
     profile_options,
     property_options,
 )
@@ -82,21 +84,30 @@ def upload_material(contents, filename, name):
         [material_option(m) for m in materials], material["material_id"]
 
 
+HIDDEN = {"display": "none"}
+
+
 @callback(
     Output("material-summary", "children"),
-    Output("material-scene", "data"),
+    Output(structure_viewer.data_id(), "data"),
+    Output("structure-viewer", "style"),
     Input("material-select", "value"),
 )
 def show_material(material_id):
+    """Summary table and the Crystal Toolkit 3D view of the selected material.
+
+    Crystal Toolkit ignores empty data (it keeps the previous structure), so the
+    viewer is hidden instead when nothing is selected or loading fails.
+    """
     if not material_id:
-        return None, EMPTY_SCENE
+        return None, no_update, HIDDEN
     try:
         client = session_client()
-        return material_summary(client.material(material_id)), client.material_scene(material_id)
+        return material_summary(client.material(material_id)), client.material_structure(material_id), {}
     except AuthExpired:
-        return _expired(), EMPTY_SCENE
+        return _expired(), no_update, HIDDEN
     except ApiError as exc:
-        return alert(exc.message), EMPTY_SCENE
+        return alert(exc.message), no_update, HIDDEN
 
 
 # --- steps 2-5: catalog selections ------------------------------------------------
@@ -193,10 +204,26 @@ def collect_parameters(schema: dict | None, ids: list[dict], values: list) -> di
     return out
 
 
-# --- step 7: validate and estimate -------------------------------------------------
+# --- steps 7-8: workflow preview, review, submit ---------------------------------------
+
+def _review_summary(payload: dict, body: dict) -> list[str]:
+    request = body.get("request") or payload
+    params = request.get("parameters") or {}
+    return [
+        f"Material: {payload['material_id']}",
+        f"Program: {request['program_id'].upper()}",
+        "Properties: " + ", ".join(p.replace("_", " ") for p in request["properties"]),
+        f"Method: {request['method_id']} · Profile: {request['profile_id']}",
+        "Parameters: " + ", ".join(f"{k}={v}" for k, v in params.items()),
+    ]
+
 
 @callback(
     Output("estimate-result", "children"),
+    Output("submit-button", "disabled"),
+    Output("plan-payload", "data"),
+    Output("idempotency-key", "data"),
+    Output("submit-hint", "children"),
     Input("estimate-button", "n_clicks"),
     State("material-select", "value"),
     State("program-select", "value"),
@@ -209,18 +236,43 @@ def collect_parameters(schema: dict | None, ids: list[dict], values: list) -> di
     prevent_initial_call=True,
 )
 def estimate(_clicks, material_id, program_id, properties, method_id, profile_id, schema, param_ids, param_values):
+    blocked = (True, None, None, "Preview the workflow first; then confirm the summary and submit.")
     missing = [label for label, value in (("material", material_id), ("program", program_id),
                                           ("at least one property", properties), ("method", method_id),
                                           ("profile", profile_id)) if not value]
     if missing:
-        return alert("Please select: " + ", ".join(missing) + ".", "warning")
+        return (alert("Please select: " + ", ".join(missing) + ".", "warning"), *blocked)
     payload = {"material_id": material_id, "program_id": program_id, "properties": properties,
                "method_id": method_id, "profile_id": profile_id,
                "parameters": collect_parameters(schema, param_ids or [], param_values or [])}
     try:
-        body = session_client().estimate_calculation(payload)
+        body = session_client().plan_calculation(payload)
     except AuthExpired:
-        return _expired()
+        return (_expired(), *blocked)
     except ApiError as exc:
-        return alert(error_message(exc))
-    return estimate_view(body)
+        return (alert(error_message(exc)), *blocked)
+    view = plan_view(body, _review_summary(payload, body)) if body.get("valid") else estimate_view(body)
+    if not (body.get("valid") and body.get("submission_allowed")):
+        return (view, *blocked)
+    # A fresh key per previewed request: re-clicking Submit for the same request is idempotent.
+    return view, False, payload, uuid.uuid4().hex, "Ready to submit the previewed request."
+
+
+@callback(
+    Output("submit-redirect", "href"),
+    Output("submit-alert", "children"),
+    Input("submit-button", "n_clicks"),
+    State("plan-payload", "data"),
+    State("idempotency-key", "data"),
+    prevent_initial_call=True,
+)
+def submit_calculation(n_clicks, payload, key):
+    if not n_clicks or not payload or not key:
+        return no_update, alert("Preview the workflow before submitting.", "warning")
+    try:
+        calc = session_client().submit_calculation(payload, key)["calculation"]
+    except AuthExpired:
+        return no_update, _expired()
+    except ApiError as exc:
+        return no_update, alert(error_message(exc))
+    return f"/calculations/{calc['calculation_id']}", None

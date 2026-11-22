@@ -13,9 +13,18 @@ from pathlib import Path
 import dash
 from flask import Flask
 
+from frontend.components import structure_viewer
 from frontend.config import FrontendSettings, load_settings, set_settings
 from frontend.layouts.shell import serve_layout
-from frontend.pages import account, auth_pages, dashboard, not_found, scene_check, submit
+from frontend.pages import (
+    account,
+    auth_pages,
+    calculation_detail,
+    cluster,
+    dashboard,
+    not_found,
+    submit,
+)
 from frontend.security import init_security
 
 ASSETS = Path(__file__).resolve().parent / "assets"
@@ -26,8 +35,8 @@ PAGES = [
     ("login", "/login", "Log in", auth_pages.login_layout),
     ("register", "/register", "Register", auth_pages.register_layout),
     ("submit", "/submit", "Submit calculation", submit.layout),
+    ("cluster", "/cluster", "Cluster status", cluster.layout),
     ("account", "/account", "Account", account.layout),
-    ("scene_check", "/dev/scene-check", "Scene check", scene_check.layout),
     ("not_found_404", "/404", "Not found", not_found.layout),
 ]
 
@@ -52,9 +61,13 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     for module, path, title, layout in PAGES:
         dash.register_page(module, path=path, title=f"{title} · Materials Modeling Platform", name=title,
                            layout=layout)
+    dash.register_page("calculation_detail", path_template="/calculations/<calculation_id>",
+                       title="Calculation · Materials Modeling Platform", name="Calculation",
+                       layout=calculation_detail.layout)
     app.layout = serve_layout
 
     import frontend.callbacks  # noqa: F401  (registers callbacks)
+    structure_viewer.install(app)
 
     return app
 

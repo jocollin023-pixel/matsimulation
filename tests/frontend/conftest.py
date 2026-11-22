@@ -20,7 +20,7 @@ from frontend.config import FrontendSettings  # noqa: E402
 TEST_SETTINGS = FrontendSettings(
     app_env="testing", debug=False, secret_key="test-secret", backend_api_url="http://api.test/api/v1",
     api_timeout_seconds=1, session_cookie_secure=False, session_lifetime_hours=1, allowed_origins=(),
-    behind_proxy=False, enable_dev_pages=True, host="127.0.0.1", port=8050,
+    behind_proxy=False, host="127.0.0.1", port=8050,
 )
 
 

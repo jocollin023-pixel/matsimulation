@@ -1,2 +1,17 @@
 body { background-color: #f5f6f8; }
 .card-header { font-weight: 600; }
+
+/* 3D structure viewer: Crystal Toolkit StructureMoleculeComponent (components/structure_viewer.py).
+   Its scene always draws a square of sceneSize x sceneSize ("100%"), so give it a square
+   box with a definite height; otherwise the scene grows below the box. */
+.ctk-scene { position: relative; width: 100%; max-width: 480px; aspect-ratio: 1 / 1; margin: 0 auto;
+             border: 1px solid var(--bs-border-color); border-radius: var(--bs-border-radius); overflow: hidden; }
+.ctk-scene > div, .ctk-scene .ctk-viewer, .ctk-scene .mpc-scene { width: 100%; height: 100%; }
+/* Crystal Toolkit uses Bulma class names; style the legend and options for Bootstrap. */
+.ctk-legend .buttons { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: center; }
+.ctk-legend .button.is-static { display: inline-block; padding: .2rem .7rem; border-radius: 999px;
+                               font-weight: 600; font-size: .875rem; pointer-events: none; }
+.ctk-options .mpc-label { display: block; font-weight: 600; font-size: .875rem; margin: .75rem 0 .25rem; }
+.ctk-options .mpc-label:first-child { margin-top: 0; }
+.ctk-options input[type="checkbox"] { margin-right: .35rem; }
+.ctk-options label { font-size: .875rem; }

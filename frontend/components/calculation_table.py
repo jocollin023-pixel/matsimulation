@@ -16,7 +16,7 @@ def calculation_table(rows: list[dict]) -> html.Div:
         return html.Div("No calculations found.", className="text-muted py-3")
     body = [
         html.Tr([
-            html.Td(html.Code(r.get("calculation_id") or "—")),
+            html.Td(html.A(html.Code(r.get("calculation_id") or "—"), href=f"/calculations/{r.get('calculation_id')}")),
             html.Td(r.get("material") or "—"),
             html.Td((r.get("program") or "—").upper()),
             html.Td(", ".join(p.replace("_", " ") for p in r.get("properties") or []) or "—"),
@@ -41,7 +41,8 @@ def activity_list(rows: list[dict], empty: str) -> html.Div:
         [
             dbc.ListGroupItem(
                 html.Div([
-                    html.Div([html.Code(r.get("calculation_id")), " ", html.Span(r.get("material") or "")]),
+                    html.Div([html.A(html.Code(r.get("calculation_id")), href=f"/calculations/{r.get('calculation_id')}"),
+                              " ", html.Span(r.get("material") or "")]),
                     html.Div([status_badge(r.get("status")),
                               html.Small(" " + fmt_time(r.get("updated_at") or r.get("completed_at")),
                                          className="text-muted")]),

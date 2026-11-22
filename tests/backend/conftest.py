@@ -79,3 +79,11 @@ def auth_client(make_user):
 @pytest.fixture
 def col():
     return collection
+
+
+@pytest.fixture
+def catalog():
+    from io import StringIO
+
+    from django.core.management import call_command
+    call_command("seed_catalog", stdout=StringIO())

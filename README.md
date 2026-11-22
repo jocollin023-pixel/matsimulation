@@ -5,7 +5,17 @@ calculations on an existing HPC cluster. The specification is in
 [webapp.md](webapp.md). Integration contracts and assumptions are in
 [docs/integration-contracts.md](docs/integration-contracts.md).
 
-**Status: Phases 1–2 done.**
+**Status: Phases 1–3 done.**
+
+- **Phase 3:**
+  - a workflow planner that builds a DAG with shared stages and stage fingerprints
+  - atomate2 VASP flows: relax → static → band-structure line mode / uniform DOS, and phonons
+  - idempotent submission through jobflow-remote, with durable intent and request-driven recovery
+  - status updates fetched when a calculation is viewed, cancel and retry, and admin reconcile
+  - the calculation detail page
+  - read-only SLURM monitoring and the cluster status page
+
+Earlier phases:
 
 - **Phase 1:**
   - MongoDB-only persistence
@@ -29,11 +39,13 @@ backend/        Django + DRF API (no ORM, DATABASES = {})
   config/       settings, URLs, WSGI
   common/       env helpers, Mongo access, permissions, throttling, password validation, errors
   apps/         authentication (JWT), users, calculations, notifications, dashboard, administration
-frontend/       Dash 4 UI (talks only to the REST API)
+frontend/       Dash 3 UI with Crystal Toolkit (talks only to the REST API)
   app.py        app factory; pages are registered explicitly
   pages/ callbacks/ components/ layouts/ api_client/ assets/
-integrations/   framework-independent integrations (mongodb/, structure_scene/)
-workflow_engine/ parameter rules, program adapters (vasp/: catalog defaults, checks, estimation), structures
+integrations/   framework-independent integrations: mongodb/, jobflow_remote/ (gateway),
+                slurm_monitoring/ (read-only queries)
+workflow_engine/ planner + DAG, status mapping, parameter rules, structures,
+                adapters/vasp/ (catalog, checks, estimation, INCAR mapping, atomate2 flow builder)
 shared/         stdlib-only code used by both (enums)
 scripts/dev/    development helpers (portable MongoDB start script)
 tests/          backend/ and frontend/ suites (run in their own venvs)
@@ -104,6 +116,25 @@ To reset a user's password (this also signs them out everywhere):
 Both commands prompt for the password, or read it from `ADMIN_PASSWORD` when
 run non-interactively.
 
+## jobflow-remote (development)
+
+Calculations are submitted through jobflow-remote. On a development PC, create a
+local project once, using its own `jobflow_remote_dev` database:
+
+```powershell
+.\.venv-backend\Scripts\python.exe scripts\dev\setup_jobflow_remote_dev.py
+```
+
+`start_backend.ps1` uses this project automatically. There is no Runner and no
+SLURM here, so submitted calculations stay **queued**. That is enough to test
+planning, submission, status, cancel and recovery.
+
+On the HPC head node, set `JOBFLOW_REMOTE_PROJECT` and
+`JOBFLOW_REMOTE_PROJECTS_FOLDER` to the project the HPC administrator generated
+with `jf project generate`. The Runner runs there and submits the jobs to SLURM.
+The workflow packages (atomate2, jobflow, jobflow-remote, pymatgen, phonopy)
+must have exactly the same versions in the backend and in the HPC workflow environment.
+
 ## Run (development)
 
 On Windows, start MongoDB and then the backend with the helper scripts:
@@ -121,8 +152,9 @@ powershell -ExecutionPolicy Bypass -File scripts\dev\start_backend.ps1 -Init   #
 .venv-frontend/bin/python -m frontend.app        # http://127.0.0.1:8050
 ```
 
-The development-only page `/dev/scene-check` checks that the 3D structure
-viewer (`CrystalToolkitScene`) renders under Dash 4.
+The 3D structure viewer on the Submit page is Crystal Toolkit's
+`StructureMoleculeComponent`. Crystal Toolkit requires Dash 3, so the frontend
+uses Dash 3.x (webapp.md 2.4). The first start takes longer while it is imported.
 
 ## Run (production, head node)
 
@@ -150,4 +182,6 @@ Neither service starts background workers. All work happens inside requests
 .venv-frontend/bin/python -m pytest tests/frontend   # backend replaced by a fake HTTP layer
 # Optional: also run against a real MongoDB (uses and drops a throwaway mp_test_* database)
 MONGODB_TEST_URI=mongodb://127.0.0.1:27017 .venv-backend/bin/python -m pytest tests/backend/test_real_mongodb.py
+# Optional: round trip against the dev jobflow-remote project (creates and deletes its own flows)
+JOBFLOW_REMOTE_TEST_PROJECT=mp_dev JFREMOTE_PROJECTS_FOLDER=<folder> .venv-backend/bin/python -m pytest tests/backend/test_real_jobflow_remote.py
 ```
