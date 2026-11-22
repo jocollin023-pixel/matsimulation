@@ -1,0 +1,189 @@
+import json
+
+import plotly
+from dash_mp_components import CrystalToolkitScene
+
+from frontend import session as auth_session
+from frontend.api_client import client as client_module
+from frontend.layouts.shell import serve_layout
+from frontend.pages import account, auth_pages, dashboard, scene_check
+from frontend.security import CSRF_COOKIE, CSRF_HEADER
+
+from .conftest import USER, FakeHttp, iso_in, token_pair
+
+
+def _login(client):
+    pair = token_pair()
+    with client.session_transaction() as sess:
+        sess.update({"access": pair["access"], "access_expires_at": pair["access_expires_at"],
+                     "refresh": pair["refresh"], "refresh_expires_at": pair["refresh_expires_at"],
+                     "user": {"id": "1", "username": "alice", "full_name": "Alice", "role": "user"}})
+
+
+def _csrf(client):
+    client.get("/login")
+    cookie = client.get_cookie(CSRF_COOKIE)
+    assert cookie is not None
+    return cookie.value
+
+
+def _render(component) -> str:
+    return json.dumps(component, cls=plotly.utils.PlotlyJSONEncoder)
+
+
+# --- server-side guards ---------------------------------------------------------
+
+def test_login_page_public_and_sets_csrf_cookie(client):
+    resp = client.get("/login")
+    assert resp.status_code == 200
+    assert client.get_cookie(CSRF_COOKIE) is not None
+    assert resp.headers["X-Frame-Options"] == "DENY"
+    assert resp.headers["X-Content-Type-Options"] == "nosniff"
+
+
+def test_session_cookie_is_httponly(client):
+    _login(client)
+    resp = client.get("/")
+    cookie_headers = [h for h in resp.headers.getlist("Set-Cookie") if h.startswith("mp_session=")]
+    assert cookie_headers and all("HttpOnly" in h for h in cookie_headers)
+
+
+def test_pages_require_login(client):
+    for path in ("/", "/account", "/dev/scene-check"):
+        resp = client.get(path)
+        assert resp.status_code == 302 and resp.headers["Location"].endswith("/login")
+    _login(client)
+    assert client.get("/").status_code == 200
+
+
+def test_removed_email_pages_are_not_public(client):
+    for path in ("/forgot-password", "/reset-password", "/verify-email"):
+        resp = client.get(path)
+        assert resp.status_code == 302 and resp.headers["Location"].endswith("/login")
+
+
+def test_framework_routes_stay_reachable(client):
+    assert client.get("/_dash-layout").status_code == 200
+    assert client.get("/healthz").json == {"status": "ok"}
+
+
+def test_post_without_csrf_token_rejected(client):
+    _csrf(client)
+    assert client.post("/_dash-update-component", json={}).status_code == 403
+
+
+def test_post_with_wrong_csrf_token_rejected(client):
+    _csrf(client)
+    resp = client.post("/_dash-update-component", json={}, headers={CSRF_HEADER: "forged"})
+    assert resp.status_code == 403
+
+
+def test_post_from_foreign_origin_rejected(client):
+    token = _csrf(client)
+    resp = client.post("/_dash-update-component", json={},
+                       headers={CSRF_HEADER: token, "Origin": "https://evil.example"})
+    assert resp.status_code == 403
+
+
+def test_post_with_valid_csrf_passes_guard(client):
+    token = _csrf(client)
+    resp = client.post("/_dash-update-component", json={},
+                       headers={CSRF_HEADER: token, "Origin": "http://localhost"})
+    assert resp.status_code != 403  # reaches Dash (which rejects the empty payload itself)
+
+
+# --- session -------------------------------------------------------------------
+
+def test_session_lifetime_follows_refresh_token(app):
+    with app.server.test_request_context("/"):
+        auth_session.login_session(token_pair(access_in=-60), {**USER, "password_hash": "never-stored"})
+        assert auth_session.is_logged_in()                # access expired, refresh still valid
+        assert auth_session.access_token_expiring()
+        assert set(auth_session.current_user()) == {"id", "username", "full_name", "role"}
+        auth_session.login_session(token_pair(refresh_in=-1), USER)
+        assert not auth_session.is_logged_in()
+        assert auth_session.current_token() is None and auth_session.current_user() is None
+
+
+def test_session_client_refreshes_proactively(app, monkeypatch):
+    new = token_pair(access="fresh", refresh="ref2")
+    http = FakeHttp({("POST", "/auth/refresh/"): (200, new)})
+    real_init = client_module.ApiClient.__init__
+    monkeypatch.setattr(client_module.ApiClient, "__init__",
+                        lambda self, *a, **k: real_init(self, *a, **{**k, "http": http}))
+    with app.server.test_request_context("/"):
+        auth_session.login_session(token_pair(access="stale", access_in=10), USER)
+        c = client_module.session_client()
+        assert c.token == "fresh"
+        assert auth_session.current_token() == "fresh"
+        assert auth_session.current_refresh_token() == "ref2"
+
+
+# --- layouts -----------------------------------------------------------------------
+
+def test_navbar_reflects_login_state(app):
+    with app.server.test_request_context("/"):
+        assert "Log in" in _render(serve_layout())
+        auth_session.login_session(token_pair(), USER)
+        rendered = _render(serve_layout())
+        assert "logout-button" in rendered and "Alice" in rendered
+
+
+def test_dashboard_layout(app):
+    with app.server.test_request_context("/"):
+        assert "Log in again" in _render(dashboard.layout())
+        auth_session.login_session(token_pair(), USER)
+        rendered = _render(dashboard.layout())
+        for component_id in ("stat-total", "calc-table", "calc-pagination", "dashboard-refresh"):
+            assert component_id in rendered
+
+
+def test_auth_page_layouts(app):
+    with app.server.test_request_context("/"):
+        login = _render(auth_pages.login_layout())
+        assert "login-username" in login and "email" not in login.lower()
+        register = _render(auth_pages.register_layout())
+        for component_id in ("register-username", "register-company", "register-position", "register-submit"):
+            assert component_id in register
+        assert "email" not in register.lower()
+
+
+def test_account_layout_shows_profile_fields(app, fake_api):
+    user = {**USER, "status": "active", "created_at": None, "last_login_at": None}
+    fake_api({("GET", "/auth/me/"): (200, {"user": user})}, account)
+    with app.server.test_request_context("/account"):
+        auth_session.login_session(token_pair(), user)
+        rendered = _render(account.layout())
+        assert "profile-company" in rendered and "Acme" in rendered and "Researcher" in rendered
+        assert "email" not in rendered.lower()
+
+
+def test_account_layout_handles_expired_session(app, fake_api):
+    fake_api({("GET", "/auth/me/"): (401, {"error": {"code": "x", "message": "expired"}}),
+              ("POST", "/auth/refresh/"): (401, {"error": {"code": "invalid_refresh_token", "message": "x"}})},
+             account)
+    with app.server.test_request_context("/account"):
+        auth_session.login_session(token_pair(), USER)
+        assert "Log in again" in _render(account.layout())
+        assert auth_session.current_token() is None
+
+
+def test_scene_check_page():
+    scene = scene_check.sample_scene()
+    spheres = [c for c in scene["contents"][0]["contents"] if c["type"] == "spheres"]
+    assert sum(len(s["positions"]) for s in spheres) == 8
+    assert len(scene["contents"][1]["contents"][0]["positions"]) == 24  # 12 edges
+    viewer = scene_check.layout().children[2].children
+    assert isinstance(viewer, CrystalToolkitScene)
+    assert viewer.data == scene
+
+
+def test_registered_pages(app):
+    import dash
+    paths = {p["path"] for p in dash.page_registry.values()}
+    assert {"/", "/login", "/register", "/account", "/dev/scene-check"} <= paths
+    assert not paths & {"/forgot-password", "/reset-password", "/verify-email"}
+
+
+def test_iso_helper_sanity():
+    assert iso_in(10) > iso_in(-10)

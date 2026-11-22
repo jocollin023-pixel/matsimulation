@@ -1,0 +1,4 @@
+# Test-only tools. Install on top of backend.txt or frontend.txt.
+pytest>=8
+# In-memory MongoDB stand-in for unit tests only (never used at runtime).
+mongomock>=4.3

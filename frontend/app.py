@@ -1,0 +1,66 @@
+"""Dash application factory and development entry point.
+
+    python -m frontend.app                          # development server
+    gunicorn "frontend.app:create_app().server"     # production (from the project root)
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import dash
+from flask import Flask
+
+from frontend.config import FrontendSettings, load_settings, set_settings
+from frontend.layouts.shell import serve_layout
+from frontend.pages import account, auth_pages, dashboard, not_found, scene_check
+from frontend.security import init_security
+
+ASSETS = Path(__file__).resolve().parent / "assets"
+
+# (module key, path, title, layout). Explicit registration: no folder auto-discovery.
+PAGES = [
+    ("dashboard", "/", "Dashboard", dashboard.layout),
+    ("login", "/login", "Log in", auth_pages.login_layout),
+    ("register", "/register", "Register", auth_pages.register_layout),
+    ("account", "/account", "Account", account.layout),
+    ("scene_check", "/dev/scene-check", "Scene check", scene_check.layout),
+    ("not_found_404", "/404", "Not found", not_found.layout),
+]
+
+
+def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
+    settings = settings or load_settings()
+    set_settings(settings)
+
+    server = Flask(__name__)
+    init_security(server, settings)
+
+    app = dash.Dash(
+        __name__,
+        server=server,
+        use_pages=True,
+        pages_folder="",
+        assets_folder=str(ASSETS),
+        title="Materials Modeling Platform",
+        suppress_callback_exceptions=True,  # page components exist only on their own page
+        serve_locally=True,                 # no CDN dependency on the head node
+    )
+    for module, path, title, layout in PAGES:
+        dash.register_page(module, path=path, title=f"{title} · Materials Modeling Platform", name=title,
+                           layout=layout)
+    app.layout = serve_layout
+
+    import frontend.callbacks  # noqa: F401  (registers callbacks)
+
+    return app
+
+
+def main() -> None:
+    settings = load_settings()
+    app = create_app(settings)
+    app.run(host=settings.host, port=settings.port, debug=settings.debug)
+
+
+if __name__ == "__main__":
+    main()

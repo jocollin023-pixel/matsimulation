@@ -1,0 +1,93 @@
+"""Idempotent index setup for application collections (webapp.md 7).
+
+Index setup is the only schema operation, because there are no ORM migrations.
+It only ever touches collections whose names start with the application prefix,
+and it never drops anything.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+from pymongo import ASCENDING, DESCENDING, IndexModel
+from pymongo.database import Database
+
+from integrations.mongodb import collections as c
+
+INDEX_SPECS: dict[str, list[IndexModel]] = {
+    c.USERS: [
+        IndexModel([("username_normalized", ASCENDING)], unique=True, name="uniq_username"),
+        IndexModel([("role", ASCENDING), ("status", ASCENDING)], name="role_status"),
+    ],
+    c.AUTH_SESSIONS: [
+        IndexModel([("sid", ASCENDING)], unique=True, name="uniq_sid"),
+        IndexModel([("user_id", ASCENDING)], name="user_id"),
+        IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl_expires_at"),
+    ],
+    c.CALCULATIONS: [
+        IndexModel([("calculation_id", ASCENDING)], unique=True, name="uniq_calculation_id"),
+        IndexModel([("owner_id", ASCENDING), ("submitted_at", DESCENDING)], name="owner_submitted"),
+        IndexModel([("owner_id", ASCENDING), ("status", ASCENDING)], name="owner_status"),
+        IndexModel([("shared_with", ASCENDING)], name="shared_with"),
+    ],
+    c.NOTIFICATIONS: [
+        IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created"),
+        IndexModel([("user_id", ASCENDING), ("read", ASCENDING)], name="user_read"),
+    ],
+    c.AUDIT_LOGS: [
+        IndexModel([("created_at", DESCENDING)], name="created_at"),
+        IndexModel([("actor_id", ASCENDING), ("created_at", DESCENDING)], name="actor_created"),
+        IndexModel([("action", ASCENDING), ("created_at", DESCENDING)], name="action_created"),
+    ],
+    c.IDEMPOTENCY_KEYS: [
+        IndexModel([("user_id", ASCENDING), ("key", ASCENDING)], unique=True, name="uniq_user_key"),
+        IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl_expires_at"),
+    ],
+    c.RATE_LIMITS: [
+        IndexModel([("key", ASCENDING)], unique=True, name="uniq_key"),
+        IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl_expires_at"),
+    ],
+    c.CLUSTER_CACHE: [
+        IndexModel([("key", ASCENDING)], unique=True, name="uniq_key"),
+        IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl_expires_at"),
+    ],
+}
+
+
+@dataclass
+class DatabaseInspection:
+    """What exists in the database before any index setup (webapp.md 7: inspect first)."""
+
+    database: str
+    application_collections: list[str] = field(default_factory=list)
+    planned_new_collections: list[str] = field(default_factory=list)
+    other_collections: list[str] = field(default_factory=list)
+
+
+def _require_prefix(prefix: str) -> None:
+    if not prefix or not prefix.strip():
+        raise ValueError("A non-empty collection prefix is required for application collections.")
+
+
+def inspect_database(db: Database, prefix: str) -> DatabaseInspection:
+    _require_prefix(prefix)
+    existing = sorted(db.list_collection_names())
+    targets = {prefix + name for name in INDEX_SPECS}
+    return DatabaseInspection(
+        database=db.name,
+        application_collections=[n for n in existing if n in targets],
+        planned_new_collections=sorted(targets - set(existing)),
+        other_collections=[n for n in existing if n not in targets],
+    )
+
+
+def ensure_indexes(db: Database, prefix: str) -> dict[str, list[str]]:
+    """Create the application indexes. Safe to run repeatedly; never drops anything."""
+    _require_prefix(prefix)
+    created: dict[str, list[str]] = {}
+    for logical_name, models in INDEX_SPECS.items():
+        physical = prefix + logical_name
+        if not physical.startswith(prefix):  # defensive: never touch foreign collections
+            raise RuntimeError(f"Refusing to index non-application collection {physical!r}.")
+        created[physical] = db[physical].create_indexes(models)
+    return created

@@ -1,0 +1,86 @@
+"""Dashboard data loading. Polls the API only while the dashboard is open (webapp.md 2.3)."""
+
+from __future__ import annotations
+
+import math
+
+from dash import Input, Output, callback, no_update
+
+from frontend import session as auth_session
+from frontend.api_client import ApiError, AuthExpired, session_client
+from frontend.components.calculation_table import activity_list, calculation_table, notification_list
+from frontend.components.common import alert, login_required_notice
+
+PAGE_SIZE = 20
+_STATS = ("total", "running", "queued", "completed", "failed")
+
+
+@callback(
+    *[Output(f"stat-{k}", "children") for k in _STATS],
+    Output("stat-credits", "children"),
+    Output("dashboard-activity", "children"),
+    Output("dashboard-results", "children"),
+    Output("dashboard-notifications", "children"),
+    Output("dashboard-unread", "children"),
+    Output("dashboard-alert", "children"),
+    Input("dashboard-refresh", "n_intervals"),
+)
+def refresh_summary(_n):
+    keep = [no_update] * 10
+    try:
+        data = session_client().dashboard_summary()
+    except AuthExpired:
+        auth_session.logout_session()
+        return (*keep, login_required_notice())
+    except ApiError as exc:
+        return (*keep, alert(exc.message, "warning"))
+
+    counts = data.get("counts", {})
+    credits = data.get("credits") or {}
+    credit_text = str(credits.get("available")) if credits.get("enabled") else "—"
+    unread = data.get("unread_notifications") or 0
+    return (
+        *[str(counts.get(k, 0)) for k in _STATS],
+        credit_text,
+        activity_list(data.get("recent_activity", []), "No recent activity."),
+        activity_list(data.get("recent_results", []), "No results yet."),
+        notification_list(data.get("notifications", [])),
+        str(unread) if unread else None,
+        None,
+    )
+
+
+@callback(
+    Output("calc-pagination", "active_page"),
+    Input("calc-search", "value"),
+    Input("calc-status", "value"),
+    prevent_initial_call=True,
+)
+def reset_page_on_filter_change(_search, _status):
+    return 1
+
+
+@callback(
+    Output("calc-table", "children"),
+    Output("calc-pagination", "max_value"),
+    Output("calc-count", "children"),
+    Input("calc-search", "value"),
+    Input("calc-status", "value"),
+    Input("calc-pagination", "active_page"),
+    Input("dashboard-refresh", "n_intervals"),
+)
+def refresh_table(search, status, page, _n):
+    try:
+        data = session_client().list_calculations(search=(search or "").strip(), status=status or None,
+                                                  page=page or 1, page_size=PAGE_SIZE)
+    except AuthExpired:
+        auth_session.logout_session()
+        return login_required_notice(), no_update, no_update
+    except ApiError as exc:
+        return alert(exc.message, "warning"), no_update, no_update
+    count = data.get("count", 0)
+    return (
+        calculation_table(data.get("results", [])),
+        max(1, math.ceil(count / PAGE_SIZE)),
+        f"{count} calculation{'s' if count != 1 else ''}",
+    )

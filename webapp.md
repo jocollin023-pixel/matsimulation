@@ -61,11 +61,25 @@ MongoDB is the only database. There is no SQL database of any kind, including SQ
 - Configure Django with `DATABASES = {}`. Do not define Django ORM models, and do not run migrations.
 - Do not install `django.contrib.auth`, `django.contrib.admin`, `django.contrib.sessions`, or `django.contrib.contenttypes`. They require the ORM.
 - Do not use `django-mongodb-backend` or another ORM adapter. All persistence goes through the PyMongo repository/service layer so that there is one persistence approach and no ORM migrations run against the shared scientific database.
-- **Users and passwords:** store users in an application collection. Hash passwords with `django.contrib.auth.hashers`, which works without the ORM. Use Argon2 or PBKDF2.
-- **API authentication:** implement a custom DRF authentication class. It validates opaque bearer tokens. Each token is generated with a cryptographically secure random generator and stored in MongoDB only as a hash, with an expiry enforced by a TTL index. Tokens can be revoked on logout, password change, or account disablement. Provide custom DRF permission classes for the regular user and administrator roles.
-- **Browser sessions:** the browser talks only to the Dash server. The Dash server keeps the API token in a signed, `HttpOnly`, `Secure`, `SameSite` session cookie. It never exposes the token to client-side JavaScript, and it attaches the token to backend API calls server-side.
-- **CSRF:** the Django API is a token-authenticated API that does not use cookies, so Django CSRF middleware does not apply. Protect the Dash server's own state-changing requests with the session cookie's `SameSite` policy and an origin check.
-- **Short-lived records:** store password reset tokens, email verification tokens, and idempotency keys in MongoDB with TTL indexes.
+- **Users and passwords:** store users in an application collection.
+  - Users log in with a **username**. The application stores **no email address**.
+  - The profile contains full name, company, and position.
+  - Hash passwords with `django.contrib.auth.hashers`, which works without the ORM. Use Argon2 or PBKDF2.
+  - Password validators must not depend on ORM model metadata.
+- **API authentication (JWT):** implement a custom DRF authentication class with PyJWT. Do not use `djangorestframework-simplejwt`, because it depends on `django.contrib.auth` models.
+  - **Access token:** short-lived (default 15 minutes), sent as `Authorization: Bearer <jwt>`.
+  - **Refresh token:** exchanged at `/auth/refresh/` and rotated on every use. Its lifetime is the absolute session lifetime.
+  - **Signing:** HS256 with a dedicated `JWT_SIGNING_KEY`. Pin the algorithm on decode, and validate `iss`, `aud`, `exp`, and token `type`.
+  - **Revocable sessions:** both tokens carry the ID of a server-side session stored in MongoDB with a TTL index. Every request checks that the session still exists, so logout, password change, administrator actions, and account disablement take effect immediately.
+  - **Replay detection:** the session stores the `jti` of the only valid refresh token. Reusing an older refresh token revokes the session. Allow a short grace window for the token replaced by the most recent rotation, so parallel browser requests are not mistaken for a replay.
+  - Provide custom DRF permission classes for the regular user and administrator roles.
+- **Password recovery:** there is no email, so there is no self-service password reset. Administrators reset passwords: a management command first, then the admin interface (5.1).
+- **Browser sessions:** the browser talks only to the Dash server. The Dash server keeps the JWT pair in a signed, `HttpOnly`, `Secure`, `SameSite` session cookie. It never exposes the tokens to client-side JavaScript, attaches the access token to backend API calls server-side, and refreshes it transparently.
+- **CSRF:** the Django API is a token-authenticated API that does not use cookies, so Django CSRF middleware does not apply. Protect the Dash server's own state-changing requests with three measures:
+  - The session cookie's `SameSite` policy.
+  - An origin check.
+  - A double-submit CSRF token. Dash 4's renderer sends the `_csrf_token` cookie value in the `X-CSRFToken` header, and the server compares it with the value in the signed session. Rotate the token on login.
+- **Short-lived records:** store login sessions and idempotency keys in MongoDB with TTL indexes.
 - **Rate limiting:** implement DRF throttling backed by MongoDB, using counters with TTL indexes. Do not use Django's local-memory cache, because it is not shared between processes, and do not use Redis.
 - **Uniqueness and atomicity:** enforce them with MongoDB unique indexes and atomic single-document operations. Use multi-document transactions only where the deployment supports them (a replica set).
 
@@ -83,7 +97,7 @@ All backend work happens inside an HTTP request:
   - The Dash frontend may poll the API with `dcc.Interval`, but only while a page that shows active calculations is open.
 - **Credit settlement and refunds:** these happen during status synchronization, when a terminal state is first observed. They must be idempotent, because concurrent requests may observe the same transition.
 - **Cancellation:** a cancel request is issued through the jobflow-remote API in the same request. The Runner carries out the actual SLURM cancellation.
-- **Notifications:** notifications, including email, are created when a status change is observed during synchronization. Completion notifications may therefore be delayed until the next API request that touches the calculation. This limitation is accepted.
+- **Notifications:** in-app notifications are created when a status change is observed during synchronization. There are no email notifications, because no email addresses are stored. Completion notifications may therefore be delayed until the next API request that touches the calculation. This limitation is accepted.
 - **Administrator reconciliation:** administrators get an explicit "reconcile now" action. It synchronizes all non-terminal calculations within a single request, in bounded batches.
 
 ### 2.4 Version Compatibility
@@ -247,11 +261,10 @@ The application must have the following primary pages.
 ### 4.1 Login and Registration
 
 Features:
-- User registration.
-- Login and logout.
-- Password reset.
-- Email verification if enabled.
-- Session management (MongoDB-backed tokens and a Dash server-side session cookie; see 2.2).
+- User registration: full name, username, company, position, and password. No email.
+- Login with username and password, and logout.
+- Password reset by an administrator (no self-service reset, because there is no email).
+- Session management: JWT access and refresh tokens bound to revocable MongoDB sessions, held in a Dash server-side session cookie (see 2.2).
 - Role-based access.
 - Account status.
 
@@ -603,13 +616,12 @@ Payment processing should use a supported payment provider. Never store raw paym
 ### 4.7 Account/Profile
 
 Users should be able to:
-- View account information.
-- Update profile information.
-- Change password.
+- View account information: username, role, status, member since, and last login.
+- Update profile information: full name, company, and position.
+- Change password. This signs out all other sessions.
 - View subscription.
 - View credit balance.
 - View calculation history.
-- Manage notification preferences.
 
 ### 4.8 Cluster Status
 
@@ -640,9 +652,10 @@ The administrator interface is part of the Dash frontend and uses the admin REST
 
 Features:
 - View registered users.
-- Search users.
+- Search users by username, full name, company, or position.
 - View user details.
-- Enable or disable accounts.
+- Enable or disable accounts. Disabling revokes all of the user's sessions.
+- Reset a user's password (the only password-recovery path). This revokes all of the user's sessions.
 - Assign roles.
 - View calculation history.
 - View credit balances.
@@ -911,8 +924,7 @@ Possible application collections include:
 - `app_payments`
 - `app_notifications`
 - `app_audit_logs`
-- `app_auth_tokens` (hashed API tokens, TTL index)
-- `app_one_time_tokens` (password reset and email verification, TTL index)
+- `app_auth_sessions` (JWT login sessions with the current refresh-token `jti`, TTL index)
 - `app_idempotency_keys` (unique index, TTL index)
 - `app_rate_limits` (throttle counters, TTL index)
 - `app_cluster_cache` (short-lived SLURM query results, TTL index)
@@ -935,11 +947,22 @@ Create versioned REST APIs using Django REST Framework.
 
 ### Authentication
 
-- `POST /api/v1/auth/register/`
-- `POST /api/v1/auth/login/`
-- `POST /api/v1/auth/logout/`
-- `POST /api/v1/auth/password-reset/`
+- `POST /api/v1/auth/register/` (username, password, full name, company, position)
+- `POST /api/v1/auth/login/` (returns the JWT access and refresh tokens)
+- `POST /api/v1/auth/refresh/` (rotates the refresh token)
+- `POST /api/v1/auth/logout/` (revokes the session)
 - `GET /api/v1/auth/me/`
+- `PATCH /api/v1/auth/me/` (full name, company, and position only)
+- `POST /api/v1/auth/change-password/`
+
+Password resets are performed by administrators (see 5.1). There are no email-based endpoints.
+
+### Health, Dashboard, and Notifications
+
+- `GET /api/v1/health/` (no authentication; reports MongoDB reachability only)
+- `GET /api/v1/dashboard/summary/`
+- `GET /api/v1/notifications/`
+- `POST /api/v1/notifications/mark-read/`
 
 ### Materials
 
@@ -1075,9 +1098,8 @@ Use environment variables or protected configuration files for:
 - The minimum status-synchronization interval.
 - Cluster monitoring: absolute SLURM command paths, the command timeout, the cache TTL, the maximum `sacct`/`sreport` date range and row count, the partitions to display, and whether `slurmrestd` is used.
 - API configuration.
-- Authentication settings.
+- Authentication settings: the JWT signing key, issuer, audience, access and refresh lifetimes, and the refresh-reuse grace window.
 - Payment provider credentials.
-- Email settings.
 - Application logging.
 - Feature flags.
 

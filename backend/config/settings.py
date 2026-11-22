@@ -1,0 +1,174 @@
+"""Django settings (webapp.md 2.2, 9, 10).
+
+* No SQL database: ``DATABASES = {}``; all persistence is PyMongo.
+* No django.contrib.auth/admin/sessions/contenttypes apps (they need the ORM).
+* Token-authenticated JSON API only; no cookies, so no CSRF/session middleware.
+* All configuration comes from environment variables (optionally a ``.env`` file).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
+
+from backend.common.env import REQUIRED, env_bool, env_int, env_list, env_str
+
+ROOT_DIR = Path(__file__).resolve().parents[2]
+load_dotenv(ROOT_DIR / ".env", override=False)
+
+APP_ENV = env_str("APP_ENV", "development")
+if APP_ENV not in {"development", "testing", "production"}:
+    raise ImproperlyConfigured("APP_ENV must be one of: development, testing, production.")
+IS_PRODUCTION = APP_ENV == "production"
+IS_TESTING = APP_ENV == "testing"
+
+DEBUG = env_bool("DJANGO_DEBUG", APP_ENV == "development")
+if IS_PRODUCTION and DEBUG:
+    raise ImproperlyConfigured("DJANGO_DEBUG must be false in production.")
+
+SECRET_KEY = env_str(
+    "DJANGO_SECRET_KEY",
+    REQUIRED if IS_PRODUCTION else "insecure-development-key-do-not-use-in-production",
+)
+ALLOWED_HOSTS = env_list(
+    "DJANGO_ALLOWED_HOSTS",
+    [] if IS_PRODUCTION else ["localhost", "127.0.0.1", "testserver"],
+)
+
+INSTALLED_APPS = [
+    "rest_framework",
+    "backend.apps.authentication",
+    "backend.apps.users",
+    "backend.apps.calculations",
+    "backend.apps.notifications",
+    "backend.apps.dashboard",
+    "backend.apps.administration",
+]
+
+MIDDLEWARE = [
+    "django.middleware.security.SecurityMiddleware",
+    "django.middleware.common.CommonMiddleware",
+    "django.middleware.clickjacking.XFrameOptionsMiddleware",
+]
+
+ROOT_URLCONF = "backend.config.urls"
+WSGI_APPLICATION = "backend.config.wsgi.application"
+
+# MongoDB is the only database (webapp.md 2.2). Never add an SQL database here.
+DATABASES: dict = {}
+
+LANGUAGE_CODE = "en-us"
+TIME_ZONE = "UTC"
+USE_I18N = False
+USE_TZ = True
+
+# --- MongoDB -----------------------------------------------------------------
+MONGODB = {
+    "URI": env_str("MONGODB_URI", REQUIRED if IS_PRODUCTION else "mongodb://localhost:27017"),
+    "APP_DB": env_str("MONGODB_APP_DB", "materials_platform"),
+    "COLLECTION_PREFIX": env_str("MONGODB_COLLECTION_PREFIX", "app_"),
+    "SERVER_SELECTION_TIMEOUT_MS": env_int("MONGODB_SERVER_SELECTION_TIMEOUT_MS", 5000),
+    "TLS_CA_FILE": env_str("MONGODB_TLS_CA_FILE", "") or None,
+}
+
+# --- Authentication (webapp.md 2.2, 4.1) -------------------------------------
+PASSWORD_HASHERS = [
+    "django.contrib.auth.hashers.Argon2PasswordHasher",
+    "django.contrib.auth.hashers.PBKDF2PasswordHasher",
+]
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        "NAME": "backend.common.password_validation.AttributeSimilarityValidator",
+        "OPTIONS": {"user_attributes": ("username", "full_name")},
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": env_int("PASSWORD_MIN_LENGTH", 10)},
+    },
+    {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
+    {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+]
+
+APP_AUTH = {
+    "REGISTRATION_OPEN": env_bool("REGISTRATION_OPEN", True),
+}
+
+# JWT authentication (webapp.md 2.2). Short-lived access tokens plus rotating
+# refresh tokens, both bound to a server-side session that can be revoked.
+JWT = {
+    "SIGNING_KEY": env_str(
+        "JWT_SIGNING_KEY",
+        REQUIRED if IS_PRODUCTION else "insecure-development-jwt-signing-key-change-me-0123456789",
+    ),
+    "ALGORITHM": "HS256",
+    "ISSUER": env_str("JWT_ISSUER", "materials-platform"),
+    "AUDIENCE": env_str("JWT_AUDIENCE", "materials-platform-api"),
+    "ACCESS_TTL_MINUTES": env_int("JWT_ACCESS_TTL_MINUTES", 15),
+    # Absolute session lifetime: refreshing never extends it beyond this.
+    "REFRESH_TTL_HOURS": env_int("JWT_REFRESH_TTL_HOURS", 12),
+    "LEEWAY_SECONDS": env_int("JWT_LEEWAY_SECONDS", 30),
+    # Parallel requests may refresh with the same token; accept the just-replaced one this long.
+    "REFRESH_REUSE_GRACE_SECONDS": env_int("JWT_REFRESH_REUSE_GRACE_SECONDS", 30),
+}
+if len(JWT["SIGNING_KEY"].encode()) < 32:
+    raise ImproperlyConfigured("JWT_SIGNING_KEY must be at least 32 bytes for HS256.")
+if IS_PRODUCTION and JWT["SIGNING_KEY"] == SECRET_KEY:
+    raise ImproperlyConfigured("JWT_SIGNING_KEY must differ from DJANGO_SECRET_KEY.")
+
+# --- Feature flags ------------------------------------------------------------
+FEATURES = {
+    # Phase 5 (credits) is not implemented yet.
+    "CREDITS_ENABLED": env_bool("FEATURE_CREDITS_ENABLED", False),
+}
+
+# --- Django REST Framework ----------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": ["rest_framework.parsers.JSONParser"],
+    # No django.contrib.auth: unauthenticated requests carry user=None.
+    "UNAUTHENTICATED_USER": None,
+    "UNAUTHENTICATED_TOKEN": None,
+    "DEFAULT_AUTHENTICATION_CLASSES": [
+        "backend.apps.authentication.authentication.JWTAuthentication",
+    ],
+    "DEFAULT_PERMISSION_CLASSES": ["backend.common.permissions.IsAuthenticatedUser"],
+    "DEFAULT_THROTTLE_CLASSES": [
+        "backend.common.throttling.UserRateThrottle",
+        "backend.common.throttling.AnonRateThrottle",
+    ],
+    "DEFAULT_THROTTLE_RATES": {
+        "user": env_str("THROTTLE_USER", "600/min"),
+        "anon": env_str("THROTTLE_ANON", "120/min"),
+        "auth_login": env_str("THROTTLE_AUTH_LOGIN", "20/min"),
+        "auth_login_username": env_str("THROTTLE_AUTH_LOGIN_USERNAME", "10/hour"),
+        "auth_register": env_str("THROTTLE_AUTH_REGISTER", "10/hour"),
+        "auth_refresh": env_str("THROTTLE_AUTH_REFRESH", "60/min"),
+    },
+    # Number of trusted reverse proxies in front of the API (used for client IPs).
+    "NUM_PROXIES": env_int("API_NUM_PROXIES", 1 if IS_PRODUCTION else 0),
+    "EXCEPTION_HANDLER": "backend.common.exceptions.api_exception_handler",
+}
+
+# --- Security (webapp.md 9) -----------------------------------------------------
+_behind_tls_proxy = env_bool("BEHIND_TLS_PROXY", IS_PRODUCTION)
+if _behind_tls_proxy:
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+SECURE_SSL_REDIRECT = env_bool("SECURE_SSL_REDIRECT", IS_PRODUCTION)
+SECURE_REDIRECT_EXEMPT = [r"^api/v1/health/$"]
+SECURE_HSTS_SECONDS = env_int("SECURE_HSTS_SECONDS", 31536000 if IS_PRODUCTION else 0)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = IS_PRODUCTION
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+DATA_UPLOAD_MAX_MEMORY_SIZE = env_int("API_MAX_REQUEST_BYTES", 2 * 1024 * 1024)
+
+# --- Logging ---------------------------------------------------------------------
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"standard": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "standard"}},
+    "root": {"handlers": ["console"], "level": env_str("LOG_LEVEL", "INFO")},
+}

@@ -1,0 +1,15 @@
+# Generated 2026-11-22 with Python 3.12 on Windows from backend.txt (runtime only, no test tools).
+# Regenerate on the Linux head node before production: pip install -r backend.txt && pip freeze > backend.lock
+argon2-cffi==25.1.0
+argon2-cffi-bindings==26.2.0
+asgiref==3.13.0
+cffi==2.1.1
+Django==5.2.19
+djangorestframework==3.18.3
+dnspython==2.9.2
+pycparser==3.12
+PyJWT==2.15.1
+pymongo==4.10.1
+python-dotenv==1.2.4
+sqlparse==0.6.1
+tzdata==2026.6
