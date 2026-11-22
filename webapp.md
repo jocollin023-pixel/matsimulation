@@ -18,39 +18,156 @@ The application will:
 5. Validate calculation requests.
 6. Estimate computational resources and credit costs.
 7. Generate calculation workflows using atomate2/jobflow integrations where supported.
-8. Submit workflows to the HPC cluster through SLURM.
-9. Monitor workflow and job execution.
-10. Retrieve, store, and display calculation results.
-11. Provide account, subscription, credit, and calculation management.
-12. Provide administrative tools to manage users, programs, properties, workflows, and application configuration.
+8. Submit workflows to the HPC cluster through jobflow-remote, whose externally managed Runner submits them to SLURM.
+9. Monitor workflow and job execution on demand, by reading workflow state from MongoDB.
+10. Monitor cluster resource usage (nodes, CPUs, memory, partitions, queue, and job accounting) on demand, through read-only SLURM queries from the head node.
+11. Retrieve, store, and display calculation results.
+12. Provide account, subscription, credit, and calculation management.
+13. Provide administrative tools to manage users, programs, properties, workflows, and application configuration.
 
-**Important infrastructure boundary:** MongoDB, GridFS, atomate2, jobflow, VASP, CP2K, Python environments, and SLURM will be installed and configured separately by the system administrator. This project is only the web application and its integration layer. Do not include infrastructure installation or HPC provisioning as part of the application development scope.
+**Important infrastructure boundary:** MongoDB, GridFS, atomate2, jobflow, jobflow-remote (including its Runner on the designated HPC login node), VASP, CP2K, Python environments on the HPC, and SLURM will be installed and configured separately by the system administrator. This project is only the web application and its integration layer. Do not include infrastructure installation or HPC provisioning as part of the application development scope.
 
 ---
 
-## 2. Technology Stack
+## 2. Technology Stack and Key Design Decisions
+
+### 2.1 Technology Stack
 
 Use the following application technologies:
 
 | Component | Technology |
 |---|---|
-| Frontend | Python Dash 4.0 |
-| UI components | Dash Bootstrap Components |
-| Structure visualization | Crystal Toolkit |
+| Frontend | Python Dash ~4.0 |
+| UI components | Dash Bootstrap Components 2.x |
+| Structure visualization | Crystal Toolkit scene component from `dash-mp-components` (see 2.4) |
 | Plotting | Plotly |
-| Backend | Django |
+| Backend | Django (no ORM, no SQL database) |
 | REST API | Django REST Framework |
-| Database access | PyMongo |
+| Database access | PyMongo (the only persistence mechanism) |
 | Workflow integration | atomate2 and jobflow |
-| HPC submission | SLURM command-line integration |
+| HPC submission and cancellation | jobflow-remote Python API (the backend never submits or cancels SLURM jobs directly) |
+| Cluster resource monitoring | Read-only SLURM queries (`sinfo`, `squeue`, `sacct`, `sstat`, `sreport`, `scontrol show`), or `slurmrestd` if the site provides it (see 2.5) |
 | File storage | Existing MongoDB GridFS storage |
 | Programming language | Python 3.12 |
 
-Use the existing MongoDB and atomate2/jobflow installations. Do not provision or reinstall them as part of this project.
-
-Django ORM must not be assumed to provide native MongoDB persistence. Implement database operations through a clearly separated PyMongo repository/service layer.
+Use the existing MongoDB and atomate2/jobflow/jobflow-remote installations. Do not provision or reinstall them as part of this project.
 
 The Dash frontend must communicate with the Django REST API. It must never access MongoDB directly.
+
+### 2.2 MongoDB-Only Persistence
+
+MongoDB is the only database. There is no SQL database of any kind, including SQLite for development or testing.
+
+- Configure Django with `DATABASES = {}`. Do not define Django ORM models, and do not run migrations.
+- Do not install `django.contrib.auth`, `django.contrib.admin`, `django.contrib.sessions`, or `django.contrib.contenttypes`. They require the ORM.
+- Do not use `django-mongodb-backend` or another ORM adapter. All persistence goes through the PyMongo repository/service layer so that there is one persistence approach and no ORM migrations run against the shared scientific database.
+- **Users and passwords:** store users in an application collection. Hash passwords with `django.contrib.auth.hashers`, which works without the ORM. Use Argon2 or PBKDF2.
+- **API authentication:** implement a custom DRF authentication class. It validates opaque bearer tokens. Each token is generated with a cryptographically secure random generator and stored in MongoDB only as a hash, with an expiry enforced by a TTL index. Tokens can be revoked on logout, password change, or account disablement. Provide custom DRF permission classes for the regular user and administrator roles.
+- **Browser sessions:** the browser talks only to the Dash server. The Dash server keeps the API token in a signed, `HttpOnly`, `Secure`, `SameSite` session cookie. It never exposes the token to client-side JavaScript, and it attaches the token to backend API calls server-side.
+- **CSRF:** the Django API is a token-authenticated API that does not use cookies, so Django CSRF middleware does not apply. Protect the Dash server's own state-changing requests with the session cookie's `SameSite` policy and an origin check.
+- **Short-lived records:** store password reset tokens, email verification tokens, and idempotency keys in MongoDB with TTL indexes.
+- **Rate limiting:** implement DRF throttling backed by MongoDB, using counters with TTL indexes. Do not use Django's local-memory cache, because it is not shared between processes, and do not use Redis.
+- **Uniqueness and atomicity:** enforce them with MongoDB unique indexes and atomic single-document operations. Use multi-document transactions only where the deployment supports them (a replica set).
+
+### 2.3 Request-Driven Backend (No Background Processes)
+
+The web backend runs no long-running or background processes. Do not add Celery, Redis, RQ, Dramatiq, APScheduler, cron jobs, polling threads, management-command loops, or any other worker or scheduler.
+
+All backend work happens inside an HTTP request:
+
+- **Submission:** inside the submit request, the backend builds the atomate2/jobflow flow and submits it through the jobflow-remote Python API. The submission is written to the jobflow-remote queue in MongoDB. The externally managed jobflow-remote Runner on the HPC login node picks it up and submits SLURM jobs. The Runner is infrastructure, not part of this application.
+- **No direct SLURM job control:** the backend never runs `sbatch`, `scancel`, `scontrol update`, `scontrol hold`/`release`, or any other command that changes scheduler state. It also never connects to the HPC over SSH, because it runs on the head node (see 2.5). SLURM job IDs and workflow states come from jobflow-remote records in MongoDB.
+- **Read-only cluster queries:** the cluster monitoring integration may run an allow-listed set of read-only SLURM queries inside API requests (see 2.5). This is the only permitted use of subprocesses in the backend.
+- **On-demand status synchronization:** when a calculation is requested through the API (detail view, list, dashboard, or admin view), the backend reads its jobflow-remote and jobflow records, updates the application status, and records the synchronization time.
+  - Each calculation is synchronized at most once per configurable minimum interval, so that repeated requests do not overload MongoDB.
+  - The Dash frontend may poll the API with `dcc.Interval`, but only while a page that shows active calculations is open.
+- **Credit settlement and refunds:** these happen during status synchronization, when a terminal state is first observed. They must be idempotent, because concurrent requests may observe the same transition.
+- **Cancellation:** a cancel request is issued through the jobflow-remote API in the same request. The Runner carries out the actual SLURM cancellation.
+- **Notifications:** notifications, including email, are created when a status change is observed during synchronization. Completion notifications may therefore be delayed until the next API request that touches the calculation. This limitation is accepted.
+- **Administrator reconciliation:** administrators get an explicit "reconcile now" action. It synchronizes all non-terminal calculations within a single request, in bounded batches.
+
+### 2.4 Version Compatibility
+
+The frontend is fixed to **Dash ~4.0** (`dash>=4.0,<5`). Every other frontend package must be compatible with it.
+
+**Crystal Toolkit:** every `crystal-toolkit` release on PyPI requires `dash<4.0.0`, up to and including 2026.7.20 and the 2026.8.28rc4 prerelease. It therefore cannot be installed in the Dash 4 frontend environment.
+
+- Do not install the `crystal-toolkit` package in either environment.
+- For interactive 3D structure display, use the `CrystalToolkitScene` component from `dash-mp-components`. That is the React component Crystal Toolkit itself renders with, and the package does not pin Dash.
+- The backend generates the scene JSON from pymatgen structures with its own scene builder, which covers atoms, unit cell, and bonds. The frontend only renders it.
+- Phase 1 must include a compatibility check of `CrystalToolkitScene` under the pinned Dash 4.x release. If it does not work, fall back to a Plotly 3D structure viewer that uses the same backend scene data.
+- Re-evaluate the official `crystal-toolkit` package once a release supports Dash 4.
+
+**Separate environments:** the frontend and backend use separate Python 3.12 virtual environments with separate requirement files. The frontend environment does not install pymatgen, atomate2, or jobflow.
+
+Frontend environment (`requirements/frontend.txt`):
+
+| Package | Constraint | Notes |
+|---|---|---|
+| `dash` | `>=4.0,<5` | Lock the tested release (4.5.1 at the time of writing) |
+| `dash-bootstrap-components` | `>=2.0.4,<3` | Declares `dash>=3.0.4`; verify under the locked Dash 4 release |
+| `plotly` | `>=6,<8` | Lock the tested release (7.1.0 at the time of writing) |
+| `dash-mp-components` | `>=0.5.2,<0.6` | Provides `CrystalToolkitScene` |
+| `requests` or `httpx` | current | Backend API client |
+
+Backend environment (`requirements/backend.txt`):
+
+| Package | Constraint | Notes |
+|---|---|---|
+| `django` | `~=5.2` (LTS) | Django 6.x is acceptable if tested; DRF 3.18 requires Django >=5.2 |
+| `djangorestframework` | `~=3.18` | |
+| `pymongo` | `>=4.4,<4.11` | Constrained by jobflow-remote 1.0.1 (`<4.11`); atomate2 requires `<=4.19.0` |
+| `atomate2`, `jobflow`, `jobflow-remote`, `pymatgen`, `emmet-core`, `custodian` | exact versions installed in the HPC workflow environment | Record them with `pip freeze` in the HPC environment and pin the same versions here (atomate2 0.1.7, jobflow 0.4.0, and jobflow-remote 1.0.1 at the time of writing) |
+| `mp-api` | compatible with the locked pymatgen | Materials Project search. mp-api 0.47.2 requires pymatgen>=2026.10.24; pin an older mp-api if the HPC lock has an older pymatgen |
+| `argon2-cffi` | current | Password hashing |
+
+Rules:
+- Generate fully pinned lock files for both environments, for example with `pip-compile` or `uv pip compile`. Never upgrade production packages without testing.
+- The versions of the workflow packages (atomate2, jobflow, jobflow-remote, and the custom workflow package) in the backend environment must be identical to those on the HPC. Otherwise flows serialized by the backend may not deserialize on the Runner.
+- Re-verify every constraint in this section against PyPI and the installed environment before implementation. The versions above were checked on PyPI at the time of writing.
+
+### 2.5 Head-Node Deployment and Cluster Resource Monitoring
+
+**Deployment topology**
+
+The Django backend runs on the HPC head (login) node, on the same host as the jobflow-remote Runner, or on another head node with the same SLURM client configuration.
+
+- The backend runs under a dedicated, unprivileged service account. Use the same HPC user as the jobflow-remote Runner, so that the backend can query the accounting and live statistics of the platform's own SLURM jobs. Do not run the backend as `root` or as a SLURM administrator.
+- The backend is itself a persistent web service on the head node. Its supervision mechanism, port, and exposure must be approved by the HPC administrator, as must the jobflow-remote Runner.
+- Expose the backend only through an HTTPS reverse proxy approved by the site. Never expose it directly to the internet on the head node. The Dash frontend may run on the head node or on a separate web host.
+- Keep the backend's CPU and memory footprint small: bounded worker count, request timeouts, and no heavy computation on the head node. Run scientific computation only inside SLURM jobs.
+
+**Monitoring is possible, and it is request-driven**
+
+Cluster resource usage can be monitored from the head node with standard read-only SLURM client commands. To stay consistent with 2.3, cluster data is queried only when an API request needs it. No background sampler or time-series collector is added.
+
+| Data | Source | Notes |
+|---|---|---|
+| Node states (idle, mixed, allocated, down, drained) | `sinfo` | Per node and per partition |
+| CPU counts (allocated, idle, other, total) | `sinfo` (`%C` or `--json`) | Cluster-wide and per partition |
+| Memory per node (total and free) and CPU load | `sinfo -N` (`%m`, `%e`, `%O`) or `scontrol show node` | Free memory and load are as reported by `slurmd` |
+| Partition limits (max walltime, nodes, state) | `sinfo` or `scontrol show partition` | |
+| Queue (running and pending jobs, pending reasons) | `squeue` | Aggregated counts; details depend on role (see below) |
+| Live usage of running platform jobs (CPU time, RSS) | `sstat` | Only for jobs owned by the service account |
+| Accounting of finished jobs (elapsed, TotalCPU, MaxRSS, AllocCPUS, State, ExitCode) | `sacct` | Requires SLURM accounting (`slurmdbd`) |
+| Historical cluster utilization for a date range | `sreport` and `sacct` | Requires SLURM accounting; replaces a home-made history collector |
+
+**Integration rules**
+
+- Implement this in a dedicated read-only module (`integrations/slurm_monitoring/`), separate from workflow submission.
+- Allow only a fixed allow-list of commands and argument templates. Never interpolate user input into arguments. Parameters such as job IDs, partition names, and dates must be validated against strict patterns or allow-lists first.
+- Invoke commands with `subprocess.run([...], shell=False, timeout=...)` with a fixed environment, and use absolute command paths taken from configuration.
+- Prefer machine-readable output: use `--json` where the installed SLURM version supports it. Otherwise use fixed `--noheader --parsable2` and `-o`/`--format` templates. Detect the installed SLURM version and the available output modes, and record them in the integration contract.
+- Cache query results briefly in MongoDB to protect `slurmctld` from load caused by many concurrent page views. Use a configurable TTL, for example 15–60 seconds, enforced by a TTL index. The cache is filled only on demand.
+- Limit query cost: bound `sacct` and `sreport` date ranges, cap the number of returned rows, and apply per-user rate limits to monitoring endpoints.
+- Degrade gracefully. If accounting is disabled, a command times out, or SLURM `PrivateData` settings hide information, return a clear "unavailable" or "partial" status for that metric instead of failing the page.
+- Cluster monitoring is informational. It must never be used to make scheduler decisions outside SLURM or to bypass jobflow-remote.
+
+**Visibility and privacy**
+
+- **Regular users** see aggregated cluster status only: node state counts, CPU and memory availability per partition, the total number of running and pending jobs, and the resource usage of their own calculations. They never see other users' usernames, job names, or job details.
+- **Administrators** additionally see per-node details, the full queue (subject to what SLURM exposes to the service account), platform job accounting, and utilization reports.
+- Map SLURM job IDs to application calculations through jobflow-remote records. All platform jobs run under the service account, so per-user attribution comes from application data, not from the SLURM user.
 
 ---
 
@@ -86,7 +203,7 @@ Responsibilities:
 - Resource and credit estimation.
 - Workflow planning.
 - Workflow submission.
-- HPC status monitoring.
+- On-demand workflow status synchronization (see 2.3).
 - Results and file access.
 - Administrative operations.
 
@@ -98,13 +215,17 @@ Responsibilities:
 - Convert validated user requests into workflow specifications.
 - Select the appropriate workflow implementation.
 - Construct atomate2/jobflow workflows.
-- Submit workflows through the configured jobflow/SLURM integration.
-- Track workflow identifiers and job identifiers.
-- Monitor workflow execution.
-- Handle failures, cancellation, and recovery.
+- Select the jobflow-remote worker and resources. Worker names, for example a single-node worker and a multi-node worker, come from configuration, not code.
+- Submit workflows through the supported jobflow-remote Python API.
+- Tag every submitted flow with the application calculation ID and idempotency key in its metadata, so that it can always be found during reconciliation.
+- Track application calculation IDs, jobflow flow and job identifiers, and SLURM job IDs as reported by jobflow-remote.
+- Synchronize workflow status on demand from jobflow-remote and jobflow records.
+- Handle failures, cancellation, and recovery through the jobflow-remote API.
 - Extract and normalize calculation results.
 
 Do not put workflow construction logic directly inside Dash callbacks or Django API views.
+
+The integration layer must not invoke SLURM job-control commands, start subprocesses for job control, or connect to the HPC over SSH. Read-only cluster queries belong exclusively to the cluster monitoring integration (see 2.5).
 
 ### 3.4 Database and File Integration
 
@@ -130,7 +251,7 @@ Features:
 - Login and logout.
 - Password reset.
 - Email verification if enabled.
-- Session management.
+- Session management (MongoDB-backed tokens and a Dash server-side session cookie; see 2.2).
 - Role-based access.
 - Account status.
 
@@ -186,7 +307,7 @@ Allow users to:
 - Select a previously uploaded material.
 - Preview the crystal structure.
 
-Use Crystal Toolkit for interactive structure visualization.
+Use the `CrystalToolkitScene` component (from `dash-mp-components`) for interactive structure visualization. It renders scene JSON produced by the backend (see 2.4).
 
 Validate:
 - File type.
@@ -319,6 +440,7 @@ Display:
 - Stages that can be shared between properties.
 - Compatible existing results that can potentially be reused.
 - Expected resource requirements.
+- Current availability in the target partition: idle and allocated nodes and CPUs, and the number of pending jobs (see 2.5).
 - Estimated runtime.
 - Estimated credit cost.
 
@@ -387,12 +509,13 @@ Display:
 - Workflow ID.
 - Workflow stages.
 - Stage status.
-- SLURM job IDs.
-- Queue information.
+- SLURM job IDs (as recorded by jobflow-remote).
+- Queue information (jobflow-remote job state).
+- Last status synchronization time.
 - Submission timestamp.
 - Start timestamp.
 - Completion timestamp.
-- CPU and memory usage, where available.
+- CPU and memory usage per SLURM job: live values from `sstat` while running, and final values from `sacct` (elapsed time, TotalCPU, MaxRSS, allocated CPUs and nodes, CPU efficiency) when accounting is available.
 
 **Results**
 - Total energy.
@@ -428,7 +551,7 @@ Sensitive or licensed files, such as VASP POTCAR files, must not be exposed for 
 
 ### 4.5 Results Visualization
 
-Use Plotly and Crystal Toolkit.
+Use Plotly and the `CrystalToolkitScene` component.
 
 Provide visualization components for supported result types:
 
@@ -488,6 +611,21 @@ Users should be able to:
 - View calculation history.
 - Manage notification preferences.
 
+### 4.8 Cluster Status
+
+Provide a cluster status page for all authenticated users (aggregated view; see 2.5 for visibility rules).
+
+Display:
+- Node state summary: idle, mixed, allocated, down, and drained.
+- CPU usage: allocated, idle, and total, cluster-wide and per partition.
+- Memory availability per partition.
+- Running and pending job counts, and the most common pending reasons.
+- Partition limits, such as maximum walltime and maximum nodes.
+- The resource usage of the user's own active calculations.
+- The data timestamp, with a manual refresh control. Auto-refresh with `dcc.Interval` runs only while the page is open and respects the cache TTL.
+
+Use Plotly gauges, bar charts, and per-node heatmaps. Show "unavailable" for metrics that SLURM does not expose to the service account.
+
 ---
 
 ## 5. Administrative Interface
@@ -495,6 +633,8 @@ Users should be able to:
 Create a separate administrator interface with role-based access restrictions.
 
 Administrators should be able to manage the application without directly editing database documents.
+
+The administrator interface is part of the Dash frontend and uses the admin REST APIs. The Django admin site (`django.contrib.admin`) is not used, because it requires the ORM.
 
 ### 5.1 User Management
 
@@ -562,8 +702,9 @@ Administrators should be able to:
 - View all calculations.
 - Filter by user, program, property, status, and date.
 - View workflow details.
-- View SLURM job information.
+- View SLURM job information (IDs from jobflow-remote; live and accounting data from `sstat` and `sacct`).
 - View execution logs.
+- Run "reconcile now" to synchronize all non-terminal calculations.
 - Cancel eligible calculations.
 - Retry eligible calculations.
 - Inspect failed stages.
@@ -594,9 +735,21 @@ Administrators can configure:
 - Calculation concurrency limits.
 - User submission limits.
 
-These are application policies. Actual HPC partition and scheduler constraints remain controlled by the HPC environment.
+These are application policies. Actual HPC partition and scheduler constraints remain controlled by the HPC environment and the jobflow-remote worker configuration.
 
-### 5.7 Audit Logs
+### 5.7 Cluster Resource Monitoring
+
+Provide an administrator cluster monitoring view (see 2.5) with:
+- A per-node table: state, allocated and total CPUs, total and free memory, CPU load, and partitions.
+- A full queue view: running and pending jobs, pending reasons, and requested resources, as far as SLURM exposes them to the service account. Highlight platform jobs and link them to application calculations.
+- Platform resource consumption for a selectable, bounded date range: CPU-hours, node-hours, and memory, by user, program, and property. It is computed from `sacct` and mapped to application calculations.
+- Cluster utilization reports from `sreport` for a selectable, bounded date range.
+- Efficiency indicators for completed platform jobs: requested versus used CPU time and memory, to help tune resource estimation policies (5.6).
+- Health indicators for the monitoring integration: detected SLURM version, whether accounting is available, the last query error, and the cache age.
+
+All of this is read-only. No admin action in the web interface may change SLURM state directly.
+
+### 5.8 Audit Logs
 
 Record important administrative operations:
 - User account changes.
@@ -633,12 +786,13 @@ When a user submits a calculation:
 12. Check user limits and available credits.
 13. Create a durable calculation submission record.
 14. Construct the atomate2/jobflow workflow.
-15. Submit it through the configured jobflow/SLURM integration.
-16. Record workflow identifiers and scheduler job identifiers.
-17. Monitor execution.
-18. Retrieve and normalize results.
-19. Update calculation status.
-20. Settle or refund reserved credits according to the configured policy.
+15. Submit it through the jobflow-remote Python API, tagged with the calculation ID and idempotency key.
+16. Record the jobflow flow and job identifiers.
+17. Return the calculation ID. The HTTP request ends here, and steps 18–21 happen in later requests.
+18. On later API requests, synchronize status from jobflow-remote and jobflow records, including SLURM job IDs once the Runner has submitted them.
+19. Retrieve and normalize results once outputs are fully persisted, not merely when VASP has finished.
+20. Update the calculation status.
+21. Settle or refund reserved credits idempotently, according to the configured policy, when a terminal state is first observed.
 
 ### 6.2 Workflow Construction
 
@@ -711,6 +865,8 @@ Maintain application-level workflow statuses:
 - Cancelled.
 - Recovery required.
 
+Application statuses are derived from jobflow-remote and jobflow state during on-demand synchronization (see 2.3). Document the mapping from jobflow-remote job and flow states to application statuses for the installed jobflow-remote release. Apply status transitions with conditional atomic updates, so that concurrent synchronizations cannot move a calculation backwards or settle it twice.
+
 Keep workflow status separate from scientific outcome.
 
 Scientific outcome categories may include:
@@ -755,8 +911,15 @@ Possible application collections include:
 - `app_payments`
 - `app_notifications`
 - `app_audit_logs`
+- `app_auth_tokens` (hashed API tokens, TTL index)
+- `app_one_time_tokens` (password reset and email verification, TTL index)
+- `app_idempotency_keys` (unique index, TTL index)
+- `app_rate_limits` (throttle counters, TTL index)
+- `app_cluster_cache` (short-lived SLURM query results, TTL index)
 
 These are proposed names, not mandatory names. Inspect the existing database before creating collections.
+
+Create the indexes that the application needs (unique, TTL, and query indexes) with an explicit, idempotent index-setup script. Index setup is the only schema operation, because there are no ORM migrations. It must only ever touch application collections.
 
 Store references to native atomate2/jobflow workflow records rather than duplicating those records.
 
@@ -785,6 +948,7 @@ Create versioned REST APIs using Django REST Framework.
 - `GET /api/v1/materials/`
 - `GET /api/v1/materials/{material_id}/`
 - `GET /api/v1/materials/{material_id}/structure/`
+- `GET /api/v1/materials/{material_id}/scene/` (structure scene JSON for `CrystalToolkitScene`)
 
 ### Modeling Programs
 
@@ -813,6 +977,16 @@ Create versioned REST APIs using Django REST Framework.
 - `GET /api/v1/calculations/{calculation_id}/structures/`
 - `GET /api/v1/calculations/{calculation_id}/bands/`
 - `GET /api/v1/calculations/{calculation_id}/dos/`
+- `GET /api/v1/calculations/{calculation_id}/resource-usage/`
+
+### Cluster Status
+
+- `GET /api/v1/cluster/summary/` (aggregated node, CPU, memory, and queue counts)
+- `GET /api/v1/cluster/partitions/` (per-partition availability and limits)
+- `GET /api/v1/admin/cluster/nodes/` (admin only)
+- `GET /api/v1/admin/cluster/queue/` (admin only)
+- `GET /api/v1/admin/cluster/usage/?start=&end=` (admin only; bounded range)
+- `GET /api/v1/admin/cluster/health/` (admin only; monitoring integration status)
 
 ### Credits and Subscriptions
 
@@ -832,9 +1006,12 @@ Provide protected APIs for:
 - Profile management.
 - Workflow management.
 - Calculation management.
+- Calculation reconciliation (`POST /api/v1/admin/calculations/reconcile/`).
 - Credit management.
 - Pricing management.
 - Audit logs.
+
+`GET` endpoints for calculations perform on-demand status synchronization, subject to the minimum interval (see 2.3).
 
 ---
 
@@ -856,12 +1033,14 @@ Requirements:
 - Protection against path traversal.
 - No arbitrary user shell commands.
 - No unrestricted Python execution.
-- Safe subprocess invocation in the workflow integration layer.
+- No SLURM job-control commands and no SSH from the backend. The only subprocesses allowed are the allow-listed, read-only SLURM queries in the cluster monitoring integration, run with `shell=False`, fixed argument templates, validated parameters, and timeouts.
+- Head-node hardening: an unprivileged service account, a reverse proxy, bounded resource usage, and no direct internet exposure.
+- No disclosure of other HPC users' job details to regular users.
 - Configurable resource and submission limits.
 - MongoDB access restricted to backend services.
 - GridFS authorization checks.
 - Audit logging.
-- API rate limiting.
+- API rate limiting (MongoDB-backed).
 - Secure secrets management.
 - Backup and recovery procedures.
 
@@ -869,17 +1048,17 @@ Treat all uploaded files and user-provided parameters as untrusted input.
 
 ### Submission reliability
 
-The application must not assume that an HTTP request and a SLURM submission are one atomic operation.
+The application must not assume that an HTTP request and a jobflow-remote submission are one atomic operation.
 
 Implement:
-- Durable submission intent records.
-- Idempotency keys.
-- Submission state tracking.
+- Durable submission intent records, written before the flow is submitted.
+- Idempotency keys, enforced by a unique index.
+- Submission state tracking, for example `pending`, `submitting`, `submitted`, and `failed`.
 - Retry-safe submission handling.
-- Reconciliation for uncertain submission outcomes.
-- Recovery for interrupted application processes.
+- Reconciliation for uncertain submission outcomes. If a request was interrupted after submission began, the next request that touches the calculation (a client retry with the same idempotency key, a detail view, or an admin reconcile) must look up the jobflow-remote queue by the calculation ID in the flow metadata before deciding whether to submit again.
+- Recovery for interrupted application processes, entirely request-driven, with no background recovery process.
 
-Avoid duplicate SLURM jobs when an API request is repeated or a service restarts.
+Avoid duplicate jobflow-remote flows, and therefore duplicate SLURM jobs, when an API request is repeated or a service restarts.
 
 ---
 
@@ -892,6 +1071,9 @@ Use environment variables or protected configuration files for:
 - MongoDB connection settings.
 - Existing GridFS bucket configuration.
 - atomate2/jobflow integration settings.
+- jobflow-remote project name, worker names, and the path to the project configuration.
+- The minimum status-synchronization interval.
+- Cluster monitoring: absolute SLURM command paths, the command timeout, the cache TTL, the maximum `sacct`/`sreport` date range and row count, the partitions to display, and whether `slurmrestd` is used.
 - API configuration.
 - Authentication settings.
 - Payment provider credentials.
@@ -944,7 +1126,9 @@ materials_platform/
 │   ├── gridfs/
 │   ├── atomate2/
 │   ├── jobflow/
-│   ├── slurm/
+│   ├── jobflow_remote/
+│   ├── slurm_monitoring/
+│   ├── structure_scene/
 │   └── materials_databases/
 │
 ├── workflow_engine/
@@ -956,7 +1140,7 @@ materials_platform/
 │   │   ├── cp2k/
 │   │   └── other_programs/
 │   ├── execution/
-│   ├── monitoring/
+│   ├── status_sync/
 │   ├── recovery/
 │   └── result_processing/
 │
@@ -973,8 +1157,13 @@ materials_platform/
 │
 ├── docs/
 │
+├── requirements/
+│   ├── frontend.txt
+│   ├── frontend.lock
+│   ├── backend.txt
+│   └── backend.lock
+│
 ├── .env.example
-├── requirements.txt
 └── README.md
 ```
 
@@ -988,11 +1177,12 @@ Develop the application incrementally.
 
 ### Phase 1: Application Foundation
 
-- Create the project structure.
-- Implement Django REST backend.
-- Implement Dash frontend.
-- Implement authentication.
-- Connect to existing MongoDB.
+- Create the project structure, with separate frontend and backend environments and lock files.
+- Verify version compatibility (see 2.4), including a `CrystalToolkitScene` check under Dash 4.
+- Implement the Django REST backend with `DATABASES = {}`.
+- Implement the Dash frontend.
+- Implement MongoDB-backed authentication, tokens, sessions, and throttling.
+- Connect to the existing MongoDB and create the application index-setup script.
 - Create application-specific repository and service layers.
 - Implement basic dashboard.
 
@@ -1013,9 +1203,11 @@ Develop the application incrementally.
 - Implement DAG construction.
 - Implement program adapter interface.
 - Integrate an existing atomate2/jobflow workflow.
-- Implement SLURM submission integration.
-- Implement calculation status tracking.
-- Implement cancellation and recovery.
+- Implement jobflow-remote submission integration.
+- Implement on-demand status synchronization.
+- Implement cancellation and request-driven recovery and reconciliation.
+- Implement the read-only SLURM monitoring integration (version detection, allow-listed queries, parsing, MongoDB cache) and the cluster status page.
+- Implement per-calculation resource usage from `sstat` and `sacct`.
 
 ### Phase 4: Results and Visualization
 
@@ -1042,6 +1234,7 @@ Develop the application incrementally.
 - Implement workflow administration.
 - Implement user management.
 - Implement credit and pricing management.
+- Implement the admin cluster monitoring view and usage reports.
 - Implement audit logs.
 
 ### Phase 7: Testing and Production Readiness
@@ -1060,34 +1253,37 @@ Develop the application incrementally.
 
 ## 13. Instructions for Claude AI / Cursor
 
-Act as a senior scientific software architect and full-stack Python developer with experience in computational materials science, Django, Dash, atomate2, jobflow, and SLURM integration.
+Act as a senior scientific software architect and full-stack Python developer with experience in computational materials science, Django, Dash, atomate2, jobflow, and jobflow-remote integration.
 
 Follow these instructions throughout development:
 
-1. Build the web application only. Do not implement MongoDB, atomate2, jobflow, VASP, CP2K, or HPC installation procedures.
+1. Build the web application only. Do not implement MongoDB, atomate2, jobflow, jobflow-remote Runner, VASP, CP2K, or HPC installation procedures.
 2. Treat these systems as externally installed and configured dependencies.
 3. Inspect the existing Python environment and installed package versions before implementing integrations.
-4. Inspect the existing atomate2/jobflow configuration and MongoDB storage conventions before accessing their data.
+4. Inspect the existing atomate2/jobflow/jobflow-remote configuration and MongoDB storage conventions before accessing their data.
 5. Reuse existing atomate2/jobflow collections and existing GridFS storage.
 6. Never drop, clear, recreate, or overwrite existing scientific workflow data.
-7. Do not introduce PostgreSQL, SQLite, Redis, or another required database or message broker.
-8. Keep Dash, Django, workflow planning, and program integrations logically separate.
-9. Use Django REST APIs as the only interface between Dash and backend application services.
-10. Use PyMongo for MongoDB application persistence.
-11. Use atomate2 integrations only when the installed implementation actually supports the requested workflow.
-12. Do not invent unsupported properties, methods, or workflow implementations.
-13. Keep program-specific parameter schemas separate.
-14. Implement validation on the backend, not only in the frontend.
-15. Build workflows through a central workflow planner.
-16. Share compatible prerequisite stages across multi-property requests.
-17. Track application calculation IDs separately from native workflow IDs and SLURM job IDs.
-18. Implement durable submission tracking, idempotency, and recovery.
-19. Never expose arbitrary shell execution or Python code execution to users.
-20. Use version-controlled Python modules for workflow implementation code.
-21. Implement role-based authorization for every protected endpoint.
-22. Write tests for every major application component.
-23. Document assumptions and integration contracts.
-24. Build incrementally and keep the application runnable after each development phase.
+7. Do not introduce PostgreSQL, SQLite, Redis, or another required database or message broker. Do not use the Django ORM.
+8. Do not add background workers, schedulers, cron jobs, or polling threads to the backend. All backend work happens inside HTTP requests (see 2.3).
+9. Never call SLURM job-control commands or connect to the HPC over SSH from the backend. Submit and cancel only through the jobflow-remote API. Use read-only SLURM queries only inside the cluster monitoring integration, following the rules in 2.5.
+10. Keep Dash on ~4.0, and keep all frontend packages compatible with it (see 2.4).
+11. Keep Dash, Django, workflow planning, and program integrations logically separate.
+12. Use Django REST APIs as the only interface between Dash and backend application services.
+13. Use PyMongo for MongoDB application persistence.
+14. Use atomate2 integrations only when the installed implementation actually supports the requested workflow.
+15. Do not invent unsupported properties, methods, or workflow implementations.
+16. Keep program-specific parameter schemas separate.
+17. Implement validation on the backend, not only in the frontend.
+18. Build workflows through a central workflow planner.
+19. Share compatible prerequisite stages across multi-property requests.
+20. Track application calculation IDs separately from native workflow IDs and SLURM job IDs.
+21. Implement durable submission tracking, idempotency, and recovery.
+22. Never expose arbitrary shell execution or Python code execution to users.
+23. Use version-controlled Python modules for workflow implementation code.
+24. Implement role-based authorization for every protected endpoint.
+25. Write tests for every major application component.
+26. Document assumptions and integration contracts.
+27. Build incrementally and keep the application runnable after each development phase.
 
 Before implementing each integration, inspect the installed API and confirm its actual behavior. Do not assume that APIs or examples from another atomate2/jobflow version are compatible.
 
