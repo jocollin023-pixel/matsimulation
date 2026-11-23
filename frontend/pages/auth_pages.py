@@ -12,7 +12,7 @@ USERNAME_HELP = "3-32 characters: letters, digits, '.', '_' or '-'."
 
 
 def _already_logged_in():
-    return dbc.Alert(["You are already logged in. ", html.A("Go to the dashboard", href="/", className="alert-link")],
+    return dbc.Alert(["You are already logged in. ", dcc.Link("Go to the dashboard", href="/", className="alert-link")],
                      color="info")
 
 
@@ -29,7 +29,7 @@ def login_layout(**_):
             dbc.Button("Log in", id="login-submit", color="primary", className="w-100 mb-3", n_clicks=0),
             html.Div(id="login-alert"),
         ],
-        ["Forgot your password? Contact your administrator. · ", html.A("Create an account", href="/register")],
+        ["Forgot your password? Contact your administrator. · ", dcc.Link("Create an account", href="/register")],
     )
 
 
@@ -57,5 +57,5 @@ def register_layout(**_):
             dbc.Button("Register", id="register-submit", color="primary", className="w-100 mb-3", n_clicks=0),
             html.Div(id="register-alert"),
         ],
-        ["Already registered? ", html.A("Log in", href="/login")],
+        ["Already registered? ", dcc.Link("Log in", href="/login")],
     )

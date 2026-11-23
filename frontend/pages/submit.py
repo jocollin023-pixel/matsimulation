@@ -69,7 +69,7 @@ def layout(**_):
     step7 = step_card(7, "Workflow preview, review and submit", [
         dcc.Store(id="plan-payload"),
         dcc.Store(id="idempotency-key"),
-        dcc.Location(id="submit-redirect", refresh=True),
+        dcc.Location(id="submit-redirect", refresh="callback-nav"),  # in-app navigation to the new calculation
         html.P("The backend validates the full request, plans the workflow (shared stages run once) and estimates "
                "resources, runtime and credits.", className="small text-muted"),
         dbc.Button("Preview workflow and estimate", id="estimate-button", color="primary", n_clicks=0,

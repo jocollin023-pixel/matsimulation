@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dash import Input, Output, State, callback, html, no_update
+from dash import Input, Output, State, callback, dcc, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, error_message, public_client, session_client
@@ -66,5 +66,5 @@ def register(_clicks, name, username, company, position, password, confirm):
                                  company=(company or "").strip(), position=(position or "").strip())
     except ApiError as exc:
         return alert(error_message(exc))
-    return alert(html.Span(["Account created. ", html.A("Log in now", href="/login", className="alert-link")]),
+    return alert(html.Span(["Account created. ", dcc.Link("Log in now", href="/login", className="alert-link")]),
                  "success")

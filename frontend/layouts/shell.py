@@ -11,13 +11,15 @@ from frontend.components import structure_viewer
 
 
 def navbar(user: dict | None) -> dbc.Navbar:
-    # external_link=True -> full page loads, so the server-side login guard always applies.
+    # In-app navigation (no page reload): every page layout checks the session itself and shows
+    # the login notice when it has ended. Login and logout still do a full page load, because
+    # the navbar is built per request from the session.
     if user:
         links = [
-            dbc.NavItem(dbc.NavLink("Dashboard", href="/", external_link=True)),
-            dbc.NavItem(dbc.NavLink("Submit calculation", href="/submit", external_link=True)),
-            dbc.NavItem(dbc.NavLink("Cluster", href="/cluster", external_link=True)),
-            dbc.NavItem(dbc.NavLink("Account", href="/account", external_link=True)),
+            dbc.NavItem(dbc.NavLink("Dashboard", href="/", active="exact")),
+            dbc.NavItem(dbc.NavLink("Submit calculation", href="/submit", active="exact")),
+            dbc.NavItem(dbc.NavLink("Cluster", href="/cluster", active="exact")),
+            dbc.NavItem(dbc.NavLink("Account", href="/account", active="exact")),
         ]
         right = [
             html.Span(user.get("full_name") or user.get("username"), className="navbar-text me-3 small"),
@@ -25,13 +27,13 @@ def navbar(user: dict | None) -> dbc.Navbar:
         ]
     else:
         links = [
-            dbc.NavItem(dbc.NavLink("Log in", href="/login", external_link=True)),
-            dbc.NavItem(dbc.NavLink("Register", href="/register", external_link=True)),
+            dbc.NavItem(dbc.NavLink("Log in", href="/login", active="exact")),
+            dbc.NavItem(dbc.NavLink("Register", href="/register", active="exact")),
         ]
         right = []
     return dbc.Navbar(
         dbc.Container([
-            dbc.NavbarBrand("Materials Modeling Platform", href="/", external_link=True),
+            dbc.NavbarBrand(dcc.Link("Materials Modeling Platform", href="/", className="navbar-brand-link")),
             dbc.Nav(links, navbar=True, className="me-auto"),
             html.Div(right, className="d-flex align-items-center"),
         ], fluid=True),
