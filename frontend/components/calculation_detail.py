@@ -131,7 +131,8 @@ def detail_view(calc: dict, usage: dict | None = None) -> html.Div:
     done = calc.get("completed_properties") or []
     results = dbc.Card([dbc.CardHeader("Results"), dbc.CardBody(
         html.Div(["Completed properties: ", ", ".join(p.replace("_", " ") for p in done),
-                  html.Div("Result plots and file downloads arrive in Phase 4.", className="small text-muted")])
+                  html.Div("See the Results tab for values and plots, and the Files tab for downloads.",
+                           className="small text-muted")])
         if done else html.Div("No results yet.", className="text-muted"))], className="shadow-sm mb-3")
 
     history = dbc.Card([dbc.CardHeader("History"), dbc.CardBody(html.Ul([

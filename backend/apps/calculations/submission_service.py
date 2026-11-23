@@ -76,6 +76,12 @@ class ActionNotAllowed(AppError):
     default_code = "action_not_allowed"
 
 
+class SubmissionLimitReached(AppError):
+    status_code = http.HTTP_429_TOO_MANY_REQUESTS
+    default_code = "submission_limit_reached"
+    default_detail = "A submission limit set by the administrators has been reached."
+
+
 class WorkflowManagerUnavailable(AppError):
     status_code = http.HTTP_503_SERVICE_UNAVAILABLE
     default_code = "workflow_manager_unavailable"
@@ -133,6 +139,9 @@ def submit(user, data: dict, idempotency_key: str | None) -> tuple[dict, bool]:
     if not _submission_allowed(report):
         raise PropertyNotValidated()
 
+    if not IdempotencyRepository().col.find_one({"user_id": user.id, "key": idempotency_key}):
+        _check_submission_policies(user, report)   # replays of an accepted submission are never blocked
+
     calc_id = "calc-" + uuid.uuid4().hex[:12]
     existing = IdempotencyRepository().reserve(user.id, idempotency_key, request_hash(report.normalized), calc_id)
     repo = CalculationRepository()
@@ -147,6 +156,34 @@ def submit(user, data: dict, idempotency_key: str | None) -> tuple[dict, bool]:
 
     doc = _create_record(user, report, calc_id, idempotency_key)
     return _submit_to_queue(doc), True
+
+
+def _check_submission_policies(user, report) -> None:
+    """Per-user limits set by administrators (webapp.md 5.6). Administrators are exempt."""
+    if getattr(user, "is_admin", False):
+        return
+    from backend.apps.administration import policies
+    p = policies.current()
+    col = CalculationRepository().col
+    active_limit = int(p["max_active_calculations_per_user"])
+    if active_limit:
+        active = col.count_documents({"owner_id": user.id, "status": {"$nin": list(TERMINAL)}})
+        if active >= active_limit:
+            raise SubmissionLimitReached(f"You already have {active} active calculations; the limit is "
+                                         f"{active_limit}. Wait for some to finish or cancel one.")
+    daily_limit = int(p["max_submissions_per_user_per_day"])
+    if daily_limit:
+        recent = col.count_documents({"owner_id": user.id, "submitted_at": {"$gte": utc_now() - timedelta(days=1)}})
+        if recent >= daily_limit:
+            raise SubmissionLimitReached(f"You have submitted {recent} calculations in the last 24 hours; the "
+                                         f"limit is {daily_limit}.")
+    max_core_hours = float(p["max_core_hours_per_calculation"])
+    if max_core_hours:
+        adapter = get_adapter(report.request.program.get("workflow_implementation"))
+        estimate = adapter.estimate(report.request, cluster_limits())
+        if estimate.total_core_hours > max_core_hours:
+            raise SubmissionLimitReached(f"The estimated cost ({estimate.total_core_hours:.0f} core-hours) exceeds "
+                                         f"the limit of {max_core_hours:g} core-hours per calculation.")
 
 
 def _create_record(user, report, calc_id: str, key: str) -> dict:
@@ -349,7 +386,7 @@ def sync(doc: dict, *, force: bool = False) -> dict:
 
 def _job_view(job: dict) -> dict:
     return {k: job.get(k) for k in ("uuid", "index", "name", "state", "worker", "slurm_job_id", "queue_state",
-                                    "start_time", "end_time", "error")}
+                                    "start_time", "end_time", "error", "run_dir")}
 
 
 def _notify(doc: dict, status: WorkflowStatus) -> None:

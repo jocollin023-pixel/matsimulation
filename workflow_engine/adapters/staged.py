@@ -63,6 +63,21 @@ COMMON_STAGE_DEPENDENCIES = {
 }
 ANALYSIS_STAGES = frozenset({"phonon_analysis", "elastic_analysis", "eos_analysis"})
 
+# Which normalized results a completed stage provides (webapp.md 4.4, 4.5), and how to pick the
+# job whose output holds them: a name fragment (analysis jobs), or None for the stage's own job.
+RESULT_SOURCES: dict[str, tuple[tuple[str, ...], str | None]] = {
+    "relax": (("summary", "convergence"), None),
+    "static": (("summary",), None),
+    "bands": (("summary", "band_structure"), None),
+    "nscf_line": (("band_structure",), None),
+    "nscf_uniform": (("dos",), None),
+    "nscf_optics": (("optics",), None),
+    "dielectric": (("dielectric",), None),
+    "phonon_analysis": (("phonons",), "generate_frequencies_eigenvectors"),
+    "elastic_analysis": (("elastic",), "fit_elastic_tensor"),
+    "eos_analysis": (("eos",), "postprocess"),
+}
+
 
 # --- structure-based counting helpers (no pymatgen needed) ---------------------
 
@@ -157,6 +172,10 @@ class StagedAdapter(ProgramAdapter):
         if unknown:
             raise ValueError(f"{self.program_id}: unknown stages {sorted(unknown)} in the property catalog.")
         return {k: stages[k] for k in self.stage_order if k in stages}
+
+    def result_sources(self) -> dict[str, tuple[tuple[str, ...], str | None]]:
+        """Result kinds per stage of this program (only stages the program has)."""
+        return {k: v for k, v in RESULT_SOURCES.items() if k in self.stage_labels}
 
     def stage_for_job_name(self, job_name: str) -> str | None:
         """Stage of a job created at runtime (unknown uuid), from its name."""

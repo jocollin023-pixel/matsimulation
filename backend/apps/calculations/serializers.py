@@ -13,8 +13,12 @@ class CalculationListQuerySerializer(serializers.Serializer):
     page_size = serializers.IntegerField(min_value=1, max_value=MAX_PAGE_SIZE, required=False, default=25)
 
 
+PRIVATE_JOB_FIELDS = ("run_dir",)  # server paths are never sent to clients
+
+
 def _job_public(job: dict) -> dict:
-    return {**job, "start_time": iso(job.get("start_time")), "end_time": iso(job.get("end_time"))}
+    return {**{k: v for k, v in job.items() if k not in PRIVATE_JOB_FIELDS},
+            "start_time": iso(job.get("start_time")), "end_time": iso(job.get("end_time"))}
 
 
 def calculation_detail(doc: dict, *, viewer_id: str, viewer_is_admin: bool) -> dict:

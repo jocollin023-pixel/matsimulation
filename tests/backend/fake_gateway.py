@@ -18,6 +18,9 @@ class FakeGateway:
         self.fail_submit: str | None = None  # None | "before_queue" | "after_queue"
         self.unreachable = False
         self.calls = {"flow_status": 0, "jobs": 0, "stop": 0, "retry": 0, "find": 0}
+        self.outputs: dict[tuple[str, int], object] = {}   # (job uuid, index) -> output document
+        self.roots: list[str] = []                         # worker work directories
+        self.calls["output"] = 0
 
     # --- WorkflowGateway protocol ---------------------------------------------------
     def submit(self, flow, spec):
@@ -104,3 +107,22 @@ class FakeGateway:
         self.flows[flow_uuid]["jobs"][uuid] = JobStatus(uuid=uuid, index=1, db_id=uuid, name=name, state=state,
                                                         worker="vasp_single", slurm_job_id="999", queue_state=None,
                                                         error=None, start_time=None, end_time=None)
+
+    # --- results (Phase 4) -------------------------------------------------------------
+    def job_output(self, uuid, index):
+        self._check()
+        self.calls["output"] += 1
+        if (uuid, index) not in self.outputs:
+            raise KeyError(f"no output for {uuid}")
+        return self.outputs[(uuid, index)]
+
+    def worker_roots(self):
+        return list(self.roots)
+
+    def set_output(self, flow_uuid, predicate, output, *, run_dir=None):
+        for j in self.flows[flow_uuid]["jobs"].values():
+            if predicate(j):
+                self.outputs[(j.uuid, j.index)] = output
+                if run_dir is not None:
+                    j.run_dir = str(run_dir)
+

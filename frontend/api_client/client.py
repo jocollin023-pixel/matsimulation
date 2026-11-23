@@ -55,13 +55,13 @@ class ApiClient:
 
     # --- transport ----------------------------------------------------------
     def _send(self, method: str, path: str, *, json: dict | None, params: dict | None, token: str | None,
-              extra_headers: dict | None = None):
+              extra_headers: dict | None = None, timeout: float | None = None, stream: bool = False):
         headers = {"Accept": "application/json", **(extra_headers or {})}
         if token:
             headers["Authorization"] = f"Bearer {token}"
         try:
             return self.http.request(method, f"{self.base_url}/{path.lstrip('/')}", json=json, params=params,
-                                     headers=headers, timeout=self.timeout)
+                                     headers=headers, timeout=timeout or self.timeout, stream=stream)
         except requests.RequestException as exc:
             raise ApiError(503, "backend_unreachable", "The backend service is unreachable. Please try again.") from exc
 
@@ -94,11 +94,13 @@ class ApiClient:
         return body
 
     def _request(self, method: str, path: str, *, json: dict | None = None, params: dict | None = None,
-                 headers: dict | None = None):
-        resp = self._send(method, path, json=json, params=params, token=self.token, extra_headers=headers)
+                 headers: dict | None = None, timeout: float | None = None):
+        resp = self._send(method, path, json=json, params=params, token=self.token, extra_headers=headers,
+                          timeout=timeout)
         if resp.status_code == 401 and self.token and self.refresh_token:
             self.refresh()
-            resp = self._send(method, path, json=json, params=params, token=self.token, extra_headers=headers)
+            resp = self._send(method, path, json=json, params=params, token=self.token, extra_headers=headers,
+                              timeout=timeout)
         body = self._parse(resp)
         if resp.ok:
             return body
@@ -207,9 +209,91 @@ class ApiClient:
     def calculation_resource_usage(self, calculation_id: str) -> dict:
         return self._request("GET", f"calculations/{calculation_id}/resource-usage/")
 
+    # --- results and files (Phase 4) ------------------------------------------------
+    # The first results request of a finished calculation normalizes its outputs, which can take longer.
+    RESULTS_TIMEOUT = 120.0
+
+    def calculation_results(self, calculation_id: str) -> dict:
+        return self._request("GET", f"calculations/{calculation_id}/results/", timeout=self.RESULTS_TIMEOUT)
+
+    def calculation_result(self, calculation_id: str, kind: str) -> list[dict]:
+        return self._request("GET", f"calculations/{calculation_id}/results/{kind}/",
+                             timeout=self.RESULTS_TIMEOUT)["items"]
+
+    def calculation_structures(self, calculation_id: str) -> dict:
+        return self._request("GET", f"calculations/{calculation_id}/structures/", timeout=self.RESULTS_TIMEOUT)
+
+    def calculation_files(self, calculation_id: str) -> dict:
+        return self._request("GET", f"calculations/{calculation_id}/files/", timeout=self.RESULTS_TIMEOUT)
+
+    def open_file_download(self, calculation_id: str, file_id: str):
+        """Streaming response for one job file (caller must close it). Raises ApiError on failure."""
+        path = f"calculations/{calculation_id}/files/{file_id}/download/"
+        resp = self._send("GET", path, json=None, params=None, token=self.token, stream=True,
+                          timeout=self.RESULTS_TIMEOUT)
+        if resp.status_code == 401 and self.token and self.refresh_token:
+            resp.close()
+            self.refresh()
+            resp = self._send("GET", path, json=None, params=None, token=self.token, stream=True,
+                              timeout=self.RESULTS_TIMEOUT)
+        if resp.ok:
+            return resp
+        body = self._parse(resp)
+        resp.close()
+        raise self._error(resp, body, auth_expired=resp.status_code == 401 and bool(self.token))
+
     # --- cluster ------------------------------------------------------------------
     def cluster_summary(self) -> dict:
         return self._request("GET", "cluster/summary/")
+
+    # --- administration (Phase 6; the backend enforces the administrator role) -----------------
+    def admin_users(self, **params) -> dict:
+        return self._request("GET", "admin/users/", params={k: v for k, v in params.items() if v})
+
+    def admin_user(self, user_id: str) -> dict:
+        return self._request("GET", f"admin/users/{user_id}/")
+
+    def admin_update_user(self, user_id: str, **fields) -> dict:
+        return self._request("PATCH", f"admin/users/{user_id}/", json=fields)
+
+    def admin_reset_password(self, user_id: str, new_password: str) -> dict:
+        return self._request("POST", f"admin/users/{user_id}/reset-password/", json={"new_password": new_password})
+
+    def admin_catalog(self) -> dict:
+        return self._request("GET", "admin/catalog/")
+
+    def admin_update_program(self, program_id: str, fields: dict) -> dict:
+        return self._request("PATCH", f"admin/catalog/programs/{program_id}/", json=fields)["program"]
+
+    def admin_update_catalog_item(self, program_id: str, kind: str, item_id: str, fields: dict) -> dict:
+        return self._request("PATCH", f"admin/catalog/programs/{program_id}/{kind}/{item_id}/", json=fields)["item"]
+
+    def admin_workflows(self) -> dict:
+        return self._request("GET", "admin/workflows/")
+
+    def admin_calculations(self, **params) -> dict:
+        return self._request("GET", "admin/calculations/", params={k: v for k, v in params.items() if v})
+
+    def admin_reconcile(self) -> dict:
+        return self._request("POST", "admin/calculations/reconcile/", timeout=self.RESULTS_TIMEOUT)
+
+    def admin_usage(self, **params) -> dict:
+        return self._request("GET", "admin/usage/", params={k: v for k, v in params.items() if v},
+                             timeout=self.RESULTS_TIMEOUT)
+
+    def admin_policies(self) -> dict:
+        return self._request("GET", "admin/policies/")
+
+    def admin_update_policies(self, fields: dict) -> dict:
+        return self._request("PATCH", "admin/policies/", json=fields)
+
+    def admin_cluster(self, section: str, **params) -> dict:
+        """section: nodes | queue | health | utilization"""
+        return self._request("GET", f"admin/cluster/{section}/", params={k: v for k, v in params.items() if v},
+                             timeout=self.RESULTS_TIMEOUT)
+
+    def admin_audit_logs(self, **params) -> dict:
+        return self._request("GET", "admin/audit-logs/", params={k: v for k, v in params.items() if v})
 
 
 def public_client() -> ApiClient:

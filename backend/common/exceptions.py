@@ -81,3 +81,9 @@ def api_exception_handler(exc, context):
         body = {"code": "error", "message": "Request failed.", "details": data}
     response.data = {"error": body}
     return response
+
+
+class FileTooLarge(AppError):
+    status_code = status.HTTP_413_REQUEST_ENTITY_TOO_LARGE
+    default_code = "file_too_large"
+    default_detail = "The file is too large to download through the web interface."

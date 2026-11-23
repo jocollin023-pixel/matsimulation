@@ -42,3 +42,8 @@ body { background-color: #f5f6f8; }
 
 /* Brand link in the navbar (an in-app dcc.Link). */
 .navbar-brand-link { color: inherit; text-decoration: none; }
+
+/* Calculation page tabs. Inactive panes are moved off-screen (not display: none) so the
+   Crystal Toolkit scene in the Results tab keeps its real size (see pages/calculation_detail.py). */
+.calc-panes { position: relative; }
+.calc-pane-offscreen { position: absolute; left: -10000px; top: 0; width: 100%; visibility: hidden; }

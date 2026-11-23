@@ -18,6 +18,8 @@ AUDIT_LOGS = "audit_logs"
 IDEMPOTENCY_KEYS = "idempotency_keys"
 RATE_LIMITS = "rate_limits"
 CLUSTER_CACHE = "cluster_cache"
+RESULTS = "results"
+SETTINGS = "settings"
 
 ALL = (
     USERS,
@@ -33,4 +35,6 @@ ALL = (
     IDEMPOTENCY_KEYS,
     RATE_LIMITS,
     CLUSTER_CACHE,
+    RESULTS,
+    SETTINGS,
 )

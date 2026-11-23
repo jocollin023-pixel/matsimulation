@@ -5,7 +5,26 @@ calculations on an existing HPC cluster. The specification is in
 [webapp.md](webapp.md). Integration contracts and assumptions are in
 [docs/integration-contracts.md](docs/integration-contracts.md).
 
-**Status: Phases 1–3 done.**
+**Status: Phases 1–4 and 6 done.** Phase 5 (credits and subscriptions) has not been started.
+
+- **Phase 6 (administration):** an Admin section in the navbar, shown to administrators only:
+  - users: search, details and activity, role changes, enable/disable (signs the user out), password reset
+  - catalog: programs, properties (publication), methods, profiles, parameter schemas, prices and
+    estimation coefficients; workflow code, stages and parameter keys stay in version-controlled adapters
+  - workflows: stages, dependencies and execution history per implementation
+  - calculations: all calculations with filters, reconcile now
+  - policies: walltime, node and concurrency limits, per-user submission limits (enforced at submission)
+  - cluster: health, nodes, full queue linked to platform jobs, platform usage report (`sacct`),
+    utilization (`sreport`); all read-only
+  - audit log with filters
+  - not done: credit balances and credit adjustments, which need Phase 5
+
+- **Phase 4:**
+  - result retrieval from the jobflow jobstore, normalized and cached in `app_results` when a calculation is viewed
+  - normalizers for energy and structure summaries, relaxation convergence, band structure, DOS/PDOS,
+    phonons with thermodynamics, elastic tensor, EOS fits, dielectric tensors and optics, the same for every program
+  - Results tab: headline values, calculated structure (Crystal Toolkit), lattice comparison and Plotly plots
+  - Files tab: read-only browser of job run directories with downloads; POTCAR files are never listed
 
 - **Phase 3:**
   - a workflow planner that builds a DAG with shared stages and stage fingerprints
@@ -134,9 +153,18 @@ local project once, using its own `jobflow_remote_dev` database:
 .\.venv-backend\Scripts\python.exe scripts\dev\setup_jobflow_remote_dev.py
 ```
 
-`start_backend.ps1` uses this project automatically. There is no Runner and no
-SLURM here, so submitted calculations stay **queued**. That is enough to test
-planning, submission, status, cancel and recovery.
+`start_backend.ps1` uses this project automatically. There is no SLURM here, so
+submitted calculations stay **queued** unless you run them with the development runner:
+
+```powershell
+.\.venv-backend\Scripts\python.exe scripts\dev\dev_runner.py            # run queued jobs until idle
+.\.venv-backend\Scripts\python.exe scripts\dev\dev_runner.py --forever  # keep polling
+```
+
+It runs jobs one at a time on this PC with jobflow-remote's own Runner steps (the `jf` CLI
+does not work on Windows). Only cheap jobs succeed here, for example force-field jobs;
+VASP, CP2K, ABINIT and FHI-aims are not installed. It refuses any queue database that
+does not end in `_dev`.
 
 On the HPC head node, set `JOBFLOW_REMOTE_PROJECT` and
 `JOBFLOW_REMOTE_PROJECTS_FOLDER` to the project the HPC administrator generated

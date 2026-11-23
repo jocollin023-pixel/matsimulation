@@ -1,0 +1,129 @@
+"""Calculation page: tab switching, results (webapp.md 4.5) and job files (webapp.md 4.4)."""
+
+from __future__ import annotations
+
+from dash import Input, Output, State, callback, html, no_update
+
+from frontend import session as auth_session
+from frontend.api_client import ApiError, AuthExpired, session_client
+from frontend.components import results as rv
+from frontend.components import structure_viewer
+from frontend.components.common import alert, login_required_notice
+from frontend.components.files import files_view
+from frontend.pages.calculation_detail import TABS
+
+HIDDEN = {"display": "none"}
+SHOWN: dict = {}
+KIND_ORDER = ("convergence", "band_structure", "dos", "phonons", "elastic", "eos", "dielectric", "optics")
+KIND_TITLES = {"convergence": "Geometry optimization convergence", "band_structure": "Electronic band structure",
+               "dos": "Density of states", "phonons": "Phonons", "elastic": "Elastic properties",
+               "eos": "Equation of state", "dielectric": "Dielectric and piezoelectric response",
+               "optics": "Optical properties"}
+
+
+@callback(
+    *[Output(f"pane-{tab}", "className") for tab in TABS],
+    Input("calc-tabs", "active_tab"),
+)
+def switch_tab(active):
+    active = active if active in TABS else "overview"
+    return tuple("calc-pane" if tab == active else "calc-pane calc-pane-offscreen" for tab in TABS)
+
+
+def _first_data(items: list[dict]) -> dict | None:
+    return next((i["data"] for i in items if i.get("data")), None)
+
+
+def results_views(client, calc_id: str, overview: dict) -> list:
+    """Cards for every available result kind, in a fixed order."""
+    fetched = {kind: client.calculation_result(calc_id, kind) for kind in overview.get("available", [])}
+    cards = []
+    bands = _first_data(fetched.get("band_structure", []))
+    dos = _first_data(fetched.get("dos", []))
+    builders = {
+        "convergence": rv.convergence_figure,
+        "band_structure": lambda d: rv.band_structure_view(d, dos),
+        "dos": rv.dos_view,
+        "phonons": rv.phonon_view,
+        "elastic": rv.elastic_view,
+        "eos": rv.eos_view,
+        "dielectric": rv.dielectric_view,
+        "optics": rv.optics_view,
+    }
+    for kind in KIND_ORDER:
+        for item in fetched.get(kind, []):
+            if not item.get("data"):
+                continue
+            subtitle = item.get("stage_label") if kind == "convergence" else None
+            if kind == "dos" and bands:
+                subtitle = "element- and orbital-projected (click legend entries to show or hide)"
+            cards.append(rv.card(KIND_TITLES[kind], builders[kind](item["data"]), subtitle=subtitle))
+    return cards
+
+
+@callback(
+    Output("results-summary", "children"),
+    Output("results-lattice", "children"),
+    Output("results-body", "children"),
+    Output(structure_viewer.data_id("result"), "data"),
+    Output(structure_viewer.placeholder_id("result"), "style"),
+    Input("calc-tabs", "active_tab"),
+    Input("results-refresh", "n_clicks"),
+    Input("calc-version", "data"),
+    State("calc-id", "data"),
+)
+def load_results(active, _clicks, _version, calc_id):
+    if active != "results" or not calc_id:
+        return no_update, no_update, no_update, no_update, no_update
+    try:
+        client = session_client()
+        overview = client.calculation_results(calc_id)
+        structures = client.calculation_structures(calc_id)
+        body = results_views(client, calc_id, overview)
+    except AuthExpired:
+        auth_session.logout_session()
+        return login_required_notice(), None, None, no_update, SHOWN
+    except ApiError as exc:
+        return alert(exc.message), None, None, no_update, SHOWN
+
+    errors = [alert(f"{(e.get('stage') or '').replace('_', ' ')}: {e['message']}" if e.get("stage")
+                    else e["message"], "warning") for e in overview.get("errors") or []]
+    has_values = overview.get("energy_ev") is not None or overview.get("available")
+    summary = [*errors, rv.summary_cards(overview)] if has_values else [*errors, html.Div(
+        "No results yet. They appear here as soon as the first stage with results has finished "
+        f"(status: {(overview.get('status') or '').replace('_', ' ')}).", className="text-muted mb-3")]
+    lattice = overview.get("lattice") or {}
+    lattice_card = rv.card("Lattice parameters", rv.lattice_table(lattice.get("initial"), lattice.get("final")),
+                           subtitle=f"calculated: {(overview.get('headline_stage') or '—').replace('_', ' ')}") \
+        if lattice.get("final") else None
+    final = structures.get("final")
+    return summary, lattice_card, body, (final if final else no_update), (HIDDEN if final else SHOWN)
+
+
+@callback(
+    Output("files-data", "data"),
+    Input("calc-tabs", "active_tab"),
+    Input("files-refresh", "n_clicks"),
+    State("calc-id", "data"),
+)
+def load_files(active, _clicks, calc_id):
+    if active != "files" or not calc_id:
+        return no_update
+    try:
+        return session_client().calculation_files(calc_id)
+    except AuthExpired:
+        auth_session.logout_session()
+        return {"available": False, "reason": "Your session has ended. Please log in again."}
+    except ApiError as exc:
+        return {"available": False, "reason": exc.message}
+
+
+@callback(
+    Output("files-body", "children"),
+    Input("files-data", "data"),
+    Input("files-category", "value"),
+    Input("files-search", "value"),
+    State("calc-id", "data"),
+)
+def render_files(listing, categories, search, calc_id):
+    return files_view(calc_id, listing, categories, search)

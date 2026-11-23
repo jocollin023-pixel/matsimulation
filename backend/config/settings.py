@@ -162,6 +162,19 @@ JOBFLOW_REMOTE = {
     # Development only: allow submitting properties that are not validated on the cluster yet.
     "ALLOW_UNVALIDATED_SUBMISSION": env_bool("ALLOW_UNVALIDATED_SUBMISSION", not IS_PRODUCTION),
 }
+# --- Results and job files (webapp.md 4.4, 4.5) -----------------------------------
+RESULTS = {
+    # Job files are read only below these directories. Empty: the work_dir of every worker in
+    # the jobflow-remote project. Run directories elsewhere are never listed.
+    "FILE_ROOTS": env_list("RESULTS_FILE_ROOTS", []),
+    # Never listed or downloadable (licensed or sensitive). Shell-style patterns, case-insensitive.
+    "FILE_DENY_PATTERNS": env_list("RESULTS_FILE_DENY_PATTERNS", ["POTCAR*", "*.pem", "*.key", ".ssh*",
+                                                                 "*credentials*"]),
+    "MAX_FILES_PER_JOB": env_int("RESULTS_MAX_FILES_PER_JOB", 500),
+    "MAX_LIST_DEPTH": env_int("RESULTS_MAX_LIST_DEPTH", 3),
+    "MAX_DOWNLOAD_BYTES": env_int("RESULTS_MAX_DOWNLOAD_BYTES", 2 * 1024 ** 3),
+}
+
 if IS_PRODUCTION and JOBFLOW_REMOTE["ALLOW_UNVALIDATED_SUBMISSION"]:
     raise ImproperlyConfigured("ALLOW_UNVALIDATED_SUBMISSION must be false in production.")
 if JOBFLOW_REMOTE["PROJECTS_FOLDER"]:

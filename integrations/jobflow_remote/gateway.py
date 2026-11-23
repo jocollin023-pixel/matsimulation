@@ -35,6 +35,7 @@ class JobStatus:
     error: str | None
     start_time: datetime | None
     end_time: datetime | None
+    run_dir: str | None = None     # job directory on the worker file system (never sent to clients)
 
     def to_dict(self) -> dict:
         return {k: getattr(self, k) for k in self.__dataclass_fields__}
@@ -67,6 +68,8 @@ class WorkflowGateway(Protocol):
     def jobs(self, flow_uuid: str) -> list[JobStatus]: ...
     def stop(self, flow_uuid: str) -> list[str]: ...
     def retry_failed(self, flow_uuid: str) -> list[str]: ...
+    def job_output(self, uuid: str, index: int) -> Any: ...
+    def worker_roots(self) -> list[str]: ...
 
 
 class GatewayUnavailable(RuntimeError):
@@ -83,7 +86,7 @@ def _job_status(info) -> JobStatus:
         worker=info.worker, slurm_job_id=str(process_id) if process_id else None,
         queue_state=getattr(queue_state, "name", None) if queue_state else None,
         error=str(error)[:MAX_ERROR_LENGTH] if error else None,
-        start_time=info.start_time, end_time=info.end_time,
+        start_time=info.start_time, end_time=info.end_time, run_dir=getattr(info, "run_dir", None),
     )
 
 
@@ -152,6 +155,16 @@ class JobflowRemoteGateway:
                                              raise_on_error=False)
         rerun = self.controller.rerun_jobs(flow_ids=[flow_uuid], states=[JobState.FAILED], raise_on_error=False)
         return [*retried, *rerun]
+
+    def job_output(self, uuid: str, index: int):
+        """Output document of one job run, with large objects (band structures, DOS) loaded
+        from the jobstore's additional stores."""
+        return self.controller.get_job_output(job_id=uuid, job_index=index, load=True)
+
+    def worker_roots(self) -> list[str]:
+        """Work directories of the project's workers: the only places job files may be read from."""
+        workers = getattr(self.controller.project, "workers", {}) or {}
+        return sorted({str(w.work_dir) for w in workers.values() if getattr(w, "work_dir", None)})
 
 
 _override: WorkflowGateway | None = None

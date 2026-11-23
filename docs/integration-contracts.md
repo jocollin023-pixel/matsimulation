@@ -253,6 +253,38 @@ atomate2 flow builder (`workflow.py`). Planning, checks and estimation are share
   - Through the API, all properties estimate, and CP2K and force-field calculations were submitted to the dev queue with the expected per-job resources, then cancelled.
   - Nothing has run on the HPC yet.
 
+### Results and files (Phase 4)
+
+- **Retrieval:** request-driven. When results are requested, each completed stage that provides results
+  (`RESULT_SOURCES` in `workflow_engine/adapters/staged.py`) is mapped to its output job:
+  - a stage's own job (for example `static`)
+  - or an analysis job: `generate_frequencies_eigenvectors`, `fit_elastic_tensor`, or the EOS post-processing job
+- **Loading and caching:**
+  - Outputs are loaded with `JobController.get_job_output(..., load=True)`, which also resolves the
+    jobstore's additional stores (band structures, DOS).
+  - They are normalized in `workflow_engine/results/normalize.py` and cached in `app_results`, one document per
+    calculation, stage and kind. The cache key includes the job UUID and run index, so a rerun job is read again.
+- **Where the data lives in atomate2 0.1.7:**
+  - Totals (energy, structure, band gap): each task document's `output` field.
+  - Fermi level and ionic steps: `calcs_reversed[0].output`.
+  - Band structure and DOS: in `vasp_objects`, `cp2k_objects`, `aims_objects` or `abinit_objects`.
+  - Phonons: `PhononBSDOSDoc`.
+  - Elastic tensor: `ElasticDocument`, with `elastic_tensor.ieee_format` as a 6×6 matrix.
+  - EOS fits: the post-processing dict, `relax.EOS.<model>`.
+  - Dielectric and optics: `calcs_reversed[0].output` and its `outcar` entry.
+- **Verified on real atomate2 outputs:** Cu with the ASE EMT force field, run through the dev runner.
+  The fixtures in `tests/backend/data` come from that run. Band structure, DOS, dielectric and optics are
+  tested with documents built from real pymatgen objects in the atomate2 layouts.
+- **Files:**
+  - Job run directories (`run_dir`, never sent to clients) are listed read-only. Only paths below
+    `RESULTS_FILE_ROOTS` (default: the workers' `work_dir`) are listed; symbolic links leading
+    outside these roots are skipped.
+  - `POTCAR*` files and similar sensitive names are never listed or served.
+  - File IDs are opaque hashes, and a download re-lists the directory to resolve the ID.
+  - Downloads are audit-logged and limited to `RESULTS_MAX_DOWNLOAD_BYTES`.
+  - The Dash server proxies downloads at `/downloads/calculations/<id>/files/<file_id>`, using the
+    session's token.
+
 ### Cluster monitoring (Phase 3)
 
 Read-only commands are run with an absolute path from `SLURM_BIN_DIR`, with
@@ -319,7 +351,7 @@ sacct --noheader --parsable2 --jobs <validated ids> --format JobID,JobName,State
 - **Account enumeration:** a failed login returns the same error and takes
   similar time, whether or not the username exists.
 
-## 3. REST API implemented in Phases 1–3
+## 3. REST API implemented in Phases 1–4 and 6
 
 | Method and path | Auth | Notes |
 |---|---|---|
@@ -351,6 +383,30 @@ sacct --noheader --parsable2 --jobs <validated ids> --format JobID,JobName,State
 | `GET /api/v1/notifications/`, `POST /api/v1/notifications/mark-read/` | access JWT | |
 
 Error format: `{"error": {"code": "...", "message": "...", "details": {...} | null}}`.
+
+### Administration API (Phase 6, administrators only)
+
+| Endpoint | Purpose |
+|---|---|
+| `GET admin/users/`, `GET/PATCH admin/users/{id}/`, `POST admin/users/{id}/reset-password/` | Search, detail, role and status (disabling revokes sessions), password reset |
+| `GET admin/catalog/`, `PATCH admin/catalog/programs/{id}/`, `PATCH admin/catalog/programs/{id}/{properties,methods,profiles}/{item}/` | Catalog data; validated, audit-logged |
+| `GET admin/workflows/` | Adapter stages, dependencies, result sources, execution statistics |
+| `GET admin/calculations/`, `POST admin/calculations/reconcile/` | All calculations with filters; reconcile |
+| `GET/PATCH admin/policies/` | Resource and submission policies (`app_settings`, key `policies`) |
+| `GET admin/usage/?from&to` | CPU-, node- and memory-hours by user, program and property (`sacct`, ≤ 92 days) |
+| `GET admin/cluster/{nodes,queue,health,utilization}/` | Read-only SLURM views (`squeue`, `sinfo --version`, `sacct` probe, `sreport`) |
+| `GET admin/audit-logs/` | Filter by action prefix, actor, target and date |
+
+- **Safeguards:**
+  - Administrators cannot disable or demote themselves.
+  - The last active administrator cannot be disabled or demoted.
+- **What stays fixed in code:**
+  - Catalog edits cannot add parameters or stages, change parameter types, or edit method `program_settings`.
+  - `exec_config` is restricted to `[A-Za-z0-9_.-]`.
+  - Publishing a property, by setting its status to `validated`, is logged as `workflow.published`.
+- **Policies** replace `CLUSTER_LIMITS` for estimates and checks. The per-user limits are checked
+  before an idempotency key is reserved, so a replay of an accepted submission is never blocked.
+  Administrators are exempt.
 
 ## 4. Versions verified (2026-11-22)
 

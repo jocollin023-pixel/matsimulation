@@ -68,6 +68,13 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
         IndexModel([("key", ASCENDING)], unique=True, name="uniq_key"),
         IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl_expires_at"),
     ],
+    # Normalized results, one document per (calculation, stage, kind); rebuilt when the source job changes.
+    # Administrator-editable application settings (resource and submission policies), one document per key.
+    c.SETTINGS: [IndexModel([("key", ASCENDING)], unique=True, name="uniq_key")],
+    c.RESULTS: [
+        IndexModel([("calculation_id", ASCENDING), ("stage", ASCENDING), ("kind", ASCENDING)], unique=True,
+                   name="uniq_calc_stage_kind"),
+    ],
 }
 
 

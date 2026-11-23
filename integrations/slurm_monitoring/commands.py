@@ -20,6 +20,9 @@ PARTITION = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 SINFO_NODE_FORMAT = "%N|%P|%T|%C|%m|%e|%O"
 SQUEUE_FORMAT = "%T|%P|%r"
 SACCT_FIELDS = "JobID,JobName,State,Elapsed,TotalCPU,AllocCPUS,NNodes,MaxRSS,ExitCode"
+# Administrators only (webapp.md 5.7): full queue with job owners and requested resources.
+SQUEUE_JOBS_FORMAT = "%i|%u|%j|%T|%P|%D|%C|%m|%M|%l|%r|%V"
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 class SlurmUnavailable(RuntimeError):
@@ -69,3 +72,27 @@ def sacct_jobs(config: SlurmConfig, job_ids: list[str]) -> str:
     if not ids:
         return ""
     return _run(config, "sacct", ["--noheader", "--parsable2", "--jobs", ",".join(ids), "--format", SACCT_FIELDS])
+
+
+def squeue_jobs(config: SlurmConfig) -> str:
+    """Every job the service account can see (administrators only)."""
+    return _run(config, "squeue", ["--noheader", "--all", "--format", SQUEUE_JOBS_FORMAT])
+
+
+def slurm_version(config: SlurmConfig) -> str:
+    return _run(config, "sinfo", ["--version"])
+
+
+def sacct_probe(config: SlurmConfig) -> str:
+    """Cheap accounting query; fails when SLURM accounting storage is not available."""
+    return _run(config, "sacct", ["--noheader", "--parsable2", "--allocations", "--starttime", "now-1hour",
+                                  "--format", "JobID"])
+
+
+def sreport_utilization(config: SlurmConfig, start: str, end: str) -> str:
+    """Cluster utilization in CPU-hours between two dates (YYYY-MM-DD, validated)."""
+    if not (DATE.match(start) and DATE.match(end)):
+        raise SlurmUnavailable("Invalid date range.")
+    return _run(config, "sreport", ["--parsable2", "cluster", "utilization", f"start={start}", f"end={end}",
+                                    "-t", "Hours"])
+

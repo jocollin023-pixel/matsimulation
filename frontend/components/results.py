@@ -1,0 +1,317 @@
+"""Reusable result views (webapp.md 4.5). Every function takes the backend's normalized
+result data (``workflow_engine.results.normalize``) and returns Dash components; none of
+them knows which program produced the data."""
+
+from __future__ import annotations
+
+import dash_bootstrap_components as dbc
+import plotly.graph_objects as go
+from dash import dcc, html
+from plotly.subplots import make_subplots
+
+GRAPH_CONFIG = {"displaylogo": False, "toImageButtonOptions": {"format": "png", "scale": 2}}
+UP, DOWN = "#1f77b4", "#d62728"
+PALETTE = ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd", "#8c564b", "#e377c2", "#17becf", "#bcbd22"]
+LATTICE_ROWS = [("a", "a (Å)", 4), ("b", "b (Å)", 4), ("c", "c (Å)", 4), ("alpha", "α (°)", 2), ("beta", "β (°)", 2),
+                ("gamma", "γ (°)", 2), ("volume", "Volume (Å³)", 3), ("density", "Density (g/cm³)", 4)]
+
+
+def _fmt(value, digits: int = 4, unit: str = "") -> str:
+    if value is None:
+        return "—"
+    if isinstance(value, (int, float)):
+        return f"{value:.{digits}f}{(' ' + unit) if unit else ''}"
+    return str(value)
+
+
+def _graph(fig: go.Figure, height: int = 420) -> dcc.Graph:
+    fig.update_layout(height=height, margin={"l": 60, "r": 20, "t": 30, "b": 50}, template="plotly_white",
+                      legend={"orientation": "h", "y": -0.18})
+    return dcc.Graph(figure=fig, config=GRAPH_CONFIG)
+
+
+def card(title: str, body, *, subtitle: str | None = None) -> dbc.Card:
+    header = [html.Span(title, className="fw-semibold")]
+    if subtitle:
+        header.append(html.Small(f" · {subtitle}", className="text-muted"))
+    return dbc.Card([dbc.CardHeader(header), dbc.CardBody(body)], className="shadow-sm mb-3")
+
+
+# --- headline values and lattice ---------------------------------------------------------
+
+def _stat(label: str, value: str, hint: str | None = None) -> dbc.Col:
+    return dbc.Col(html.Div([
+        html.Div(label, className="small text-muted"),
+        html.Div(value, className="fs-5 fw-semibold"),
+        html.Div(hint, className="small text-muted") if hint else None,
+    ], className="border rounded p-2 h-100 bg-white"), xs=6, md=4, lg=2, className="mb-2")
+
+
+def summary_cards(overview: dict) -> dbc.Row:
+    gap = overview.get("band_gap") or {}
+    gap_text, gap_hint = "—", None
+    if gap.get("energy_ev") is not None:
+        gap_text = "metal" if overview.get("is_metal") and not gap["energy_ev"] else f"{gap['energy_ev']:.3f} eV"
+        gap_hint = ("direct" if gap.get("direct") else "indirect") if gap["energy_ev"] else None
+    stage = (overview.get("headline_stage") or "").replace("_", " ")
+    return dbc.Row([
+        _stat("Total energy", _fmt(overview.get("energy_ev"), 4, "eV"), stage or None),
+        _stat("Energy per atom", _fmt(overview.get("energy_per_atom_ev"), 4, "eV")),
+        _stat("Band gap", gap_text, gap_hint),
+        _stat("Fermi level", _fmt(overview.get("efermi_ev"), 3, "eV")),
+        _stat("Max. force", _fmt(overview.get("max_force_ev_per_angstrom"), 4, "eV/Å")),
+        _stat("Space group", ((overview.get("lattice") or {}).get("final") or {}).get("spacegroup", {}).get("symbol")
+              if ((overview.get("lattice") or {}).get("final") or {}).get("spacegroup") else "—"),
+    ], className="g-2 mb-2")
+
+
+def lattice_table(initial: dict | None, final: dict | None) -> dbc.Table:
+    rows = []
+    for key, label, digits in LATTICE_ROWS:
+        a = (initial or {}).get(key)
+        b = (final or {}).get(key)
+        change = f"{(b - a) / a * 100:+.2f} %" if isinstance(a, (int, float)) and isinstance(b, (int, float)) and a \
+            else "—"
+        rows.append(html.Tr([html.Th(label, className="fw-normal text-muted"), html.Td(_fmt(a, digits)),
+                             html.Td(_fmt(b, digits)), html.Td(change, className="text-muted")]))
+    return dbc.Table([html.Thead(html.Tr([html.Th(""), html.Th("Uploaded"), html.Th("Calculated"),
+                                          html.Th("Change")])), html.Tbody(rows)],
+                     size="sm", className="mb-0", responsive=True)
+
+
+# --- relaxation -----------------------------------------------------------------------------
+
+def convergence_figure(data: dict) -> dcc.Graph:
+    fig = make_subplots(specs=[[{"secondary_y": True}]])
+    fig.add_trace(go.Scatter(x=data["step"], y=data["energy_ev"], mode="lines+markers", name="Energy (eV)",
+                             line={"color": UP}), secondary_y=False)
+    forces = [f for f in data.get("max_force_ev_per_angstrom") or []]
+    if any(f is not None for f in forces):
+        fig.add_trace(go.Scatter(x=data["step"], y=forces, mode="lines+markers", name="Max. force (eV/Å)",
+                                 line={"color": PALETTE[1], "dash": "dot"}), secondary_y=True)
+    fig.update_xaxes(title_text="Ionic step")
+    fig.update_yaxes(title_text="Energy (eV)", secondary_y=False)
+    fig.update_yaxes(title_text="Max. force (eV/Å)", secondary_y=True, rangemode="tozero")
+    return _graph(fig, 340)
+
+
+# --- electronic structure ---------------------------------------------------------------------
+
+def _band_traces(fig, bs: dict, row: int = 1, col: int = 1) -> None:
+    shown = {"up": False, "down": False}
+    for seg in bs["segments"]:
+        for spin, bands in seg["energies"].items():
+            for band in bands:
+                fig.add_trace(go.Scatter(x=seg["distances"], y=band, mode="lines", hoverinfo="y",
+                                         line={"color": UP if spin == "up" else DOWN, "width": 1.4},
+                                         name="spin down" if spin == "down" else ("spin up" if bs.get(
+                                             "spin_polarized") else "bands"),
+                                         legendgroup=spin, showlegend=not shown[spin]), row=row, col=col)
+                shown[spin] = True
+    ticks = bs.get("ticks") or {}
+    for x in ticks.get("distances", []):
+        fig.add_vline(x=x, line={"color": "#bbb", "width": 1}, row=row, col=col)
+    fig.update_xaxes(tickvals=ticks.get("distances"), ticktext=ticks.get("labels"), row=row, col=col,
+                     range=[min(ticks["distances"]), max(ticks["distances"])] if ticks.get("distances") else None)
+
+
+def _dos_traces(fig, dos: dict, shift: float = 0.0, *, horizontal: bool, row: int = 1, col: int = 1) -> None:
+    energies = [e + shift for e in dos["energies_ev"]]
+
+    def add(name, values, color, dash=None, visible=True):
+        xy = {"x": values, "y": energies} if horizontal else {"x": energies, "y": values}
+        fig.add_trace(go.Scatter(**xy, mode="lines", name=name, line={"color": color, "width": 1.3, "dash": dash},
+                                 visible=True if visible else "legendonly"), row=row, col=col)
+
+    add("Total", dos["total"]["up"], "#333")
+    if "down" in dos["total"]:
+        add("Total (down)", dos["total"]["down"], "#333", "dot")
+    for i, (el, d) in enumerate(sorted((dos.get("elements") or {}).items())):
+        add(el, d["up"], PALETTE[i % len(PALETTE)])
+        if "down" in d:
+            add(f"{el} (down)", d["down"], PALETTE[i % len(PALETTE)], "dot")
+    for i, (orb, d) in enumerate(sorted((dos.get("orbitals") or {}).items())):
+        add(f"{orb} orbitals", d["up"], PALETTE[(i + 4) % len(PALETTE)], "dash", visible=False)
+
+
+def _zero_label(data: dict) -> str:
+    ref = data.get("energy_reference") or "Fermi level"
+    return "E − E<sub>F</sub> (eV)" if ref == "Fermi level" else "E − E<sub>VBM</sub> (eV)"
+
+
+def band_structure_view(bs: dict, dos: dict | None = None) -> html.Div:
+    """Band structure, with the DOS alongside on the same energy axis when available."""
+    if dos:
+        fig = make_subplots(rows=1, cols=2, shared_yaxes=True, column_widths=[0.72, 0.28], horizontal_spacing=0.02)
+        _band_traces(fig, bs)
+        # Put the DOS on the band-structure energy zero (Fermi level or VBM).
+        shift = (dos.get("zero_energy_ev") or 0.0) - (bs.get("zero_energy_ev") or 0.0)
+        _dos_traces(fig, dos, shift, horizontal=True, row=1, col=2)
+        fig.update_xaxes(title_text="DOS (states/eV)", row=1, col=2)
+    else:
+        fig = make_subplots(rows=1, cols=1)
+        _band_traces(fig, bs)
+    fig.add_hline(y=0, line={"color": "#888", "dash": "dash", "width": 1})
+    fig.update_yaxes(title_text=_zero_label(bs), range=[-6, 6], row=1, col=1)
+    gap = bs.get("band_gap") or {}
+    note = "Metal" if bs.get("is_metal") else (
+        f"Band gap {gap.get('energy_ev', 0):.3f} eV ({'direct' if gap.get('direct') else 'indirect'}"
+        f"{', ' + gap['transition'] if gap.get('transition') else ''})")
+    return html.Div([html.Div(note, className="small text-muted mb-1"), _graph(fig, 480)])
+
+
+def dos_view(dos: dict) -> dcc.Graph:
+    fig = make_subplots(rows=1, cols=1)
+    _dos_traces(fig, dos, horizontal=False)
+    fig.add_vline(x=0, line={"color": "#888", "dash": "dash", "width": 1})
+    fig.update_xaxes(title_text=_zero_label(dos), range=[-8, 8])
+    fig.update_yaxes(title_text="DOS (states/eV)")
+    return _graph(fig, 400)
+
+
+# --- vibrational --------------------------------------------------------------------------------
+
+def phonon_view(ph: dict) -> html.Div:
+    parts = []
+    if ph.get("has_imaginary_modes"):
+        parts.append(dbc.Alert("Imaginary modes found: the structure may be dynamically unstable, or the "
+                               "supercell / relaxation is not converged.", color="warning", className="py-2"))
+    bands, dos = ph.get("bands"), ph.get("dos")
+    cols = 2 if bands and dos else 1
+    fig = make_subplots(rows=1, cols=cols, shared_yaxes=True, horizontal_spacing=0.02,
+                        column_widths=[0.72, 0.28] if cols == 2 else None)
+    if bands:
+        for i, seg in enumerate(bands["segments"]):
+            for band in seg["frequencies"]:
+                fig.add_trace(go.Scatter(x=seg["distances"], y=band, mode="lines", line={"color": UP, "width": 1.3},
+                                         hoverinfo="y", showlegend=False), row=1, col=1)
+        ticks = bands["ticks"]
+        for x in ticks["distances"]:
+            fig.add_vline(x=x, line={"color": "#bbb", "width": 1}, row=1, col=1)
+        fig.update_xaxes(tickvals=ticks["distances"], ticktext=ticks["labels"], row=1, col=1,
+                         range=[min(ticks["distances"]), max(ticks["distances"])])
+    if dos:
+        fig.add_trace(go.Scatter(x=dos["densities"], y=dos["frequencies"], mode="lines", fill="tozerox",
+                                 line={"color": "#333", "width": 1.2}, showlegend=False),
+                      row=1, col=cols)
+        fig.update_xaxes(title_text="DOS", row=1, col=cols)
+    fig.add_hline(y=0, line={"color": "#888", "width": 1})
+    fig.update_yaxes(title_text="Frequency (THz)", row=1, col=1)
+    parts.append(_graph(fig, 460))
+    thermo = ph.get("thermo")
+    if thermo:
+        t = make_subplots(specs=[[{"secondary_y": True}]])
+        t.add_trace(go.Scatter(x=thermo["temperature_k"], y=thermo["heat_capacity"], name="Heat capacity C<sub>v</sub>",
+                               line={"color": UP}), secondary_y=False)
+        t.add_trace(go.Scatter(x=thermo["temperature_k"], y=thermo["entropy"], name="Entropy S",
+                               line={"color": PALETTE[1]}), secondary_y=False)
+        t.add_trace(go.Scatter(x=thermo["temperature_k"], y=[f / 1000 for f in thermo["free_energy"]],
+                               name="Free energy F (kJ/mol)", line={"color": PALETTE[2], "dash": "dash"}),
+                    secondary_y=True)
+        t.update_xaxes(title_text="Temperature (K)")
+        t.update_yaxes(title_text="J/(K·mol)", secondary_y=False)
+        t.update_yaxes(title_text="F (kJ/mol)", secondary_y=True)
+        parts.append(html.H6("Harmonic thermodynamics", className="mt-3"))
+        parts.append(_graph(t, 340))
+    return html.Div(parts)
+
+
+# --- mechanical -----------------------------------------------------------------------------------
+
+DERIVED_LABELS = [("k_vrh", "Bulk modulus K (VRH)", "GPa"), ("g_vrh", "Shear modulus G (VRH)", "GPa"),
+                  ("y_mod", "Young's modulus", "GPa"), ("homogeneous_poisson", "Poisson's ratio", ""),
+                  ("universal_anisotropy", "Universal anisotropy", ""), ("debye_temperature", "Debye temperature", "K"),
+                  ("k_voigt", "K (Voigt)", "GPa"), ("k_reuss", "K (Reuss)", "GPa"), ("g_voigt", "G (Voigt)", "GPa"),
+                  ("g_reuss", "G (Reuss)", "GPa")]
+
+
+def elastic_view(el: dict) -> dbc.Row:
+    c = el["voigt_gpa"]
+    labels = ["1 (xx)", "2 (yy)", "3 (zz)", "4 (yz)", "5 (xz)", "6 (xy)"]
+    fig = go.Figure(go.Heatmap(z=c, x=labels, y=labels, colorscale="RdBu", zmid=0,
+                               text=[[f"{v:.1f}" for v in row] for row in c], texttemplate="%{text}",
+                               colorbar={"title": "GPa"}))
+    fig.update_yaxes(autorange="reversed")
+    derived = el.get("derived") or {}
+    y_mod = derived.get("y_mod")
+    rows = []
+    for key, label, unit in DERIVED_LABELS:
+        value = derived.get(key)
+        if key == "y_mod" and y_mod is not None and y_mod > 1e6:
+            value = y_mod / 1e9                       # pymatgen reports Young's modulus in Pa
+        if value is not None:
+            rows.append(html.Tr([html.Th(label, className="fw-normal text-muted"), html.Td(_fmt(value, 3, unit))]))
+    warnings = [dbc.Alert(w, color="warning", className="py-1 small") for w in el.get("warnings") or []]
+    return dbc.Row([
+        dbc.Col([html.Div("Elastic tensor C (Voigt notation, GPa)", className="small text-muted"), _graph(fig, 380)],
+                lg=7),
+        dbc.Col([*warnings, dbc.Table(html.Tbody(rows), size="sm", className="mb-0")], lg=5),
+    ])
+
+
+def eos_view(eos: dict) -> html.Div:
+    parts = []
+    for job_type, data in (eos.get("datasets") or {}).items():
+        fig = go.Figure(go.Scatter(x=data["volume"], y=data["energy_ev"], mode="markers", name="Calculated",
+                                   marker={"size": 9, "color": "#333"}))
+        rows = []
+        for i, (name, fit) in enumerate(sorted(data.get("fits", {}).items())):
+            if fit.get("curve"):
+                fig.add_trace(go.Scatter(x=fit["curve"]["volume"], y=fit["curve"]["energy_ev"], mode="lines",
+                                         name=name.replace("_", "-"), line={"color": PALETTE[i % len(PALETTE)]},
+                                         visible=True if name == "birch_murnaghan" else "legendonly"))
+            rows.append(html.Tr([html.Td(name.replace("_", "-")), html.Td(_fmt(fit.get("b0_gpa"), 1)),
+                                 html.Td(_fmt(fit.get("v0"), 3)), html.Td(_fmt(fit.get("e0"), 4)),
+                                 html.Td(_fmt(fit.get("b1"), 2))]))
+        fig.update_xaxes(title_text="Volume (Å³)")
+        fig.update_yaxes(title_text="Energy (eV)")
+        table = dbc.Table([html.Thead(html.Tr([html.Th(h) for h in ("Fit", "B₀ (GPa)", "V₀ (Å³)", "E₀ (eV)",
+                                                                   "B₀′")])),
+                           html.Tbody(rows)], size="sm", className="mb-0")
+        parts.append(dbc.Row([dbc.Col(_graph(fig, 380), lg=7), dbc.Col(table, lg=5)]))
+        if len(eos["datasets"]) > 1:
+            parts.insert(-1, html.H6(job_type.capitalize()))
+    return html.Div(parts)
+
+
+# --- dielectric and optical --------------------------------------------------------------------------
+
+def _tensor_table(title: str, tensor) -> html.Div:
+    return html.Div([html.Div(title, className="small text-muted"), dbc.Table(html.Tbody([
+        html.Tr([html.Td(f"{v:.3f}") for v in row]) for row in tensor]), size="sm", bordered=True,
+        className="mb-2 text-end font-monospace")])
+
+
+def dielectric_view(d: dict) -> dbc.Row:
+    cols = []
+    for key, title in (("epsilon_electronic", "ε∞ (electronic)"), ("epsilon_ionic", "ε (ionic)"),
+                       ("epsilon_total", "ε₀ (total)")):
+        if d.get(key):
+            cols.append(dbc.Col(_tensor_table(title, d[key]), md=4))
+    extra = []
+    if d.get("epsilon_poly") is not None:
+        extra.append(html.Div(f"Polycrystalline ε₀ = {d['epsilon_poly']:.3f}", className="fw-semibold"))
+    if d.get("born_charges"):
+        extra.append(html.Details([html.Summary(f"Born effective charges ({len(d['born_charges'])} sites)"),
+                                   html.Div([_tensor_table(f"Site {i + 1}", z) for i, z in
+                                             enumerate(d["born_charges"])])]))
+    if d.get("piezo_c_per_m2"):
+        extra.append(_tensor_table("Piezoelectric tensor (C/m²)", d["piezo_c_per_m2"]))
+    return dbc.Row([*cols, dbc.Col(extra, width=12)])
+
+
+def optics_view(o: dict) -> html.Div:
+    fig = go.Figure()
+    if o.get("real"):
+        fig.add_trace(go.Scatter(x=o["energy_ev"], y=o["real"], name="Re ε(ω)", line={"color": UP}))
+    if o.get("imaginary"):
+        fig.add_trace(go.Scatter(x=o["energy_ev"], y=o["imaginary"], name="Im ε(ω)", line={"color": DOWN}))
+    fig.update_xaxes(title_text="Photon energy (eV)")
+    fig.update_yaxes(title_text="Dielectric function (average of xx, yy, zz)")
+    parts = [_graph(fig, 380)]
+    if o.get("absorption_cm-1"):
+        a = go.Figure(go.Scatter(x=o["energy_ev"], y=o["absorption_cm-1"], line={"color": PALETTE[2]}))
+        a.update_xaxes(title_text="Photon energy (eV)")
+        a.update_yaxes(title_text="Absorption coefficient (cm⁻¹)", type="log")
+        parts.append(_graph(a, 320))
+    return html.Div(parts)

@@ -21,6 +21,8 @@ def navbar(user: dict | None) -> dbc.Navbar:
             dbc.NavItem(dbc.NavLink("Cluster", href="/cluster", active="exact")),
             dbc.NavItem(dbc.NavLink("Account", href="/account", active="exact")),
         ]
+        if user.get("role") == "admin":
+            links.append(dbc.NavItem(dbc.NavLink("Admin", href="/admin", active="partial")))
         right = [
             html.Span(user.get("full_name") or user.get("username"), className="navbar-text me-3 small"),
             dbc.Button("Log out", id="logout-button", color="light", size="sm", outline=True),

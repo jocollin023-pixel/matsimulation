@@ -131,3 +131,56 @@ def parse_sacct(text: str) -> list[dict]:
         if rss is not None:
             job["max_rss_bytes"] = max(job["max_rss_bytes"] or 0, rss)
     return list(jobs.values())
+
+
+def parse_squeue_jobs(text: str) -> list[dict]:
+    """``%i|%u|%j|%T|%P|%D|%C|%m|%M|%l|%r|%V`` -> one row per job (administrators only)."""
+    rows = []
+    for line in text.splitlines():
+        parts = line.strip().split("|")
+        if len(parts) != 12:
+            continue
+        job_id, user, name, state, partition, nodes, cpus, memory, used, limit, reason, submitted = parts
+        rows.append({"job_id": job_id, "user": user, "name": name, "state": state, "partition": partition,
+                     "nodes": _int(nodes), "cpus": _int(cpus), "memory": memory, "time_used": used,
+                     "time_limit": limit, "reason": None if reason in ("None", "") else reason,
+                     "submitted": submitted})
+    return rows
+
+
+def parse_version(text: str) -> str | None:
+    """``slurm 23.11.4`` -> ``23.11.4``."""
+    parts = text.strip().split()
+    return parts[-1] if parts else None
+
+
+def parse_sreport_utilization(text: str) -> list[dict]:
+    """``sreport --parsable2 cluster utilization`` (with its header lines) -> one row per cluster.
+
+    Column names differ between SLURM versions (``Allocate``/``Allocated``, ``PLND Down``), so
+    they are matched by prefix. Values are CPU-hours.
+    """
+    lines = [ln.strip() for ln in text.splitlines() if "|" in ln]
+    if not lines:
+        return []
+    header = [h.strip().lower() for h in lines[0].split("|")]
+    wanted = {"cluster": "cluster", "alloc": "allocated", "down": "down", "plnd": "planned_down", "idle": "idle",
+              "planned": "planned", "reserved": "reserved", "reported": "reported"}
+    columns = {}
+    for i, h in enumerate(header):
+        for prefix, key in wanted.items():
+            if h.startswith(prefix) and key not in columns.values():
+                columns[i] = key
+                break
+    rows = []
+    for line in lines[1:]:
+        parts = line.split("|")
+        row = {}
+        for i, key in columns.items():
+            if i < len(parts):
+                row[key] = parts[i] if key == "cluster" else _int(parts[i].replace(",", ""))
+        if row.get("reported"):
+            row["utilization"] = round((row.get("allocated") or 0) / row["reported"], 4)
+        rows.append(row)
+    return rows
+

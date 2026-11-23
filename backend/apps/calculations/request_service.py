@@ -41,10 +41,13 @@ class CalculationRequestSerializer(serializers.Serializer):
 
 
 def cluster_limits() -> ClusterLimits:
-    c = settings.CLUSTER_LIMITS
-    return ClusterLimits(cores_per_node=c["CORES_PER_NODE"], max_nodes=c["MAX_NODES"],
-                         max_concurrent_jobs=c["MAX_CONCURRENT_JOBS"], max_walltime_hours=c["MAX_WALLTIME_HOURS"],
-                         single_node_walltime_hours=c["SINGLE_NODE_WALLTIME_HOURS"])
+    """Resource policy for estimates and checks: administrator settings over the environment defaults."""
+    from backend.apps.administration import policies
+    p = policies.current()
+    return ClusterLimits(cores_per_node=int(p["cores_per_node"]), max_nodes=int(p["max_nodes"]),
+                         max_concurrent_jobs=int(p["max_concurrent_jobs"]),
+                         max_walltime_hours=float(p["max_walltime_hours"]),
+                         single_node_walltime_hours=float(p["single_node_walltime_hours"]))
 
 
 @dataclass

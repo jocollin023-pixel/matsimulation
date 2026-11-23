@@ -3,8 +3,8 @@
     python backend/manage.py reset_password --username alice
 
 Sets a new password and signs the user out everywhere. The password is read
-interactively, or from ADMIN_PASSWORD for non-interactive use. Phase 6 adds an
-admin API and UI for this.
+interactively, or from ADMIN_PASSWORD for non-interactive use. Administrators can
+also do this in the web interface (Admin > Users).
 """
 
 from django.contrib.auth.hashers import make_password

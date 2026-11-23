@@ -1,0 +1,89 @@
+"""Phase 6 frontend: admin pages are admin-only, and the admin callbacks render API data."""
+
+import json
+
+import plotly
+
+from frontend import session as auth_session
+from frontend.callbacks import admin as cb
+from frontend.layouts.shell import navbar
+from frontend.pages import admin as pages
+
+from .conftest import USER, token_pair
+
+ADMIN_USER = {**USER, "role": "admin"}
+
+
+def _render(component) -> str:
+    return json.dumps(component, cls=plotly.utils.PlotlyJSONEncoder, ensure_ascii=False)
+
+
+def test_admin_link_only_for_admins():
+    assert "/admin" in _render(navbar(ADMIN_USER))
+    assert "/admin" not in _render(navbar({**USER, "role": "user"}))
+
+
+def test_admin_pages_blocked_for_regular_users(app):
+    with app.server.test_request_context("/admin/users"):
+        auth_session.login_session(token_pair(), {**USER, "role": "user"})
+        for _, _, _, layout in pages.ADMIN_PAGES:
+            assert "Administrator access is required" in _render(layout())
+        assert "Administrator access is required" in _render(pages.user_detail_layout("u1"))
+
+
+def test_admin_pages_render_for_admins(app):
+    with app.server.test_request_context("/admin"):
+        auth_session.login_session(token_pair(), ADMIN_USER)
+        for _, path, _, layout in pages.ADMIN_PAGES:
+            out = _render(layout())
+            assert "Administration" in out and "Administrator access" not in out, path
+
+
+def test_users_and_audit_callbacks(app, fake_api):
+    users = {"results": [{"id": "u2", "username": "bob", "full_name": "Bob", "company": "Quantum", "position": "PhD",
+                          "role": "user", "status": "disabled", "calculations": 3, "last_login_at": None}],
+             "count": 1}
+    audit = {"results": [{"at": "2026-11-22T10:00:00+00:00", "action": "user.disabled", "actor": "root",
+                          "target_type": "user", "target": "bob", "details": {"sessions_revoked": 2}, "ip": "10.0.0.1"}],
+             "count": 1, "page": 1, "page_size": 50, "actions": ["user.disabled"]}
+    fake_api({("GET", "/admin/users/"): (200, users), ("GET", "/admin/audit-logs/"): (200, audit)}, cb)
+    with app.server.test_request_context("/admin/users"):
+        auth_session.login_session(token_pair(), ADMIN_USER)
+        out = _render(cb.load_users("quantum", None, None, 0))
+        assert "/admin/users/u2" in out and "disabled" in out
+        body, actions, pages_ = cb.audit("user.", None, None, None, None, 1, 0)
+        assert "user.disabled" in _render(body) and actions == [{"label": "user.disabled", "value": "user.disabled"}]
+        assert pages_ == 1
+
+
+def test_backend_403_is_shown(app, fake_api):
+    fake_api({("GET", "/admin/users/"): (403, {"error": {"code": "permission_denied",
+                                                         "message": "Administrator role required."}})}, cb)
+    with app.server.test_request_context("/admin/users"):
+        auth_session.login_session(token_pair(), ADMIN_USER)
+        assert "Administrator role required" in _render(cb.load_users("", None, None, 0))
+
+
+def test_catalog_editor_renders_program(app):
+    data = {"programs": [{"program_id": "vasp", "name": "VASP", "enabled": True, "workflow_implementation": "vasp",
+                          "adapter_registered": True, "adapter_stages": {"static": "Static SCF"},
+                          "validation_status": "testing", "pricing": {"credits_per_core_hour": 1.0},
+                          "estimation_model": {"reference_sites": 10, "stage_core_hours": {"static": 1.0}},
+                          "parameter_schema": [{"key": "encut", "type": "float", "label": "Cutoff", "default": 520,
+                                                "min": 300, "max": 1000}],
+                          "properties": [{"property_id": "static", "name": "Static", "stages": ["static"],
+                                          "relaxation": "optional", "validation_status": "testing"}],
+                          "methods": [{"method_id": "pbe", "name": "PBE", "cost_factor": 1,
+                                       "program_settings": {"GGA": "PE"}}],
+                          "profiles": [{"profile_id": "standard", "name": "Standard", "defaults": {"encut": 520}}]}],
+            "options": {"validation_status": ["testing", "validated"], "relaxation": ["always", "optional"],
+                        "category": []}}
+    out = _render(cb.render_catalog(data, "vasp"))
+    for text in ("Save program", "prop-save", "method-save", "profile-save", "schema-input", "stage-cost",
+                 '\\"GGA\\": \\"PE\\"'):
+        assert text in out, text
+
+
+def test_number_parsing_for_saves():
+    assert cb._number_or_none("2") == 2 and cb._number_or_none("2.5") == 2.5
+    assert cb._number_or_none("") is None and cb._number_or_none("abc") == "abc"   # backend reports the error

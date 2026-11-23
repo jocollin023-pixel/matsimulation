@@ -10,12 +10,18 @@ import os
 import sys
 from pathlib import Path
 
+if __name__ == "__main__":
+    # Crystal Toolkit / pymatgen imports take ~10 s (over a minute on a cold start), so say we are alive.
+    print("Starting the frontend (loading Crystal Toolkit and pymatgen, this can take a while)...", flush=True)
+
 import dash
 from flask import Flask
 
 from frontend.components import structure_viewer
 from frontend.config import FrontendSettings, load_settings, set_settings
+from frontend.downloads import init_downloads
 from frontend.layouts.shell import serve_layout
+from frontend.pages import admin as admin_pages
 from frontend.pages import (
     account,
     auth_pages,
@@ -47,6 +53,7 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
 
     server = Flask(__name__)
     init_security(server, settings)
+    init_downloads(server)
 
     app = dash.Dash(
         __name__,
@@ -64,6 +71,12 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     dash.register_page("calculation_detail", path_template="/calculations/<calculation_id>",
                        title="Calculation · Materials Modeling Platform", name="Calculation",
                        layout=calculation_detail.layout)
+    # Administrator interface (webapp.md 5); the backend enforces the administrator role.
+    for module, path, title, layout in admin_pages.ADMIN_PAGES:
+        dash.register_page(module, path=path, title=f"{title} · Materials Modeling Platform", name=title,
+                           layout=layout)
+    dash.register_page("admin_user_detail", path_template="/admin/users/<user_id>",
+                       title="User · Materials Modeling Platform", name="User", layout=admin_pages.user_detail_layout)
     app.layout = serve_layout
 
     import frontend.callbacks  # noqa: F401  (registers callbacks)

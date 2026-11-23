@@ -1,5 +1,6 @@
 from django.urls import path
 
+from backend.apps.calculations import results_views as rv
 from backend.apps.calculations import views
 from backend.apps.cluster.views import CalculationResourceUsageView
 
@@ -14,4 +15,13 @@ urlpatterns = [
     path("<str:calculation_id>/retry/", views.CalculationRetryView.as_view(), name="calculation-retry"),
     path("<str:calculation_id>/resource-usage/", CalculationResourceUsageView.as_view(),
          name="calculation-resource-usage"),
+    # Results and files (Phase 4)
+    path("<str:calculation_id>/results/", rv.ResultsOverviewView.as_view(), name="calculation-results"),
+    path("<str:calculation_id>/results/<str:kind>/", rv.ResultKindView.as_view(), name="calculation-result-kind"),
+    path("<str:calculation_id>/structures/", rv.StructuresView.as_view(), name="calculation-structures"),
+    path("<str:calculation_id>/bands/", rv.ResultKindView.as_view(kind="band_structure"), name="calculation-bands"),
+    path("<str:calculation_id>/dos/", rv.ResultKindView.as_view(kind="dos"), name="calculation-dos"),
+    path("<str:calculation_id>/files/", rv.FilesView.as_view(), name="calculation-files"),
+    path("<str:calculation_id>/files/<str:file_id>/download/", rv.FileDownloadView.as_view(),
+         name="calculation-file-download"),
 ]

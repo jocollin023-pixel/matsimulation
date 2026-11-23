@@ -36,14 +36,26 @@ for _cls in (StructureGraph, MoleculeGraph):
         if not hasattr(_cls, _old) and hasattr(_cls, _new):
             setattr(_cls, _old, getattr(_cls, _new))
 
-VIEWER_ID = "material-structure"
+# One Crystal Toolkit component per place it is shown. Ids must be unique and callbacks are
+# registered once, so every viewer is created at startup (``install``), never inside a layout.
+VIEWERS = {
+    "material": "material-structure",   # Submit page: the uploaded / selected material
+    "result": "result-structure",       # Calculation page: the calculated (optimized) structure
+}
+VIEWER_ID = VIEWERS["material"]
 CACHE_TIMEOUT_SECONDS = 600
 
 
-@lru_cache(maxsize=1)
-def viewer() -> StructureMoleculeComponent:
+def viewer(name: str = "material") -> StructureMoleculeComponent:
+    # One cache key per name: viewer() and viewer("material") must return the same instance,
+    # otherwise Crystal Toolkit renames the duplicate (e.g. "material-structure-1").
+    return _viewer(name)
+
+
+@lru_cache(maxsize=None)
+def _viewer(name: str) -> StructureMoleculeComponent:
     return StructureMoleculeComponent(
-        id=VIEWER_ID,
+        id=VIEWERS[name],
         className="ctk-viewer",
         bonding_strategy="CrystalNN",
         color_scheme="VESTA",
@@ -54,14 +66,27 @@ def viewer() -> StructureMoleculeComponent:
     )
 
 
-def data_id() -> str:
+def data_id(name: str = "material") -> str:
     """Id of the store that holds the displayed structure (Crystal Toolkit prefixes ids with "CT")."""
-    return viewer().id()
+    return viewer(name).id()
+
+
+def container_id(name: str = "material") -> str:
+    return "structure-viewer" if name == "material" else f"{name}-structure-viewer"
+
+
+def placeholder_id(name: str = "material") -> str:
+    return f"{container_id(name)}-placeholder"
+
+
+def _all_viewers() -> None:
+    for name in VIEWERS:
+        viewer(name)
 
 
 def install(app) -> None:
     """Register Crystal Toolkit callbacks on ``app`` (call once, after the app is created)."""
-    viewer()
+    _all_viewers()
     cache = Cache(config={"CACHE_TYPE": "SimpleCache", "CACHE_DEFAULT_TIMEOUT": CACHE_TIMEOUT_SECONDS})
     cache.init_app(app.server)
     for component in list(MPComponent._callbacks_to_generate):
@@ -70,26 +95,27 @@ def install(app) -> None:
 
 def stores() -> list:
     """Hidden stores that hold the Crystal Toolkit component state (must be in every layout)."""
-    viewer()
+    _all_viewers()
     return list(chain.from_iterable(MPComponent._app_stores_dict.values()))
 
 
-PLACEHOLDER_ID = "structure-viewer-placeholder"
+PLACEHOLDER_ID = placeholder_id("material")
 
 
-def viewer_layout(placeholder: str = "Upload or select a material to see its structure.") -> html.Div:
+def viewer_layout(placeholder: str = "Upload or select a material to see its structure.",
+                  name: str = "material") -> html.Div:
     """The Crystal Toolkit 3D view. Its colour legend and display options (bonding, colours,
     radii, unit cell) are built into the scene: the gear button opens them. They must not be
     rendered a second time, because Dash requires unique component ids.
 
     The scene must never be hidden with ``display: none``: its camera controls measure the
     canvas when they start, and a 0 x 0 canvas breaks rotation for good. Instead, an overlay
-    (``PLACEHOLDER_ID``) covers the scene while no structure is selected; pages toggle its style.
+    (``placeholder_id(name)``) covers the scene while no structure is shown; pages toggle its style.
     """
     return html.Div(
         html.Div([
-            viewer()._sub_layouts["struct"],
-            html.Div(placeholder, id=PLACEHOLDER_ID, className="ctk-placeholder"),
+            viewer(name)._sub_layouts["struct"],
+            html.Div(placeholder, id=placeholder_id(name), className="ctk-placeholder"),
         ], className="ctk-scene"),
-        id="structure-viewer", className="structure-viewer",
+        id=container_id(name), className="structure-viewer",
     )

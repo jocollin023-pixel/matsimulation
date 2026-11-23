@@ -1261,11 +1261,11 @@ Develop the application incrementally.
 
 ### Phase 5: Credits and Subscriptions
 
-- Implement credit accounts.
-- Implement credit ledger.
-- Implement reservation and settlement.
-- Implement subscription packages.
-- Integrate payment provider.
+#- Implement credit accounts.
+#- Implement credit ledger.
+# - Implement reservation and settlement.
+# - Implement subscription packages.
+# - Integrate payment provider.
 
 ### Phase 6: Administration
 
