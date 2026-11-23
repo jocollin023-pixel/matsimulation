@@ -1,3 +1,5 @@
+"""UTC time helpers. All times are stored in MongoDB as UTC with millisecond precision."""
+
 from __future__ import annotations
 
 from datetime import datetime, timezone

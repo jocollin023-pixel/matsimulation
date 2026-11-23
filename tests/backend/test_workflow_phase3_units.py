@@ -12,7 +12,7 @@ from backend.workflow_engine.adapters.vasp.inputs import base_incar, nscf_incar,
 from backend.workflow_engine.adapters.vasp.workflow import stage_for_job_name
 from backend.workflow_engine.dag import CycleError, layers, topological_order
 from backend.workflow_engine.planner import build_plan
-from backend.workflow_engine.registry.parameters import resolve_defaults, schema_for
+from backend.workflow_engine.parameters import resolve_defaults, schema_for
 from backend.workflow_engine.status import aggregate_stage_state, classify_failure, derive_status
 from backend.workflow_engine.structures import facts_and_summary
 

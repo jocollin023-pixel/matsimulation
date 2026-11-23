@@ -1,3 +1,9 @@
+"""Builds the read-only SLURM ``ClusterMonitor`` from settings (webapp.md 2.5, 5.7).
+
+The monitor runs fixed squeue/sinfo/sacct/sreport commands and caches their parsed output
+in ``app_cluster_cache`` for ``SLURM_CACHE_TTL_SECONDS``.
+"""
+
 from django.conf import settings
 
 from backend.common.db import collection

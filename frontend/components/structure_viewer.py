@@ -42,7 +42,6 @@ VIEWERS = {
     "material": "material-structure",   # Submit page: the uploaded / selected material
     "result": "result-structure",       # Calculation page: the calculated (optimized) structure
 }
-VIEWER_ID = VIEWERS["material"]
 CACHE_TIMEOUT_SECONDS = 600
 
 

@@ -1,3 +1,5 @@
+"""API routing: every feature app is mounted under /api/v1/ (one ``urls.py`` per app)."""
+
 from django.urls import include, path
 
 from backend.common.health import HealthView

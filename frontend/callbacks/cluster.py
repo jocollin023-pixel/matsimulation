@@ -1,3 +1,5 @@
+"""Cluster status page: loads the aggregated SLURM summary from the API on each refresh."""
+
 from dash import Input, Output, callback
 
 from frontend import session as auth_session

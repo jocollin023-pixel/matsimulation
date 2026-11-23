@@ -5,6 +5,9 @@ calculations on an existing HPC cluster. The specification is in
 [webapp.md](webapp.md). Integration contracts and assumptions are in
 [docs/integration-contracts.md](docs/integration-contracts.md).
 
+To understand the code, start with [docs/architecture.md](docs/architecture.md): the layers,
+where things are, and the life of a calculation from upload to results.
+
 **Status: Phases 1–4 and 6 done.** Phase 5 (credits and subscriptions) has not been started.
 
 - **Phase 6 (administration):** an Admin section in the navbar, shown to administrators only:

@@ -17,7 +17,7 @@ from django.conf import settings
 from backend.apps.modeling_programs.repository import CatalogRepository
 from backend.common.exceptions import NotFound
 from backend.workflow_engine.adapters.registry import get_adapter
-from backend.workflow_engine.registry.parameters import resolve_defaults, schema_for
+from backend.workflow_engine.parameters import resolve_defaults, schema_for
 
 VALIDATED = "validated"
 

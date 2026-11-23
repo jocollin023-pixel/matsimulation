@@ -25,7 +25,6 @@ ENERGY_WINDOW_EV = (-10.0, 10.0)   # bands and DOS around the Fermi level
 MAX_DOS_POINTS = 2000
 MAX_SPECTRUM_POINTS = 2000
 MAX_CONVERGENCE_STEPS = 2000
-EV_PER_ANGSTROM3_TO_GPA = 160.21766208
 
 
 class NormalizationError(ValueError):

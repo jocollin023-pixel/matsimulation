@@ -15,7 +15,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 JOB_ID = re.compile(r"^\d{1,12}(_\d{1,8})?$")
-PARTITION = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 
 SINFO_NODE_FORMAT = "%N|%P|%T|%C|%m|%e|%O"
 SQUEUE_FORMAT = "%T|%P|%r"

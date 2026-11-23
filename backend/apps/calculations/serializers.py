@@ -1,3 +1,9 @@
+"""Output shapes of calculations for the API, and the list-query serializer.
+
+``calculation_detail`` never includes server paths (``run_dir``). It also tells the client
+whether the viewer may act on the calculation (owner or administrator: cancel, retry).
+"""
+
 from rest_framework import serializers
 
 from backend.apps.calculations.repository import MAX_PAGE_SIZE

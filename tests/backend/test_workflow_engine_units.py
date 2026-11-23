@@ -4,7 +4,7 @@ import pytest
 
 from backend.workflow_engine.adapters.vasp import catalog
 from backend.workflow_engine.adapters.vasp.adapter import displacements_per_site, kpoint_count, phonon_supercell
-from backend.workflow_engine.registry.parameters import (
+from backend.workflow_engine.parameters import (
     resolve_defaults,
     schema_for,
     validate_parameters,

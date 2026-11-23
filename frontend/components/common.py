@@ -1,3 +1,5 @@
+"""Small building blocks used on every page: status badges, time formatting, cards, alerts."""
+
 from __future__ import annotations
 
 from datetime import datetime

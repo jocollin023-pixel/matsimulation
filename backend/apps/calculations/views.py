@@ -1,3 +1,10 @@
+"""Calculation endpoints: list, validate, estimate, plan, submit, detail, cancel, retry.
+
+Views stay thin: they check visibility (404 for calculations the user may not see) and
+call ``request_service`` (validation, estimates) or ``submission_service`` (everything that
+touches the workflow queue). Results and files are in ``results_views.py``.
+"""
+
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView

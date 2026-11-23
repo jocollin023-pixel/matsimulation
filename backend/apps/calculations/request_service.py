@@ -16,7 +16,7 @@ from backend.apps.materials.repository import MaterialRepository
 from backend.apps.modeling_programs.service import VALIDATED, CatalogService, method_supports
 from backend.workflow_engine.adapters.base import CalculationRequest, ClusterLimits, Issue, StructureFacts
 from backend.workflow_engine.adapters.registry import get_adapter
-from backend.workflow_engine.registry.parameters import resolve_defaults, schema_for, validate_parameters
+from backend.workflow_engine.parameters import resolve_defaults, schema_for, validate_parameters
 
 _ID = r"^[a-z0-9_\-]{1,64}$"
 

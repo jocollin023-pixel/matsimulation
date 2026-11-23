@@ -61,10 +61,6 @@ class JobFile:
                 "job_index": self.job_index}
 
 
-class FilesUnavailable(RuntimeError):
-    pass
-
-
 def _cfg() -> dict:
     return settings.RESULTS
 

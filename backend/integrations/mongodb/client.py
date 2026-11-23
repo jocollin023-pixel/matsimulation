@@ -67,10 +67,3 @@ def override_client(client: MongoClient | None) -> None:
     global _override
     _override = client
 
-
-def close_client() -> None:
-    global _client
-    with _lock:
-        if _client is not None:
-            _client.close()
-            _client = None

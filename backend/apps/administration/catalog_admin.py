@@ -27,7 +27,7 @@ from backend.common.exceptions import NotFound
 from backend.common.timeutils import utc_now
 from backend.integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
 from backend.workflow_engine.adapters.registry import ADAPTERS, get_adapter
-from backend.workflow_engine.registry.parameters import validate_parameters, validate_schema
+from backend.workflow_engine.parameters import validate_parameters, validate_schema
 
 VALIDATION_STATUSES = ("testing", "validated", "deprecated")
 CATEGORIES = ("structural", "electronic", "vibrational", "advanced")

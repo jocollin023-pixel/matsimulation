@@ -1,0 +1,332 @@
+# How the code works
+
+A guided tour of the code, for anyone who has to read, debug or extend it. The specification
+is [webapp.md](../webapp.md). Deployment is covered in [hpc-connection.md](hpc-connection.md).
+
+1. [The big picture](#1-the-big-picture)
+2. [Layers and the import rules](#2-layers-and-the-import-rules)
+3. [Where things are](#3-where-things-are)
+4. [The life of a calculation](#4-the-life-of-a-calculation), step by step with the files involved
+5. [Data: what is stored where](#5-data-what-is-stored-where)
+6. [Status: from jobflow-remote states to what the user sees](#6-status)
+7. [The frontend](#7-the-frontend)
+8. [How to extend it](#8-how-to-extend-it)
+9. [Glossary](#9-glossary)
+
+---
+
+## 1. The big picture
+
+```
+ Browser ──► Dash frontend ──REST/JSON──► Django backend ──► MongoDB (app_* collections)
+            (frontend/)                    (backend/)    │
+                                                         ├──► jobflow-remote queue + jobstore (MongoDB)
+                                                         │        ▲
+                                                         │        │  jobflow-remote Runner (separate process)
+                                                         │        └─ sbatch ─► SLURM ─► atomate2 jobs
+                                                         └──► SLURM commands, read-only (squeue, sinfo, sacct, sreport)
+```
+
+Four ideas explain most of the code:
+
+1. **No background workers (webapp.md 2.3).** Everything happens inside an HTTP request.
+   Statuses are refreshed when someone opens a calculation, results are fetched and cached
+   when someone opens the Results tab, and stuck submissions are repaired by the next request
+   (or by Admin > Calculations > Reconcile). The jobflow-remote Runner is the only long-running
+   process, and it is not part of this code.
+2. **The platform plans, jobflow-remote executes.** The backend turns a request into an
+   atomate2 workflow (a jobflow `Flow`) and hands it to jobflow-remote. From then on, the queue
+   database is the source of truth for what ran and how it went.
+3. **The catalog is data, the workflow code is code.** Programs, properties, methods, profiles,
+   parameter schemas and prices live in MongoDB and are edited on the admin pages. What a
+   property actually *runs* is Python in `backend/workflow_engine/adapters/`, under version
+   control (webapp.md 5.5). A catalog program is usable only if an adapter with its
+   `workflow_implementation` id is registered.
+4. **One code path for every program.** VASP, CP2K, ABINIT, FHI-aims and the ML force fields
+   share planning, checks, estimates, status mapping and result normalization. A program
+   contributes only its stages, costs and atomate2 flow builder.
+
+---
+
+## 2. Layers and the import rules
+
+```
+ frontend/            Dash UI. Imports only shared/ and calls the REST API.
+ ────────────────────────────────────────────────────────────── HTTP ───────
+ backend/config/      settings, URL routing, WSGI
+ backend/apps/        HTTP API per feature: views → services → repositories   (Django, DRF)
+ backend/common/      helpers for the Django layer: env, errors, permissions, throttling
+ backend/workflow_engine/   planning, adapters, status mapping, result normalization  (no Django)
+ backend/integrations/      MongoDB client, jobflow-remote gateway, SLURM monitoring  (no Django)
+ shared/              stdlib-only enums used by both sides
+```
+
+The rules, which hold today:
+- **`workflow_engine` and `integrations` never import Django.** They can be tested and reused
+  without a web server.
+- **The frontend never imports the backend and never touches MongoDB.** It talks only to
+  `/api/v1/` (`frontend/api_client/client.py`).
+- **Views don't touch the database.** They call a service, and only `repository.py` modules read
+  or write a feature's collections.
+- **Only `integrations/jobflow_remote/gateway.py` talks to jobflow-remote.** Tests replace it
+  with an in-memory fake (`override_gateway`).
+- **SLURM is read-only.** `integrations/slurm_monitoring/` runs fixed argument lists and never
+  `sbatch` or `scancel`. Cancelling goes through jobflow-remote.
+
+---
+
+## 3. Where things are
+
+| I want to understand ... | Start here |
+|---|---|
+| Settings and every environment variable | `backend/config/settings.py`, `.env.example` |
+| The API's URLs | `backend/config/urls.py`, then `backend/apps/<feature>/urls.py` |
+| Login, tokens, sessions | `backend/apps/authentication/services.py`, `jwt_tokens.py` |
+| Structure upload and validation | `backend/apps/materials/views.py`, `backend/workflow_engine/structures.py` |
+| What users can pick (programs, properties, methods, parameters) | `backend/apps/modeling_programs/service.py` |
+| Parameter validation | `backend/workflow_engine/parameters.py` |
+| Request checks and estimates | `backend/apps/calculations/request_service.py`, `backend/workflow_engine/adapters/staged.py` |
+| Turning a request into stages | `backend/workflow_engine/planner.py` |
+| How a program builds its atomate2 flow | `backend/workflow_engine/adapters/<program>/workflow.py` |
+| Submission, status sync, cancel, retry, reconcile | `backend/apps/calculations/submission_service.py` |
+| Talking to jobflow-remote | `backend/integrations/jobflow_remote/gateway.py` |
+| jobflow-remote state → calculation status | `backend/workflow_engine/status.py` |
+| Results (energies, bands, DOS, phonons, ...) | `backend/apps/calculations/results_service.py`, `backend/workflow_engine/results/normalize.py` |
+| Job files (Files tab) | `backend/apps/calculations/files_service.py` |
+| Cluster pages | `backend/integrations/slurm_monitoring/`, `backend/apps/cluster/` |
+| Admin API | `backend/apps/administration/` (one module per admin area) |
+| Default catalog and how it is loaded | `backend/workflow_engine/adapters/<program>/catalog.py`, `manage.py seed_catalog` |
+| Collections and indexes | `backend/integrations/mongodb/collections.py`, `indexes.py` |
+| A page in the UI | `frontend/pages/<page>.py` (layout), `frontend/callbacks/<page>.py` (behaviour) |
+
+---
+
+## 4. The life of a calculation
+
+Follow one request: a user computes the band structure of silicon with VASP.
+
+### Step 1: log in
+- `frontend/callbacks/auth.py` posts the username and password to `/api/v1/auth/login/`.
+- `authentication/services.py` checks the password (argon2) and `jwt_tokens.py` issues an
+  access token and a refresh token. The session is recorded in `app_auth_sessions`, so it can be
+  revoked, and refresh tokens are rotated.
+- The frontend keeps both tokens server-side, in its signed session cookie
+  (`frontend/session.py`). Browser JavaScript never sees them. `api_client/client.py` refreshes
+  the access token automatically.
+
+### Step 2: upload the structure (Submit page, step 1)
+- `POST /api/v1/materials/upload/` → `materials/views.py` → `workflow_engine/structures.py`.
+- The file is untrusted. Its size, format, lattice, species and interatomic distances are
+  checked. It is converted into a canonical pymatgen structure with a **content hash**.
+- The result is stored in `app_materials`. The 3D preview is Crystal Toolkit's viewer
+  (`frontend/components/structure_viewer.py`).
+
+### Step 3: choose program, property, method, profile, parameters (steps 2–5)
+- The wizard asks `/api/v1/modeling-programs/...` what is available.
+  `modeling_programs/service.py` applies the catalog rules:
+  - the program must be enabled and have a registered adapter
+  - the property must be enabled and validated (unvalidated ones only in development)
+  - methods are those that support all the selected properties
+- Parameter forms are generated from the program's **parameter schema**
+  (`workflow_engine/parameters.py`, `schema_for`). Defaults come from the selected profile.
+
+### Step 4: validate and estimate (step 6)
+- `POST /api/v1/calculations/validate/` and `.../estimate/` →
+  `request_service.validate_request`. It checks:
+  - every parameter against the schema; anything undeclared is rejected
+  - the program-specific checks (`adapter.check_request`)
+  - cluster limits and policies
+- The estimate (`adapter.estimate`, implemented once in `adapters/staged.py`) sizes every stage
+  in nodes and walltime from the catalog's cost model. It also computes the runtime along the
+  longest dependency path.
+- Errors and warnings name the field they belong to, so the wizard shows each one next to its
+  step.
+
+### Step 5: plan
+- `POST /api/v1/calculations/plan/` → `submission_service.plan_request` → `planner.build_plan`.
+- Band structure needs relax → static → non-SCF (line mode). The planner builds this as a DAG
+  of **stages**, keeping each shared stage once, so band structure plus DOS still relaxes only
+  once.
+- Each stage gets a **fingerprint** from the structure hash, the program, the method, the
+  parameters that affect that stage, and its parents' fingerprints. A stage with the same
+  fingerprint is the same calculation.
+
+### Step 6: submit
+`POST /api/v1/calculations/submit/` with an `Idempotency-Key` header →
+`submission_service.submit`. This is the most careful part of the code. Read the module
+docstring first.
+
+1. The `Idempotency-Key` (`idempotency.py`) makes a double click or a retried request return
+   the same calculation instead of creating two.
+2. The per-user policies (active calculations, submissions per day, core-hours) are checked.
+3. **Durable intent:** the calculation record is written to `app_calculations` *before*
+   anything is queued. It holds the plan, the future flow uuid and the job → stage map.
+4. The adapter builds the atomate2 `Flow` (`adapters/vasp/workflow.py`).
+   `resource_assignments` attaches nodes, tasks per node and walltime to each job, and picks
+   the single-node or multi-node worker.
+5. `gateway.submit` adds the flow to the jobflow-remote queue, tagged with
+   `mp_calculation_id`.
+6. If step 5 fails halfway, the record stays `uncertain`. The next request looks the flow up
+   by `mp_calculation_id` and resubmits only if it is definitely not in the queue.
+
+From here, the **jobflow-remote Runner** (outside this code) submits the jobs to SLURM as their
+dependencies finish. It runs them on the compute nodes and stores their outputs in the jobstore.
+
+### Step 7: status
+- Opening the calculation calls `GET /api/v1/calculations/{id}/` → `submission_service.sync`.
+- At most every `STATUS_SYNC_MIN_INTERVAL_SECONDS`, it reads the job states through
+  `gateway.jobs` and maps them with `workflow_engine/status.py` (section 6).
+- It updates the record with a **conditional** update, so two concurrent requests can't move
+  the status backwards or report a change twice.
+- On a final status it creates a notification (`app_notifications`).
+
+### Step 8: results
+- The Results tab calls `GET /api/v1/calculations/{id}/results/` → `results_service.py`.
+- For each completed stage that produces results, the job output is loaded once from the
+  jobstore (`gateway.job_output`). It is normalized by `workflow_engine/results/normalize.py`
+  into program-independent, plot-ready JSON:
+  - energies and the relaxed structure
+  - band structure and DOS
+  - phonons and thermodynamics
+  - elastic tensor, EOS, dielectric tensors and optics
+- The normalized result is cached in `app_results`, keyed by job uuid and run index, so a
+  retried job is read again.
+- `frontend/components/results.py` draws the plots with Plotly, and the structure with Crystal
+  Toolkit.
+
+### Step 9: files, cancel, retry
+- **Files tab:** `files_service.py` lists a job's run directory. It works only inside the
+  workers' `work_dir` and never shows POTCAR files.
+- **Cancel:** `submission_service.cancel` → `gateway.stop`. jobflow-remote stops the jobs and,
+  for jobs already in SLURM, runs `scancel` itself.
+- **Retry:** `submission_service.retry` → `gateway.retry_failed`. Infrastructure errors are
+  retried and failed jobs are rerun. Calculations whose outcome is `input_error` cannot be
+  retried.
+- **Reconcile** (admin): `submission_service.reconcile_all` force-syncs every unfinished
+  calculation in one batch. This updates statuses nobody has looked at, and it finishes
+  submissions that were left `pending`, `submitting` or `uncertain`. Every `sync` does that
+  first (`_resume_submission`).
+
+---
+
+## 5. Data: what is stored where
+
+All collections of the platform start with `MONGODB_COLLECTION_PREFIX` (`app_`). The platform
+never creates or indexes collections of atomate2, jobflow or jobflow-remote. It only reads them
+through the gateway.
+
+| Collection | Contents | Written by |
+|---|---|---|
+| `app_users` | username, password hash, role, profile, enabled | authentication, administration |
+| `app_auth_sessions` | refresh-token sessions (revocable) | authentication |
+| `app_materials` | uploaded structures, content hash, summary | materials |
+| `app_modeling_programs`, `app_properties`, `app_methods`, `app_profiles` | the catalog | `seed_catalog`, Admin > Catalog |
+| `app_calculations` | request, plan, stages, submission state, flow uuid, job → stage map, status | calculations |
+| `app_results` | normalized results per job (cache) | results_service |
+| `app_idempotency_keys` | submit idempotency | calculations |
+| `app_notifications` | user notifications | calculations |
+| `app_audit_logs` | who did what: logins, uploads, submissions, admin actions | `AuditLog` (administration/audit.py), called from those features |
+| `app_settings` | admin policies | Admin > Policies |
+| `app_rate_limits` | throttling counters | common/throttling |
+| `app_cluster_cache` | parsed SLURM command output (short TTL) | slurm_monitoring |
+| jobflow-remote `jobs`, `flows`, `jf_auxiliary` | the queue (owned by jobflow-remote) | gateway (submit), Runner |
+| jobstore `outputs`, `outputs_blobs` (GridFS) | atomate2 task documents | Runner |
+
+---
+
+## 6. Status
+
+There are three levels, from fine to coarse (`workflow_engine/status.py`):
+
+1. **jobflow-remote job state**, e.g. `READY`, `SUBMITTED`, `RUNNING`, `COMPLETED`,
+   `FAILED`, `REMOTE_ERROR`.
+2. **Stage state**, one of `queued`, `running`, `completed`, `failed`, `stopped`. Each job
+   maps to one; a stage takes the worst state of its jobs.
+3. **Calculation status** (`shared/enums.py`, `WorkflowStatus`): `submitted`, `queued`,
+   `running`, `completed`, `partially_completed`, `failed`, `cancelled`, `recovery_required`.
+   - A calculation is `completed` only when jobflow-remote reports the **flow** completed. That
+     means the outputs are parsed and stored, not merely that VASP finished.
+   - `partially_completed` means some requested properties finished and others failed.
+
+The **scientific outcome** (`ScientificOutcome`: success, input error, convergence error,
+out of memory, walltime exceeded, ...) is kept separate from the status. It explains *why*
+something failed, and it decides whether retry makes sense.
+
+The **submission state** (`pending → submitting → submitted | uncertain | failed`) only
+describes the hand-over to the queue (section 4, step 6).
+
+---
+
+## 7. The frontend
+
+Dash 3 with Crystal Toolkit. Each page is split into three kinds of file:
+
+- **`frontend/pages/<page>.py`:** the layout. It contains only static structure and component
+  ids.
+- **`frontend/callbacks/<page>.py`:** the behaviour. Each callback reads inputs, calls the API
+  through `api_client`, and returns components. Every callback handles `AuthExpired` (shows the
+  login notice) and `ApiError` (shows the message).
+- **`frontend/components/`:** functions that render things, such as tables, status badges,
+  plots, the workflow graph and the structure viewer. They have no API calls, so they are easy
+  to test.
+
+Pages are registered explicitly in `frontend/app.py`. The admin pages come from
+`frontend/pages/admin.py` (`ADMIN_PAGES`), and their callbacks are in
+`frontend/callbacks/admin.py`, one section per admin tab. The backend enforces the
+administrator role. The frontend only hides the links.
+
+---
+
+## 8. How to extend it
+
+### Add a property to an existing program
+1. **Catalog entry:** in `adapters/<program>/catalog.py`, add it to `PROPERTIES`: id, label,
+   the stages it needs, and its parameters.
+2. **Stages and costs:** in `adapters/<program>/adapter.py`, add any new stage, its
+   dependencies (`STAGE_DEPENDENCIES`) and its cost in `stage_cost`.
+3. **Flow builder:** in `adapters/<program>/workflow.py`, build the stage's atomate2 job(s).
+4. **Results:** if the property produces a new kind of result, add a normalizer in
+   `workflow_engine/results/normalize.py` and a plot in `frontend/components/results.py`.
+5. **Load and validate:** run `manage.py seed_catalog --update` to load it. Run it on the
+   cluster, then set it to *validated* in Admin > Catalog.
+
+### Add a program
+1. **Package:** create `adapters/<program>/` with `catalog.py`, `adapter.py` (subclass the
+   stage-based adapter in `staged.py`) and `workflow.py`. Copy the structure of `cp2k/` or
+   `aims/`.
+2. **Register it:** add the adapter to `ADAPTERS` in `adapters/registry.py`, and its catalog
+   module to `CATALOGS` in `seed_catalog.py`.
+3. **Cluster setup:** add an `exec_config` entry for it in the jobflow-remote project file
+   (`deploy/jfremote/mp_prod.yaml`).
+4. **Tests:** the template test in `tests/backend/test_deploy_templates.py` checks that every
+   adapter package has an `exec_config`.
+
+### Add an API endpoint
+- Add a view in `backend/apps/<feature>/views.py` and its route in `urls.py`.
+- Put the rules in the feature's service module and database access in `repository.py`.
+- Call it from the frontend through a new method in `frontend/api_client/client.py`.
+
+---
+
+## 9. Glossary
+
+| Term | Meaning |
+|---|---|
+| **Program** | A simulation code in the catalog (VASP, CP2K, ABINIT, FHI-aims, ML force fields). |
+| **Property** | What the user wants computed: relaxation, band structure, DOS, phonons, elastic tensor, ... |
+| **Method** | The level of theory: PBE, PBEsol, r²SCAN, HSE06, or a force-field model. |
+| **Profile** | A preset of parameter defaults, e.g. Fast or Accurate. |
+| **Parameter schema** | The list of parameters a user may set for a program, with types and limits. Nothing else can be passed to the program. |
+| **Adapter** | The program-specific code: stages, costs, checks, atomate2 flow builder. |
+| **Stage** | One step of a workflow (relax, static, nscf_line, phonon displacements, ...). Shared stages run once. |
+| **Fingerprint** | A hash identifying a stage's exact inputs. Equal fingerprints mean the same calculation. |
+| **Plan** | The DAG of stages for one request, with resources and estimates. |
+| **Flow / job** | jobflow objects: a calculation is one flow, and each stage has one or more jobs. |
+| **Worker** | A jobflow-remote execution target. The platform uses two: single-node and multi-node. |
+| **exec_config** | Per-program environment in the project file: modules to load and the run command. |
+| **Runner** | jobflow-remote's long-running process that submits jobs to SLURM and stores outputs. |
+| **Jobstore** | The MongoDB store with the job outputs (atomate2 task documents). |
+| **Queue database** | jobflow-remote's MongoDB collections of jobs and flows. |
+| **Durable intent** | Writing the calculation record before touching the queue, so a crash can be recovered. |
+| **Reconcile** | Repairing submissions whose hand-over to the queue did not finish. |
+| **Validated property** | A property that passed tests on this cluster. Only these are offered in production. |

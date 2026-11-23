@@ -24,7 +24,8 @@ from shared.enums import ScientificOutcome, WorkflowStatus
 
 RUNNING_JOB_STATES = {"CHECKED_OUT", "UPLOADED", "SUBMITTED", "RUNNING", "RUN_FINISHED", "DOWNLOADED",
                       "BATCH_SUBMITTED", "BATCH_RUNNING"}
-QUEUED_JOB_STATES = {"WAITING", "READY", "PAUSED"}
+# WAITING, READY and PAUSED (and any state added in a later jobflow-remote version) map to "queued":
+# job_stage_state() returns "queued" for everything not listed above.
 FAILED_JOB_STATES = {"FAILED", "REMOTE_ERROR"}
 STOPPED_JOB_STATES = {"USER_STOPPED", "STOPPED"}
 

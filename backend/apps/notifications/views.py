@@ -1,3 +1,8 @@
+"""Notification endpoints: list the user's notifications and mark them read.
+
+Notifications are created by the calculations app when a calculation reaches a final state.
+"""
+
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView

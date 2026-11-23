@@ -13,7 +13,7 @@ from backend.workflow_engine.adapters.forcefields import catalog as forcefields_
 from backend.workflow_engine.adapters.registry import ADAPTERS
 from backend.workflow_engine.adapters.staged import kpoints_from_density, kpoints_from_reciprocal_density
 from backend.workflow_engine.adapters.vasp import catalog as vasp_catalog
-from backend.workflow_engine.registry.parameters import validate_schema
+from backend.workflow_engine.parameters import validate_schema
 
 from . import structures as st
 from .test_materials import upload

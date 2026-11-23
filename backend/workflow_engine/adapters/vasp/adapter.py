@@ -43,7 +43,6 @@ STAGE_LABELS = {
     "eos_analysis": COMMON_STAGE_LABELS["eos_analysis"],
 }
 STAGE_DEPENDENCIES = {**COMMON_STAGE_DEPENDENCIES, "nscf_optics": ["static"], "dielectric": ["relax"]}
-STAGE_ORDER = list(STAGE_LABELS)
 
 FORCE_STAGES = {"relax", "phonon_displacement", "elastic_deformation", "eos_deformation", "dielectric"}
 HYBRID_WARN_SITES = 40
