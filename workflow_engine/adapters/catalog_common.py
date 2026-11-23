@@ -1,0 +1,119 @@
+"""Shared catalog building blocks: property descriptions and parameter definitions.
+
+The same scientific property (for example "Phonons") is described identically for
+every program; each program's catalog chooses which properties it supports and
+maps them onto its own stages. Program-specific parameters (cutoffs, k-points,
+basis sets) stay in each program's catalog and are never shared (webapp.md 4.3).
+"""
+
+from __future__ import annotations
+
+PROPERTY_INFO = {
+    "relaxation": dict(
+        name="Geometry optimization", category="structural",
+        description="Relax atomic positions and lattice to the minimum-energy structure.",
+        expected_outputs=["optimized_structure", "total_energy", "lattice_parameters", "convergence"],
+        visualization_types=["structure", "energy_convergence"], base_credits=1.0, order=10),
+    "static": dict(
+        name="Static total energy", category="electronic",
+        description="Single-point self-consistent energy, forces and stress.",
+        expected_outputs=["total_energy", "forces", "stress", "band_gap"],
+        visualization_types=["structure"], base_credits=0.5, order=20),
+    "band_structure": dict(
+        name="Band structure", category="electronic",
+        description="Electronic bands along the high-symmetry k-path.",
+        expected_outputs=["band_structure", "band_gap"],
+        visualization_types=["band_structure"], base_credits=2.0, order=30),
+    "dos": dict(
+        name="Density of states", category="electronic",
+        description="Total and projected DOS from a dense uniform k-point mesh.",
+        expected_outputs=["dos", "pdos", "band_gap"],
+        visualization_types=["dos"], base_credits=2.0, order=40),
+    "phonons": dict(
+        name="Phonons", category="vibrational",
+        description="Phonon dispersion, phonon DOS and harmonic thermodynamics (finite displacements, phonopy).",
+        expected_outputs=["phonon_band_structure", "phonon_dos", "thermal_properties"],
+        visualization_types=["phonon_dispersion", "phonon_dos"], base_credits=5.0, order=50),
+    "elastic": dict(
+        name="Elastic tensor", category="structural",
+        description="Elastic constants, bulk and shear moduli from strained, relaxed structures (stress-strain fit).",
+        expected_outputs=["elastic_tensor", "bulk_modulus", "shear_modulus", "derived_properties"],
+        visualization_types=["tensor"], base_credits=5.0, order=60),
+    "eos": dict(
+        name="Equation of state", category="structural",
+        description="Energy-volume curve from six fixed-volume calculations; equilibrium volume and bulk modulus.",
+        expected_outputs=["energy_volume_curve", "equilibrium_volume", "bulk_modulus"],
+        visualization_types=["eos_curve"], base_credits=3.0, order=70),
+}
+
+# (property, stages, relaxation rule) used by most programs
+STANDARD_STAGES = {
+    "relaxation": (["relax"], "always"),
+    "static": (["static"], "optional"),
+    "band_structure": (["static", "nscf_line"], "optional"),
+    "dos": (["static", "nscf_uniform"], "optional"),
+    "phonons": (["phonon_displacement", "phonon_analysis"], "always"),
+    "elastic": (["elastic_deformation", "elastic_analysis"], "always"),
+    "eos": (["eos_deformation", "eos_analysis"], "always"),
+}
+
+
+def property_doc(program_id: str, property_id: str, *, stages: list[str] | None = None,
+                 relaxation: str | None = None, description: str | None = None, **extra) -> dict:
+    """Catalog document for a property of one program. Every property starts as "testing"
+    and is shown to users in production only after it is validated on the cluster (webapp.md 5.3)."""
+    info = PROPERTY_INFO[property_id]
+    default_stages, default_relax = STANDARD_STAGES[property_id]
+    doc = {
+        "program_id": program_id, "property_id": property_id, "name": info["name"], "category": info["category"],
+        "description": description or info["description"], "enabled": True, "validation_status": "testing",
+        "stages": stages or default_stages, "relaxation": relaxation or default_relax,
+        "workflow_implementation": f"atomate2.{program_id}.{property_id}",
+        "expected_outputs": info["expected_outputs"], "visualization_types": info["visualization_types"],
+        "pricing": {"base_credits": info["base_credits"]}, "order": info["order"],
+    }
+    doc.update(extra)
+    return doc
+
+
+def relax_first_param(applies_to: list[str]) -> dict:
+    return {"key": "relax_first", "label": "Optimize geometry first", "program_key": None, "type": "bool",
+            "default": True, "recommended": True, "applies_to": applies_to, "advanced": False,
+            "description": "Relax the structure before the property calculation. Phonons, elastic and "
+                           "equation-of-state calculations always relax first."}
+
+
+def phonon_params(default_min_length: float = 12) -> list[dict]:
+    return [
+        {"key": "phonon_min_length", "label": "Supercell minimum length", "program_key": None, "type": "float",
+         "unit": "Å", "min": 8, "max": 25, "default": default_min_length, "recommended": 15,
+         "applies_to": ["phonons"], "advanced": False,
+         "description": "Minimum supercell edge length for finite displacements. Larger is more accurate and costly."},
+        {"key": "phonon_displacement", "label": "Displacement amplitude", "program_key": None, "type": "float",
+         "unit": "Å", "min": 0.005, "max": 0.05, "default": 0.01, "recommended": 0.01, "applies_to": ["phonons"],
+         "advanced": True, "description": "Atomic displacement used to compute force constants."},
+    ]
+
+
+def eos_strain_param() -> dict:
+    return {"key": "eos_max_strain", "label": "Maximum volume strain", "program_key": None, "type": "float",
+            "min": 0.02, "max": 0.15, "default": 0.05, "recommended": 0.05, "applies_to": ["eos"], "advanced": True,
+            "description": "Linear strain range ±x applied to the lattice for the six equation-of-state volumes."}
+
+
+def standard_profiles(program_id: str, levels: dict[str, dict]) -> list[dict]:
+    """Quick / Standard / Accurate / High accuracy / Custom (Custom starts from Standard and is editable)."""
+    meta = [
+        ("quick", "Quick", "Fast screening; loose convergence. Not for publication-quality numbers."),
+        ("standard", "Standard", "Balanced accuracy and cost; a good default."),
+        ("accurate", "Accurate", "Tighter convergence and denser meshes."),
+        ("high_accuracy", "High accuracy", "Very tight convergence for benchmark-quality results; expensive."),
+    ]
+    profiles = [{"program_id": program_id, "enabled": True, "profile_id": pid, "name": name, "editable": False,
+                 "order": 10 * (i + 1), "description": desc, "defaults": dict(levels[pid])}
+                for i, (pid, name, desc) in enumerate(meta) if pid in levels]
+    profiles.append({"program_id": program_id, "enabled": True, "profile_id": "custom", "name": "Custom",
+                     "editable": True, "order": 50, "description": "Start from Standard and adjust individual "
+                                                                     "parameters.",
+                     "defaults": dict(levels["standard"])})
+    return profiles

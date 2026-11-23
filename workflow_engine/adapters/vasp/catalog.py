@@ -19,11 +19,14 @@ PROGRAM = {
     "name": "VASP",
     "description": "Vienna Ab initio Simulation Package: plane-wave DFT with PAW pseudopotentials.",
     "enabled": True,
+    "order": 10,
     "version_info": "Installed and licensed on the HPC cluster (see the HPC administrator).",
     "workflow_implementation": "vasp",  # adapter id in workflow_engine.adapters.registry
     "validation_status": "testing",
     "resource_constraints": {"max_sites": 200},
     "pricing": {"credits_per_core_hour": 1.0},
+    # Optional jobflow-remote exec_config (for example module loads) for this program's compute jobs.
+    "execution": {"exec_config": None},
     "estimation_model": {
         "reference_sites": 10,
         "size_exponent": 2.0,
@@ -40,6 +43,12 @@ PROGRAM = {
             "nscf_uniform": 2.0,
             "phonon_displacement": 1.0,   # per displaced supercell, before size scaling
             "phonon_analysis": 0.05,
+            "nscf_optics": 3.0,
+            "dielectric": 6.0,             # DFPT: roughly six static runs
+            "elastic_deformation": 2.5,    # per strained structure (fixed-cell relaxation)
+            "elastic_analysis": 0.05,
+            "eos_deformation": 3.0,        # per volume (fixed-volume relaxation)
+            "eos_analysis": 0.02,
         },
     },
     "parameter_schema": [
@@ -70,15 +79,17 @@ PROGRAM = {
          "default": 2, "recommended": 2, "applies_to": ["*"], "advanced": False,
          "description": "Spin-polarized calculations are needed for magnetic materials and cost more."},
         {"key": "relax_first", "label": "Optimize geometry first", "program_key": None, "type": "bool",
-         "default": True, "recommended": True, "applies_to": ["static", "band_structure", "dos"], "advanced": False,
+         "default": True, "recommended": True, "applies_to": ["static", "band_structure", "dos", "optics"],
+         "advanced": False,
          "description": "Relax the structure before the property calculation. Phonons always relax first."},
         {"key": "band_line_density", "label": "Band path density", "program_key": None, "type": "int",
          "unit": "k-points/Å⁻¹", "min": 10, "max": 100, "default": 20, "recommended": 20,
          "applies_to": ["band_structure"], "advanced": True,
          "description": "Number of k-points per reciprocal ångström along the high-symmetry path."},
         {"key": "dos_kspacing", "label": "DOS k-point spacing", "program_key": "KSPACING", "type": "float",
-         "unit": "Å⁻¹", "min": 0.05, "max": 0.4, "default": 0.2, "recommended": 0.15, "applies_to": ["dos"],
-         "advanced": True, "description": "Denser uniform mesh used for the non-self-consistent DOS calculation."},
+         "unit": "Å⁻¹", "min": 0.05, "max": 0.4, "default": 0.2, "recommended": 0.15, "applies_to": ["dos", "optics"],
+         "advanced": True,
+         "description": "Denser uniform mesh used for the non-self-consistent DOS and optics calculations."},
         {"key": "phonon_min_length", "label": "Supercell minimum length", "program_key": None, "type": "float",
          "unit": "Å", "min": 8, "max": 25, "default": 12, "recommended": 15, "applies_to": ["phonons"],
          "advanced": False,
@@ -86,6 +97,9 @@ PROGRAM = {
         {"key": "phonon_displacement", "label": "Displacement amplitude", "program_key": None, "type": "float",
          "unit": "Å", "min": 0.005, "max": 0.05, "default": 0.01, "recommended": 0.01, "applies_to": ["phonons"],
          "advanced": True, "description": "Atomic displacement used to compute force constants."},
+        {"key": "eos_max_strain", "label": "Maximum volume strain", "program_key": None, "type": "float",
+         "min": 0.02, "max": 0.15, "default": 0.05, "recommended": 0.05, "applies_to": ["eos"], "advanced": True,
+         "description": "Linear strain range ±x applied to the lattice for the six equation-of-state volumes."},
     ],
 }
 
@@ -127,6 +141,35 @@ PROPERTIES = [
      "expected_outputs": ["phonon_band_structure", "phonon_dos", "thermal_properties"],
      "visualization_types": ["phonon_dispersion", "phonon_dos"],
      "pricing": {"base_credits": 5.0}, "order": 50},
+    {**_COMMON, "property_id": "elastic", "name": "Elastic tensor", "category": "structural",
+     "description": "Elastic constants, bulk and shear moduli from strained, relaxed structures (stress-strain fit).",
+     "stages": ["elastic_deformation", "elastic_analysis"], "relaxation": "always",
+     "workflow_implementation": "atomate2.vasp.elastic",
+     "expected_outputs": ["elastic_tensor", "bulk_modulus", "shear_modulus", "derived_properties"],
+     "visualization_types": ["tensor"],
+     "pricing": {"base_credits": 5.0}, "order": 60},
+    {**_COMMON, "property_id": "eos", "name": "Equation of state", "category": "structural",
+     "description": "Energy-volume curve from six fixed-volume relaxations; equilibrium volume and bulk modulus.",
+     "stages": ["eos_deformation", "eos_analysis"], "relaxation": "always",
+     "workflow_implementation": "atomate2.vasp.eos",
+     "expected_outputs": ["energy_volume_curve", "equilibrium_volume", "bulk_modulus"],
+     "visualization_types": ["eos_curve"],
+     "pricing": {"base_credits": 3.0}, "order": 70},
+    {**_COMMON, "property_id": "dielectric", "name": "Dielectric and piezoelectric tensors", "category": "advanced",
+     "description": "Static dielectric tensor, Born effective charges and piezoelectric tensor from DFPT "
+                    "(LEPSILON) on the relaxed structure.",
+     "stages": ["dielectric"], "relaxation": "always",
+     "workflow_implementation": "atomate2.vasp.dielectric",
+     "expected_outputs": ["dielectric_tensor", "born_charges", "piezoelectric_tensor"],
+     "visualization_types": ["tensor"],
+     "pricing": {"base_credits": 3.0}, "order": 80},
+    {**_COMMON, "property_id": "optics", "name": "Optical properties", "category": "advanced",
+     "description": "Frequency-dependent dielectric function (LOPTICS) and absorption from a dense non-SCF run.",
+     "stages": ["static", "nscf_optics"], "relaxation": "optional",
+     "workflow_implementation": "atomate2.vasp.optics",
+     "expected_outputs": ["dielectric_function", "absorption"],
+     "visualization_types": ["optical_spectrum"],
+     "pricing": {"base_credits": 3.0}, "order": 90},
 ]
 
 METHODS = [
@@ -138,10 +181,13 @@ METHODS = [
      "cost_factor": 1.0, "supported_properties": None, "program_settings": {"GGA": "PS"}, "order": 20},
     {"program_id": PROGRAM_ID, "method_id": "r2scan", "name": "r²SCAN", "category": "meta-GGA", "enabled": True,
      "description": "Regularized SCAN meta-GGA; more accurate energetics, about 3x the cost of PBE.",
-     "cost_factor": 3.0, "supported_properties": None, "program_settings": {"METAGGA": "R2SCAN"}, "order": 30},
+     "cost_factor": 3.0, "program_settings": {"METAGGA": "R2SCAN"}, "order": 30,
+     # DFPT (LEPSILON) is not available for meta-GGAs in VASP.
+     "supported_properties": ["relaxation", "static", "band_structure", "dos", "phonons", "elastic", "eos",
+                              "optics"]},
     {"program_id": PROGRAM_ID, "method_id": "hse06", "name": "HSE06", "category": "hybrid", "enabled": True,
      "description": "Screened hybrid functional; accurate band gaps, typically 20-50x the cost of PBE.",
-     "cost_factor": 25.0, "supported_properties": ["static", "band_structure", "dos"],
+     "cost_factor": 25.0, "supported_properties": ["static", "band_structure", "dos", "optics"],
      "program_settings": {"LHFCALC": True, "HFSCREEN": 0.2}, "order": 40},
 ]
 

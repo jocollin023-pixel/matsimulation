@@ -32,13 +32,15 @@ def fields(body, kind="errors"):
 # --- catalog seeding ---------------------------------------------------------------
 
 def test_seed_is_idempotent_and_keeps_admin_edits(catalog):
-    assert collection(PROPERTIES).count_documents({}) == 5
-    assert collection(METHODS).count_documents({}) == 4
-    assert collection(PROFILES).count_documents({}) == 5
+    # VASP 9 + CP2K 4 + ABINIT 4 + FHI-aims 6 + force fields 5 properties
+    assert collection(MODELING_PROGRAMS).count_documents({}) == 5
+    assert collection(PROPERTIES).count_documents({}) == 28
+    assert collection(METHODS).count_documents({}) == 12
+    assert collection(PROFILES).count_documents({}) == 25
     collection(MODELING_PROGRAMS).update_one({"program_id": "vasp"}, {"$set": {"pricing.credits_per_core_hour": 3}})
     out = StringIO()
     call_command("seed_catalog", stdout=out)
-    assert "15 unchanged" in out.getvalue()
+    assert "70 unchanged" in out.getvalue()
     assert collection(MODELING_PROGRAMS).find_one({"program_id": "vasp"})["pricing"]["credits_per_core_hour"] == 3
     call_command("seed_catalog", "--update", stdout=StringIO())
     assert collection(MODELING_PROGRAMS).find_one({"program_id": "vasp"})["pricing"]["credits_per_core_hour"] == 1.0
@@ -49,10 +51,11 @@ def test_seed_is_idempotent_and_keeps_admin_edits(catalog):
 def test_program_and_property_listing(auth_client, catalog):
     client, _ = auth_client()
     programs = client.get("/api/v1/modeling-programs/").json()["results"]
-    assert [p["program_id"] for p in programs] == ["vasp"]
+    assert [p["program_id"] for p in programs] == ["vasp", "cp2k", "abinit", "aims", "forcefields"]
     assert "estimation_model" not in programs[0] and "parameter_schema" not in programs[0]
     props = client.get("/api/v1/modeling-programs/vasp/properties/").json()["results"]
-    assert [p["property_id"] for p in props] == ["relaxation", "static", "band_structure", "dos", "phonons"]
+    assert [p["property_id"] for p in props] == ["relaxation", "static", "band_structure", "dos", "phonons",
+                                                 "elastic", "eos", "dielectric", "optics"]
     assert all(p["validated"] is False for p in props)
 
 
@@ -67,12 +70,13 @@ def test_unvalidated_properties_hidden_in_production_mode(auth_client, catalog, 
 
 def test_disabled_or_unimplemented_programs_are_hidden(auth_client, catalog):
     client, _ = auth_client()
-    collection(MODELING_PROGRAMS).insert_one({"program_id": "cp2k", "name": "CP2K", "enabled": True,
-                                              "workflow_implementation": "cp2k", "parameter_schema": []})
-    assert client.get("/api/v1/modeling-programs/cp2k/").status_code == 404  # no code adapter
+    collection(MODELING_PROGRAMS).insert_one({"program_id": "qe", "name": "Quantum ESPRESSO", "enabled": True,
+                                              "workflow_implementation": "qe", "parameter_schema": []})
+    assert client.get("/api/v1/modeling-programs/qe/").status_code == 404  # no code adapter
     collection(MODELING_PROGRAMS).update_one({"program_id": "vasp"}, {"$set": {"enabled": False}})
     assert client.get("/api/v1/modeling-programs/vasp/properties/").status_code == 404
-    assert client.get("/api/v1/modeling-programs/").json()["results"] == []
+    listed = [p["program_id"] for p in client.get("/api/v1/modeling-programs/").json()["results"]]
+    assert "vasp" not in listed and "qe" not in listed
 
 
 def test_methods_filtered_by_properties(auth_client, catalog):
@@ -138,7 +142,7 @@ def test_invalid_selections(user_with_si, payload_changes, field):
 
 def test_unknown_program(user_with_si):
     client, mid = user_with_si
-    body = client.post("/api/v1/calculations/validate/", {**req(mid), "program_id": "cp2k"}, format="json").json()
+    body = client.post("/api/v1/calculations/validate/", {**req(mid), "program_id": "nonexistent"}, format="json").json()
     assert body["valid"] is False and fields(body) == {"program_id"}
 
 

@@ -10,9 +10,19 @@ Stage to atomate2 maker:
 | nscf_uniform        | ``NonSCFMaker(mode="uniform")`` from the static run             |
 | phonon_displacement | ``PhononMaker`` displacements (relax supplied by our stage)     |
 | phonon_analysis     | ``PhononMaker``'s ``generate_frequencies_eigenvectors`` job     |
+| nscf_optics         | ``NonSCFMaker`` with ``optics=True`` (LOPTICS) from the static  |
+| dielectric          | ``DielectricMaker`` (DFPT, LEPSILON) on the relaxed structure   |
+| elastic_deformation | ``ElasticMaker`` strained fixed-cell relaxations (runtime jobs) |
+| elastic_analysis    | ``ElasticMaker``'s ``fit_elastic_tensor`` job                   |
+| eos_deformation     | ``EosMaker`` fixed-cell relaxations at six volumes             |
+| eos_analysis        | ``EosMaker``'s post-processing (Birch-Murnaghan fits)          |
 
-Shared stages are built once: band structure and DOS both start from the same
-static job, and phonons start from the same relaxation.
+Shared stages are built once: band structure, DOS and optics start from the same
+static job; phonons, elastic, EOS and dielectric start from the same relaxation
+(atomate2's own initial relaxations are disabled).
+
+Jobs that write explicit KPOINTS (phonon, elastic, EOS displacements) get the
+KSPACING value translated into the equivalent reciprocal density.
 
 Phonon limitation: ``born_maker`` is disabled, so no Born charges and no LO-TO
 splitting. Polar materials need that added and validated before the property is
@@ -29,6 +39,17 @@ from workflow_engine.adapters.vasp.inputs import base_incar, nscf_incar, recipro
 
 PHONON_ANALYSIS_JOB = "generate_frequencies_eigenvectors"
 PHONON_DISPLACEMENT_JOB = "phonon static"  # atomate2 PhononDisplacementMaker default name ("phonon static i/n")
+ELASTIC_DEFORMATION_JOB = "elastic relax"  # atomate2 ElasticRelaxMaker name ("elastic relax i/n")
+ELASTIC_ANALYSIS_JOB = "fit_elastic_tensor"
+EOS_POINTS = 6
+
+
+def _explicit_kpoints_generator(generator, params, method, extra_incar=None):
+    """Copy an atomate2 input set generator with our INCAR settings and KSPACING as reciprocal density."""
+    incar = {**generator.user_incar_settings, **base_incar(params, method), **(extra_incar or {})}
+    incar.pop("KSPACING", None)
+    return dataclasses.replace(generator, user_incar_settings=incar,
+                               user_kpoints_settings={"reciprocal_density": reciprocal_density(params["kspacing"])})
 
 
 def build_vasp_flow(request: CalculationRequest, stage_keys: list[str], structure, name: str) -> BuiltWorkflow:
@@ -102,17 +123,82 @@ def build_vasp_flow(request: CalculationRequest, stage_keys: list[str], structur
             job_stages[job.uuid] = "phonon_analysis" if job.name == PHONON_ANALYSIS_JOB else "phonon_displacement"
         dynamic_filters["phonon_displacement"] = PHONON_DISPLACEMENT_JOB
 
+    if "nscf_optics" in stages:
+        maker = NonSCFMaker(input_set_generator=NonSCFSetGenerator(
+            mode="uniform", optics=True, reciprocal_density=reciprocal_density(params["dos_kspacing"]),
+            user_incar_settings=nscf_incar(params, method)))
+        add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="uniform"),
+            "nscf_optics", "nscf_optics")
+
+    if "dielectric" in stages:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            from atomate2.vasp.jobs.core import DielectricMaker
+        default = DielectricMaker()
+        generator = dataclasses.replace(default.input_set_generator,
+                                        user_incar_settings={**default.input_set_generator.user_incar_settings,
+                                                             **base_incar(params, method)})
+        add(DielectricMaker(input_set_generator=generator).make(current_structure, prev_dir=prev_dir),
+            "dielectric", "dielectric")
+
+    if "elastic_deformation" in stages:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            from atomate2.vasp.flows.elastic import ElasticMaker
+            from atomate2.vasp.jobs.elastic import ElasticRelaxMaker
+        default = ElasticRelaxMaker()
+        generator = _explicit_kpoints_generator(default.input_set_generator, params, method,
+                                                {"EDIFFG": params.get("ediffg", -0.05)})
+        elastic_flow = ElasticMaker(bulk_relax_maker=None,
+                                    elastic_relax_maker=ElasticRelaxMaker(input_set_generator=generator),
+                                    ).make(current_structure, prev_dir=prev_dir)
+        jobs.append(elastic_flow)
+        for job in elastic_flow.jobs:
+            job_stages[job.uuid] = "elastic_analysis" if job.name == ELASTIC_ANALYSIS_JOB else "elastic_deformation"
+        dynamic_filters["elastic_deformation"] = ELASTIC_DEFORMATION_JOB
+
+    if "eos_deformation" in stages:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            from atomate2.vasp.flows.eos import EosMaker
+            from atomate2.vasp.jobs.eos import EosRelaxMaker
+        default = EosRelaxMaker()
+        generator = _explicit_kpoints_generator(default.input_set_generator, params, method,
+                                                {"ISIF": 2, "EDIFFG": params.get("ediffg", -0.05)})
+        strain = params.get("eos_max_strain", 0.05)
+        eos_flow = EosMaker(initial_relax_maker=None, eos_relax_maker=EosRelaxMaker(input_set_generator=generator),
+                            linear_strain=(-strain, strain), number_of_frames=EOS_POINTS,
+                            ).make(current_structure, prev_dir=prev_dir)
+        jobs.append(eos_flow)
+        assign_eos_jobs(eos_flow, job_stages, compute_jobs)
+
     return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
                          dynamic_filters=dynamic_filters)
 
 
+def assign_eos_jobs(eos_flow, job_stages: dict, compute_jobs: dict) -> None:
+    """EOS volume calculations are compute jobs; strain generation and the fit are light helpers."""
+    for job in iter_jobs(eos_flow):
+        lname = job.name.lower()
+        if "postprocess" in lname or "fit" in lname:
+            job_stages[job.uuid] = "eos_analysis"
+        else:
+            job_stages[job.uuid] = "eos_deformation"
+            if "relax" in lname or "static" in lname:
+                compute_jobs.setdefault("eos_deformation", []).append(job)
+
+
+def iter_jobs(flow):
+    """All jobs of a (nested) flow."""
+    for item in flow.jobs:
+        if hasattr(item, "jobs"):
+            yield from iter_jobs(item)
+        else:
+            yield item
+
+
+
 def stage_for_job_name(job_name: str) -> str | None:
-    """Jobs created at runtime (phonon displaced supercells) have unknown uuids; map them by name."""
-    name = (job_name or "").lower()
-    if PHONON_ANALYSIS_JOB in name:
-        return "phonon_analysis"
-    if "phonon" in name:
-        return "phonon_displacement"
-    if name.startswith(("relax", "static", "nscf_line", "nscf_uniform")):
-        return name.split(" ")[0]
-    return None
+    """Jobs created at runtime (phonon/elastic displacements) have unknown uuids; map them by name."""
+    from workflow_engine.adapters.vasp.adapter import VaspAdapter
+    return VaspAdapter().stage_for_job_name(job_name)

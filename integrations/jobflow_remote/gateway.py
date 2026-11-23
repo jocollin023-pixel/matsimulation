@@ -57,6 +57,7 @@ class SubmissionSpec:
     default_resources: dict                       # helper jobs
     job_resources: list[tuple[Any, dict]]         # (jobflow Job, resources)
     dynamic_resources: list[tuple[str, dict]]     # (job name filter, resources) for runtime-created jobs
+    exec_config: str | None = None                # jobflow-remote exec_config for compute jobs (module loads)
 
 
 class WorkflowGateway(Protocol):
@@ -114,11 +115,12 @@ class JobflowRemoteGateway:
             return QResources(nodes=r["nodes"], processes_per_node=r["processes_per_node"],
                               time_limit=r["time_limit_seconds"])
 
+        extra = {"exec_config": spec.exec_config} if spec.exec_config else {}
         for job, res in spec.job_resources:
-            set_run_config(job, resources=qres(res), worker=spec.workers[res["worker_kind"]], dynamic=False)
+            set_run_config(job, resources=qres(res), worker=spec.workers[res["worker_kind"]], dynamic=False, **extra)
         for name_filter, res in spec.dynamic_resources:
             set_run_config(flow, name_filter=name_filter, resources=qres(res),
-                           worker=spec.workers[res["worker_kind"]], dynamic=True)
+                           worker=spec.workers[res["worker_kind"]], dynamic=True, **extra)
         flow.metadata = {**(flow.metadata or {}), CALCULATION_ID_KEY: spec.calculation_id}
         default = spec.default_resources
         return submit_flow(flow, worker=spec.workers[default["worker_kind"]], project=self.project,

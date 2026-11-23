@@ -223,6 +223,7 @@ def _submit_to_queue(doc: dict) -> dict:
         default_resources=HELPER_RESOURCES.to_dict(),
         job_resources=[(job, r.to_dict()) for job, r in job_res],
         dynamic_resources=[(flt, r.to_dict()) for flt, r in dyn_res],
+        exec_config=(report.request.program.get("execution") or {}).get("exec_config") or None,
     )
     # Durable intent: record what is about to be submitted before touching the queue.
     if not repo.update_if(calc_id, {"submission.state": {"$in": ["pending", "submitting", "uncertain", "failed"]}},

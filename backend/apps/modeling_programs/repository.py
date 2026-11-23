@@ -23,7 +23,7 @@ _KEYS = {
 
 class CatalogRepository:
     def programs(self) -> list[dict]:
-        return list(collection(MODELING_PROGRAMS).find({}, _NO_ID).sort("program_id", ASCENDING))
+        return list(collection(MODELING_PROGRAMS).find({}, _NO_ID).sort([("order", ASCENDING), ("program_id", ASCENDING)]))
 
     def program(self, program_id: str) -> dict | None:
         return collection(MODELING_PROGRAMS).find_one({"program_id": program_id}, _NO_ID)

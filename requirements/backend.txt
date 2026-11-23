@@ -12,8 +12,11 @@ pymatgen>=2025.1
 
 # Workflow stack. In production pin atomate2, jobflow, jobflow-remote,
 # pymatgen, phonopy, seekpath, emmet-core and custodian to the EXACT versions installed in the
-# HPC workflow environment (record them with `pip freeze` there). Verified with:
-atomate2==0.1.7
+# HPC workflow environment (record them with `pip freeze` there).
+# atomate2 extras: abinit (abipy), aims (pymatgen-io-aims), ase (ML force fields). The backend only
+# builds workflows; ABINIT, FHI-aims and the force-field models themselves run on the HPC.
+# Verified with:
+atomate2[abinit,aims,ase]==0.1.7
 jobflow==0.4.0
 jobflow-remote==1.0.1
 phonopy>=2.20

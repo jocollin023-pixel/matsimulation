@@ -1,4 +1,4 @@
-"""VASP adapter: request checks and resource estimation (Phase 2).
+"""VASP adapter: stages, request checks and resource estimation.
 
 The estimate is a transparent heuristic, not a benchmark. Each stage's
 core-hours are calculated as::
@@ -14,112 +14,81 @@ from __future__ import annotations
 
 import math
 
-from workflow_engine.adapters.base import (
-    CalculationRequest,
-    ClusterLimits,
-    Estimate,
-    Issue,
-    ProgramAdapter,
-    StageEstimate,
-    round_walltime,
+from workflow_engine.adapters.base import CalculationRequest, Issue
+from workflow_engine.adapters.staged import (  # noqa: F401  (re-exported helpers)
+    COMMON_STAGE_DEPENDENCIES,
+    COMMON_STAGE_LABELS,
+    MAGNETIC_ELEMENTS,
+    PHONON_WARN_SUPERCELL_SITES,
+    StagedAdapter,
+    displacements_per_site,
+    elastic_deformations,
+    kpoint_count,
+    phonon_jobs,
+    phonon_supercell,
 )
 
 STAGE_LABELS = {
-    "relax": "Geometry optimization",
-    "static": "Static SCF",
-    "nscf_line": "Non-SCF band structure (line mode)",
-    "nscf_uniform": "Non-SCF uniform mesh (DOS)",
-    "phonon_displacement": "Phonon displaced supercells",
-    "phonon_analysis": "Phonon post-processing",
+    "relax": COMMON_STAGE_LABELS["relax"],
+    "static": COMMON_STAGE_LABELS["static"],
+    "nscf_line": COMMON_STAGE_LABELS["nscf_line"],
+    "nscf_uniform": COMMON_STAGE_LABELS["nscf_uniform"],
+    "nscf_optics": "Non-SCF optics (LOPTICS)",
+    "dielectric": "Dielectric DFPT (LEPSILON)",
+    "phonon_displacement": COMMON_STAGE_LABELS["phonon_displacement"],
+    "phonon_analysis": COMMON_STAGE_LABELS["phonon_analysis"],
+    "elastic_deformation": COMMON_STAGE_LABELS["elastic_deformation"],
+    "elastic_analysis": COMMON_STAGE_LABELS["elastic_analysis"],
+    "eos_deformation": COMMON_STAGE_LABELS["eos_deformation"],
+    "eos_analysis": COMMON_STAGE_LABELS["eos_analysis"],
 }
-STAGE_DEPENDENCIES = {
-    "relax": [],
-    "static": ["relax"],
-    "nscf_line": ["static"],
-    "nscf_uniform": ["static"],
-    "phonon_displacement": ["relax"],
-    "phonon_analysis": ["phonon_displacement"],
-}
+STAGE_DEPENDENCIES = {**COMMON_STAGE_DEPENDENCIES, "nscf_optics": ["static"], "dielectric": ["relax"]}
 STAGE_ORDER = list(STAGE_LABELS)
 
-MAGNETIC_ELEMENTS = frozenset({"V", "Cr", "Mn", "Fe", "Co", "Ni", "Cu", "Mo", "Ru", "Rh", "Gd", "Tb", "Dy",
-                               "Ho", "Er", "Tm", "Nd", "Sm", "Eu", "Ce", "Pr", "U", "Np", "Pu"})
-FORCE_STAGES = {"relax", "phonon_displacement"}
+FORCE_STAGES = {"relax", "phonon_displacement", "elastic_deformation", "eos_deformation", "dielectric"}
 HYBRID_WARN_SITES = 40
-PHONON_WARN_SUPERCELL_SITES = 400
+EOS_POINTS = 6
 
-
-def kpoint_count(reciprocal_abc: tuple[float, ...], spacing: float) -> int:
-    """VASP KSPACING rule: N_i = max(1, ceil(|b_i| / KSPACING))."""
-    return math.prod(max(1, math.ceil(b / spacing)) for b in reciprocal_abc)
-
-
-def phonon_supercell(abc: tuple[float, ...], min_length: float) -> tuple[int, int, int]:
-    return tuple(max(1, math.ceil(min_length / a)) for a in abc)  # type: ignore[return-value]
-
-
-def displacements_per_site(spacegroup_number: int) -> int:
-    """Symmetry-reduced displacement directions (rough): cubic 1, tetragonal..hexagonal 2, lower 3."""
-    if spacegroup_number >= 195:
-        return 1
-    if spacegroup_number >= 75:
-        return 2
-    return 3
-
-
+_ELEC = ("encut", "kspacing", "ediff", "ismear", "sigma", "ispin")
 STAGE_PARAMETERS = {
-    "relax": ("encut", "kspacing", "ediff", "ediffg", "ismear", "sigma", "ispin"),
-    "static": ("encut", "kspacing", "ediff", "ismear", "sigma", "ispin"),
+    "relax": (*_ELEC, "ediffg"),
+    "static": _ELEC,
     "nscf_line": ("encut", "ediff", "ismear", "sigma", "ispin", "band_line_density"),
     "nscf_uniform": ("encut", "ediff", "ismear", "sigma", "ispin", "dos_kspacing"),
-    "phonon_displacement": ("encut", "kspacing", "ediff", "ismear", "sigma", "ispin", "phonon_min_length",
-                            "phonon_displacement"),
+    "nscf_optics": ("encut", "ediff", "ismear", "sigma", "ispin", "dos_kspacing"),
+    "dielectric": _ELEC,
+    "phonon_displacement": (*_ELEC, "phonon_min_length", "phonon_displacement"),
     "phonon_analysis": ("phonon_min_length", "phonon_displacement"),
+    "elastic_deformation": (*_ELEC, "ediffg"),
+    "elastic_analysis": (),
+    "eos_deformation": (*_ELEC, "ediffg", "eos_max_strain"),
+    "eos_analysis": ("eos_max_strain",),
 }
 
 
-class VaspAdapter(ProgramAdapter):
+class VaspAdapter(StagedAdapter):
     program_id = "vasp"
-    workflow_version = "vasp-atomate2-0.1.7/1"
-
-    def stage_parameters(self, stage_key, parameters):
-        return {k: parameters.get(k) for k in STAGE_PARAMETERS.get(stage_key, ())}
+    program_label = "VASP"
+    workflow_version = "vasp-atomate2-0.1.7/2"
+    stage_labels = STAGE_LABELS
+    stage_dependencies = STAGE_DEPENDENCIES
+    stage_parameter_keys = STAGE_PARAMETERS
+    job_name_rules = (
+        ("generate_frequencies_eigenvectors", "phonon_analysis"),
+        ("phonon", "phonon_displacement"),
+        ("fit_elastic_tensor", "elastic_analysis"),
+        ("elastic", "elastic_deformation"),
+        ("postprocess", "eos_analysis"),
+        ("eos", "eos_deformation"),
+    )
 
     def build_workflow(self, request, stage_keys, structure, name):
         from workflow_engine.adapters.vasp.workflow import build_vasp_flow
         return build_vasp_flow(request, stage_keys, structure, name)
 
-    def stage_for_job_name(self, job_name):
-        from workflow_engine.adapters.vasp.workflow import stage_for_job_name
-        return stage_for_job_name(job_name)
-
-    # --- planning helpers ----------------------------------------------------
-    def required_stages(self, request: CalculationRequest) -> dict[str, list[str]]:
-        """Stage key -> requesting properties. Shared stages appear once (webapp.md 6.2)."""
-        stages: dict[str, list[str]] = {}
-        relax_first = bool(request.parameters.get("relax_first", True))
-        for prop in request.properties:
-            pid = prop["property_id"]
-            keys = list(prop["stages"])
-            if prop.get("relaxation") == "always" or (prop.get("relaxation") == "optional" and relax_first):
-                keys = ["relax", *keys]
-            for key in keys:
-                stages.setdefault(key, []).append(pid)
-        # Keep only dependencies that are actually part of this plan.
-        return {k: stages[k] for k in STAGE_ORDER if k in stages}
-
     # --- checks --------------------------------------------------------------
-    def check_request(self, request: CalculationRequest, limits: ClusterLimits) -> tuple[list[Issue], list[Issue]]:
-        errors: list[Issue] = []
-        warnings: list[Issue] = []
-        params = request.parameters
-        facts = request.structure
-        max_sites = (request.program.get("resource_constraints") or {}).get("max_sites")
-        if max_sites and facts.n_sites > max_sites:
-            errors.append(Issue("material", f"The structure has {facts.n_sites} atoms; VASP calculations on this "
-                                            f"platform are limited to {max_sites}."))
-
-        stages = self.required_stages(request)
+    def extra_checks(self, request, stages, errors, warnings):
+        params, facts = request.parameters, request.structure
         if params.get("ismear") == -5 and FORCE_STAGES & set(stages):
             warnings.append(Issue("parameters.ismear", "The tetrahedron method (ISMEAR = -5) gives inaccurate forces; "
                                                        "Gaussian smearing is recommended for relaxations and phonons."))
@@ -128,41 +97,28 @@ class VaspAdapter(ProgramAdapter):
                                                       "consider a spin-polarized calculation."))
         if request.method.get("category") == "hybrid" and facts.n_sites > HYBRID_WARN_SITES:
             warnings.append(Issue("method", f"Hybrid functionals on {facts.n_sites} atoms are very expensive."))
-        if "phonon_displacement" in stages:
-            sc = phonon_supercell(facts.abc, params["phonon_min_length"])
-            sc_sites = facts.n_sites * math.prod(sc)
-            if sc_sites > PHONON_WARN_SUPERCELL_SITES:
-                warnings.append(Issue("parameters.phonon_min_length",
-                                      f"The phonon supercell ({sc[0]}x{sc[1]}x{sc[2]}) has {sc_sites} atoms; "
-                                      "this will be expensive."))
-        if not errors:
-            for stage in self.estimate(request, limits).stages:
-                if stage.walltime_hours_per_job > limits.max_walltime_hours:
-                    errors.append(Issue("parameters", f"{stage.label} needs about {stage.walltime_hours_per_job:g} h "
-                                                      f"per job, above the {limits.max_walltime_hours:g} h limit. "
-                                                      "Use looser settings or a smaller structure."))
-        return errors, warnings
+        self.phonon_size_warning(request, stages, warnings)
 
     # --- estimation ----------------------------------------------------------
-    def _stage_core_hours(self, key: str, request: CalculationRequest) -> tuple[float, int]:
-        """(core-hours per job, number of jobs) for one stage."""
+    def stage_cost(self, key: str, request: CalculationRequest) -> tuple[float, int]:
         model = request.program["estimation_model"]
-        params = request.parameters
-        facts = request.structure
+        params, facts = request.parameters, request.structure
         base = model["stage_core_hours"][key]
-        sites = facts.n_sites
-        reciprocal = facts.reciprocal_abc
-        jobs = 1
+        sites, reciprocal, jobs = facts.n_sites, facts.reciprocal_abc, 1
 
-        if key == "phonon_analysis":
+        if key in ("phonon_analysis", "elastic_analysis", "eos_analysis"):
             return base, 1
         if key == "phonon_displacement":
             sc = phonon_supercell(facts.abc, params["phonon_min_length"])
             sites = facts.n_sites * math.prod(sc)
             reciprocal = tuple(b / m for b, m in zip(facts.reciprocal_abc, sc))
-            jobs = facts.n_inequivalent_sites * displacements_per_site(facts.spacegroup_number)
+            jobs = phonon_jobs(facts)
+        elif key == "elastic_deformation":
+            jobs = elastic_deformations(facts.spacegroup_number)
+        elif key == "eos_deformation":
+            jobs = EOS_POINTS
 
-        if key == "nscf_uniform":
+        if key in ("nscf_uniform", "nscf_optics"):
             nk = kpoint_count(reciprocal, params["dos_kspacing"])
         elif key == "nscf_line":
             nk = max(1, round(params["band_line_density"] * sum(reciprocal) * 1.5))
@@ -177,45 +133,3 @@ class VaspAdapter(ProgramAdapter):
             * float(request.method.get("cost_factor", 1.0))
         )
         return max(0.01, base * factor), jobs
-
-    def _resources(self, core_hours: float, limits: ClusterLimits, safety: float) -> tuple[int, float]:
-        nodes = 1
-        hours = core_hours / limits.cores_per_node * safety
-        if hours > limits.single_node_walltime_hours and limits.max_nodes > 1:
-            nodes = min(limits.max_nodes, math.ceil(hours / limits.single_node_walltime_hours))
-            hours = core_hours / (nodes * limits.cores_per_node) * safety
-        return nodes, round_walltime(hours)
-
-    def estimate(self, request: CalculationRequest, limits: ClusterLimits) -> Estimate:
-        model = request.program["estimation_model"]
-        safety = model.get("walltime_safety_factor", 1.5)
-        planned = self.required_stages(request)
-        stages: list[StageEstimate] = []
-        for key, props in planned.items():
-            per_job, jobs = self._stage_core_hours(key, request)
-            if key == "phonon_analysis":
-                nodes, cores, wall = 1, 1, round_walltime(per_job * safety)
-            else:
-                nodes, wall = self._resources(per_job, limits, safety)
-                cores = nodes * limits.cores_per_node
-            stages.append(StageEstimate(
-                key=key, label=STAGE_LABELS[key], properties=props,
-                depends_on=[d for d in STAGE_DEPENDENCIES[key] if d in planned],
-                jobs=jobs, core_hours_per_job=round(per_job, 3), nodes=nodes, cores=cores,
-                walltime_hours_per_job=wall,
-            ))
-
-        # Runtime = longest dependency path; parallel jobs run in waves.
-        finish: dict[str, float] = {}
-        for s in stages:
-            waves = math.ceil(s.jobs / max(1, limits.max_concurrent_jobs))
-            start = max((finish[d] for d in s.depends_on), default=0.0)
-            finish[s.key] = start + waves * s.walltime_hours_per_job / model.get("walltime_safety_factor", 1.5)
-        total = sum(s.core_hours for s in stages)
-        rate = float((request.program.get("pricing") or {}).get("credits_per_core_hour", 0.0))
-        base_credits = sum(float((p.get("pricing") or {}).get("base_credits", 0.0)) for p in request.properties)
-        notes = ["Estimates are approximate and exclude queue waiting time.",
-                 "Shared stages are counted once."] if len(request.properties) > 1 else \
-                ["Estimates are approximate and exclude queue waiting time."]
-        return Estimate(stages=stages, total_core_hours=total, estimated_runtime_hours=max(finish.values()),
-                        credits=base_credits + rate * total, notes=notes)

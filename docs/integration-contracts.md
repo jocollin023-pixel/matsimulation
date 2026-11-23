@@ -124,7 +124,7 @@ revealed.
   - Values are type-checked and range-checked.
   - Non-Custom profiles reject any change from their defaults.
 
-### Estimation model (VASP)
+### Estimation model (VASP; other programs follow the same pattern)
 
 Each stage's core-hours are calculated as:
 
@@ -228,6 +228,30 @@ stage_core_hours[stage] × (atoms/10)^2 × (ENCUT/520)^1.5 × (k-points/64)
 - **Cancel:** `JobController.stop_jobs` on READY and running jobs. jobflow-remote cancels
   the SLURM process itself; the application never runs `scancel`.
 - **Retry:** `retry_jobs` for REMOTE_ERROR and `rerun_jobs` for FAILED. Input errors cannot be retried.
+
+### Programs and adapters
+
+Each program has an adapter in `workflow_engine/adapters/<program>/` with its
+catalog (`catalog.py`), its stages, checks and estimate (`adapter.py`), and its
+atomate2 flow builder (`workflow.py`). Planning, checks and estimation are shared
+(`workflow_engine/adapters/staged.py`). Common property descriptions live in
+`workflow_engine/adapters/catalog_common.py`.
+
+| Program (`program_id`) | Stages | Runtime-created jobs (name filter) |
+|---|---|---|
+| VASP (`vasp`) | relax, static, nscf_line, nscf_uniform, nscf_optics, dielectric, phonon_*, elastic_*, eos_* | `phonon static`, `elastic relax` |
+| CP2K (`cp2k`) | relax (CELL_OPT), static, nscf_line, nscf_uniform | none |
+| ABINIT (`abinit`) | relax, static, nscf_line, nscf_uniform | none |
+| FHI-aims (`aims`) | relax, static, bands, phonon_*, elastic_*, eos_* | `phonon static aims`, `elastic relax` |
+| ML force fields (`forcefields`) | relax, static, phonon_*, elastic_*, eos_* (all single-process) | `phonon static`, `elastic relax` |
+
+- EOS volume jobs are created when the flow is built, so they get stage resources directly.
+- Phonon and elastic deformation jobs are created at runtime, so they get resources through the name filters above.
+- `execution.exec_config` in a program document, when set, is applied to that program's compute jobs (`set_run_config(exec_config=...)`). Use it for module loads on the HPC.
+- Verified on 2026-11-22:
+  - Every program and method builds its complete flow, with every job mapped to a stage.
+  - Through the API, all properties estimate, and CP2K and force-field calculations were submitted to the dev queue with the expected per-job resources, then cancelled.
+  - Nothing has run on the HPC yet.
 
 ### Cluster monitoring (Phase 3)
 

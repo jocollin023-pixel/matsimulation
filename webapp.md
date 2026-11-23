@@ -134,7 +134,7 @@ Backend environment (`requirements/backend.txt`):
 | `django` | `~=5.2` (LTS) | Django 6.x is acceptable if tested; DRF 3.18 requires Django >=5.2 |
 | `djangorestframework` | `~=3.18` | |
 | `pymongo` | `>=4.4,<4.11` | Constrained by jobflow-remote 1.0.1 (`<4.11`); atomate2 requires `<=4.19.0` |
-| `atomate2`, `jobflow`, `jobflow-remote`, `pymatgen`, `emmet-core`, `custodian` | exact versions installed in the HPC workflow environment | Record them with `pip freeze` in the HPC environment and pin the same versions here (atomate2 0.1.7, jobflow 0.4.0, and jobflow-remote 1.0.1 at the time of writing) |
+| `atomate2[abinit,aims,ase]`, `jobflow`, `jobflow-remote`, `pymatgen`, `emmet-core`, `custodian` | exact versions installed in the HPC workflow environment | Record them with `pip freeze` in the HPC environment and pin the same versions here (atomate2 0.1.7, jobflow 0.4.0, and jobflow-remote 1.0.1 at the time of writing) |
 | `mp-api` | compatible with the locked pymatgen | Materials Project search. mp-api 0.47.2 requires pymatgen>=2026.10.24; pin an older mp-api if the HPC lock has an older pymatgen |
 | `argon2-cffi` | current | Password hashing |
 
@@ -844,6 +844,24 @@ An adapter should provide:
 - Software and calculation provenance.
 
 Each program must have its own implementation and parameter definitions.
+
+#### Default program catalog (atomate2 0.1.7)
+
+`manage.py seed_catalog` loads the programs below. They come from the integrations in the installed atomate2 release (see https://github.com/materialsproject/atomate2). Every property starts as `testing` and is shown to users in production only after it has been validated on the cluster (5.3). Administrators can disable any program, property or method.
+
+| Program | Properties | Methods | HPC prerequisites |
+|---|---|---|---|
+| VASP | Geometry optimization, static energy, band structure, DOS, phonons, elastic tensor, equation of state, dielectric and piezoelectric tensors (DFPT), optical properties | PBE, PBEsol, r²SCAN, HSE06 (hybrids: static, band structure, DOS, optics only; no DFPT for r²SCAN or hybrids) | VASP licence and binary, POTCARs |
+| CP2K | Geometry and cell optimization, static energy, band structure, DOS | PBE (GTH pseudopotentials, MOLOPT basis sets) | CP2K binary, basis and potential data files |
+| ABINIT | Geometry optimization, static energy, band structure, DOS | PBE, PBEsol (PseudoDojo pseudopotentials) | ABINIT binary, abipy manager configuration, PseudoDojo tables |
+| FHI-aims | Geometry optimization, static energy, band structure, phonons, elastic tensor, equation of state | PBE, PBEsol; basis level light, intermediate or tight | FHI-aims licence and binary, `AIMS_SPECIES_DIR` |
+| ML force fields | Geometry optimization, static energy, phonons, elastic tensor, equation of state | MACE-MP-0, CHGNet, M3GNet | `mace-torch`, `chgnet`, `matgl` in the workflow environment (single-process jobs) |
+
+Notes:
+
+- atomate2 also contains integrations that are not offered, because they do not fit uploaded crystal structures or need inputs the platform does not collect: Q-Chem and OpenMM (molecules), LAMMPS (force-field files), and JDFTx. AMSET transport and LOBSTER bonding analysis are VASP post-processing workflows that can be added later as VASP properties.
+- Each program can name a jobflow-remote `exec_config` (`execution.exec_config` in its catalog document) for its compute jobs, for example to load the program's environment modules.
+- Shared stages are planned once within a program. For example, VASP band structure, DOS and optics share one static run, and phonons, elastic, equation of state and dielectric share one relaxation. atomate2's own initial relaxations are disabled.
 
 ### 6.4 Result Reuse
 

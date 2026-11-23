@@ -1,0 +1,75 @@
+"""Build atomate2 ABINIT flows from planned stages (verified against atomate2 0.1.7 + abipy 1.0).
+
+| stage        | atomate2                                                                  |
+|--------------|---------------------------------------------------------------------------|
+| relax        | ``RelaxMaker`` with ``RelaxSetGenerator(relax_cell=True)`` (ions + cell)   |
+| static       | ``StaticMaker`` (SCF) on the relaxed structure                            |
+| nscf_line    | ``LineNonSCFMaker`` from the SCF density (``prev_outputs``)               |
+| nscf_uniform | ``UniformNonSCFMaker`` from the SCF density                               |
+
+Settings reach ABINIT through the abipy input factories (``scf_input``,
+``ion_ioncell_relax_input``, ``ebands_from_gsinput``, ``dos_from_gsinput``) as
+factory keyword arguments; only the keys below are passed.
+"""
+
+from __future__ import annotations
+
+import warnings
+
+from workflow_engine.adapters.base import BuiltWorkflow, CalculationRequest
+
+DEFAULT_PSEUDOS = "ONCVPSP-PBE-SR-PDv0.4:standard"
+
+
+def gs_factory_kwargs(params: dict) -> dict:
+    return {"ecut": params["ecut"], "kppa": params["kppa"], "spin_mode": params["spin_mode"],
+            "smearing": params["smearing"]}
+
+
+def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], structure, name: str) -> BuiltWorkflow:
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        from atomate2.abinit.jobs.core import LineNonSCFMaker, RelaxMaker, StaticMaker, UniformNonSCFMaker
+        from atomate2.abinit.sets.core import (
+            LineNonSCFSetGenerator,
+            RelaxSetGenerator,
+            StaticSetGenerator,
+            UniformNonSCFSetGenerator,
+        )
+        from jobflow import Flow
+
+    params = request.parameters
+    pseudos = (request.method.get("program_settings") or {}).get("pseudos", DEFAULT_PSEUDOS)
+    stages = set(stage_keys)
+    jobs, job_stages, compute_jobs = [], {}, {}
+
+    def add(job, stage: str):
+        job.name = stage
+        jobs.append(job)
+        job_stages[job.uuid] = stage
+        compute_jobs.setdefault(stage, []).append(job)
+        return job
+
+    current = structure
+    if "relax" in stages:
+        relax = add(RelaxMaker(input_set_generator=RelaxSetGenerator(
+            relax_cell=True, tolmxf=params["tolmxf"], pseudos=pseudos,
+            factory_kwargs=gs_factory_kwargs(params))).make(structure=structure), "relax")
+        current = relax.output.structure
+
+    static = None
+    if "static" in stages:
+        static = add(StaticMaker(input_set_generator=StaticSetGenerator(
+            pseudos=pseudos, factory_kwargs=gs_factory_kwargs(params))).make(structure=current), "static")
+
+    if "nscf_line" in stages:
+        add(LineNonSCFMaker(input_set_generator=LineNonSCFSetGenerator(
+            factory_kwargs={"ndivsm": params["band_ndivsm"]})).make(prev_outputs=static.output.dir_name),
+            "nscf_line")
+
+    if "nscf_uniform" in stages:
+        add(UniformNonSCFMaker(input_set_generator=UniformNonSCFSetGenerator(
+            factory_kwargs={"kppa": params["dos_kppa"]})).make(prev_outputs=static.output.dir_name),
+            "nscf_uniform")
+
+    return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs)

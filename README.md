@@ -14,6 +14,13 @@ calculations on an existing HPC cluster. The specification is in
   - status updates fetched when a calculation is viewed, cancel and retry, and admin reconcile
   - the calculation detail page
   - read-only SLURM monitoring and the cluster status page
+- **Programs** (atomate2 0.1.7; the full table is in webapp.md 6.3):
+  - VASP: relaxation, static, band structure, DOS, phonons, elastic tensor, equation of state,
+    dielectric/piezoelectric (DFPT), optics
+  - CP2K and ABINIT: relaxation, static, band structure, DOS
+  - FHI-aims: relaxation, static, band structure, phonons, elastic tensor, equation of state
+  - ML force fields (MACE-MP-0, CHGNet, M3GNet): relaxation, static, phonons, elastic tensor,
+    equation of state
 
 Earlier phases:
 
@@ -101,7 +108,9 @@ to 8.0.
 .venv-backend/bin/python backend/manage.py setup_indexes --dry-run
 # 2. Create the application indexes (idempotent; only app_* collections).
 .venv-backend/bin/python backend/manage.py setup_indexes
-# 3. Load the default VASP catalog (idempotent; keeps admin edits unless --update).
+# 3. Load the default program catalog (idempotent; keeps admin edits unless --update).
+#    After upgrading the code, run it with --update to load new programs and properties
+#    (this overwrites admin edits to the default entries).
 .venv-backend/bin/python backend/manage.py seed_catalog
 # 4. Create the first administrator.
 .venv-backend/bin/python backend/manage.py create_admin --username admin --full-name "Admin" --company "HPC Center"
