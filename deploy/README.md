@@ -11,6 +11,7 @@ every value marked `CHANGE`. The row numbers in the comments (H4, M3, P2 ...) re
 | [atomate2.yaml](atomate2.yaml) | `~/.atomate2.yaml` | atomate2, in every job on the compute nodes | error handling, output storage and compression |
 | [pmgrc.yaml](pmgrc.yaml) | `~/.config/.pmgrc.yaml` | pymatgen, in every job on the compute nodes | POTCAR, CP2K data and FHI-aims species directories |
 | [runner.env](runner.env) | sourced from `~/.bashrc` | the shell that runs `jf runner start` | project name, SLURM partition, account and QoS |
+| [jfremote/mp_prod.windows.yaml](jfremote/mp_prod.windows.yaml) | `%LOCALAPPDATA%\materials_platform\jfremote-prod\mp_prod.yaml` | backend on Windows only ([docs/windows-backend.md](../docs/windows-backend.md)) | the backend's copy: same names and databases, MongoDB through the SSH tunnel, SSH workers for cancelling |
 
 ```bash
 mkdir -p ~/.jfremote ~/.config

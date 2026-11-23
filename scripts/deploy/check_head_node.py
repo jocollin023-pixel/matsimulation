@@ -15,6 +15,13 @@ The script changes nothing:
 * SLURM is only queried. `sbatch --test-only` validates a job request without submitting it.
 * In each worker's work_dir a temporary empty file is created and removed again, to check write access.
 
+Backend NOT on the head node (e.g. Windows, docs/windows-backend.md): add --remote-cluster.
+The script then checks this machine's side only: .env, MongoDB through the tunnel, the backend's
+copy of the project file, the SSH connection used for cancelling, and the Runner's heartbeat in
+the queue database. Check the head node itself with scripts/deploy/check_cluster_side.py.
+
+    .venv-backend\\Scripts\\python.exe scripts\\deploy\\check_head_node.py --remote-cluster
+
 Exit code: 0 when nothing failed (warnings allowed), 1 otherwise.
 """
 
@@ -102,10 +109,10 @@ def _version(dist: str) -> str | None:
 
 # --- checks ----------------------------------------------------------------------------------------------
 
-def check_host(r: Report) -> None:
+def check_host(r: Report, remote: bool = False) -> None:
     r.section("Host")
-    if sys.platform.startswith("linux"):
-        r.ok("Operating system", sys.platform)
+    if sys.platform.startswith("linux") or remote:
+        r.ok("Operating system", sys.platform + (" (backend off the head node)" if remote else ""))
     else:
         r.warn("Operating system", sys.platform, "Production runs on the Linux head node; results here are indicative.")
     if sys.version_info[:2] == (3, 12):
@@ -335,6 +342,90 @@ def check_workers(r: Report, s, project) -> list[str]:
     return roots
 
 
+def check_remote_workers(r: Report, s, project) -> None:
+    """--remote-cluster: the backend's copy of the project, with SSH workers used only for cancelling."""
+    cfg = s.JOBFLOW_REMOTE
+    tested: dict[tuple, bool] = {}
+    for kind, name in (("single-node", cfg["WORKER_SINGLE_NODE"]), ("multi-node", cfg["WORKER_MULTI_NODE"])):
+        worker = project.workers.get(name)
+        if worker is None:
+            r.fail(f"Worker {name} ({kind})", "not in the project",
+                   "Use the same worker names as the head node's project file.")
+            continue
+        sched = worker.scheduler_type if isinstance(worker.scheduler_type, str) else "custom"
+        if sched != "slurm":
+            r.fail(f"Worker {name}", f"scheduler_type={sched}", "Use scheduler_type: slurm.")
+        if worker.type != "remote":
+            r.fail(f"Worker {name}", f"type={worker.type}",
+                   "Use type: remote with host/user/key_filename, otherwise cancelling cannot stop SLURM jobs "
+                   "(deploy/jfremote/mp_prod.windows.yaml).")
+            continue
+        r.ok(f"Worker {name}", f"{kind}, remote {worker.user}@{worker.host}, scheduler_type=slurm")
+        keys = worker.key_filename if isinstance(worker.key_filename, list) else [worker.key_filename]
+        for key in [k for k in keys if k]:
+            (r.ok if Path(key).expanduser().is_file() else r.fail)(
+                f"Worker {name} SSH key", key, "Create the key (ssh-keygen) and add the public key on the head node.")
+        target = (worker.host, worker.user, worker.port)
+        if target not in tested:
+            tested[target] = _ssh_test(r, worker)
+
+
+def _ssh_test(r: Report, worker) -> bool:
+    """Log in once with the worker's settings and look for the SLURM commands (read-only)."""
+    label = f"SSH {worker.user}@{worker.host}"
+    host = None
+    try:
+        host = worker.get_host()
+        host.connect()
+        out, _err, code = host.execute("command -v scancel squeue sbatch")
+    except Exception as exc:  # noqa: BLE001
+        r.fail(label, _short(exc, 200), "Log in once by hand: ssh -i <key> <user>@<host>. The key must have no "
+               "passphrase, and the cluster must allow key login without a second factor.")
+        return False
+    finally:
+        try:
+            if host is not None:
+                host.close()
+        except Exception:  # noqa: BLE001
+            pass
+    r.ok(label, "connected")
+    found = [line.strip() for line in str(out).splitlines() if line.strip()]
+    if code == 0 and len(found) == 3:
+        r.ok("SLURM commands on the head node", ", ".join(found))
+    else:
+        r.fail("SLURM commands on the head node", "scancel/squeue/sbatch not found in the login shell",
+               "Load SLURM in the service account's ~/.bashrc (jobflow-remote uses a login shell).")
+    return True
+
+
+def check_runner_heartbeat(r: Report, project) -> None:
+    """--remote-cluster: the Runner runs on the head node; read its registration from the queue database."""
+    from datetime import datetime, timezone
+    try:
+        from jobflow_remote.jobs.jobcontroller import JobController
+        info = JobController.from_project(project).get_running_runner()
+    except Exception as exc:  # noqa: BLE001
+        r.fail("Runner", f"cannot read the queue database ({_short(exc, 120)})")
+        return
+    if not isinstance(info, dict):
+        r.fail("Runner", "no Runner is registered for this project",
+               "On the head node, as the service account: jf runner start (docs/windows-backend.md).")
+        return
+    where = f"{info.get('user')}@{info.get('hostname')}"
+    last = info.get("last_pinged")
+    if isinstance(last, datetime):
+        last = last if last.tzinfo else last.replace(tzinfo=timezone.utc)
+        age = (datetime.now(timezone.utc) - last).total_seconds()
+        limit = 2 * float((info.get("runner_options") or {}).get("delay_ping_db") or 3600) + 300
+        if age > limit:
+            r.warn("Runner", f"{where}, last heartbeat {int(age // 60)} min ago",
+                   "It may have stopped: on the head node run `jf runner status`.")
+            return
+        r.ok("Runner", f"{where}, last heartbeat {int(age // 60)} min ago")
+    else:
+        r.ok("Runner", f"registered on {where}")
+
+
 def check_queue_and_store(r: Report, project) -> None:
     try:
         from jobflow_remote.jobs.jobcontroller import JobController
@@ -514,7 +605,8 @@ def _sbatch_test(r: Report, s, sbatch: str, partition: str, account: str | None,
                "SLURM rejects the platform's largest single-node job; check partition, account, QoS and limits.")
 
 
-def check_programs(r: Report, project, catalog: dict | None, worker_python: str | None) -> None:
+def check_programs(r: Report, project, catalog: dict | None, worker_python: str | None,
+                   remote: bool = False) -> None:
     r.section("Programs")
     if catalog is None:
         r.skip("Programs", "catalog not readable")
@@ -537,7 +629,7 @@ def check_programs(r: Report, project, catalog: dict | None, worker_python: str 
             r.fail(f"{pid} exec_config", f"'{name}' is not in the project file", "Add it under exec_config:.")
         else:
             r.ok(f"{pid} exec_config", name)
-            ec = project.exec_config[name] if project else None
+            ec = project.exec_config[name] if project and not remote else None
             cmd_var = PROGRAM_COMMANDS.get(pid)
             if ec is not None and cmd_var and cmd_var not in (ec.export or {}):
                 r.warn(f"{pid} command", f"{cmd_var} not exported in exec_config '{name}'",
@@ -545,6 +637,8 @@ def check_programs(r: Report, project, catalog: dict | None, worker_python: str 
             elif ec is not None and pid == "aims" and "aims.out" not in str((ec.export or {}).get(cmd_var, "")):
                 r.fail("aims command", f"{cmd_var} does not write aims.out",
                        'atomate2 parses aims.out: use e.g. "srun aims.x > aims.out".')
+        if remote:
+            continue  # modules, commands and data directories live in the head node's copy
         if pid == "vasp":
             _data_dir(r, "VASP POTCARs (PMG_VASP_PSP_DIR)", PMG.get("PMG_VASP_PSP_DIR"),
                       "pmg config -p <POTCAR source> <dir>; pmg config --add PMG_VASP_PSP_DIR <dir>")
@@ -683,7 +777,7 @@ def check_result_files(r: Report, s, worker_roots: list[str]) -> None:
     (r.ok if "potcar*" in deny else r.fail)("POTCAR files blocked", "", "Keep POTCAR* in RESULTS_FILE_DENY_PATTERNS.")
 
 
-def check_services(r: Report) -> None:
+def check_services(r: Report, start_hint: str = "start gunicorn (docs/hpc-connection.md 8)") -> None:
     r.section("Running services (optional)")
     try:
         from frontend.config import load_settings
@@ -696,7 +790,7 @@ def check_services(r: Report) -> None:
         (r.ok if body.get("status") == "ok" else r.fail)("Backend API", f"{api}/health/ -> {body}")
     except Exception as exc:  # noqa: BLE001
         r.warn("Backend API", f"{api} not reachable ({_short(exc, 100)})",
-               "Fine before the first start; afterwards start gunicorn (docs/hpc-connection.md 8).")
+               f"Fine before the first start; afterwards {start_hint}.")
 
 
 # --- main ------------------------------------------------------------------------------------------------
@@ -706,12 +800,18 @@ def main() -> int:
     parser.add_argument("--partition", help="SLURM partition the platform uses (default: $SBATCH_PARTITION)")
     parser.add_argument("--account", help="SLURM account (default: $SBATCH_ACCOUNT)")
     parser.add_argument("--worker-python", help="python of the worker environment (default: from the worker's pre_run)")
+    parser.add_argument("--remote-cluster", action="store_true",
+                        help="the backend does not run on the head node (e.g. Windows): check this side only")
     parser.add_argument("--no-color", action="store_true")
     args = parser.parse_args()
     r = Report(color=not args.no_color and sys.stdout.isatty())
 
     print(f"Materials Modeling Platform: head node check ({ROOT})")
-    check_host(r)
+    remote = args.remote_cluster
+    if remote:
+        print("Mode: backend off the head node (--remote-cluster). Check the head node with "
+              "scripts/deploy/check_cluster_side.py.")
+    check_host(r, remote)
     check_env_file(r)
     versions = check_packages(r)
     s = load_backend_settings(r)
@@ -722,6 +822,21 @@ def main() -> int:
         catalog = check_mongodb(r, s)
         project = load_project(r, s)
         roots = []
+        if remote:
+            if project is not None:
+                check_remote_workers(r, s, project)
+                check_queue_and_store(r, project)
+                check_runner_heartbeat(r, project)
+            check_programs(r, project, catalog, None, remote=True)
+            r.section("Head node items")
+            if s.SLURM_MONITORING["ENABLED"]:
+                r.warn("SLURM_MONITORING_ENABLED", "true",
+                       "No SLURM on this machine: set it to false (cluster pages then say so).")
+            for item in ("SLURM partition and limits", "Program data (POTCARs ...)", "atomate2 settings",
+                         "Worker environment", "Job files"):
+                r.skip(item, "checked on the head node: scripts/deploy/check_cluster_side.py")
+            check_services(r, "start waitress (docs/windows-backend.md)")
+            return _summary(r, "docs/windows-backend.md")
         if project is not None:
             roots = check_workers(r, s, project)
             check_queue_and_store(r, project)
@@ -733,13 +848,16 @@ def main() -> int:
         check_worker_env(r, worker_python, versions)
         check_result_files(r, s, roots)
         check_services(r)
+    return _summary(r, "docs/hpc-connection.md section 10")
 
+
+def _summary(r: Report, next_doc: str) -> int:
     c = r.counts
     print(f"\nSummary: {c['PASS']} passed, {c['WARN']} warnings, {c['FAIL']} failed, {c['SKIP']} skipped")
     if c["FAIL"]:
         print("Fix the FAIL items (hints above), then run this check again.")
     else:
-        print("No failures. Next: the connection tests in docs/hpc-connection.md section 10.")
+        print(f"No failures. Next: the connection tests in {next_doc}.")
     return 1 if c["FAIL"] else 0
 
 

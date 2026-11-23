@@ -1,0 +1,84 @@
+# jobflow-remote project for a backend that runs on WINDOWS (not on the head node).
+# See docs/windows-backend.md.
+#
+# This is the backend's copy. The Runner on the head node uses its own copy,
+# deploy/jfremote/mp_prod.yaml, which has the real work_dir, pre_run, modules and commands.
+# Both copies must have:
+#   - the same name (mp_prod)
+#   - the same worker names (vasp_single, vasp_multi)
+#   - the same exec_config names (vasp, cp2k, ...)
+#   - the same queue database and jobstore
+#
+# What the backend does with this file:
+#   - adds flows to the queue database and reads job states and outputs (MongoDB, through the
+#     SSH tunnel: host localhost, port 27018)
+#   - cancels jobs that are already in SLURM: jobflow-remote connects to the head node over SSH
+#     with the worker's host/user/key and runs scancel there
+# It never runs jobs, so work_dir, pre_run and the exec_config contents are not used here.
+#
+# Install (PowerShell):
+#   $dir = "$env:LOCALAPPDATA\materials_platform\jfremote-prod"
+#   New-Item -ItemType Directory -Force $dir
+#   Copy-Item deploy\jfremote\mp_prod.windows.yaml "$dir\mp_prod.yaml"
+# The file name must be mp_prod.yaml (= name below = JOBFLOW_REMOTE_PROJECT in .env).
+
+name: mp_prod
+# Local folder for jobflow-remote's own files on this PC (no Runner runs here).
+base_dir: C:/ProgramData/materials_platform/jfremote/mp_prod     # CHANGE if you like
+
+workers:
+  # type: remote = jobflow-remote reaches the cluster over SSH (only for cancelling here).
+  # work_dir is required and must be an absolute path on THIS machine (jobflow-remote checks it
+  # with Windows rules). It is not used: the Runner uses the work_dir of its own copy.
+  vasp_single:
+    type: remote
+    scheduler_type: slurm
+    host: hpc-login01.example.org                          # CHANGE (H1): one fixed login node
+    user: mpplatform                                       # CHANGE (H2): the service account
+    key_filename: C:/Users/CHANGE/.ssh/id_ed25519_mpplatform   # CHANGE: private key, no passphrase
+    work_dir: C:/not-used/single
+    connect_timeout: 20
+  vasp_multi:
+    type: remote
+    scheduler_type: slurm
+    host: hpc-login01.example.org                          # CHANGE (H1)
+    user: mpplatform                                       # CHANGE (H2)
+    key_filename: C:/Users/CHANGE/.ssh/id_ed25519_mpplatform   # CHANGE
+    work_dir: C:/not-used/multi
+    connect_timeout: 20
+
+# Names only. Each must also exist, with modules and commands, in the head node's copy.
+exec_config:
+  vasp: {}
+  cp2k: {}
+  abinit: {}
+  aims: {}
+  forcefields: {}
+
+# The MongoDB that the Runner uses on the cluster side, reached through the SSH tunnel
+# (scripts/deploy/start_mongodb_tunnel.ps1 forwards localhost:27018 to the cluster's MongoDB).
+queue:
+  store: &mongo
+    type: MongoStore
+    host: localhost
+    port: 27018                                            # local end of the tunnel
+    database: jobflow_remote                               # CHANGE (M7): same as the head node copy
+    username: mpplatform                                   # CHANGE (M2)
+    password: "CHANGE_ME"                                  # CHANGE (M3)
+    auth_source: admin                                     # CHANGE (M4)
+    # Required if the cluster's MongoDB is a replica set (the tunnel reaches only one member):
+    # mongoclient_kwargs:
+    #   directConnection: true
+    collection_name: jobs
+  flows_collection: flows
+  auxiliary_collection: jf_auxiliary
+
+jobstore:
+  docs_store:
+    <<: *mongo
+    collection_name: outputs
+  additional_stores:
+    data:
+      <<: *mongo
+      type: GridFSStore
+      collection_name: outputs_blobs

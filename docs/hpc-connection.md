@@ -12,6 +12,9 @@ each step, run the check script, which reports what is still missing:
 .venv-backend/bin/python scripts/deploy/check_head_node.py --partition <partition> --account <account>
 ```
 
+If the backend cannot run on the head node and runs on a Windows PC instead, follow
+[windows-backend.md](windows-backend.md).
+
 On a development PC the platform uses the local `mp_dev` jobflow-remote project, where
 nothing is executed (or only cheap jobs through `scripts/dev/dev_runner.py`). Everything below
 replaces that with the real cluster.

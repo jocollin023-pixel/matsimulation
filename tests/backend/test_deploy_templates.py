@@ -65,3 +65,26 @@ def test_atomate2_template_is_valid(monkeypatch):
 
 def test_pmgrc_template_keys():
     assert set(loadfn(DEPLOY / "pmgrc.yaml")) == {"PMG_VASP_PSP_DIR", "PMG_CP2K_DATA_DIR", "AIMS_SPECIES_DIR"}
+
+
+def test_windows_backend_project_template_matches_the_runner_copy():
+    """docs/windows-backend.md: the backend's copy must share names and databases with the Runner's copy."""
+    from jobflow_remote.config.base import Project
+
+    data = loadfn(DEPLOY / "jfremote" / "mp_prod.windows.yaml")
+    if not Path("C:/x").is_absolute():  # Linux test run: the template's Windows paths are not absolute here
+        for worker in data["workers"].values():
+            worker["work_dir"] = worker["work_dir"][2:]
+    project = Project(**data)
+    runner = Project(**_project_dict())
+
+    assert project.name == runner.name
+    assert set(project.workers) == set(runner.workers)
+    assert all(w.type == "remote" and w.scheduler_type == "slurm" for w in project.workers.values())
+    assert set(project.exec_config) == set(runner.exec_config)
+    assert project.queue.store["database"] == runner.queue.store["database"]
+    assert project.queue.store["port"] == 27018  # local end of scripts/deploy/start_mongodb_tunnel.ps1
+    assert project.queue.store["collection_name"] == runner.queue.store["collection_name"]
+    assert project.jobstore["docs_store"]["collection_name"] == runner.jobstore["docs_store"]["collection_name"]
+    assert (project.jobstore["additional_stores"]["data"]["collection_name"]
+            == runner.jobstore["additional_stores"]["data"]["collection_name"])

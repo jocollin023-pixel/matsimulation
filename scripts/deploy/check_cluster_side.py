@@ -1,0 +1,299 @@
+"""Check the HPC side when the backend runs elsewhere (e.g. on Windows, docs/windows-backend.md).
+
+Run it on the head node as the service account, with the WORKER environment's python:
+
+    /opt/mpplatform/worker-env/bin/python scripts/deploy/check_cluster_side.py
+    /opt/mpplatform/worker-env/bin/python scripts/deploy/check_cluster_side.py --project mp_prod --partition materials
+
+Only the jobflow-remote/atomate2 packages are needed (no Django, no .env). It checks:
+- the worker environment, with package versions compared to requirements/worker.txt
+- the Runner's project file and the work_dir
+- MongoDB (queue database and jobstore)
+- whether the Runner is running
+- SLURM (partition, `sbatch --test-only`)
+- the atomate2 and pymatgen settings the jobs use
+
+It changes nothing. `sbatch --test-only` validates a job request without submitting it, and a
+temporary empty file is created and removed in each work_dir.
+Exit code: 0 when nothing failed (warnings allowed), 1 otherwise.
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.metadata as md
+import os
+import re
+import shutil
+import socket
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SHARED = ["atomate2", "jobflow", "jobflow-remote", "pymatgen", "phonopy", "custodian", "maggma", "monty"]
+FORCEFIELDS = {"MACE-MP-0": "mace", "CHGNet": "chgnet", "M3GNet": "matgl"}
+COUNTS = {"PASS": 0, "WARN": 0, "FAIL": 0, "SKIP": 0}
+
+
+def say(status: str, item: str, detail: str = "", hint: str = "") -> None:
+    COUNTS[status] += 1
+    print(f"[{status}] {item}" + (f": {detail}" if detail else ""))
+    if hint and status in ("WARN", "FAIL"):
+        print(f"       -> {hint}")
+
+
+def section(title: str) -> None:
+    print(f"\n== {title} " + "=" * max(0, 74 - len(title)))
+
+
+def short(exc: BaseException, limit: int = 250) -> str:
+    return f"{type(exc).__name__}: {exc}".replace("\n", " ")[:limit]
+
+
+def run(cmd: list[str], timeout: int = 30) -> subprocess.CompletedProcess:
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, check=False)
+
+
+# --------------------------------------------------------------------------------------------- checks
+
+def check_host() -> None:
+    section("Host and worker environment")
+    (say("PASS", "Operating system", sys.platform) if sys.platform.startswith("linux")
+     else say("WARN", "Operating system", sys.platform, "Run this on the Linux head node."))
+    if os.name == "posix" and os.geteuid() == 0:
+        say("FAIL", "User", "root", "Run as the unprivileged service account.")
+    else:
+        say("PASS", "User", os.environ.get("USER") or "?")
+    say("PASS", "Host name", socket.gethostname())
+    say("PASS", "Python", f"{sys.version.split()[0]} ({sys.executable})")
+    jf = shutil.which("jf")
+    mine = Path(sys.executable).parent / "jf"
+    if not jf:
+        say("FAIL", "jf on PATH", "not found", f"export PATH={Path(sys.executable).parent}:$PATH (deploy/runner.env)")
+    elif Path(jf).resolve() != mine.resolve():
+        say("WARN", "jf on PATH", jf, f"Not this environment's jf ({mine}); the Runner must use the worker environment.")
+    else:
+        say("PASS", "jf on PATH", jf)
+
+
+def check_versions(requirements: Path) -> None:
+    section("Package versions (must equal the backend's)")
+    wanted: dict[str, str] = {}
+    if requirements.is_file():
+        for line in requirements.read_text(encoding="utf-8").splitlines():
+            m = re.match(r"^([A-Za-z0-9._-]+)==(\S+)", line.strip())
+            if m:
+                wanted[re.sub(r"[-_.]+", "-", m.group(1)).lower()] = m.group(2)
+    else:
+        say("WARN", "requirements/worker.txt", f"{requirements} not found",
+            "Copy it from the backend machine (export_worker_requirements.py) to compare versions.")
+    for dist in SHARED:
+        try:
+            have = md.version(dist)
+        except md.PackageNotFoundError:
+            say("FAIL", dist, "not installed", "pip install -r requirements/worker.txt")
+            continue
+        want = wanted.get(dist)
+        if want and want != have:
+            say("FAIL", dist, f"{have} here, backend has {want}", "pip install -r requirements/worker.txt")
+        else:
+            say("PASS", dist, have)
+
+
+def load_project(name: str | None):
+    section("jobflow-remote project (the Runner's copy)")
+    try:
+        from jobflow_remote.config.manager import ConfigManager
+        cm = ConfigManager()
+        data = cm.get_project_data(name)
+    except Exception as exc:  # noqa: BLE001
+        say("FAIL", "Project file", short(exc), "Install deploy/jfremote/mp_prod.yaml as ~/.jfremote/mp_prod.yaml "
+            "and export JFREMOTE_PROJECT=mp_prod.")
+        return None
+    say("PASS", "Project", f"{data.project.name} ({data.filepath})")
+    if os.name == "posix" and Path(data.filepath).stat().st_mode & 0o077:
+        say("FAIL", "Project file permissions", oct(Path(data.filepath).stat().st_mode & 0o777),
+            f"chmod 600 {data.filepath}")
+    return data.project
+
+
+def check_workers(project) -> None:
+    for name, w in project.workers.items():
+        sched = w.scheduler_type if isinstance(w.scheduler_type, str) else "custom"
+        if w.type != "local" or sched != "slurm":
+            say("FAIL", f"Worker {name}", f"type={w.type}, scheduler_type={sched}",
+                "On the head node use type: local and scheduler_type: slurm.")
+        else:
+            say("PASS", f"Worker {name}", "local, slurm")
+        work_dir = Path(str(w.work_dir))
+        try:
+            with tempfile.NamedTemporaryFile(dir=work_dir, prefix=".mp-check-"):
+                pass
+            say("PASS", f"Worker {name} work_dir", f"{work_dir} (writable)")
+        except OSError as exc:
+            say("FAIL", f"Worker {name} work_dir", short(exc), f"mkdir -p {work_dir} on the shared file system")
+        if "activate" not in (w.pre_run or ""):
+            say("WARN", f"Worker {name} pre_run", "does not activate an environment",
+                "source /opt/mpplatform/worker-env/bin/activate")
+        if w.resources:
+            say("WARN", f"Worker {name} resources", str(w.resources),
+                "Ignored for platform jobs; set SBATCH_PARTITION/SBATCH_ACCOUNT in the Runner's environment.")
+    ec = project.exec_config or {}
+    for prog in ("vasp", "cp2k", "abinit", "aims", "forcefields"):
+        if prog not in ec:
+            say("SKIP", f"exec_config {prog}", "not defined (fine if the program is not offered)")
+            continue
+        export = ec[prog].export or {}
+        say("PASS", f"exec_config {prog}", f"modules: {', '.join(ec[prog].modules or []) or '-'}")
+        if prog == "aims" and "aims.out" not in str(export.get("ATOMATE2_AIMS_CMD", "")):
+            say("FAIL", "aims command", "ATOMATE2_AIMS_CMD does not write aims.out", 'e.g. "srun aims.x > aims.out"')
+        cmd_var = {"vasp": "ATOMATE2_VASP_CMD", "cp2k": "ATOMATE2_CP2K_CMD", "aims": "ATOMATE2_AIMS_CMD"}.get(prog)
+        if cmd_var and cmd_var not in export:
+            say("WARN", f"{prog} command", f"{cmd_var} not exported", "atomate2 would run its default (no srun).")
+
+
+def check_databases(project) -> None:
+    section("MongoDB")
+    try:
+        from jobflow_remote.jobs.jobcontroller import JobController
+        jc = JobController.from_project(project)
+        names = jc.db.list_collection_names()
+    except Exception as exc:  # noqa: BLE001
+        say("FAIL", "Queue database", short(exc), "Check queue.store (host, port, user, password) and that mongod runs.")
+        return
+    if jc.db.name.endswith("_dev"):
+        say("FAIL", "Queue database", f"{jc.db.name} ends in _dev", "Use a production database name.")
+    elif project.queue.auxiliary_collection not in names:
+        say("FAIL", "Queue database", f"{jc.db.name} not initialized", "jf admin reset   (first time only)")
+    else:
+        say("PASS", "Queue database", jc.db.name)
+    try:
+        store = project.get_jobstore()
+        store.connect()
+        store.close()
+        say("PASS", "Jobstore", "connected")
+    except Exception as exc:  # noqa: BLE001
+        say("FAIL", "Jobstore", short(exc))
+
+
+def check_runner(project) -> None:
+    section("Runner")
+    try:
+        from jobflow_remote.jobs.daemon import DaemonManager
+        status = DaemonManager.from_project(project).check_status()
+        (say("PASS", "Runner", "running") if status.name == "RUNNING"
+         else say("FAIL", "Runner", status.name.lower(), "jf runner start   (from a shell that sourced runner.env)"))
+    except Exception as exc:  # noqa: BLE001
+        say("WARN", "Runner", f"status unknown ({short(exc, 120)})", "jf runner status")
+    for var in ("JFREMOTE_PROJECT", "SBATCH_PARTITION", "SBATCH_ACCOUNT", "SBATCH_QOS"):
+        value = os.environ.get(var)
+        if value:
+            say("PASS", var, value)
+        elif var in ("JFREMOTE_PROJECT", "SBATCH_PARTITION"):
+            say("WARN", var, "not set in this shell", "source ~/.mpplatform-runner.env (deploy/runner.env), "
+                "then restart the Runner so it has it too.")
+        else:
+            say("SKIP", var, "not set (fine if your site does not need it)")
+
+
+def check_slurm(partition: str | None, account: str | None) -> None:
+    section("SLURM")
+    for cmd in ("sbatch", "squeue", "scancel", "sinfo", "sacct"):
+        path = shutil.which(cmd)
+        say("PASS" if path else "FAIL", cmd, path or "not on PATH", "Load SLURM in ~/.bashrc.")
+    if not shutil.which("sinfo"):
+        return
+    if not partition:
+        say("SKIP", "Partition", "pass --partition or set SBATCH_PARTITION")
+        return
+    out = run(["sinfo", "-h", "-p", partition, "-o", "%P|%c|%l|%D|%a"])
+    rows = [line for line in out.stdout.splitlines() if line.strip()]
+    if out.returncode or not rows:
+        say("FAIL", f"Partition {partition}", out.stderr.strip() or "not found", "Ask the HPC administrator.")
+        return
+    part, cpus, limit, nodes, avail = rows[0].split("|")
+    say("PASS", f"Partition {part.rstrip('*')}", f"{cpus} CPUs/node, time limit {limit}, {nodes} nodes, {avail}")
+    print(f"       (set CLUSTER_CORES_PER_NODE={cpus} and keep CLUSTER_MAX_WALLTIME_HOURS within {limit} in the "
+          "backend's .env)")
+    cmd = ["sbatch", "--test-only", "-p", partition, "--nodes=1", f"--ntasks-per-node={cpus.rstrip('+')}",
+           "--time=00:10:00", "--wrap", "true"]
+    if account:
+        cmd[2:2] = ["-A", account]
+    test = run(cmd)
+    if test.returncode == 0:
+        say("PASS", "sbatch --test-only", (test.stderr or test.stdout).strip()[:160])
+    else:
+        say("FAIL", "sbatch --test-only", (test.stderr or test.stdout).strip()[:200],
+            "Check partition/account/QoS with the HPC administrator.")
+
+
+def check_job_settings(project) -> None:
+    section("Settings the jobs read (atomate2, pymatgen)")
+    path = Path(os.environ.get("ATOMATE2_CONFIG_FILE") or "~/.atomate2.yaml").expanduser()
+    try:
+        import atomate2  # noqa: F401  (loads and validates the settings file)
+        say("PASS" if path.is_file() else "WARN", "atomate2 settings", str(path) if path.is_file() else
+            f"{path} not found, defaults used", "cp deploy/atomate2.yaml ~/.atomate2.yaml")
+    except Exception as exc:  # noqa: BLE001
+        say("FAIL", "atomate2 settings", f"{path}: {short(exc, 200)}", "Fix or remove the key named in the message.")
+    try:
+        from pymatgen.core import SETTINGS as pmg
+    except Exception as exc:  # noqa: BLE001
+        say("FAIL", "pymatgen settings", short(exc))
+        return
+    ec = project.exec_config if project else {}
+
+    def data_dir(label, key, extra=None):
+        value = pmg.get(key)
+        if not value or not Path(value).expanduser().is_dir():
+            say("FAIL", label, f"{key}={value or '(not set)'}", "Set it in ~/.config/.pmgrc.yaml (deploy/pmgrc.yaml).")
+        elif extra and not (Path(value).expanduser() / extra).is_dir():
+            say("FAIL", label, f"{Path(value) / extra} missing",
+                "atomate2 uses the PBE_54 POTCARs: pmg config -p <folder with potpaw_PBE.54> <dir>")
+        else:
+            say("PASS", label, value)
+
+    if "vasp" in ec:
+        data_dir("VASP POTCARs", "PMG_VASP_PSP_DIR", "POT_GGA_PAW_PBE_54")
+    if "cp2k" in ec:
+        data_dir("CP2K data", "PMG_CP2K_DATA_DIR")
+    if "aims" in ec:
+        data_dir("FHI-aims species", "AIMS_SPECIES_DIR")
+    if "forcefields" in ec:
+        import importlib.util
+        for model, module in FORCEFIELDS.items():
+            found = importlib.util.find_spec(module) is not None
+            say("PASS" if found else "WARN", f"{model} ({module})", "installed" if found else "missing",
+                "pip install mace-torch chgnet matgl (only the models you offer)")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--project", default=os.environ.get("JFREMOTE_PROJECT"), help="default: $JFREMOTE_PROJECT")
+    parser.add_argument("--partition", default=os.environ.get("SBATCH_PARTITION"))
+    parser.add_argument("--account", default=os.environ.get("SBATCH_ACCOUNT"))
+    parser.add_argument("--requirements", type=Path, default=ROOT / "requirements" / "worker.txt")
+    args = parser.parse_args()
+
+    print("Materials Modeling Platform: cluster-side check (backend runs elsewhere)")
+    check_host()
+    check_versions(args.requirements)
+    project = load_project(args.project)
+    if project is not None:
+        check_workers(project)
+        check_databases(project)
+        check_runner(project)
+    check_slurm(args.partition, args.account)
+    check_job_settings(project)
+
+    print(f"\nSummary: {COUNTS['PASS']} passed, {COUNTS['WARN']} warnings, {COUNTS['FAIL']} failed, "
+          f"{COUNTS['SKIP']} skipped")
+    print("Fix the FAIL items, then run it again." if COUNTS["FAIL"] else
+          "No failures. Next: on the Windows PC, check_head_node.py --remote-cluster.")
+    return 1 if COUNTS["FAIL"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

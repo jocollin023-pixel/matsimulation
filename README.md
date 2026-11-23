@@ -74,7 +74,7 @@ frontend/       Dash 3 UI with Crystal Toolkit (talks only to the REST API)
   pages/ callbacks/ components/ layouts/ api_client/ assets/
 shared/         stdlib-only code used by both (enums)
 scripts/dev/    development helpers (portable MongoDB start script)
-scripts/deploy/ head-node check script
+scripts/deploy/ deployment helpers: check scripts, worker requirements export, MongoDB tunnel (Windows)
 deploy/         configuration templates for the HPC head node (jobflow-remote, atomate2, pymatgen, Runner)
 tests/          backend/ and frontend/ suites (run in their own venvs)
 requirements/   backend.txt, frontend.txt, dev.txt (+ .lock files)
@@ -202,6 +202,10 @@ setup), follow [docs/hpc-connection.md](docs/hpc-connection.md). The configurati
 [deploy/](deploy/README.md). Collect the values listed in
 [docs/deployment-variables.md](docs/deployment-variables.md), then run
 `scripts/deploy/check_head_node.py` on the head node until it reports no failures.
+
+If the backend must run on a Windows PC, with only the jobs on the cluster, follow
+[docs/windows-backend.md](docs/windows-backend.md) instead. The Files tab and cluster monitoring
+are not available in that setup.
 
 Run both services from the project root, behind the site-approved HTTPS reverse
 proxy. Set `APP_ENV=production` and provide the required secrets.
