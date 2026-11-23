@@ -15,7 +15,7 @@ from django.conf import settings
 
 from backend.common.db import collection
 from backend.common.timeutils import utc_now
-from integrations.mongodb.collections import SETTINGS
+from backend.integrations.mongodb.collections import SETTINGS
 
 KEY = "policies"
 

@@ -6,8 +6,8 @@ from rest_framework.test import APIClient
 
 from backend.apps.cluster import monitor as monitor_module
 from backend.common.db import collection
-from integrations.mongodb.collections import AUDIT_LOGS, CALCULATIONS, MODELING_PROGRAMS, PROPERTIES
-from integrations.slurm_monitoring import parsers
+from backend.integrations.mongodb.collections import AUDIT_LOGS, CALCULATIONS, MODELING_PROGRAMS, PROPERTIES
+from backend.integrations.slurm_monitoring import parsers
 from shared.enums import UserRole
 
 from .conftest import PASSWORD, login

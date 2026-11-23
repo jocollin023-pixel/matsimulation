@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import math
 
-from workflow_engine.adapters.base import CalculationRequest, Issue
-from workflow_engine.adapters.staged import (  # noqa: F401  (re-exported helpers)
+from backend.workflow_engine.adapters.base import CalculationRequest, Issue
+from backend.workflow_engine.adapters.staged import (  # noqa: F401  (re-exported helpers)
     COMMON_STAGE_DEPENDENCIES,
     COMMON_STAGE_LABELS,
     MAGNETIC_ELEMENTS,
@@ -83,7 +83,7 @@ class VaspAdapter(StagedAdapter):
     )
 
     def build_workflow(self, request, stage_keys, structure, name):
-        from workflow_engine.adapters.vasp.workflow import build_vasp_flow
+        from backend.workflow_engine.adapters.vasp.workflow import build_vasp_flow
         return build_vasp_flow(request, stage_keys, structure, name)
 
     # --- checks --------------------------------------------------------------

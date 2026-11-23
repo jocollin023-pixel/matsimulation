@@ -6,8 +6,8 @@ import pytest
 from django.conf import settings
 
 from backend.common.db import collection
-from integrations.jobflow_remote.gateway import override_gateway
-from integrations.mongodb.collections import CALCULATIONS, NOTIFICATIONS, PROPERTIES
+from backend.integrations.jobflow_remote.gateway import override_gateway
+from backend.integrations.mongodb.collections import CALCULATIONS, NOTIFICATIONS, PROPERTIES
 from shared.enums import UserRole
 
 from . import structures as st

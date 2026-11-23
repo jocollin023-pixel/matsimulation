@@ -10,7 +10,7 @@ from pymongo import ASCENDING
 
 from backend.common.db import collection
 from backend.common.timeutils import utc_now
-from integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
+from backend.integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
 
 _NO_ID = {"_id": 0}
 _KEYS = {

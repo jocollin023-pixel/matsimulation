@@ -19,8 +19,8 @@ import json
 from dataclasses import dataclass, field
 from typing import Callable
 
-from workflow_engine.adapters.base import CalculationRequest, ClusterLimits, Estimate, ProgramAdapter
-from workflow_engine.dag import layout, topological_order
+from backend.workflow_engine.adapters.base import CalculationRequest, ClusterLimits, Estimate, ProgramAdapter
+from backend.workflow_engine.dag import layout, topological_order
 
 
 @dataclass

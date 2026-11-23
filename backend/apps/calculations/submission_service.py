@@ -39,12 +39,12 @@ from backend.apps.modeling_programs.service import VALIDATED
 from backend.apps.notifications.repository import NotificationRepository
 from backend.common.exceptions import AppError, NotFound
 from backend.common.timeutils import ensure_aware, utc_now
-from integrations.jobflow_remote.gateway import GatewayUnavailable, SubmissionSpec, get_gateway
+from backend.integrations.jobflow_remote.gateway import GatewayUnavailable, SubmissionSpec, get_gateway
 from shared.enums import TERMINAL_STATUSES, ScientificOutcome, WorkflowStatus
-from workflow_engine.adapters.base import HELPER_RESOURCES, resource_assignments
-from workflow_engine.adapters.registry import get_adapter
-from workflow_engine.planner import build_plan
-from workflow_engine.status import derive_status
+from backend.workflow_engine.adapters.base import HELPER_RESOURCES, resource_assignments
+from backend.workflow_engine.adapters.registry import get_adapter
+from backend.workflow_engine.planner import build_plan
+from backend.workflow_engine.status import derive_status
 
 logger = logging.getLogger(__name__)
 

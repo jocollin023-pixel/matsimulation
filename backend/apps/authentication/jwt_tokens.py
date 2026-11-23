@@ -29,7 +29,7 @@ from pymongo import ReturnDocument
 
 from backend.common.db import collection
 from backend.common.timeutils import ensure_aware, iso, to_mongo_precision, utc_now
-from integrations.mongodb.collections import AUTH_SESSIONS
+from backend.integrations.mongodb.collections import AUTH_SESSIONS
 
 ACCESS = "access"
 REFRESH = "refresh"

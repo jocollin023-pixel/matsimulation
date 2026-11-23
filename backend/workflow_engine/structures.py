@@ -20,7 +20,7 @@ from pymatgen.io.cif import CifParser
 from pymatgen.io.vasp import Poscar
 from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
 
-from workflow_engine.adapters.base import StructureFacts
+from backend.workflow_engine.adapters.base import StructureFacts
 
 CIF_EXTENSIONS = (".cif",)
 POSCAR_NAMES = ("poscar", "contcar")

@@ -8,7 +8,7 @@ from pymongo import DESCENDING
 
 from backend.common.db import collection
 from backend.common.timeutils import iso, utc_now
-from integrations.mongodb.collections import NOTIFICATIONS
+from backend.integrations.mongodb.collections import NOTIFICATIONS
 
 
 def to_public(doc: dict) -> dict:

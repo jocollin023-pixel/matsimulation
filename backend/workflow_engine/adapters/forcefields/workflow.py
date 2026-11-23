@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import warnings
 
-from workflow_engine.adapters.base import BuiltWorkflow, CalculationRequest
+from backend.workflow_engine.adapters.base import BuiltWorkflow, CalculationRequest
 
 PHONON_DISPLACEMENT_JOB = "phonon static"
 ELASTIC_DEFORMATION_JOB = "elastic relax"
@@ -90,7 +90,7 @@ def build_forcefield_flow(request: CalculationRequest, stage_keys: list[str], st
             warnings.simplefilter("ignore")
             from atomate2.forcefields.flows.eos import ForceFieldEosMaker
 
-            from workflow_engine.adapters.vasp.workflow import assign_eos_jobs
+            from backend.workflow_engine.adapters.vasp.workflow import assign_eos_jobs
         strain = params.get("eos_max_strain", 0.05)
         eos_flow = ForceFieldEosMaker(initial_relax_maker=None, eos_relax_maker=fixed_cell_relax("eos relax"),
                                       static_maker=None, linear_strain=(-strain, strain),

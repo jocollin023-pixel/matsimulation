@@ -2,7 +2,7 @@ import pytest
 from django.conf import settings
 from pymatgen.core import Lattice, Structure
 
-from integrations.mongodb.collections import MATERIALS
+from backend.integrations.mongodb.collections import MATERIALS
 
 from . import structures as st
 

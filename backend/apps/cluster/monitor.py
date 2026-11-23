@@ -2,9 +2,9 @@ from django.conf import settings
 
 from backend.common.db import collection
 from backend.common.timeutils import utc_now
-from integrations.mongodb.collections import CLUSTER_CACHE
-from integrations.slurm_monitoring.commands import SlurmConfig
-from integrations.slurm_monitoring.service import ClusterMonitor
+from backend.integrations.mongodb.collections import CLUSTER_CACHE
+from backend.integrations.slurm_monitoring.commands import SlurmConfig
+from backend.integrations.slurm_monitoring.service import ClusterMonitor
 
 _runners_override = None
 

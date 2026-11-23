@@ -7,8 +7,8 @@ Core-hours per stage::
 
 from __future__ import annotations
 
-from workflow_engine.adapters.base import CalculationRequest, Issue
-from workflow_engine.adapters.staged import COMMON_STAGE_LABELS, StagedAdapter, kpoints_from_reciprocal_density
+from backend.workflow_engine.adapters.base import CalculationRequest, Issue
+from backend.workflow_engine.adapters.staged import COMMON_STAGE_LABELS, StagedAdapter, kpoints_from_reciprocal_density
 
 STAGE_LABELS = {
     "relax": "Geometry and cell optimization",
@@ -34,7 +34,7 @@ class Cp2kAdapter(StagedAdapter):
     stage_parameter_keys = STAGE_PARAMETERS
 
     def build_workflow(self, request, stage_keys, structure, name):
-        from workflow_engine.adapters.cp2k.workflow import build_cp2k_flow
+        from backend.workflow_engine.adapters.cp2k.workflow import build_cp2k_flow
         return build_cp2k_flow(request, stage_keys, structure, name)
 
     def extra_checks(self, request, stages, errors, warnings):

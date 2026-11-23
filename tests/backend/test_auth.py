@@ -10,7 +10,7 @@ from rest_framework.test import APIClient
 from backend.apps.authentication import jwt_tokens
 from backend.apps.users.repository import UserRepository
 from backend.common.timeutils import utc_now
-from integrations.mongodb.collections import AUTH_SESSIONS, USERS
+from backend.integrations.mongodb.collections import AUTH_SESSIONS, USERS
 from shared.enums import AccountStatus
 
 from .conftest import PASSWORD, login, login_tokens

@@ -15,7 +15,7 @@ from pymongo.errors import DuplicateKeyError
 
 from backend.common.db import collection
 from backend.common.timeutils import utc_now
-from integrations.mongodb.collections import IDEMPOTENCY_KEYS
+from backend.integrations.mongodb.collections import IDEMPOTENCY_KEYS
 
 KEY_PATTERN = re.compile(r"^[A-Za-z0-9_\-]{8,100}$")
 TTL = timedelta(days=7)

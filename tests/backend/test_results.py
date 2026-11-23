@@ -10,8 +10,8 @@ import pytest
 from django.conf import settings
 
 from backend.common.db import collection
-from integrations.mongodb.collections import RESULTS
-from workflow_engine.results import normalize as nz
+from backend.integrations.mongodb.collections import RESULTS
+from backend.workflow_engine.results import normalize as nz
 
 from . import structures as st
 from .test_catalog_and_requests import req

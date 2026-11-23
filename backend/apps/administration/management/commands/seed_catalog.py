@@ -11,13 +11,13 @@ from django.core.management.base import BaseCommand, CommandError
 
 from backend.apps.administration.audit import AuditLog
 from backend.apps.modeling_programs.repository import CatalogRepository
-from integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
-from workflow_engine.adapters.abinit import catalog as abinit_catalog
-from workflow_engine.adapters.aims import catalog as aims_catalog
-from workflow_engine.adapters.cp2k import catalog as cp2k_catalog
-from workflow_engine.adapters.forcefields import catalog as forcefields_catalog
-from workflow_engine.adapters.vasp import catalog as vasp_catalog
-from workflow_engine.registry.parameters import validate_schema
+from backend.integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
+from backend.workflow_engine.adapters.abinit import catalog as abinit_catalog
+from backend.workflow_engine.adapters.aims import catalog as aims_catalog
+from backend.workflow_engine.adapters.cp2k import catalog as cp2k_catalog
+from backend.workflow_engine.adapters.forcefields import catalog as forcefields_catalog
+from backend.workflow_engine.adapters.vasp import catalog as vasp_catalog
+from backend.workflow_engine.registry.parameters import validate_schema
 
 CATALOGS = [vasp_catalog, cp2k_catalog, abinit_catalog, aims_catalog, forcefields_catalog]
 

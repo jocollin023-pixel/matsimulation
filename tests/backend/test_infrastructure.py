@@ -10,7 +10,7 @@ from django.conf import settings
 from django.core.management import call_command
 
 from backend.common.db import app_db
-from integrations.mongodb.indexes import INDEX_SPECS, ensure_indexes, inspect_database
+from backend.integrations.mongodb.indexes import INDEX_SPECS, ensure_indexes, inspect_database
 
 from .conftest import ROOT
 

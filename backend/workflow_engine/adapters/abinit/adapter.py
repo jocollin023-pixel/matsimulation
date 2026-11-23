@@ -9,8 +9,8 @@ where k-points = kppa / atoms (k-points per reciprocal atom).
 
 from __future__ import annotations
 
-from workflow_engine.adapters.base import CalculationRequest, Issue
-from workflow_engine.adapters.staged import COMMON_STAGE_LABELS, MAGNETIC_ELEMENTS, StagedAdapter
+from backend.workflow_engine.adapters.base import CalculationRequest, Issue
+from backend.workflow_engine.adapters.staged import COMMON_STAGE_LABELS, MAGNETIC_ELEMENTS, StagedAdapter
 
 STAGE_LABELS = {k: COMMON_STAGE_LABELS[k] for k in ("relax", "static", "nscf_line", "nscf_uniform")}
 _ELEC = ("ecut", "kppa", "spin_mode", "smearing")
@@ -30,7 +30,7 @@ class AbinitAdapter(StagedAdapter):
     stage_parameter_keys = STAGE_PARAMETERS
 
     def build_workflow(self, request, stage_keys, structure, name):
-        from workflow_engine.adapters.abinit.workflow import build_abinit_flow
+        from backend.workflow_engine.adapters.abinit.workflow import build_abinit_flow
         return build_abinit_flow(request, stage_keys, structure, name)
 
     def extra_checks(self, request, stages, errors, warnings):

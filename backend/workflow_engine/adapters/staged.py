@@ -21,7 +21,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from workflow_engine.adapters.base import (
+from backend.workflow_engine.adapters.base import (
     CalculationRequest,
     ClusterLimits,
     Estimate,

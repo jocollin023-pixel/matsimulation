@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import math
 
-from workflow_engine.adapters.base import CalculationRequest, Issue
-from workflow_engine.adapters.staged import (
+from backend.workflow_engine.adapters.base import CalculationRequest, Issue
+from backend.workflow_engine.adapters.staged import (
     COMMON_STAGE_DEPENDENCIES,
     COMMON_STAGE_LABELS,
     MAGNETIC_ELEMENTS,
@@ -61,7 +61,7 @@ class AimsAdapter(StagedAdapter):
     )
 
     def build_workflow(self, request, stage_keys, structure, name):
-        from workflow_engine.adapters.aims.workflow import build_aims_flow
+        from backend.workflow_engine.adapters.aims.workflow import build_aims_flow
         return build_aims_flow(request, stage_keys, structure, name)
 
     def extra_checks(self, request, stages, errors, warnings):

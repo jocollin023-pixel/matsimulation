@@ -6,7 +6,7 @@ from django.conf import settings
 from pymongo.collection import Collection
 from pymongo.database import Database
 
-from integrations.mongodb.client import MongoSettings, get_app_collection, get_app_database
+from backend.integrations.mongodb.client import MongoSettings, get_app_collection, get_app_database
 
 
 def mongo_settings() -> MongoSettings:

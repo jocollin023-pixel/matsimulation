@@ -9,7 +9,7 @@ workflow environment; the web backend itself only needs ``ase``.
 Jobs run as a single process. Every property starts as "testing".
 """
 
-from workflow_engine.adapters.catalog_common import (
+from backend.workflow_engine.adapters.catalog_common import (
     eos_strain_param,
     phonon_params,
     property_doc,

@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import math
 
-from workflow_engine.adapters.base import CalculationRequest
-from workflow_engine.adapters.staged import (
+from backend.workflow_engine.adapters.base import CalculationRequest
+from backend.workflow_engine.adapters.staged import (
     COMMON_STAGE_LABELS,
     StagedAdapter,
     elastic_deformations,
@@ -54,7 +54,7 @@ class ForceFieldAdapter(StagedAdapter):
         return True
 
     def build_workflow(self, request, stage_keys, structure, name):
-        from workflow_engine.adapters.forcefields.workflow import build_forcefield_flow
+        from backend.workflow_engine.adapters.forcefields.workflow import build_forcefield_flow
         return build_forcefield_flow(request, stage_keys, structure, name)
 
     def extra_checks(self, request, stages, errors, warnings):

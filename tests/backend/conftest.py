@@ -23,8 +23,8 @@ from rest_framework.test import APIClient  # noqa: E402
 
 from backend.apps.users.repository import UserRepository  # noqa: E402
 from backend.common.db import app_db, collection, mongo_settings  # noqa: E402
-from integrations.mongodb.client import override_client  # noqa: E402
-from integrations.mongodb.indexes import ensure_indexes  # noqa: E402
+from backend.integrations.mongodb.client import override_client  # noqa: E402
+from backend.integrations.mongodb.indexes import ensure_indexes  # noqa: E402
 from shared.enums import AccountStatus, UserRole  # noqa: E402
 
 PASSWORD = "Correct-Horse-Battery-42"

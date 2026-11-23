@@ -8,7 +8,7 @@ the FHI-aims command for atomate2 in the workflow environment.
 Every property starts as "testing" and is validated on the cluster first.
 """
 
-from workflow_engine.adapters.catalog_common import (
+from backend.workflow_engine.adapters.catalog_common import (
     eos_strain_param,
     phonon_params,
     property_doc,

@@ -2,15 +2,15 @@
 
 import pytest
 
-from workflow_engine.adapters.vasp import catalog
-from workflow_engine.adapters.vasp.adapter import displacements_per_site, kpoint_count, phonon_supercell
-from workflow_engine.registry.parameters import (
+from backend.workflow_engine.adapters.vasp import catalog
+from backend.workflow_engine.adapters.vasp.adapter import displacements_per_site, kpoint_count, phonon_supercell
+from backend.workflow_engine.registry.parameters import (
     resolve_defaults,
     schema_for,
     validate_parameters,
     validate_schema,
 )
-from workflow_engine.structures import StructureError, content_hash, detect_format, parse_structure
+from backend.workflow_engine.structures import StructureError, content_hash, detect_format, parse_structure
 
 from . import structures as st
 

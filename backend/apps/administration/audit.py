@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from backend.common.db import collection
 from backend.common.timeutils import utc_now
-from integrations.mongodb.collections import AUDIT_LOGS
+from backend.integrations.mongodb.collections import AUDIT_LOGS
 
 
 class AuditLog:

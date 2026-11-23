@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from integrations.jobflow_remote.gateway import CALCULATION_ID_KEY, FlowStatus, GatewayUnavailable, JobStatus
+from backend.integrations.jobflow_remote.gateway import CALCULATION_ID_KEY, FlowStatus, GatewayUnavailable, JobStatus
 
 
 class FakeGateway:

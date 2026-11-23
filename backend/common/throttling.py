@@ -17,7 +17,7 @@ from rest_framework.settings import api_settings
 from rest_framework.throttling import BaseThrottle
 
 from backend.common.db import collection
-from integrations.mongodb.collections import RATE_LIMITS
+from backend.integrations.mongodb.collections import RATE_LIMITS
 
 logger = logging.getLogger(__name__)
 

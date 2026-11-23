@@ -21,7 +21,7 @@ PROGRAM = {
     "enabled": True,
     "order": 10,
     "version_info": "Installed and licensed on the HPC cluster (see the HPC administrator).",
-    "workflow_implementation": "vasp",  # adapter id in workflow_engine.adapters.registry
+    "workflow_implementation": "vasp",  # adapter id in backend.workflow_engine.adapters.registry
     "validation_status": "testing",
     "resource_constraints": {"max_sites": 200},
     "pricing": {"credits_per_core_hour": 1.0},

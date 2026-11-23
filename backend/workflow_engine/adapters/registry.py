@@ -7,12 +7,12 @@ code (webapp.md 5.2, 5.5).
 
 from __future__ import annotations
 
-from workflow_engine.adapters.abinit.adapter import AbinitAdapter
-from workflow_engine.adapters.aims.adapter import AimsAdapter
-from workflow_engine.adapters.base import ProgramAdapter
-from workflow_engine.adapters.cp2k.adapter import Cp2kAdapter
-from workflow_engine.adapters.forcefields.adapter import ForceFieldAdapter
-from workflow_engine.adapters.vasp.adapter import VaspAdapter
+from backend.workflow_engine.adapters.abinit.adapter import AbinitAdapter
+from backend.workflow_engine.adapters.aims.adapter import AimsAdapter
+from backend.workflow_engine.adapters.base import ProgramAdapter
+from backend.workflow_engine.adapters.cp2k.adapter import Cp2kAdapter
+from backend.workflow_engine.adapters.forcefields.adapter import ForceFieldAdapter
+from backend.workflow_engine.adapters.vasp.adapter import VaspAdapter
 
 ADAPTERS: dict[str, ProgramAdapter] = {
     "vasp": VaspAdapter(),

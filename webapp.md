@@ -171,7 +171,7 @@ Cluster resource usage can be monitored from the head node with standard read-on
 
 **Integration rules**
 
-- Implement this in a dedicated read-only module (`integrations/slurm_monitoring/`), separate from workflow submission.
+- Implement this in a dedicated read-only module (`backend/integrations/slurm_monitoring/`), separate from workflow submission.
 - Allow only a fixed allow-list of commands and argument templates. Never interpolate user input into arguments. Parameters such as job IDs, partition names, and dates must be validated against strict patterns or allow-lists first.
 - Invoke commands with `subprocess.run([...], shell=False, timeout=...)` with a fixed environment, and use absolute command paths taken from configuration.
 - Prefer machine-readable output: use `--json` where the installed SLURM version supports it. Otherwise use fixed `--noheader --parsable2` and `-o`/`--format` templates. Detect the installed SLURM version and the available output modes, and record them in the integration contract.
@@ -1161,29 +1161,29 @@ materials_platform/
 │   │   ├── subscriptions/
 │   │   └── administration/
 │   │
-│   └── common/
-│
-├── integrations/
-│   ├── mongodb/
-│   ├── gridfs/
-│   ├── atomate2/
-│   ├── jobflow/
-│   ├── jobflow_remote/
-│   ├── slurm_monitoring/
-│   └── materials_databases/
-│
-├── workflow_engine/
-│   ├── planner/
-│   ├── dag/
-│   ├── registry/
-│   ├── adapters/
-│   │   ├── vasp/
-│   │   ├── cp2k/
-│   │   └── other_programs/
-│   ├── execution/
-│   ├── status_sync/
-│   ├── recovery/
-│   └── result_processing/
+│   ├── common/
+│   │
+│   ├── integrations/
+│   │   ├── mongodb/
+│   │   ├── gridfs/
+│   │   ├── atomate2/
+│   │   ├── jobflow/
+│   │   ├── jobflow_remote/
+│   │   ├── slurm_monitoring/
+│   │   └── materials_databases/
+│   │
+│   └── workflow_engine/
+│       ├── planner/
+│       ├── dag/
+│       ├── registry/
+│       ├── adapters/
+│       │   ├── vasp/
+│       │   ├── cp2k/
+│       │   └── other_programs/
+│       ├── execution/
+│       ├── status_sync/
+│       ├── recovery/
+│       └── result_processing/
 │
 ├── shared/
 │   ├── schemas/

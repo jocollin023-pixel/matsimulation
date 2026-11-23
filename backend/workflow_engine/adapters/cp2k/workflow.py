@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import warnings
 
-from workflow_engine.adapters.base import BuiltWorkflow, CalculationRequest
+from backend.workflow_engine.adapters.base import BuiltWorkflow, CalculationRequest
 
 ALLOWED_METHOD_KEYS = {"xc_functionals"}
 

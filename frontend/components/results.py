@@ -1,5 +1,5 @@
 """Reusable result views (webapp.md 4.5). Every function takes the backend's normalized
-result data (``workflow_engine.results.normalize``) and returns Dash components; none of
+result data (``backend.workflow_engine.results.normalize``) and returns Dash components; none of
 them knows which program produced the data."""
 
 from __future__ import annotations

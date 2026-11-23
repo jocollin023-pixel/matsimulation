@@ -10,7 +10,7 @@ from backend.apps.users.domain import PROFILE_FIELDS, AppUser, normalize_usernam
 from backend.common.db import collection
 from backend.common.exceptions import UsernameTaken
 from backend.common.timeutils import utc_now
-from integrations.mongodb.collections import USERS
+from backend.integrations.mongodb.collections import USERS
 from shared.enums import AccountStatus, UserRole
 
 

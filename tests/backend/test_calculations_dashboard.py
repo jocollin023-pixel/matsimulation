@@ -4,7 +4,7 @@ import pytest
 
 from backend.apps.notifications.repository import NotificationRepository
 from backend.common.timeutils import utc_now
-from integrations.mongodb.collections import CALCULATIONS
+from backend.integrations.mongodb.collections import CALCULATIONS
 
 
 def _calc(cid, owner, status="completed", formula="Si", shared_with=(), minutes_ago=0):

@@ -18,7 +18,7 @@ import re
 from pymongo import DESCENDING
 
 from backend.common.db import collection
-from integrations.mongodb.collections import CALCULATIONS
+from backend.integrations.mongodb.collections import CALCULATIONS
 from shared.enums import DASHBOARD_STATUS_GROUPS, WorkflowStatus
 
 MAX_PAGE_SIZE = 100

@@ -18,8 +18,8 @@ from pymongo import MongoClient
 from rest_framework.test import APIClient
 
 from backend.common.timeutils import utc_now
-from integrations.mongodb.client import override_client
-from integrations.mongodb.indexes import ensure_indexes, inspect_database
+from backend.integrations.mongodb.client import override_client
+from backend.integrations.mongodb.indexes import ensure_indexes, inspect_database
 
 from .conftest import PASSWORD
 

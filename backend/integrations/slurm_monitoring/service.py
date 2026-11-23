@@ -12,8 +12,8 @@ from typing import Callable
 
 from pymongo.collection import Collection
 
-from integrations.slurm_monitoring import commands, parsers
-from integrations.slurm_monitoring.commands import SlurmConfig, SlurmUnavailable
+from backend.integrations.slurm_monitoring import commands, parsers
+from backend.integrations.slurm_monitoring.commands import SlurmConfig, SlurmUnavailable
 
 Runner = Callable[..., str]
 

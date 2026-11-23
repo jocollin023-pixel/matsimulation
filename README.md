@@ -65,13 +65,13 @@ backend/        Django + DRF API (no ORM, DATABASES = {})
   config/       settings, URLs, WSGI
   common/       env helpers, Mongo access, permissions, throttling, password validation, errors
   apps/         authentication (JWT), users, calculations, notifications, dashboard, administration
+  integrations/ framework-independent integrations: mongodb/, jobflow_remote/ (gateway),
+                slurm_monitoring/ (read-only queries)
+  workflow_engine/ planner + DAG, status mapping, parameter rules, structures, results normalization,
+                adapters/<program>/ (catalog, checks, estimation, input mapping, atomate2 flow builder)
 frontend/       Dash 3 UI with Crystal Toolkit (talks only to the REST API)
   app.py        app factory; pages are registered explicitly
   pages/ callbacks/ components/ layouts/ api_client/ assets/
-integrations/   framework-independent integrations: mongodb/, jobflow_remote/ (gateway),
-                slurm_monitoring/ (read-only queries)
-workflow_engine/ planner + DAG, status mapping, parameter rules, structures,
-                adapters/vasp/ (catalog, checks, estimation, INCAR mapping, atomate2 flow builder)
 shared/         stdlib-only code used by both (enums)
 scripts/dev/    development helpers (portable MongoDB start script)
 tests/          backend/ and frontend/ suites (run in their own venvs)

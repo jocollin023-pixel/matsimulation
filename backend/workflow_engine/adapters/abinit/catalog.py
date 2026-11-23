@@ -8,7 +8,7 @@ PseudoDojo tables in the workflow environment.
 Energies are in Hartree, as in ABINIT. Every property starts as "testing".
 """
 
-from workflow_engine.adapters.catalog_common import property_doc, relax_first_param, standard_profiles
+from backend.workflow_engine.adapters.catalog_common import property_doc, relax_first_param, standard_profiles
 
 PROGRAM_ID = "abinit"
 

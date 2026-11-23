@@ -9,7 +9,7 @@ Only collections with the application prefix are touched; nothing is ever droppe
 from django.core.management.base import BaseCommand
 
 from backend.common.db import app_db, mongo_settings
-from integrations.mongodb.indexes import ensure_indexes, inspect_database
+from backend.integrations.mongodb.indexes import ensure_indexes, inspect_database
 
 
 class Command(BaseCommand):

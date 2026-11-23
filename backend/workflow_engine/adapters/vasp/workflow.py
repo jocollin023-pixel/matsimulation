@@ -34,8 +34,8 @@ from __future__ import annotations
 import dataclasses
 import warnings
 
-from workflow_engine.adapters.base import BuiltWorkflow, CalculationRequest
-from workflow_engine.adapters.vasp.inputs import base_incar, nscf_incar, reciprocal_density, relax_incar
+from backend.workflow_engine.adapters.base import BuiltWorkflow, CalculationRequest
+from backend.workflow_engine.adapters.vasp.inputs import base_incar, nscf_incar, reciprocal_density, relax_incar
 
 PHONON_ANALYSIS_JOB = "generate_frequencies_eigenvectors"
 PHONON_DISPLACEMENT_JOB = "phonon static"  # atomate2 PhononDisplacementMaker default name ("phonon static i/n")
@@ -200,5 +200,5 @@ def iter_jobs(flow):
 
 def stage_for_job_name(job_name: str) -> str | None:
     """Jobs created at runtime (phonon/elastic displacements) have unknown uuids; map them by name."""
-    from workflow_engine.adapters.vasp.adapter import VaspAdapter
+    from backend.workflow_engine.adapters.vasp.adapter import VaspAdapter
     return VaspAdapter().stage_for_job_name(job_name)

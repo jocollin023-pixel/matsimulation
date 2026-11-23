@@ -28,7 +28,7 @@ from backend.apps.users.repository import UserRepository
 from backend.common.db import collection
 from backend.common.exceptions import AppError, NotFound
 from backend.common.timeutils import iso, utc_now
-from integrations.mongodb.collections import AUDIT_LOGS, AUTH_SESSIONS, MATERIALS, USERS
+from backend.integrations.mongodb.collections import AUDIT_LOGS, AUTH_SESSIONS, MATERIALS, USERS
 from shared.enums import AccountStatus, UserRole
 
 MAX_PAGE_SIZE = 100

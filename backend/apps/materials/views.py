@@ -11,7 +11,7 @@ from rest_framework.views import APIView
 from backend.apps.administration.audit import AuditLog
 from backend.apps.materials.repository import MaterialRepository, to_public
 from backend.common.exceptions import NotFound
-from workflow_engine.structures import StructureError, StructureLimits, parse_structure
+from backend.workflow_engine.structures import StructureError, StructureLimits, parse_structure
 
 
 def structure_limits() -> StructureLimits:

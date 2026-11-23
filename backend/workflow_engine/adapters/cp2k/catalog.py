@@ -10,7 +10,7 @@ before users see it in production. The stage costs are uncalibrated starting
 points; tune them from ``sacct`` accounting data.
 """
 
-from workflow_engine.adapters.catalog_common import property_doc, relax_first_param, standard_profiles
+from backend.workflow_engine.adapters.catalog_common import property_doc, relax_first_param, standard_profiles
 
 PROGRAM_ID = "cp2k"
 

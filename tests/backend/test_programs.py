@@ -5,15 +5,15 @@ import warnings
 
 import pytest
 
-from workflow_engine.adapters.abinit import catalog as abinit_catalog
-from workflow_engine.adapters.aims import catalog as aims_catalog
-from workflow_engine.adapters.base import CalculationRequest, ClusterLimits, StructureFacts
-from workflow_engine.adapters.cp2k import catalog as cp2k_catalog
-from workflow_engine.adapters.forcefields import catalog as forcefields_catalog
-from workflow_engine.adapters.registry import ADAPTERS
-from workflow_engine.adapters.staged import kpoints_from_density, kpoints_from_reciprocal_density
-from workflow_engine.adapters.vasp import catalog as vasp_catalog
-from workflow_engine.registry.parameters import validate_schema
+from backend.workflow_engine.adapters.abinit import catalog as abinit_catalog
+from backend.workflow_engine.adapters.aims import catalog as aims_catalog
+from backend.workflow_engine.adapters.base import CalculationRequest, ClusterLimits, StructureFacts
+from backend.workflow_engine.adapters.cp2k import catalog as cp2k_catalog
+from backend.workflow_engine.adapters.forcefields import catalog as forcefields_catalog
+from backend.workflow_engine.adapters.registry import ADAPTERS
+from backend.workflow_engine.adapters.staged import kpoints_from_density, kpoints_from_reciprocal_density
+from backend.workflow_engine.adapters.vasp import catalog as vasp_catalog
+from backend.workflow_engine.registry.parameters import validate_schema
 
 from . import structures as st
 from .test_materials import upload
@@ -152,7 +152,7 @@ def test_force_field_jobs_run_as_single_process():
 def test_exec_config_is_passed_to_compute_jobs(monkeypatch):
     from jobflow import Flow, job
 
-    from integrations.jobflow_remote import gateway as gw
+    from backend.integrations.jobflow_remote import gateway as gw
 
     calls = []
     monkeypatch.setattr("jobflow_remote.set_run_config", lambda *a, **k: calls.append(k))

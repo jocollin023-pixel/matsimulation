@@ -3,9 +3,9 @@
 import pytest
 
 from backend.apps.cluster import monitor as monitor_module
-from integrations.slurm_monitoring import commands, parsers
-from integrations.slurm_monitoring.commands import SlurmConfig, SlurmUnavailable
-from integrations.mongodb.collections import CALCULATIONS
+from backend.integrations.slurm_monitoring import commands, parsers
+from backend.integrations.slurm_monitoring.commands import SlurmConfig, SlurmUnavailable
+from backend.integrations.mongodb.collections import CALCULATIONS
 from shared.enums import UserRole
 
 SINFO = """n1|cpu*|idle|0/32/0/32|64000|60000|0.01

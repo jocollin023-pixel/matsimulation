@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from pymongo import ASCENDING, DESCENDING, IndexModel
 from pymongo.database import Database
 
-from integrations.mongodb import collections as c
+from backend.integrations.mongodb import collections as c
 
 INDEX_SPECS: dict[str, list[IndexModel]] = {
     c.USERS: [
