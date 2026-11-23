@@ -20,7 +20,6 @@ from __future__ import annotations
 from functools import lru_cache
 from itertools import chain
 
-import dash_bootstrap_components as dbc
 from crystal_toolkit.components.structure import StructureMoleculeComponent
 from crystal_toolkit.core.mpcomponent import MPComponent
 from dash import html
@@ -75,16 +74,22 @@ def stores() -> list:
     return list(chain.from_iterable(MPComponent._app_stores_dict.values()))
 
 
-def viewer_layout(hidden: bool = True) -> html.Div:
-    """3D view, colour legend and display options (bonding, colours, radii, unit cell).
+PLACEHOLDER_ID = "structure-viewer-placeholder"
 
-    The outer element has the id ``structure-viewer`` so pages can show or hide it.
+
+def viewer_layout(placeholder: str = "Upload or select a material to see its structure.") -> html.Div:
+    """The Crystal Toolkit 3D view. Its colour legend and display options (bonding, colours,
+    radii, unit cell) are built into the scene: the gear button opens them. They must not be
+    rendered a second time, because Dash requires unique component ids.
+
+    The scene must never be hidden with ``display: none``: its camera controls measure the
+    canvas when they start, and a 0 x 0 canvas breaks rotation for good. Instead, an overlay
+    (``PLACEHOLDER_ID``) covers the scene while no structure is selected; pages toggle its style.
     """
-    parts = viewer()._sub_layouts
-    return html.Div([
-        html.Div(parts["struct"], className="ctk-scene"),
-        html.Div(parts["legend"], className="ctk-legend mt-2"),
-        dbc.Accordion([
-            dbc.AccordionItem(html.Div(parts["options"], className="ctk-options"), title="Display options"),
-        ], start_collapsed=True, flush=True, className="mt-2"),
-    ], id="structure-viewer", className="structure-viewer", style={"display": "none"} if hidden else {})
+    return html.Div(
+        html.Div([
+            viewer()._sub_layouts["struct"],
+            html.Div(placeholder, id=PLACEHOLDER_ID, className="ctk-placeholder"),
+        ], className="ctk-scene"),
+        id="structure-viewer", className="structure-viewer",
+    )

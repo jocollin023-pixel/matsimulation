@@ -85,29 +85,31 @@ def upload_material(contents, filename, name):
 
 
 HIDDEN = {"display": "none"}
+SHOWN: dict = {}
 
 
 @callback(
     Output("material-summary", "children"),
     Output(structure_viewer.data_id(), "data"),
-    Output("structure-viewer", "style"),
+    Output(structure_viewer.PLACEHOLDER_ID, "style"),
     Input("material-select", "value"),
 )
 def show_material(material_id):
     """Summary table and the Crystal Toolkit 3D view of the selected material.
 
     Crystal Toolkit ignores empty data (it keeps the previous structure), so the
-    viewer is hidden instead when nothing is selected or loading fails.
+    placeholder overlay is shown instead when nothing is selected or loading fails.
+    The scene itself is never hidden (see ``structure_viewer.viewer_layout``).
     """
     if not material_id:
-        return None, no_update, HIDDEN
+        return None, no_update, SHOWN
     try:
         client = session_client()
-        return material_summary(client.material(material_id)), client.material_structure(material_id), {}
+        return material_summary(client.material(material_id)), client.material_structure(material_id), HIDDEN
     except AuthExpired:
-        return _expired(), no_update, HIDDEN
+        return _expired(), no_update, SHOWN
     except ApiError as exc:
-        return alert(exc.message), no_update, HIDDEN
+        return alert(exc.message), no_update, SHOWN
 
 
 # --- steps 2-5: catalog selections ------------------------------------------------

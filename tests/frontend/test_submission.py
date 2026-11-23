@@ -85,17 +85,18 @@ def test_show_material_loads_summary_and_structure(logged_in, fake_api):
     structure = {"@module": "pymatgen.core.structure", "@class": "Structure", "lattice": {}, "sites": []}
     fake_api({("GET", "/materials/mat-1/"): (200, {"material": MAT}),
               ("GET", "/materials/mat-1/structure/"): (200, {"structure": structure})}, cb)
-    summary, data, style = cb.show_material("mat-1")
-    assert data == structure and style == {} and "Fd-3m" in _render(summary) and "5.4300" in _render(summary)
-    summary, data, style = cb.show_material(None)
-    assert summary is None and data is no_update and style == cb.HIDDEN
+    summary, data, placeholder = cb.show_material("mat-1")
+    assert data == structure and placeholder == cb.HIDDEN
+    assert "Fd-3m" in _render(summary) and "5.4300" in _render(summary)
+    summary, data, placeholder = cb.show_material(None)
+    assert summary is None and data is no_update and placeholder == cb.SHOWN
 
 
 def test_show_material_hides_viewer_on_error(logged_in, fake_api):
     fake_api({("GET", "/materials/mat-1/"): (404, {"error": {"code": "not_found", "message": "Material not found."}})},
              cb)
-    summary, data, style = cb.show_material("mat-1")
-    assert "Material not found" in _render(summary) and data is no_update and style == cb.HIDDEN
+    summary, data, placeholder = cb.show_material("mat-1")
+    assert "Material not found" in _render(summary) and data is no_update and placeholder == cb.SHOWN
 
 
 def test_program_change_clears_incompatible_properties(logged_in, fake_api):
@@ -207,8 +208,13 @@ def test_submit_page_embeds_crystal_toolkit_viewer(logged_in, fake_api):
               ("GET", "/modeling-programs/"): (200, {"results": []})}, submit)
     ids = {getattr(c, "id", None) for c in _walk(submit.layout())}
     viewer = structure_viewer.viewer()
-    assert "structure-viewer" in ids and viewer.id("scene") in ids
-    assert viewer.id("bonding_algorithm") in ids  # display options are part of the page
+    assert "structure-viewer" in ids and viewer.id("scene") in ids and structure_viewer.PLACEHOLDER_ID in ids
+    assert viewer.id("bonding_algorithm") in ids  # display options live inside the scene (gear button)
+    page_ids = [i for i in (getattr(c, "id", None) for c in _walk(submit.layout())) if isinstance(i, str)]
+    assert len(page_ids) == len(set(page_ids)), "duplicate component ids"
+    style = getattr(next(c for c in _walk(submit.layout()) if getattr(c, "id", None) == "structure-viewer"),
+                    "style", None)
+    assert not style or style.get("display") != "none"  # the 3D scene must never start hidden
 
 
 def _walk(component):
