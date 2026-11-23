@@ -1,0 +1,51 @@
+# atomate2 settings for the platform's jobs (service account, HPC).
+#
+# Install as the service account:
+#   cp deploy/atomate2.yaml ~/.atomate2.yaml
+# atomate2 reads it on the compute nodes when a job runs, so the home directory must be visible
+# there. If it is not, put the file on the shared file system and add
+#   export ATOMATE2_CONFIG_FILE=/opt/mpplatform/config/atomate2.yaml
+# to the workers' pre_run in the jobflow-remote project file.
+#
+# Program COMMANDS are not set here. They are set per program in the project file
+# (exec_config.<program>.export.ATOMATE2_*_CMD), next to the modules they need. Environment
+# variables override this file, so a command written here would be silently ignored.
+#
+# Every key is optional; the values below are atomate2 0.1.7's defaults unless a comment says
+# otherwise. All keys: python -c "from atomate2.settings import Atomate2Settings as S; print(S())"
+
+# ----------------------------------------------------------------------------- general
+# Keep equal to MATERIALS_SYMPREC in .env, so the platform and atomate2 agree on symmetry.
+SYMPREC: 0.1
+# Custodian runs in the job's directory. Set a node-local disk only if your site requires it.
+CUSTODIAN_SCRATCH_DIR: null
+ELASTIC_FITTING_METHOD: finite_difference
+
+# ----------------------------------------------------------------------------- VASP
+# "error": a run that does not converge fails the job, so the platform shows it as failed
+# instead of returning unconverged results.
+VASP_HANDLE_UNSUCCESSFUL: error
+VASP_CUSTODIAN_MAX_ERRORS: 5
+# CHGCAR/LOCPOT etc. are not used by the platform's Results tab, and storing them would fill the
+# jobstore. Keep null (store none).
+VASP_STORE_VOLUMETRIC_DATA: null
+# "atomate": gzip outputs at the end of each job (the Files tab handles .gz files).
+VASP_ZIP_FILES: atomate
+VASP_RUN_BADER: false
+VASP_RUN_DDEC6: false
+# Site-wide INCAR changes applied to every VASP job, e.g. {NCORE: 4, KPAR: 2}.
+# These apply to all users and calculations, so keep them to parallelization settings.
+VASP_INCAR_UPDATES: {}
+
+# ----------------------------------------------------------------------------- CP2K
+CP2K_HANDLE_UNSUCCESSFUL: error
+CP2K_CUSTODIAN_MAX_ERRORS: 5
+CP2K_ZIP_FILES: true
+CP2K_INPUT_UPDATES: {}
+
+# ----------------------------------------------------------------------------- ABINIT
+ABINIT_AUTOPARAL: false
+ABINIT_MAX_RESTARTS: 5
+ABINIT_COPY_DEPS: false
+# abipy manager file (only if your site's abipy setup needs one).
+ABINIT_ABIPY_MANAGER_FILE: null

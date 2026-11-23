@@ -74,6 +74,8 @@ frontend/       Dash 3 UI with Crystal Toolkit (talks only to the REST API)
   pages/ callbacks/ components/ layouts/ api_client/ assets/
 shared/         stdlib-only code used by both (enums)
 scripts/dev/    development helpers (portable MongoDB start script)
+scripts/deploy/ head-node check script
+deploy/         configuration templates for the HPC head node (jobflow-remote, atomate2, pymatgen, Runner)
 tests/          backend/ and frontend/ suites (run in their own venvs)
 requirements/   backend.txt, frontend.txt, dev.txt (+ .lock files)
 docs/           integration contracts
@@ -194,6 +196,12 @@ The 3D structure viewer on the Submit page is Crystal Toolkit's
 uses Dash 3.x (webapp.md 2.4). The first start takes longer while it is imported.
 
 ## Run (production, head node)
+
+To connect the platform to the HPC cluster (jobflow-remote project, Runner, SLURM, program
+setup), follow [docs/hpc-connection.md](docs/hpc-connection.md). The configuration templates are in
+[deploy/](deploy/README.md). Collect the values listed in
+[docs/deployment-variables.md](docs/deployment-variables.md), then run
+`scripts/deploy/check_head_node.py` on the head node until it reports no failures.
 
 Run both services from the project root, behind the site-approved HTTPS reverse
 proxy. Set `APP_ENV=production` and provide the required secrets.

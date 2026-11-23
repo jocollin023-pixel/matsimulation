@@ -1,0 +1,122 @@
+# jobflow-remote project for the Materials Modeling Platform (production, HPC head node).
+#
+# Install as the service account:
+#   mkdir -p ~/.jfremote && cp deploy/jfremote/mp_prod.yaml ~/.jfremote/mp_prod.yaml
+#   chmod 600 ~/.jfremote/mp_prod.yaml          # contains the MongoDB password
+# Replace every value marked CHANGE (see docs/deployment-variables.md for the row numbers),
+# then:
+#   export JFREMOTE_PROJECT=mp_prod
+#   jf project check --errors
+#   jf admin reset                               # first time only, on an empty database
+#
+# The file name (without .yaml) must equal `name` and JOBFLOW_REMOTE_PROJECT in .env.
+# The database must not end in "_dev" (reserved for development).
+
+name: mp_prod
+# Runner's logs, daemon and temporary files. Must be on a local or shared disk owned by the
+# service account.
+base_dir: /opt/mpplatform/jfremote/mp_prod                 # CHANGE
+log_level: info
+
+# ------------------------------------------------------------------------------ workers
+# The platform uses two workers for every program:
+#   single: jobs on one node (helper jobs, force fields, small DFT runs)
+#   multi:  jobs on several nodes
+# Names must match JOBFLOW_REMOTE_WORKER_SINGLE / _MULTI in .env.
+#
+# type: local = the Runner runs on this head node and calls sbatch itself.
+# Do NOT put partition/account/QoS in a `resources:` block here: every platform job brings its
+# own resources (nodes, tasks per node, time), which replace this block. Set SBATCH_PARTITION,
+# SBATCH_ACCOUNT and SBATCH_QOS in the Runner's environment instead (deploy/runner.env).
+workers:
+  vasp_single:
+    type: local
+    scheduler_type: slurm
+    work_dir: /scratch/mpplatform/jobs/single              # CHANGE (H4): shared with the compute nodes
+    pre_run: |
+      source /opt/mpplatform/worker-env/bin/activate
+      # Only needed if the service account's home is not visible on the compute nodes:
+      # export ATOMATE2_CONFIG_FILE=/opt/mpplatform/config/atomate2.yaml
+      # export PMG_CONFIG_FILE=/opt/mpplatform/config/pmgrc.yaml
+    max_jobs: 40                                           # CHANGE (H12): jobs in SLURM at once
+    timeout_execute: 60
+  vasp_multi:
+    type: local
+    scheduler_type: slurm
+    work_dir: /scratch/mpplatform/jobs/multi               # CHANGE (H4)
+    pre_run: |
+      source /opt/mpplatform/worker-env/bin/activate
+      # export ATOMATE2_CONFIG_FILE=/opt/mpplatform/config/atomate2.yaml
+      # export PMG_CONFIG_FILE=/opt/mpplatform/config/pmgrc.yaml
+    max_jobs: 10                                           # CHANGE (H12)
+    timeout_execute: 60
+
+# ------------------------------------------------------------------------------ programs
+# One entry per program. Select the name per program in Admin > Catalog >
+# "jobflow-remote exec_config". Remove the entries for programs you don't offer.
+# The ATOMATE2_* variables override ~/.atomate2.yaml (environment variables win).
+exec_config:
+  vasp:
+    modules: [intel/2023.2, vasp/6.4.2]                    # CHANGE (P1)
+    export:
+      ATOMATE2_VASP_CMD: "srun vasp_std"                   # CHANGE (P2)
+      ATOMATE2_VASP_GAMMA_CMD: "srun vasp_gam"             # custodian switches to it for Gamma-only k-points
+      ATOMATE2_VASP_NCL_CMD: "srun vasp_ncl"
+      OMP_NUM_THREADS: 1
+  cp2k:
+    modules: [cp2k/2024.1]                                 # CHANGE (P4)
+    export:
+      ATOMATE2_CP2K_CMD: "srun cp2k.psmp"                  # CHANGE (P4)
+      OMP_NUM_THREADS: 1
+  abinit:
+    modules: [abinit/9.10]                                 # CHANGE (P6)
+    export:
+      ATOMATE2_ABINIT_CMD: "abinit"
+      ATOMATE2_ABINIT_MPIRUN_CMD: "srun"                   # atomate2 runs "<mpirun> <abinit>"
+      OMP_NUM_THREADS: 1
+  aims:
+    modules: [fhi-aims/240507]                             # CHANGE (P8)
+    export:
+      # Run through bash; atomate2 parses aims.out, so keep the redirect.
+      ATOMATE2_AIMS_CMD: "srun aims.x > aims.out"          # CHANGE (P8)
+      OMP_NUM_THREADS: 1
+  forcefields:
+    export:
+      OMP_NUM_THREADS: 8
+      # Compute nodes without internet: point the model caches at a directory filled on the
+      # head node (P10), e.g.
+      # TORCH_HOME: /opt/mpplatform/models/torch
+      # XDG_CACHE_HOME: /opt/mpplatform/models/cache
+
+# ------------------------------------------------------------------------------ databases
+# Same MongoDB user for the queue and the jobstore: the credentials are written once, in
+# queue.store (anchor &mongo), and reused below with a different collection_name.
+# Compute nodes never connect to MongoDB; only the head node does.
+queue:
+  store: &mongo
+    type: MongoStore
+    host: mongo.cluster.local                              # CHANGE (M1)
+    port: 27017                                            # CHANGE (M1)
+    database: jobflow_remote                               # CHANGE (M7)
+    username: mpplatform                                   # CHANGE (M2)
+    password: "CHANGE_ME"                                  # CHANGE (M3)
+    auth_source: admin                                     # CHANGE (M4)
+    # With TLS (M5):
+    # mongoclient_kwargs:
+    #   tls: true
+    #   tlsCAFile: /etc/pki/mongo-ca.pem
+    collection_name: jobs
+  flows_collection: flows
+  auxiliary_collection: jf_auxiliary
+
+jobstore:
+  docs_store:
+    <<: *mongo
+    collection_name: outputs
+  additional_stores:
+    # Large outputs (band structures, DOS, phonons) go to GridFS. The platform reads them back
+    # for the Results tab, so keep the name "data".
+    data:
+      <<: *mongo
+      type: GridFSStore
+      collection_name: outputs_blobs

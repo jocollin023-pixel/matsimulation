@@ -1,0 +1,36 @@
+# Configuration templates for the HPC head node
+
+Copy these files into place as the **service account** (for example `mpplatform`). Then replace
+every value marked `CHANGE`. The row numbers in the comments (H4, M3, P2 ...) refer to
+[docs/deployment-variables.md](../docs/deployment-variables.md). The whole procedure is in
+[docs/hpc-connection.md](../docs/hpc-connection.md).
+
+| Template | Install as | Read by | Contains |
+|---|---|---|---|
+| [jfremote/mp_prod.yaml](jfremote/mp_prod.yaml) | `~/.jfremote/mp_prod.yaml` | jobflow-remote Runner, backend | workers, per-program modules and run commands, queue and jobstore databases |
+| [atomate2.yaml](atomate2.yaml) | `~/.atomate2.yaml` | atomate2, in every job on the compute nodes | error handling, output storage and compression |
+| [pmgrc.yaml](pmgrc.yaml) | `~/.config/.pmgrc.yaml` | pymatgen, in every job on the compute nodes | POTCAR, CP2K data and FHI-aims species directories |
+| [runner.env](runner.env) | sourced from `~/.bashrc` | the shell that runs `jf runner start` | project name, SLURM partition, account and QoS |
+
+```bash
+mkdir -p ~/.jfremote ~/.config
+cp deploy/jfremote/mp_prod.yaml ~/.jfremote/mp_prod.yaml
+cp deploy/atomate2.yaml        ~/.atomate2.yaml
+cp deploy/pmgrc.yaml           ~/.config/.pmgrc.yaml
+cp deploy/runner.env           ~/.mpplatform-runner.env
+echo 'source ~/.mpplatform-runner.env' >> ~/.bashrc
+chmod 600 ~/.jfremote/mp_prod.yaml      # contains the MongoDB password
+# edit the CHANGE values, then:
+.venv-backend/bin/python scripts/deploy/check_head_node.py --partition <partition>
+```
+
+Notes:
+- **No `~/.jobflow.yaml` is needed.** jobflow-remote takes the jobstore from the project file
+  and ignores jobflow's own settings.
+- **Program commands go in the project file** (`exec_config.<program>.export.ATOMATE2_*_CMD`),
+  not in `atomate2.yaml`. Environment variables override that file.
+- **If the home directory is not mounted on the compute nodes**, put `atomate2.yaml` and
+  `pmgrc.yaml` on the shared file system. Then uncomment the `ATOMATE2_CONFIG_FILE` and
+  `PMG_CONFIG_FILE` lines in the workers' `pre_run`.
+- **Keep the templates in this folder free of real values.** Edit only the installed copies,
+  because the project file contains secrets.

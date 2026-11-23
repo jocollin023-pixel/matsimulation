@@ -1,0 +1,25 @@
+# pymatgen settings for the platform's jobs (service account, HPC).
+#
+# Install as the service account:
+#   mkdir -p ~/.config && cp deploy/pmgrc.yaml ~/.config/.pmgrc.yaml
+# pymatgen reads it on the compute nodes while atomate2 writes the input files. If the home
+# directory is not visible there, put the file on the shared file system and add
+#   export PMG_CONFIG_FILE=/opt/mpplatform/config/pmgrc.yaml
+# to the workers' pre_run in the jobflow-remote project file.
+#
+# Delete the lines for programs you don't offer.
+
+# VASP (P3): POTCAR library in pymatgen's layout. The platform's VASP jobs use atomate2's input
+# sets, which request the PBE_54 POTCARs, so the library must contain POT_GGA_PAW_PBE_54/
+# (converted from VASP's potpaw_PBE.54 distribution), one file per POTCAR, e.g.
+# POT_GGA_PAW_PBE_54/POTCAR.Si.gz. Convert it once with:
+#   pmg config -p <folder that contains potpaw_PBE.54> /opt/vasp/potcars
+# Never place it inside RESULTS_FILE_ROOTS. POTCARs are licensed and are never served.
+PMG_VASP_PSP_DIR: /opt/vasp/potcars                       # CHANGE
+
+# CP2K (P5): basis sets and pseudopotentials, converted once with
+#   pmg config --cp2k <CP2K data directory> /opt/cp2k/pmg-data
+PMG_CP2K_DATA_DIR: /opt/cp2k/pmg-data                     # CHANGE
+
+# FHI-aims (P9): the species_defaults directory of your FHI-aims installation.
+AIMS_SPECIES_DIR: /opt/aims/species_defaults              # CHANGE
