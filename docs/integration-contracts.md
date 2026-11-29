@@ -302,6 +302,36 @@ sacct --noheader --parsable2 --jobs <validated ids> --format JobID,JobName,State
 - **Unavailable SLURM:** if the commands are missing or fail, the result is
   `{"available": false, "reason": ...}`.
 
+### Materials database (next.md C4)
+
+The external materials database is a separate project. The platform talks to it only over
+HTTP, through `backend/integrations/materials_db/client.py`. The database project must
+implement this contract:
+
+| Call | Request | Answer |
+|---|---|---|
+| One structure | `GET {MATERIALS_DB_URL}/api/v1/structures/{id}` | `200` entry, `404` if unknown |
+| Several | `POST {MATERIALS_DB_URL}/api/v1/structures/batch` with `{"ids": [...]}` (at most 100) | `200 {"results": [entry, ...], "missing": [id, ...]}` |
+
+```json
+{"id": "mp-149", "formula": "Si2", "structure": {"@module": "pymatgen.core.structure", "@class": "Structure", "...": "..."},
+ "source": "relaxed PBE", "updated_at": "2026-11-01T00:00:00Z"}
+```
+
+- **Authentication:** an `X-API-Key: <MATERIALS_DB_API_KEY>` header on every request. `401` or
+  `403` is treated as "unavailable" (the key is wrong), not as "not found".
+- **IDs:** 1–100 characters, `[A-Za-z0-9][A-Za-z0-9_.:-]*`. Other IDs are rejected before any call.
+- **`structure`:** a pymatgen `Structure.as_dict()`; molecules are refused. The platform writes it
+  as CIF and runs the normal upload checks (`StructureLimits`), so the database does not need
+  to pre-validate.
+- **Errors:** connection errors, timeouts and `5xx` mean "try later" (`503
+  materials_db_unavailable` to the user, retried twice with back-off). A non-JSON or malformed
+  answer gives `502 materials_db_error`.
+- **Platform API:** `GET /api/v1/materials/import/` returns `{"enabled": bool}`.
+  `POST /api/v1/materials/import/ {"ids": [...]}` returns one result per ID:
+  `{"db_id", "ok", "duplicate"?, "material"?, "error"?}`. Imported materials are ordinary
+  materials with `source = {"type": "database", "db_id": ...}`.
+
 ## 2. Authentication model (JWT, no Django ORM)
 
 - **Users:** stored in `app_users`. Login is by username, which is matched case-insensitively.

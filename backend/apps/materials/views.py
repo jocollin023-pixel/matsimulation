@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from backend.apps.administration.audit import AuditLog
+from backend.apps.materials import import_service
 from backend.apps.materials.repository import MaterialRepository, to_public
 from backend.common.exceptions import NotFound
 from backend.workflow_engine.structures import StructureError, StructureLimits, parse_structure
@@ -83,3 +84,16 @@ class MaterialStructureView(APIView):
         doc = _owned_or_404(request, material_id, with_structure=True)
         return Response({"material_id": material_id, "structure": doc["structure"], "summary": doc["summary"]})
 
+
+
+class MaterialImportView(APIView):
+    """POST /api/v1/materials/import/ {"ids": [...]} - import from the external materials database (next.md C4).
+    GET tells the frontend whether import is configured."""
+
+    def get(self, request):
+        return Response({"enabled": import_service.enabled()})
+
+    def post(self, request):
+        ids = request.data.get("ids") if isinstance(request.data, dict) else None
+        results = import_service.import_by_ids(request.user, ids, limits=structure_limits())
+        return Response({"results": results, "imported": sum(1 for r in results if r["ok"])})

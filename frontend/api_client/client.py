@@ -180,6 +180,13 @@ class ApiClient:
     def upload_material(self, filename: str, content: str, name: str = "") -> dict:
         return self._request("POST", "materials/upload/", json={"filename": filename, "content": content, "name": name})
 
+    def materials_import_enabled(self) -> bool:
+        return bool(self._request("GET", "materials/import/").get("enabled"))
+
+    def import_materials(self, ids: list[str]) -> dict:
+        """Import structures from the external materials database (next.md C4)."""
+        return self._request("POST", "materials/import/", json={"ids": ids}, timeout=self.RESULTS_TIMEOUT)
+
     def list_materials(self, search: str = "", page_size: int = 100) -> dict:
         params = {"page_size": page_size}
         if search:

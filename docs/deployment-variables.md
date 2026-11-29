@@ -82,6 +82,16 @@ The databases must not end in `_dev`. That suffix is reserved for development.
 | W4 | Number of reverse proxies in front | `1` | `.env`: `API_NUM_PROXIES` | |
 | W5 | Is registration open, or do admins create accounts? | open | `.env`: `REGISTRATION_OPEN` | |
 
+### External materials database (optional, next.md C4)
+
+| # | Value | Example | Goes to | Your value |
+|---|---|---|---|---|
+| D1 | Base URL of the materials database API (empty = import by ID off) | `https://materials-db.example.org` | `.env`: `MATERIALS_DB_URL` | |
+| D2 | API key the database issued to this platform | (secret) | `.env`: `MATERIALS_DB_API_KEY`; never commit | |
+| D3 | Request timeout in seconds | `10` | `.env`: `MATERIALS_DB_TIMEOUT` | |
+| D4 | Verify the database's TLS certificate | `true` | `.env`: `MATERIALS_DB_VERIFY_TLS` | |
+| D5 | Most structures one import (or batch) may take | `100` | `.env`: `MATERIALS_DB_MAX_IMPORT` | |
+
 ---
 
 ## 4. Values you generate yourself

@@ -14,6 +14,15 @@ from frontend.components.submission import material_option, step_card
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 
 
+def db_import_panel():
+    """Import by ID from the external materials database (next.md C4); shown when it is configured."""
+    return html.Div([
+        dbc.Label("Or import from the materials database"),
+        dbc.InputGroup([dbc.Input(id="material-db-id", placeholder="Database ID, e.g. mp-149", maxLength=100),
+                        dbc.Button("Import", id="material-db-import", color="outline-primary", n_clicks=0)],
+                       size="sm", className="mb-2"),
+    ])
+
 def layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
@@ -27,6 +36,11 @@ def layout(**_):
     except ApiError as exc:
         return dbc.Alert(exc.message, color="danger")
 
+    try:
+        db_import = client.materials_import_enabled()
+    except ApiError:
+        db_import = False  # import by ID is optional: never block the page on it
+
     step1 = step_card(1, "Select a material", [
         dbc.Row([
             dbc.Col([
@@ -37,6 +51,7 @@ def layout(**_):
                            style={"borderStyle": "dashed", "cursor": "pointer"}),
                 dbc.Input(id="material-name", placeholder="Name (optional, defaults to the formula)", maxLength=200,
                           className="mb-2"),
+                db_import_panel() if db_import else None,
                 html.Div(id="material-upload-alert", className="mb-3"),
                 dbc.Label("Or select a previously uploaded material"),
                 dcc.Dropdown(id="material-select", options=[material_option(m) for m in materials],

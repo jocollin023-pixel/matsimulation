@@ -223,3 +223,40 @@ def _walk(component):
     for child in children if isinstance(children, (list, tuple)) else [children]:
         if child is not None and hasattr(child, "to_plotly_json"):
             yield from _walk(child)
+
+
+# --- import by ID from the materials database (next.md C4) -------------------------------------
+
+def test_import_panel_only_when_enabled(app, fake_api):
+    from frontend.pages import submit as submit_page
+    base = {("GET", "/materials/"): (200, {"results": []}), ("GET", "/modeling-programs/"): (200, {"results": []})}
+    with app.server.test_request_context("/submit"):
+        auth_session.login_session(token_pair(), USER)
+        fake_api({**base, ("GET", "/materials/import/"): (200, {"enabled": True})}, submit_page)
+        assert "material-db-import" in _render(submit_page.layout())
+        fake_api({**base, ("GET", "/materials/import/"): (200, {"enabled": False})}, submit_page)
+        assert "material-db-import" not in _render(submit_page.layout())
+
+
+def test_import_material_selects_it(app, fake_api):
+    material = {"material_id": "mat-1", "name": "Si (mp-149)", "formula": "Si2"}
+    http = fake_api({("POST", "/materials/import/"): (200, {"results": [{"db_id": "mp-149", "ok": True,
+                                                                         "duplicate": False,
+                                                                         "material": material}], "imported": 1}),
+                     ("GET", "/materials/"): (200, {"results": [material]})}, cb)
+    with app.server.test_request_context("/submit"):
+        auth_session.login_session(token_pair(), USER)
+        assert "Enter a database ID" in _render(cb.import_material(1, " ")[0])
+        alert_, options, value = cb.import_material(1, " mp-149 ")
+        assert "Imported Si2" in _render(alert_) and value == "mat-1" and options[0]["value"] == "mat-1"
+        assert http.calls[0][2]["json"] == {"ids": ["mp-149"]}
+
+
+def test_import_material_shows_per_id_error(app, fake_api):
+    fake_api({("POST", "/materials/import/"): (200, {"results": [{"db_id": "mp-404", "ok": False,
+                                                                  "error": "Not found in the materials database."}],
+                                                     "imported": 0})}, cb)
+    with app.server.test_request_context("/submit"):
+        auth_session.login_session(token_pair(), USER)
+        alert_, options, value = cb.import_material(1, "mp-404")
+        assert "Not found" in _render(alert_) and value is cb.no_update

@@ -278,3 +278,34 @@ def submit_calculation(n_clicks, payload, key):
     except ApiError as exc:
         return no_update, alert(error_message(exc))
     return f"/calculations/{calc['calculation_id']}", None
+
+
+@callback(
+    Output("material-upload-alert", "children", allow_duplicate=True),
+    Output("material-select", "options", allow_duplicate=True),
+    Output("material-select", "value", allow_duplicate=True),
+    Input("material-db-import", "n_clicks"),
+    State("material-db-id", "value"),
+    prevent_initial_call=True,
+)
+def import_material(n, db_id):
+    """Import one structure by its materials-database ID and select it (next.md C4)."""
+    if not n:
+        return no_update, no_update, no_update
+    if not (db_id or "").strip():
+        return alert("Enter a database ID.", "warning"), no_update, no_update
+    try:
+        client = session_client()
+        result = client.import_materials([db_id.strip()])["results"][0]
+        if not result["ok"]:
+            return alert(f"{result['db_id']}: {result.get('error')}"), no_update, no_update
+        materials = client.list_materials().get("results", [])
+    except AuthExpired:
+        return _expired(), no_update, no_update
+    except ApiError as exc:
+        return alert(error_message(exc)), no_update, no_update
+    material = result["material"]
+    message = (f"{result['db_id']} was already imported as “{material['name']}”; it has been selected."
+               if result.get("duplicate") else f"Imported {material['formula']} from the database ({result['db_id']}).")
+    return alert(message, "info" if result.get("duplicate") else "success"), \
+        [material_option(m) for m in materials], material["material_id"]

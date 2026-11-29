@@ -130,6 +130,15 @@ MATERIALS = {
     "SYMPREC": float(env_str("MATERIALS_SYMPREC", "0.1")),
 }
 
+# --- External materials database (next.md C4, docs/integration-contracts.md) ------
+MATERIALS_DB = {
+    "URL": env_str("MATERIALS_DB_URL", ""),           # empty: import by ID is switched off
+    "API_KEY": env_str("MATERIALS_DB_API_KEY", ""),
+    "TIMEOUT_SECONDS": float(env_str("MATERIALS_DB_TIMEOUT", "10")),
+    "VERIFY_TLS": env_bool("MATERIALS_DB_VERIFY_TLS", True),
+    "MAX_IMPORT": env_int("MATERIALS_DB_MAX_IMPORT", 100),
+}
+
 # --- Catalog (webapp.md 5.2, 5.3) ------------------------------------------------
 CATALOG = {
     # Users see only "validated" properties. In development, unvalidated ones are
