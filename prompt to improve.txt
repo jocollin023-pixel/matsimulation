@@ -1,15 +1,23 @@
 I am going to revise this project as following,
+
+## project architecture
 - Assume this project runs on Ubuntu.
 - Now this project only focus on automatic calculation, but i am going to expend it for exploring database, and being able to run python code, and etc. Now I can't confirm what these are. So, for this, revise architecture of project to extend easily.
 Maybe logic seems like this:
 user ---> frontend----> requests ---> service (calculation service and other's serivces which will be added in the future) ---> engine ---> service ---> response ---> user
 
-- Add roles of user (normal user, computational expert, admin). When normal user submits calculation requests, it should be approved by admin to submit to calculation queue.
-- Add message function for user to computational expert, computational expert to computational expert, user & computational expert to admin.
+- Add roles of user (normal user, expert, admin). When normal user submits calculation requests, it should be approved by admin to submit to calculation queue.
+- Add messaging function for user to expert, expert to expert, user & expert to admin.
 
-- Result pages, search, provenance and JSON, CIF and CSV export
-- Submit, monitor, cancel and retry jobs; show readable errors
-- Batch screening of many structures
-- MLIP elastic, phonon and molecular dynamics workflows
-- Custom workflow builder, defects, transport and bonding analysis
-- Import structures from the Database by ID
+## automatic workflow
+- Add Result pages with search and JSON, CIF and CSV export functions
+- Make user can submit, monitor, cancel and retry jobs; show readable errors
+- Make user Batch calculation of many structures
+- Import structures from the Database by ID. Database is another prject, so make it communicate to database with api.
+- Add workflow for QE using qepy - https://github.com/Quantum-MultiScale/QEpy
+## Manual workflow
+- User make Custom workflow. Edit inputfile manually, and define relation between flows. And user can save it and reuse saved workflows.
+
+## Tools page
+- Manupulate structure using crystal toolkit. change composite, make supercell and defect. Export it.
+- Plot band structure and density of state, phonon struncture and density of state from result or uploaded result file with json extension.
