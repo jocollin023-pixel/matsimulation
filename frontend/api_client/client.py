@@ -363,6 +363,55 @@ class ApiClient:
     def share_custom_workflow(self, workflow_id: str, usernames: list[str]) -> dict:
         return self._request("POST", f"workflows/{workflow_id}/share/", json={"usernames": usernames})["workflow"]
 
+    # --- Python Lab (experts and administrators) ------------------------------------
+    LAB_EXECUTE_TIMEOUT = 60.0          # a cell may run up to PYLAB_CELL_TIMEOUT_SECONDS on the backend
+
+    def lab_notebooks(self) -> list[dict]:
+        return self._request("GET", "pylab/notebooks/")["results"]
+
+    def lab_notebook(self, notebook_id: str) -> dict:
+        return self._request("GET", f"pylab/notebooks/{notebook_id}/")["notebook"]
+
+    def create_lab_notebook(self, name: str, project: str) -> dict:
+        return self._request("POST", "pylab/notebooks/", json={"name": name, "project": project})["notebook"]
+
+    def save_lab_notebook(self, notebook_id: str, **fields) -> dict:
+        return self._request("PUT", f"pylab/notebooks/{notebook_id}/", json=fields)["notebook"]
+
+    def delete_lab_notebook(self, notebook_id: str) -> None:
+        self._request("DELETE", f"pylab/notebooks/{notebook_id}/")
+
+    def lab_execute(self, notebook_id: str, cell_id: str, source: str | None = None) -> dict:
+        body = {"cell_id": cell_id} if source is None else {"cell_id": cell_id, "source": source}
+        return self._request("POST", f"pylab/notebooks/{notebook_id}/execute/", json=body,
+                             timeout=self.LAB_EXECUTE_TIMEOUT)
+
+    def lab_restart(self, notebook_id: str) -> dict:
+        return self._request("POST", f"pylab/notebooks/{notebook_id}/restart/")["kernel"]
+
+    def lab_kernel(self, notebook_id: str) -> dict:
+        return self._request("GET", f"pylab/notebooks/{notebook_id}/kernel/")["kernel"]
+
+    def lab_files(self, notebook_id: str) -> dict:
+        return self._request("GET", f"pylab/notebooks/{notebook_id}/files/")
+
+    def lab_upload(self, notebook_id: str, path: str, content_base64: str) -> dict:
+        return self._request("POST", f"pylab/notebooks/{notebook_id}/files/",
+                             json={"path": path, "content_base64": content_base64}, timeout=self.RESULTS_TIMEOUT)
+
+    def lab_delete_file(self, notebook_id: str, path: str) -> dict:
+        return self._request("DELETE", f"pylab/notebooks/{notebook_id}/files/", params={"path": path})
+
+    def lab_connect(self, notebook_id: str, calculation_id: str | None) -> dict:
+        return self._request("POST", f"pylab/notebooks/{notebook_id}/connect/",
+                             json={"calculation_id": calculation_id}, timeout=self.RESULTS_TIMEOUT)["notebook"]
+
+    def lab_export(self, notebook_id: str) -> dict:
+        return self._request("GET", f"pylab/notebooks/{notebook_id}/export/")
+
+    def lab_environment(self) -> dict:
+        return self._request("GET", "pylab/environment/")["environment"]
+
     def custom_workflow_runs(self, workflow_id: str) -> list[dict]:
         return self._request("GET", f"workflows/{workflow_id}/runs/")["results"]
 

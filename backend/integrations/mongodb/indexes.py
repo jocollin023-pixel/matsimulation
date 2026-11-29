@@ -60,6 +60,10 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
         IndexModel([("owner_id", ASCENDING), ("updated_at", DESCENDING)], name="owner_updated"),
         IndexModel([("shared_with", ASCENDING)], name="shared_with"),
     ],
+    c.PYLAB_NOTEBOOKS: [
+        IndexModel([("notebook_id", ASCENDING)], unique=True, name="uniq_notebook_id"),
+        IndexModel([("owner_id", ASCENDING), ("updated_at", DESCENDING)], name="owner_updated"),
+    ],
     c.BATCHES: [
         IndexModel([("batch_id", ASCENDING)], unique=True, name="uniq_batch_id"),
         IndexModel([("owner_id", ASCENDING), ("idempotency_key", ASCENDING)], unique=True, name="uniq_owner_key"),

@@ -24,6 +24,7 @@ CONVERSATIONS = "conversations"
 MESSAGES = "messages"
 BATCHES = "batches"
 CUSTOM_WORKFLOWS = "custom_workflows"
+PYLAB_NOTEBOOKS = "pylab_notebooks"
 
 ALL = (
     USERS,
@@ -45,4 +46,5 @@ ALL = (
     MESSAGES,
     BATCHES,
     CUSTOM_WORKFLOWS,
+    PYLAB_NOTEBOOKS,
 )

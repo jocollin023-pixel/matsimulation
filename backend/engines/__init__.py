@@ -6,6 +6,7 @@ One package per engine:
                        (program adapters, custom workflows), job states -> calculation status,
                        raw outputs -> program-independent results
 * ``jobflow_remote/``  runs jobflow flows on the SLURM cluster (a WorkflowEngine)
+* ``python_kernel/``   Python Lab notebook kernels on the backend host (one process per notebook)
 * ``echo/``            in-memory example TaskEngine (tests and docs only)
 
 Shared: :mod:`backend.engines.base` (the contracts) and :mod:`backend.engines.registry`.

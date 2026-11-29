@@ -30,6 +30,7 @@ from frontend.pages import (
     cluster,
     dashboard,
     jobs,
+    lab,
     landing,
     messages,
     not_found,
@@ -92,6 +93,10 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     dash.register_page("workflow_editor", path_template="/workflows/<workflow_id>",
                        title="Workflow · Materials Modeling Platform", name="Workflow",
                        layout=workflows.editor_layout)
+    dash.register_page("lab", path="/lab", title="Python Lab · Materials Modeling Platform", name="Python Lab",
+                       layout=lab.layout)
+    dash.register_page("lab_notebook", path_template="/lab/<notebook_id>",
+                       title="Python Lab · Materials Modeling Platform", name="Python Lab", layout=lab.layout)
     dash.register_page("message_thread", path_template="/messages/<conversation_id>",
                        title="Conversation · Materials Modeling Platform", name="Conversation",
                        layout=messages.thread_layout)

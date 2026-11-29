@@ -22,3 +22,5 @@ Thumbs.db
 *.whl
 *.zip
 *.deb
+# Python Lab notebooks, project files and kernel registry (PYLAB_ROOT)
+var/

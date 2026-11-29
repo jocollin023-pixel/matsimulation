@@ -26,7 +26,7 @@ from frontend.components import structure_viewer
 BRAND = "Materials Simulation Platform"
 ROLE_LABELS = {"user": "Researcher", "expert": "Expert", "admin": "Administrator"}
 ICONS = {"/dashboard": "overview", "/submit": "plus", "/jobs": "bolt", "/batches": "layers", "/results": "chart",
-         "/workflows": "flow", "/tools": "tools", "/messages": "chat", "/cluster": "server", "/account": "user",
+         "/workflows": "flow", "/tools": "tools", "/messages": "chat", "/cluster": "server", "/lab": "terminal", "/account": "user",
          "/admin": "shield"}
 
 

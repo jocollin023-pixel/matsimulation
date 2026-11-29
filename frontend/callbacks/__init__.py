@@ -9,6 +9,7 @@ from frontend.callbacks import (  # noqa: F401
     cluster,
     dashboard,
     jobs,
+    lab,
     messages,
     results,
     results_browser,

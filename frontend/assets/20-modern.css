@@ -241,3 +241,77 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
   .btn, .msp-landing .card, .msp-step { transition: none; }
   .msp-landing .card:hover, .msp-step:hover { transform: none; }
 }
+
+/* --- Python Lab (pages/lab.py; design: Python Lab.png) -------------------------------- */
+.ico-terminal { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 7 5 5-5 5M12 18h7'/%3E%3C/svg%3E"); }
+.msp-lab { background: var(--msp-surface); border: 1px solid var(--msp-border); border-radius: var(--msp-radius);
+           box-shadow: var(--msp-shadow); overflow: hidden; }
+.msp-lab-tabbar { display: flex; align-items: stretch; background: var(--msp-subtle); border-bottom: 1px solid var(--msp-border);
+                  padding: 0 .75rem 0 0; min-height: 46px; }
+.msp-lab-tabs { display: flex; overflow-x: auto; }
+.msp-lab-tab { display: inline-flex; align-items: center; gap: .55rem; padding: .7rem 1.1rem; font-family: var(--msp-mono);
+               font-size: .82rem; color: var(--msp-muted); border-right: 1px solid var(--msp-border); white-space: nowrap; }
+.msp-lab-tab:hover { color: var(--msp-text); background: var(--msp-surface); }
+.msp-lab-tab.active { background: var(--msp-surface); color: var(--msp-text); box-shadow: inset 0 -2px 0 var(--msp-accent); }
+.msp-lab-tab-ico { color: var(--msp-accent); font-weight: 700; }
+.msp-lab-tab-add { border: 0; background: transparent; color: var(--msp-muted); font-size: 1.2rem; padding: 0 1rem; }
+.msp-lab-tab-add:hover { color: var(--msp-accent); }
+.msp-lab-saved { align-self: center; font-size: .8rem; color: var(--msp-faint); }
+.msp-lab-toolbar { display: flex; align-items: center; gap: .5rem; padding: .75rem 1rem; border-bottom: 1px solid var(--msp-border);
+                   flex-wrap: wrap; }
+.msp-lab-python { font-family: var(--msp-mono); font-size: .8rem; color: var(--msp-muted); margin-right: 1rem; }
+.msp-lab-dot { display: inline-flex; align-items: center; gap: .4rem; font-size: .82rem; font-weight: 600; }
+.msp-lab-dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--msp-faint); }
+.msp-lab-dot.ok { color: var(--msp-green); } .msp-lab-dot.ok::before { background: var(--msp-green); }
+.msp-lab-dot.busy { color: var(--msp-accent); } .msp-lab-dot.busy::before { background: var(--msp-accent); }
+.msp-lab-dot.idle { color: var(--msp-faint); }
+.msp-lab-cells { padding: 1.25rem 1.25rem .5rem; min-height: 200px; }
+.msp-lab-cell { display: grid; grid-template-columns: 3.4rem minmax(0, 1fr); gap: .5rem; margin-bottom: 1rem; }
+.msp-lab-prompt { font-family: var(--msp-mono); font-size: .8rem; color: var(--msp-faint); text-align: right; padding-top: .7rem; }
+.msp-lab-cell.queued .msp-lab-prompt { color: var(--msp-accent); }
+.msp-lab-body { min-width: 0; position: relative; }
+.msp-lab-input { position: relative; }
+.msp-lab-code.form-control { font-family: var(--msp-mono); font-size: .86rem; line-height: 1.55; background: var(--msp-subtle);
+                             border-color: var(--msp-border); border-radius: 10px; padding: .75rem 2.5rem .75rem .9rem;
+                             resize: vertical; white-space: pre; tab-size: 4; }
+.msp-lab-code.md.form-control { font-family: var(--msp-sans); white-space: pre-wrap; }
+.msp-lab-cell.queued .msp-lab-code { border-color: var(--msp-accent); }
+.msp-lab-tools { position: absolute; top: .35rem; right: .35rem; display: flex; gap: 0; opacity: 0; transition: opacity .15s;
+                 background: var(--msp-surface); border: 1px solid var(--msp-border); border-radius: 8px; }
+.msp-lab-cell:hover .msp-lab-tools, .msp-lab-tools:focus-within { opacity: 1; }
+.msp-lab-tool.btn { padding: .1rem .45rem; color: var(--msp-muted); font-size: .85rem; box-shadow: none; }
+.msp-lab-tool.btn:hover { color: var(--msp-accent); }
+.msp-lab-md { padding: .2rem .25rem; }
+.msp-lab-md h1 { font-size: 1.6rem; letter-spacing: -.03em; margin-bottom: .4rem; }
+.msp-lab-md h2 { font-size: 1.3rem; } .msp-lab-md p:last-child { margin-bottom: 0; }
+.msp-lab-md p { color: var(--msp-muted); }
+.msp-lab-outputs { padding: .6rem .25rem 0; display: flex; flex-direction: column; gap: .5rem; }
+.msp-lab-stream, .msp-lab-text, .msp-lab-error { font-family: var(--msp-mono); font-size: .82rem; margin: 0; white-space: pre-wrap;
+                                                 word-break: break-word; max-height: 420px; overflow: auto; }
+.msp-lab-stream.err { color: var(--msp-amber); }
+.msp-lab-error { color: var(--msp-red); background: var(--msp-red-soft); border-radius: 8px; padding: .6rem .8rem; }
+.msp-lab-table-wrap { max-width: 100%; overflow-x: auto; }
+.msp-lab-table { font-family: var(--msp-mono); font-size: .8rem; width: auto; min-width: 50%;
+                 border: 1px solid var(--msp-border); border-radius: 8px; overflow: hidden; }
+.msp-lab-table thead th { text-transform: none; letter-spacing: 0; font-family: var(--msp-mono); background: var(--msp-subtle) !important; }
+.msp-lab-img { max-width: 100%; height: auto; border-radius: 8px; background: #fff; }
+.msp-lab-foot { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 1.25rem; font-size: .8rem;
+                color: var(--msp-green); border-top: 1px solid var(--msp-border); background: var(--msp-subtle); }
+.msp-lab-foot span:last-child { color: var(--msp-faint); }
+.msp-lab-card-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: .75rem; }
+.msp-lab-big { font-size: 2rem; font-weight: 650; letter-spacing: -.03em; line-height: 1.1; }
+.msp-lab-folder { font-size: .9rem; color: var(--msp-muted); padding: .3rem 0; }
+.msp-lab-folder.top { color: var(--msp-text); font-weight: 500; }
+.msp-lab-file { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .4rem .6rem;
+                border-radius: 8px; color: var(--msp-text); }
+.msp-lab-file.nested { margin-left: 1rem; }
+.msp-lab-file.nb { font-family: var(--msp-mono); font-size: .8rem; justify-content: flex-start; gap: .55rem; }
+.msp-lab-file.active, .msp-lab-file:hover { background: var(--msp-subtle); }
+.msp-lab-file-del { border: 0; background: transparent; color: var(--msp-faint); opacity: 0; }
+.msp-lab-file:hover .msp-lab-file-del { opacity: 1; } .msp-lab-file-del:hover { color: var(--msp-red); }
+.msp-lab-kv { display: flex; justify-content: space-between; gap: 1rem; color: var(--msp-muted); }
+.msp-lab-packages { border-top: 1px solid var(--msp-border); padding-top: .5rem; font-size: .85rem; }
+.msp-lab-packages .msp-lab-kv { padding: .12rem 0; }
+.msp-link { color: var(--bs-link-color); cursor: pointer; font-weight: 500; }
+.msp-lab-toolbar .btn-link { text-decoration: none; }
+.msp-lab-side ~ .msp-quiet .msp-display, .col-lg-4 > .msp-quiet .msp-display { font-size: 1.3rem; letter-spacing: -.02em; }

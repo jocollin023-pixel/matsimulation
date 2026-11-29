@@ -215,7 +215,22 @@ PLATFORM_SERVICES = [
     "backend.apps.messaging.service.SERVICE",
     "backend.apps.workflows_custom.service.SERVICE",
     "backend.apps.tools.service.SERVICE",
+    "backend.apps.pylab.service.SERVICE",
 ]
+
+# --- Python Lab (backend/apps/pylab, kernels: backend/engines/python_kernel) ------
+# Notebook kernels run on this host; notebooks' project folders and the kernel registry live
+# under PYLAB_ROOT, which must be shared by all backend workers (one machine).
+PYLAB = {
+    "ROOT": env_str("PYLAB_ROOT", str(ROOT_DIR / "var" / "pylab")),
+    "CELL_TIMEOUT_SECONDS": float(env_str("PYLAB_CELL_TIMEOUT_SECONDS", "45")),   # < gunicorn --timeout
+    "MEMORY_MB": int(env_str("PYLAB_MEMORY_MB", "4096")),
+    "FILE_MB": int(env_str("PYLAB_FILE_MB", "512")),
+    "IDLE_MINUTES": int(env_str("PYLAB_IDLE_MINUTES", "30")),
+    "CPUS": int(env_str("PYLAB_CPUS", "2")),
+    "MAX_UPLOAD_MB": int(env_str("PYLAB_MAX_UPLOAD_MB", "20")),
+    "MAX_PROJECT_MB": int(env_str("PYLAB_MAX_PROJECT_MB", "500")),
+}
 # The "hello" example service (an echo engine); tests and docs only.
 ENABLE_EXAMPLE_SERVICES = env_bool("ENABLE_EXAMPLE_SERVICES", IS_TESTING)
 
