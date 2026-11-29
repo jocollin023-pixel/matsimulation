@@ -52,7 +52,7 @@ from backend.workflow_engine.status import derive_status
 logger = logging.getLogger(__name__)
 
 MAX_SUBMISSION_ATTEMPTS = 3
-CANCELLABLE = {WorkflowStatus.SUBMITTED, WorkflowStatus.VALIDATING, WorkflowStatus.QUEUED, WorkflowStatus.RUNNING,
+CANCELLABLE = {WorkflowStatus.PENDING_APPROVAL, WorkflowStatus.SUBMITTED, WorkflowStatus.VALIDATING, WorkflowStatus.QUEUED, WorkflowStatus.RUNNING,
                WorkflowStatus.RECOVERY_REQUIRED}
 RETRYABLE = {WorkflowStatus.FAILED, WorkflowStatus.PARTIALLY_COMPLETED}
 NOT_RETRYABLE_OUTCOMES = {ScientificOutcome.INPUT_ERROR}
@@ -60,6 +60,8 @@ TERMINAL = {str(s) for s in TERMINAL_STATUSES}
 NOTIFY = {WorkflowStatus.COMPLETED: ("success", "completed"), WorkflowStatus.PARTIALLY_COMPLETED:
           ("warning", "partially completed"), WorkflowStatus.FAILED: ("danger", "failed"),
           WorkflowStatus.CANCELLED: ("info", "was cancelled")}
+AWAITING_APPROVAL = "awaiting_approval"   # submission.state while status is PENDING_APPROVAL
+REJECTED_STATE = "rejected"
 
 
 class IdempotencyConflict(AppError):
@@ -155,12 +157,36 @@ def submit(user, data: dict, idempotency_key: str | None) -> tuple[dict, bool]:
             raise IdempotencyConflict()
         doc = repo.get(existing["calculation_id"])
         if doc is None:  # reservation made but the request died before the record was written
-            doc = _create_record(user, report, existing["calculation_id"], idempotency_key)
-            return _submit_to_queue(doc), True
+            return _create_and_queue(user, report, existing["calculation_id"], idempotency_key), True
         return sync(doc, force=True), False
 
-    doc = _create_record(user, report, calc_id, idempotency_key)
-    return _submit_to_queue(doc), True
+    return _create_and_queue(user, report, calc_id, idempotency_key), True
+
+
+def needs_approval(user) -> bool:
+    """Plain users' calculations wait for an administrator when the policy is on (next.md B2)."""
+    if not getattr(user, "needs_approval", False):
+        return False
+    from backend.apps.administration import policies
+    return bool(int(policies.current()["approval_required"]))
+
+
+def _create_and_queue(user, report, calc_id: str, key: str) -> dict:
+    if needs_approval(user):
+        doc = _create_record(user, report, calc_id, key, awaiting_approval=True)
+        _notify_admins_pending(doc)
+        return doc
+    return _submit_to_queue(_create_record(user, report, calc_id, key))
+
+
+def _notify_admins_pending(doc: dict) -> None:
+    from backend.apps.users.repository import UserRepository
+    from shared.enums import UserRole
+    admins = UserRepository().col.find({"role": str(UserRole.ADMIN), "status": "active"}, {"_id": 1})
+    for admin in admins:
+        NotificationRepository().create(str(admin["_id"]), f"Calculation {doc['calculation_id']} "
+                                        f"({doc['material']['formula']}) is waiting for approval.",
+                                        kind="info", calculation_id=doc["calculation_id"])
 
 
 def _check_submission_policies(user, report) -> None:
@@ -191,7 +217,7 @@ def _check_submission_policies(user, report) -> None:
                                          f"the limit of {max_core_hours:g} core-hours per calculation.")
 
 
-def _create_record(user, report, calc_id: str, key: str) -> dict:
+def _create_record(user, report, calc_id: str, key: str, *, awaiting_approval: bool = False) -> dict:
     adapter, plan = _plan(user.id, report)
     material = MaterialRepository().get_owned(user.id, report.normalized["material_id"])
     now = utc_now()
@@ -211,9 +237,11 @@ def _create_record(user, report, calc_id: str, key: str) -> dict:
         "plan": plan.to_dict(),
         "stages": [{"key": s.key, "label": s.label, "properties": s.properties, "depends_on": s.depends_on,
                     "fingerprint": s.fingerprint, "state": "pending", "jobs": []} for s in plan.stages],
-        "status": str(WorkflowStatus.SUBMITTED),
+        "status": str(WorkflowStatus.PENDING_APPROVAL if awaiting_approval else WorkflowStatus.SUBMITTED),
         "outcome": None,
-        "submission": {"state": "pending", "idempotency_key": key, "attempts": 0, "error": None},
+        "submission": {"state": AWAITING_APPROVAL if awaiting_approval else "pending", "idempotency_key": key,
+                       "attempts": 0, "error": None},
+        "approval": {"required": awaiting_approval, "decision": None, "by": None, "at": None, "reason": None},
         "workflow": {"flow_uuid": None, "job_stages": {}, "project": _cfg()["PROJECT"] or None,
                      "implementation": report.request.program["workflow_implementation"],
                      "workflow_version": plan.workflow_version},
@@ -224,7 +252,8 @@ def _create_record(user, report, calc_id: str, key: str) -> dict:
         "diagnostics": {"errors": [], "failed_stage": None},
         "completed_properties": [],
         "submitted_at": now, "started_at": None, "completed_at": None, "updated_at": now, "synced_at": None,
-        "history": [{"at": now, "event": "created"}],
+        "history": [{"at": now, "event": "created"}] + (
+            [{"at": now, "event": "awaiting_approval"}] if awaiting_approval else []),
     }
     CalculationRepository().insert(doc)
     AuditLog().record("calculation.submitted", actor_id=user.id, target_type="calculation", target_id=calc_id,
@@ -311,8 +340,8 @@ def _resolve_uncertain(calc_id: str, error: str) -> dict:
 def _resume_submission(doc: dict) -> dict:
     """Finish an interrupted submission (request-driven recovery)."""
     state = doc["submission"]["state"]
-    if state == "submitted" or doc.get("cancellation_requested"):
-        return doc
+    if state in ("submitted", AWAITING_APPROVAL, REJECTED_STATE) or doc.get("cancellation_requested"):
+        return doc  # nothing to resume; calculations awaiting approval never touch the queue
     stale = utc_now() - ensure_aware(doc["updated_at"]) > timedelta(seconds=_cfg()["SUBMISSION_STALE_SECONDS"])
     if state in ("pending", "submitting") and not stale:
         return doc  # another request may be submitting right now
@@ -416,6 +445,15 @@ def cancel(user, calc_id: str) -> dict:
     if "submission" not in doc or WorkflowStatus(doc["status"]) not in CANCELLABLE:
         raise ActionNotAllowed(f"A calculation in status '{doc['status']}' cannot be cancelled.")
     repo = CalculationRepository()
+    if doc["status"] == WorkflowStatus.PENDING_APPROVAL:
+        # Never reached the queue: cancel locally, no gateway call.
+        if repo.update_if(calc_id, {"status": str(WorkflowStatus.PENDING_APPROVAL)},
+                          {"status": str(WorkflowStatus.CANCELLED), "cancellation_requested": True,
+                           "completed_at": utc_now(), "updated_at": utc_now()},
+                          _event("status", status="cancelled", by=user.id)):
+            AuditLog().record("calculation.cancel", actor_id=user.id, target_type="calculation", target_id=calc_id)
+            _notify(doc, WorkflowStatus.CANCELLED)
+        return repo.get(calc_id)
     if not repo.update_if(calc_id, {"status": doc["status"]},
                           {"cancellation_requested": True, "status": str(WorkflowStatus.CANCELLATION_REQUESTED),
                            "updated_at": utc_now()}, _event("cancellation_requested", by=user.id)):
@@ -467,7 +505,8 @@ def retry(user, calc_id: str) -> dict:
 def reconcile_all() -> dict:
     """Admin 'reconcile now': synchronize non-terminal calculations in one bounded batch."""
     repo = CalculationRepository()
-    docs = repo.non_terminal(sorted(TERMINAL), _cfg()["RECONCILE_BATCH_SIZE"])
+    # Calculations awaiting approval have nothing in the queue to reconcile.
+    docs = repo.non_terminal(sorted(TERMINAL | {str(WorkflowStatus.PENDING_APPROVAL)}), _cfg()["RECONCILE_BATCH_SIZE"])
     changed = 0
     for doc in docs:
         after = sync(doc, force=True)

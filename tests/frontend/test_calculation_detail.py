@@ -115,3 +115,12 @@ def test_share_and_unshare(logged_in, fake_api, monkeypatch):
     monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "share-remove", "username": "erin"}})())
     listing, _, _ = cb.change_shares(1, [1], None, "calc-1")
     assert "Not shared" in _render(listing) and http.calls[-1][0] == "DELETE"
+
+
+def test_detail_shows_approval_state():
+    from frontend.components.calculation_detail import detail_view
+    pending = {**CALC, "status": "pending_approval", "can_cancel": True, "approval": {"decision": None}}
+    assert "Waiting for an administrator" in _render(detail_view(pending))
+    rejected = {**CALC, "status": "rejected", "can_cancel": False,
+                "approval": {"decision": "rejected", "reason": "Use a smaller cell."}}
+    assert "Use a smaller cell." in _render(detail_view(rejected))

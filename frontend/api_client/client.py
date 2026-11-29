@@ -287,6 +287,16 @@ class ApiClient:
     def admin_calculations(self, **params) -> dict:
         return self._request("GET", "admin/calculations/", params={k: v for k, v in params.items() if v})
 
+    def admin_approvals(self, page: int = 1) -> dict:
+        return self._request("GET", "admin/approvals/", params={"page": page})
+
+    def admin_approve(self, calculation_id: str) -> dict:
+        return self._request("POST", f"admin/approvals/{calculation_id}/approve/",
+                             timeout=self.RESULTS_TIMEOUT)["calculation"]
+
+    def admin_reject(self, calculation_id: str, reason: str) -> dict:
+        return self._request("POST", f"admin/approvals/{calculation_id}/reject/", json={"reason": reason})["calculation"]
+
     def admin_reconcile(self) -> dict:
         return self._request("POST", "admin/calculations/reconcile/", timeout=self.RESULTS_TIMEOUT)
 

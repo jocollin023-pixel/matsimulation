@@ -62,7 +62,16 @@ def calculation_detail(doc: dict, *, viewer_id: str, viewer_is_admin: bool) -> d
         "can_retry": can_act and status in RETRYABLE and not (
             outcome and ScientificOutcome(outcome) in NOT_RETRYABLE_OUTCOMES),
         "sync_error": doc.get("sync_error"),
+        "approval": _approval_public(doc),
     }
+
+
+def _approval_public(doc: dict) -> dict | None:
+    """Approval decision for calculations that needed one (next.md B2); None otherwise."""
+    approval = doc.get("approval") or {}
+    if not approval.get("required"):
+        return None
+    return {"decision": approval.get("decision"), "at": iso(approval.get("at")), "reason": approval.get("reason")}
 
 
 def calculation_summary(doc: dict) -> dict:

@@ -25,6 +25,7 @@ def layout(**_):
         html.Div(id="dashboard-alert"),
         dbc.Row([
             stat_card("Total", "stat-total"),
+            stat_card("Awaiting approval", "stat-pending", "warning"),
             stat_card("Running", "stat-running", "primary"),
             stat_card("Queued", "stat-queued", "secondary"),
             stat_card("Completed", "stat-completed", "success"),

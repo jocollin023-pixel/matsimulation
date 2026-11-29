@@ -8,7 +8,7 @@ from dash import dcc, html
 from frontend.components.common import fmt_time, status_badge
 from frontend.components.workflow_graph import STATE_COLORS, workflow_figure
 
-TERMINAL = {"completed", "partially_completed", "failed", "cancelled"}
+TERMINAL = {"completed", "partially_completed", "failed", "cancelled", "rejected"}
 OUTCOME_COLORS = {"success": "success", "partial_success": "warning"}
 
 
@@ -30,6 +30,18 @@ def actions(calc: dict) -> html.Div:
         buttons.append(dbc.Button("Retry failed jobs", id="calc-retry", color="outline-primary", size="sm",
                                   n_clicks=0, className="ms-2"))
     return html.Div(buttons, className="d-flex")
+
+
+def approval_alert(calc: dict):
+    """Approval state for calculations that needed it (next.md B2)."""
+    if calc.get("status") == "pending_approval":
+        return dbc.Alert("Waiting for an administrator's approval. Nothing has been sent to the cluster yet; "
+                         "you can still cancel it.", color="warning", className="py-2")
+    approval = calc.get("approval") or {}
+    if approval.get("decision") == "rejected":
+        return dbc.Alert([html.Strong("Not approved. "), approval.get("reason") or ""], color="danger",
+                         className="py-2")
+    return None
 
 
 def _hms(seconds) -> str:
@@ -75,6 +87,7 @@ def detail_view(calc: dict, usage: dict | None = None) -> html.Div:
     ], className="d-flex justify-content-between align-items-start mb-3")
 
     sync_error = dbc.Alert(calc["sync_error"], color="warning", className="py-2") if calc.get("sync_error") else None
+    approval = approval_alert(calc)
     sub_error = dbc.Alert(f"Submission problem: {calc['submission_error']}", color="warning", className="py-2") \
         if calc.get("submission_error") and calc["status"] == "recovery_required" else None
 
@@ -140,6 +153,6 @@ def detail_view(calc: dict, usage: dict | None = None) -> html.Div:
                  html.Small(f" → {h['status']}" if h.get("status") else "")])
         for h in reversed(calc.get("history", []))], className="small mb-0"))], className="shadow-sm mb-3")
 
-    return html.Div([header, sync_error, sub_error,
+    return html.Div([header, approval, sync_error, sub_error,
                      dbc.Row([dbc.Col(info, lg=6, className="mb-3"), dbc.Col(execution, lg=6, className="mb-3")]),
                      graph, stages, usage_view(usage), diagnostics, results, history])

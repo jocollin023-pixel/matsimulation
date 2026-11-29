@@ -257,6 +257,14 @@ something failed, and it decides whether retry makes sense.
 The **submission state** (`pending → submitting → submitted | uncertain | failed`) only
 describes the hand-over to the queue (section 4, step 6).
 
+**Approval** (next.md B2): when the `approval_required` policy is on (the default), a calculation
+submitted by a plain *user* is stored as status `pending_approval` with submission state
+`awaiting_approval`. Nothing is sent to jobflow-remote, and status sync and reconcile skip it.
+An administrator approves it on `/admin/approvals` (it becomes `submitted`/`pending` and goes
+through the normal durable submission) or rejects it with a reason (status `rejected`, terminal).
+The owner can cancel it while it waits. Experts and administrators never need approval.
+Code: `backend/apps/calculations/approval_service.py`.
+
 ---
 
 ## 7. The frontend

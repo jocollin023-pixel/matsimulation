@@ -36,6 +36,8 @@ class WorkflowStatus(StrEnum):
     """Application-level workflow status. Kept separate from scientific outcome."""
 
     DRAFT = "draft"
+    PENDING_APPROVAL = "pending_approval"   # waiting for an administrator (users' submissions)
+    REJECTED = "rejected"                   # an administrator declined it; never queued
     SUBMITTED = "submitted"
     VALIDATING = "validating"
     QUEUED = "queued"
@@ -64,6 +66,7 @@ class ScientificOutcome(StrEnum):
 
 # Dashboard counters (webapp.md 4.2) -> the workflow statuses they include.
 DASHBOARD_STATUS_GROUPS: dict[str, tuple[WorkflowStatus, ...]] = {
+    "pending": (WorkflowStatus.PENDING_APPROVAL,),
     "queued": (WorkflowStatus.SUBMITTED, WorkflowStatus.VALIDATING, WorkflowStatus.QUEUED),
     "running": (WorkflowStatus.RUNNING, WorkflowStatus.CANCELLATION_REQUESTED),
     "completed": (WorkflowStatus.COMPLETED, WorkflowStatus.PARTIALLY_COMPLETED),
@@ -76,5 +79,6 @@ TERMINAL_STATUSES: frozenset[WorkflowStatus] = frozenset(
         WorkflowStatus.PARTIALLY_COMPLETED,
         WorkflowStatus.FAILED,
         WorkflowStatus.CANCELLED,
+        WorkflowStatus.REJECTED,
     }
 )

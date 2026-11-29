@@ -702,3 +702,57 @@ def audit(action, actor, target, start, end, page, _n):
     return (html.Div([html.Div(f"{data['count']} entries", className="small text-muted mb-1"),
                       _table(["Time", "Action", "Actor", "Target", "Details", "IP"], rows)]),
             [{"label": a, "value": a} for a in data.get("actions") or []], pages)
+
+
+# --- approvals (next.md B2) ---------------------------------------------------------------------------------------
+
+@callback(
+    Output("admin-approvals-body", "children"),
+    Input("admin-approvals-refresh", "n_clicks"),
+    Input("admin-approvals-version", "data"),
+)
+def load_approvals(_n, _version):
+    data, err = _call(lambda c: c.admin_approvals())
+    if err:
+        return err
+    if not data["results"]:
+        return html.Div("Nothing is waiting for approval.", className="text-muted")
+    rows = [html.Tr([
+        html.Td(dcc.Link(html.Code(r["calculation_id"]), href=f"/calculations/{r['calculation_id']}")),
+        html.Td([r.get("owner") or "—", html.Div(r.get("owner_full_name") or "", className="small text-muted")]),
+        html.Td(f"{r.get('material')}"), html.Td((r.get("program") or "").upper()),
+        html.Td(", ".join(p.replace("_", " ") for p in r.get("properties", []))),
+        html.Td(_num((r.get("estimate") or {}).get("total_core_hours"), 1), className="text-end"),
+        html.Td(fmt_time(r.get("submitted_at")), **ROW),
+        html.Td([dbc.Button("Approve", id={"type": "admin-approval", "action": "approve", "id": r["calculation_id"]},
+                            size="sm", color="success", n_clicks=0, className="me-1"),
+                 dbc.Button("Reject", id={"type": "admin-approval", "action": "reject", "id": r["calculation_id"]},
+                            size="sm", color="outline-danger", n_clicks=0)], className="text-nowrap"),
+    ]) for r in data["results"]]
+    return html.Div([html.Div(f"{data['count']} waiting", className="small text-muted mb-1"),
+                     _table(["Calculation", "User", "Material", "Program", "Properties", "Core-h (est.)",
+                             "Submitted", ""], rows)])
+
+
+@callback(
+    Output("admin-approvals-alert", "children"),
+    Output("admin-approvals-version", "data"),
+    Input({"type": "admin-approval", "action": ALL, "id": ALL}, "n_clicks"),
+    State("admin-reject-reason", "value"),
+    State("admin-approvals-version", "data"),
+    prevent_initial_call=True,
+)
+def decide_approval(clicks, reason, version):
+    trigger = ctx.triggered_id
+    if not isinstance(trigger, dict) or not any(clicks or []):
+        return no_update, no_update
+    calc_id = trigger["id"]
+    if trigger["action"] == "reject":
+        if not (reason or "").strip():
+            return alert("Enter a reason first; the user will see it.", "warning"), no_update
+        calc, err = _call(lambda c: c.admin_reject(calc_id, reason.strip()))
+        message = f"{calc_id} rejected."
+    else:
+        calc, err = _call(lambda c: c.admin_approve(calc_id))
+        message = f"{calc_id} approved. Status: {(calc or {}).get('status', '').replace('_', ' ')}."
+    return (err or alert(message, "success")), (version or 0) + 1

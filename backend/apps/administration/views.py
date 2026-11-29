@@ -7,7 +7,7 @@ from rest_framework.views import APIView
 
 from backend.apps.administration import catalog_admin, operations, policies, users_admin
 from backend.apps.administration.audit import AuditLog
-from backend.apps.calculations import submission_service
+from backend.apps.calculations import approval_service, submission_service
 from backend.apps.cluster.monitor import get_monitor
 from backend.common.exceptions import NotFound
 from backend.common.permissions import IsAdmin
@@ -165,3 +165,38 @@ class AdminClusterUtilizationView(AdminView):
 class AdminAuditLogView(AdminView):
     def get(self, request):
         return Response(operations.audit_logs(request.query_params))
+
+
+# --- approvals (next.md B2) ---------------------------------------------------------------
+
+def _calc_out(request, doc: dict) -> dict:
+    from backend.apps.calculations.serializers import calculation_detail
+    return calculation_detail(doc, viewer_id=request.user.id, viewer_is_admin=True)
+
+
+class AdminApprovalsView(AdminView):
+    """GET /api/v1/admin/approvals/ - calculations waiting for approval, oldest first."""
+
+    def get(self, request):
+        q = request.query_params
+        return Response(approval_service.list_pending(page=_int(q.get("page"), 1),
+                                                      page_size=_int(q.get("page_size"), 50)))
+
+
+class AdminApproveView(AdminView):
+    def post(self, request, calculation_id: str):
+        doc = approval_service.approve(request.user, calculation_id, ip=_ip(request))
+        return Response({"calculation": _calc_out(request, doc)})
+
+
+class AdminRejectView(AdminView):
+    def post(self, request, calculation_id: str):
+        doc = approval_service.reject(request.user, calculation_id, _body(request).get("reason"), ip=_ip(request))
+        return Response({"calculation": _calc_out(request, doc)})
+
+
+def _int(value, default: int) -> int:
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return default

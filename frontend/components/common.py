@@ -9,6 +9,8 @@ from dash import html
 
 STATUS_COLORS = {
     "draft": "light",
+    "pending_approval": "warning",
+    "rejected": "dark",
     "submitted": "info",
     "validating": "info",
     "queued": "secondary",

@@ -12,7 +12,7 @@ from frontend.components.calculation_table import activity_list, calculation_tab
 from frontend.components.common import alert, login_required_notice
 
 PAGE_SIZE = 20
-_STATS = ("total", "running", "queued", "completed", "failed")
+_STATS = ("total", "running", "queued", "completed", "failed", "pending")
 
 
 @callback(
@@ -26,7 +26,7 @@ _STATS = ("total", "running", "queued", "completed", "failed")
     Input("dashboard-refresh", "n_intervals"),
 )
 def refresh_summary(_n):
-    keep = [no_update] * 10
+    keep = [no_update] * (len(_STATS) + 5)
     try:
         data = session_client().dashboard_summary()
     except AuthExpired:

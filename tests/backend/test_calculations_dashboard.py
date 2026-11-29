@@ -77,7 +77,7 @@ def test_dashboard_summary(two_users):
     alice_client, alice, _, _ = two_users
     NotificationRepository().create(alice.id, "Calculation calc-a1 completed", calculation_id="calc-a1")
     body = alice_client.get("/api/v1/dashboard/summary/").json()
-    assert body["counts"] == {"total": 4, "queued": 1, "running": 1, "completed": 2, "failed": 0}
+    assert body["counts"] == {"total": 4, "pending": 0, "queued": 1, "running": 1, "completed": 2, "failed": 0}
     assert body["credits"] == {"enabled": False, "available": None}
     assert body["recent_activity"][0]["calculation_id"] == "calc-b2"
     assert {r["calculation_id"] for r in body["recent_results"]} == {"calc-a1", "calc-b2"}
