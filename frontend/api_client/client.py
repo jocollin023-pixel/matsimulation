@@ -187,6 +187,38 @@ class ApiClient:
         """Import structures from the external materials database (next.md C4)."""
         return self._request("POST", "materials/import/", json={"ids": ids}, timeout=self.RESULTS_TIMEOUT)
 
+    def bulk_materials(self, payload: dict) -> dict:
+        """Add many structures (files, a base64 ZIP, database IDs) at once (next.md C3)."""
+        return self._request("POST", "materials/bulk/", json=payload, timeout=self.RESULTS_TIMEOUT)
+
+    # --- batches (next.md C3) ------------------------------------------------------
+    def validate_batch(self, config: dict, material_ids: list[str]) -> dict:
+        return self._request("POST", "calculations/batches/validate/",
+                             json={"config": config, "material_ids": material_ids}, timeout=self.RESULTS_TIMEOUT)
+
+    def submit_batch(self, config: dict, material_ids: list[str], idempotency_key: str, name: str = "") -> dict:
+        return self._request("POST", "calculations/batches/", json={"config": config, "material_ids": material_ids,
+                                                                    "name": name},
+                             headers={"Idempotency-Key": idempotency_key}, timeout=self.RESULTS_TIMEOUT)
+
+    def batches(self) -> dict:
+        return self._request("GET", "calculations/batches/")
+
+    def batch(self, batch_id: str) -> dict:
+        return self._request("GET", f"calculations/batches/{batch_id}/", timeout=self.RESULTS_TIMEOUT)["batch"]
+
+    def cancel_batch(self, batch_id: str) -> dict:
+        return self._request("POST", f"calculations/batches/{batch_id}/cancel/", timeout=self.RESULTS_TIMEOUT)
+
+    def retry_batch(self, batch_id: str) -> dict:
+        return self._request("POST", f"calculations/batches/{batch_id}/retry/", timeout=self.RESULTS_TIMEOUT)
+
+    def admin_approve_batch(self, batch_id: str) -> dict:
+        return self._request("POST", f"admin/approvals/batches/{batch_id}/approve/", timeout=self.RESULTS_TIMEOUT)
+
+    def admin_reject_batch(self, batch_id: str, reason: str) -> dict:
+        return self._request("POST", f"admin/approvals/batches/{batch_id}/reject/", json={"reason": reason})
+
     def list_materials(self, search: str = "", page_size: int = 100) -> dict:
         params = {"page_size": page_size}
         if search:

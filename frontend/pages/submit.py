@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import uuid
+
 import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from frontend import session as auth_session
+from frontend.pages import batches as batches_page
 from frontend.api_client import ApiError, AuthExpired, session_client
 from frontend.components.common import login_required_notice
 from frontend.components.structure_viewer import viewer_layout
@@ -52,6 +55,7 @@ def layout(**_):
                 dbc.Input(id="material-name", placeholder="Name (optional, defaults to the formula)", maxLength=200,
                           className="mb-2"),
                 db_import_panel() if db_import else None,
+                batches_page.submit_panel(),
                 html.Div(id="material-upload-alert", className="mb-3"),
                 dbc.Label("Or select a previously uploaded material"),
                 dcc.Dropdown(id="material-select", options=[material_option(m) for m in materials],
@@ -84,12 +88,15 @@ def layout(**_):
     step7 = step_card(7, "Workflow preview, review and submit", [
         dcc.Store(id="plan-payload"),
         dcc.Store(id="idempotency-key"),
+        dcc.Store(id="batch-key", data=uuid.uuid4().hex),   # one batch per page visit: re-clicks are idempotent
         dcc.Location(id="submit-redirect", refresh="callback-nav"),  # in-app navigation to the new calculation
         html.P("The backend validates the full request, plans the workflow (shared stages run once) and estimates "
                "resources, runtime and credits.", className="small text-muted"),
         dbc.Button("Preview workflow and estimate", id="estimate-button", color="primary", n_clicks=0,
                    className="me-2"),
-        dbc.Button("Submit calculation", id="submit-button", color="success", disabled=True, n_clicks=0),
+        dbc.Button("Submit calculation", id="submit-button", color="success", disabled=True, n_clicks=0,
+                   className="me-2"),
+        dbc.Button("Submit as a batch", id="batch-submit", color="info", disabled=True, n_clicks=0),
         html.Div("Preview the workflow first; then confirm the summary and submit.", id="submit-hint",
                  className="small text-muted mt-2"),
         html.Div(id="submit-alert", className="mt-2"),

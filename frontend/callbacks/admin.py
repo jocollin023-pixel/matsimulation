@@ -715,8 +715,23 @@ def load_approvals(_n, _version):
     data, err = _call(lambda c: c.admin_approvals())
     if err:
         return err
-    if not data["results"]:
+    batches = data.get("batches") or []
+    if not data["results"] and not batches:
         return html.Div("Nothing is waiting for approval.", className="text-muted")
+    batch_rows = [html.Tr([
+        html.Td([dbc.Badge("batch", color="info", className="me-1"), html.Code(b["batch_id"]),
+                 html.Div(b.get("name") or "", className="small text-muted")]),
+        html.Td(b.get("owner") or "—"), html.Td(f"{b['count']} structures"), html.Td((b.get("program") or "").upper()),
+        html.Td(", ".join(p.replace("_", " ") for p in b.get("properties", []))),
+        html.Td(_num((b.get("estimate") or {}).get("total_core_hours"), 1), className="text-end"),
+        html.Td(fmt_time(b.get("submitted_at")), **ROW),
+        html.Td([dbc.Button("Approve batch", id={"type": "admin-approval", "action": "approve-batch",
+                                                 "id": b["batch_id"]}, size="sm", color="success", n_clicks=0,
+                            className="me-1"),
+                 dbc.Button("Reject batch", id={"type": "admin-approval", "action": "reject-batch",
+                                                "id": b["batch_id"]}, size="sm", color="outline-danger",
+                            n_clicks=0)], className="text-nowrap"),
+    ]) for b in batches]
     rows = [html.Tr([
         html.Td(dcc.Link(html.Code(r["calculation_id"]), href=f"/calculations/{r['calculation_id']}")),
         html.Td([r.get("owner") or "—", html.Div(r.get("owner_full_name") or "", className="small text-muted")]),
@@ -728,7 +743,7 @@ def load_approvals(_n, _version):
                             size="sm", color="success", n_clicks=0, className="me-1"),
                  dbc.Button("Reject", id={"type": "admin-approval", "action": "reject", "id": r["calculation_id"]},
                             size="sm", color="outline-danger", n_clicks=0)], className="text-nowrap"),
-    ]) for r in data["results"]]
+    ]) for r in data["results"]] + batch_rows
     return html.Div([html.Div(f"{data['count']} waiting", className="small text-muted mb-1"),
                      _table(["Calculation", "User", "Material", "Program", "Properties", "Core-h (est.)",
                              "Submitted", ""], rows)])
@@ -747,9 +762,16 @@ def decide_approval(clicks, reason, version):
     if not isinstance(trigger, dict) or not any(clicks or []):
         return no_update, no_update
     calc_id = trigger["id"]
-    if trigger["action"] == "reject":
-        if not (reason or "").strip():
-            return alert("Enter a reason first; the user will see it.", "warning"), no_update
+    action = trigger["action"]
+    if action.startswith("reject") and not (reason or "").strip():
+        return alert("Enter a reason first; the user will see it.", "warning"), no_update
+    if action == "approve-batch":
+        result, err = _call(lambda c: c.admin_approve_batch(calc_id))
+        message = f"Batch {calc_id} approved ({len((result or {}).get('statuses', {}))} calculations)."
+    elif action == "reject-batch":
+        result, err = _call(lambda c: c.admin_reject_batch(calc_id, reason.strip()))
+        message = f"Batch {calc_id} rejected."
+    elif action == "reject":
         calc, err = _call(lambda c: c.admin_reject(calc_id, reason.strip()))
         message = f"{calc_id} rejected."
     else:

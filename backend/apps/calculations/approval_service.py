@@ -22,7 +22,9 @@ from backend.apps.calculations.repository import CalculationRepository
 from backend.apps.calculations.serializers import calculation_summary
 from backend.apps.notifications.repository import NotificationRepository
 from backend.apps.users.repository import UserRepository
+from backend.common.db import collection
 from backend.common.exceptions import NotFound
+from backend.integrations.mongodb.collections import BATCHES
 from backend.common.timeutils import iso, utc_now
 from shared.enums import WorkflowStatus
 
@@ -41,8 +43,11 @@ def _pending(calc_id: str) -> dict:
 
 
 def list_pending(*, page: int = 1, page_size: int = 50) -> dict:
+    """Calculations waiting for approval, oldest first. Children of a batch are grouped into one
+    row per batch (``kind: "batch"``) so administrators decide on the batch as a whole."""
     col = CalculationRepository().col
-    query = {"status": str(WorkflowStatus.PENDING_APPROVAL)}
+    batches = _pending_batches(col)
+    query = {"status": str(WorkflowStatus.PENDING_APPROVAL), "batch_id": None}
     page, page_size = max(1, int(page)), min(max(1, int(page_size)), 200)
     total = col.count_documents(query)
     docs = list(col.find(query, {"_id": 0}).sort("submitted_at", 1).skip((page - 1) * page_size).limit(page_size))
@@ -56,7 +61,55 @@ def list_pending(*, page: int = 1, page_size: int = 50) -> dict:
                      "batch_id": d.get("batch_id"),
                      "estimate": {k: (d.get("estimate") or {}).get(k) for k in
                                   ("total_core_hours", "estimated_runtime_hours", "credits")}})
-    return {"results": rows, "count": total, "page": page, "page_size": page_size}
+    return {"results": rows, "batches": batches, "count": total + len(batches), "page": page,
+            "page_size": page_size}
+
+
+def _pending_batches(col) -> list[dict]:
+    pipeline = [{"$match": {"status": str(WorkflowStatus.PENDING_APPROVAL), "batch_id": {"$ne": None}}},
+                {"$group": {"_id": "$batch_id", "count": {"$sum": 1}, "owner_id": {"$first": "$owner_id"},
+                            "program": {"$first": "$program_id"}, "properties": {"$first": "$properties"},
+                            "submitted_at": {"$min": "$submitted_at"},
+                            "core_hours": {"$sum": "$estimate.total_core_hours"}}},
+                {"$sort": {"submitted_at": 1}}]
+    users = UserRepository()
+    rows = []
+    for g in col.aggregate(pipeline):
+        owner = users.get_by_id(g["owner_id"])
+        batch = collection(BATCHES).find_one({"batch_id": g["_id"]}, {"name": 1}) or {}
+        rows.append({"kind": "batch", "batch_id": g["_id"], "name": batch.get("name"), "count": g["count"],
+                     "owner": owner.username if owner else None, "program": g["program"],
+                     "properties": g["properties"], "submitted_at": iso(g["submitted_at"]),
+                     "estimate": {"total_core_hours": round(g["core_hours"] or 0, 2)}})
+    return rows
+
+
+def _batch_children(batch_id: str) -> list[str]:
+    ids = [d["calculation_id"] for d in CalculationRepository().col.find(
+        {"batch_id": batch_id, "status": str(WorkflowStatus.PENDING_APPROVAL)}, {"calculation_id": 1})]
+    if not ids:
+        raise subs.ActionNotAllowed("This batch has no calculations waiting for approval.")
+    return ids
+
+
+def approve_batch(admin, batch_id: str, *, ip: str | None = None) -> dict:
+    results = {}
+    for calc_id in _batch_children(batch_id):
+        results[calc_id] = approve(admin, calc_id, ip=ip)["status"]
+    AuditLog().record("batch.approved", actor_id=admin.id, target_type="batch", target_id=batch_id,
+                      details={"count": len(results)}, ip=ip)
+    return {"batch_id": batch_id, "statuses": results}
+
+
+def reject_batch(admin, batch_id: str, reason, *, ip: str | None = None) -> dict:
+    if not isinstance(reason, str) or not reason.strip():
+        raise ValidationError({"reason": ["Give the user a reason for the rejection."]})
+    results = {}
+    for calc_id in _batch_children(batch_id):
+        results[calc_id] = reject(admin, calc_id, reason, ip=ip)["status"]
+    AuditLog().record("batch.rejected", actor_id=admin.id, target_type="batch", target_id=batch_id,
+                      details={"count": len(results), "reason": reason.strip()[:MAX_REASON]}, ip=ip)
+    return {"batch_id": batch_id, "statuses": results}
 
 
 def approve(admin, calc_id: str, *, ip: str | None = None) -> dict:

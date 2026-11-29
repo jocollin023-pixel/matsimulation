@@ -49,6 +49,8 @@ FIELDS: tuple[Field, ...] = (
     Field("approval_required", "Approval of users' calculations", int, 0, 1, "",
           "1 = calculations submitted by users wait for an administrator's approval before they are "
           "queued; 0 = off. Experts and administrators never need approval."),
+    Field("max_batch_size", "Structures per batch", int, 1, 1000, "",
+          "Most structures one batch calculation may contain."),
     Field("max_core_hours_per_calculation", "Core-hours per calculation", float, 0, 10_000_000, "core-h",
           "Largest estimated cost of a single calculation (0 = unlimited)."),
 )
@@ -67,6 +69,7 @@ def defaults() -> dict[str, Any]:
         "max_submissions_per_user_per_day": 100,
         "max_core_hours_per_calculation": 0,
         "approval_required": 1,
+        "max_batch_size": 50,
     }
 
 

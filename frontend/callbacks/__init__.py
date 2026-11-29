@@ -4,6 +4,7 @@ from frontend.callbacks import (  # noqa: F401
     account,
     admin,
     auth,
+    batches,
     calculation,
     cluster,
     dashboard,

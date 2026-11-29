@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from backend.apps.administration.audit import AuditLog
-from backend.apps.materials import import_service
+from backend.apps.materials import bulk_service, import_service
 from backend.apps.materials.repository import MaterialRepository, to_public
 from backend.common.exceptions import NotFound
 from backend.workflow_engine.structures import StructureError, StructureLimits, parse_structure
@@ -97,3 +97,15 @@ class MaterialImportView(APIView):
         ids = request.data.get("ids") if isinstance(request.data, dict) else None
         results = import_service.import_by_ids(request.user, ids, limits=structure_limits())
         return Response({"results": results, "imported": sum(1 for r in results if r["ok"])})
+
+
+class MaterialBulkView(APIView):
+    """POST /api/v1/materials/bulk/ {files: [{filename, content}], zip: <base64>, db_ids: [...]}
+    -> one result per structure (next.md C3). Structures go through the normal upload checks."""
+
+    def post(self, request):
+        from backend.apps.administration import policies
+        data = request.data if isinstance(request.data, dict) else {}
+        results = bulk_service.add_structures(request.user, data, limits=structure_limits(),
+                                              max_items=int(policies.current()["max_batch_size"]))
+        return Response({"results": results, "added": sum(1 for r in results if r["ok"])})

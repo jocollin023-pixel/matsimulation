@@ -19,6 +19,9 @@ urlpatterns = [
     path("calculations/reconcile/", views.ReconcileCalculationsView.as_view(), name="admin-reconcile"),
     # approval of users' calculations (next.md B2)
     path("approvals/", views.AdminApprovalsView.as_view(), name="admin-approvals"),
+    path("approvals/batches/<str:batch_id>/approve/", views.AdminApproveBatchView.as_view(),
+         name="admin-approve-batch"),
+    path("approvals/batches/<str:batch_id>/reject/", views.AdminRejectBatchView.as_view(), name="admin-reject-batch"),
     path("approvals/<str:calculation_id>/approve/", views.AdminApproveView.as_view(), name="admin-approve"),
     path("approvals/<str:calculation_id>/reject/", views.AdminRejectView.as_view(), name="admin-reject"),
     path("usage/", views.AdminUsageReportView.as_view(), name="admin-usage"),

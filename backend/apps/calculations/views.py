@@ -10,7 +10,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
-from backend.apps.calculations import sharing_service, submission_service
+from backend.apps.calculations import batch_service, sharing_service, submission_service
 from backend.apps.calculations.repository import CalculationRepository
 from backend.apps.calculations.request_service import (
     CalculationRequestSerializer,
@@ -24,7 +24,7 @@ from backend.apps.calculations.serializers import (
     calculation_summary,
 )
 from backend.common.exceptions import NotFound
-from backend.common.throttling import SubmitThrottle
+from backend.common.throttling import SubmitThrottle, UserRateThrottle
 
 
 class CalculationListView(APIView):
@@ -144,3 +144,49 @@ class CalculationShareView(APIView):
     def delete(self, request, calculation_id: str):
         return Response({"shared_with": sharing_service.unshare(
             request.user, calculation_id, self._usernames(request), ip=BaseThrottle().get_ident(request))})
+
+
+# --- batches (next.md C3) -------------------------------------------------------------------
+
+def _data(request) -> dict:
+    return request.data if isinstance(request.data, dict) else {}
+
+
+class BatchValidateView(APIView):
+    """POST {config, material_ids} -> per-structure validation and estimate; creates nothing."""
+
+    def post(self, request):
+        data = _data(request)
+        return Response(batch_service.validate(request.user, data.get("config"), data.get("material_ids")))
+
+
+class BatchListView(APIView):
+    """GET: the user's batches. POST {name?, config, material_ids} with an Idempotency-Key: submit a batch."""
+
+    def get(self, request):
+        q = request.query_params
+        return Response(batch_service.list_batches(request.user, page=int(q.get("page", 1) or 1)))
+
+    def post(self, request):
+        doc, created = batch_service.submit(request.user, _data(request), request.headers.get("Idempotency-Key"))
+        body = {"batch": batch_service.batch_public(doc, request.user, with_children=True), "created": created}
+        return Response(body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    def get_throttles(self):
+        # Submitting counts against the submission rate; listing only against the general one.
+        return [UserRateThrottle(), SubmitThrottle()] if self.request.method == "POST" else [UserRateThrottle()]
+
+
+class BatchDetailView(APIView):
+    def get(self, request, batch_id: str):
+        return Response({"batch": batch_service.detail(request.user, batch_id)})
+
+
+class BatchCancelView(APIView):
+    def post(self, request, batch_id: str):
+        return Response(batch_service.cancel(request.user, batch_id))
+
+
+class BatchRetryView(APIView):
+    def post(self, request, batch_id: str):
+        return Response(batch_service.retry(request.user, batch_id))

@@ -200,3 +200,14 @@ def _int(value, default: int) -> int:
         return int(value)
     except (TypeError, ValueError):
         return default
+
+
+class AdminApproveBatchView(AdminView):
+    def post(self, request, batch_id: str):
+        return Response(approval_service.approve_batch(request.user, batch_id, ip=_ip(request)))
+
+
+class AdminRejectBatchView(AdminView):
+    def post(self, request, batch_id: str):
+        return Response(approval_service.reject_batch(request.user, batch_id, _body(request).get("reason"),
+                                                      ip=_ip(request)))

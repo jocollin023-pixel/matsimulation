@@ -22,6 +22,7 @@ RESULTS = "results"
 SETTINGS = "settings"
 CONVERSATIONS = "conversations"
 MESSAGES = "messages"
+BATCHES = "batches"
 
 ALL = (
     USERS,
@@ -41,4 +42,5 @@ ALL = (
     SETTINGS,
     CONVERSATIONS,
     MESSAGES,
+    BATCHES,
 )

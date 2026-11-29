@@ -25,6 +25,7 @@ from frontend.pages import admin as admin_pages
 from frontend.pages import (
     account,
     auth_pages,
+    batches,
     calculation_detail,
     cluster,
     dashboard,
@@ -45,6 +46,7 @@ PAGES = [
     ("register", "/register", "Register", auth_pages.register_layout),
     ("submit", "/submit", "Submit calculation", submit.layout),
     ("jobs", "/jobs", "My jobs", jobs.layout),
+    ("batches", "/batches", "Batches", batches.list_layout),
     ("results_browser", "/results", "Results", results_browser.layout),
     ("cluster", "/cluster", "Cluster status", cluster.layout),
     ("account", "/account", "Account", account.layout),
@@ -77,6 +79,8 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     dash.register_page("calculation_detail", path_template="/calculations/<calculation_id>",
                        title="Calculation · Materials Modeling Platform", name="Calculation",
                        layout=calculation_detail.layout)
+    dash.register_page("batch_detail", path_template="/batches/<batch_id>",
+                       title="Batch · Materials Modeling Platform", name="Batch", layout=batches.detail_layout)
     dash.register_page("message_thread", path_template="/messages/<conversation_id>",
                        title="Conversation · Materials Modeling Platform", name="Conversation",
                        layout=messages.thread_layout)

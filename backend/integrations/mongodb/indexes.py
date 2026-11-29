@@ -29,6 +29,7 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
         IndexModel([("owner_id", ASCENDING), ("submitted_at", DESCENDING)], name="owner_submitted"),
         IndexModel([("owner_id", ASCENDING), ("status", ASCENDING)], name="owner_status"),
         IndexModel([("material.elements", ASCENDING)], name="material_elements"),
+        IndexModel([("batch_id", ASCENDING)], name="batch_id"),
         IndexModel([("properties", ASCENDING)], name="properties"),
         IndexModel([("shared_with", ASCENDING)], name="shared_with"),
     ],
@@ -53,6 +54,11 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
         IndexModel([("conversation_id", ASCENDING)], unique=True, name="uniq_conversation_id"),
         IndexModel([("pair_key", ASCENDING)], unique=True, name="uniq_pair_subject"),
         IndexModel([("participants", ASCENDING), ("last_message_at", DESCENDING)], name="participant_recent"),
+    ],
+    c.BATCHES: [
+        IndexModel([("batch_id", ASCENDING)], unique=True, name="uniq_batch_id"),
+        IndexModel([("owner_id", ASCENDING), ("idempotency_key", ASCENDING)], unique=True, name="uniq_owner_key"),
+        IndexModel([("owner_id", ASCENDING), ("created_at", DESCENDING)], name="owner_created"),
     ],
     c.MESSAGES: [
         IndexModel([("conversation_id", ASCENDING), ("created_at", DESCENDING)], name="conversation_created"),

@@ -203,6 +203,24 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
   and `POST .../calculations/export/ {ids, format}` for several (ZIP for JSON/CIF, one CSV).
   The query parameter is `as`, not `format`, because DRF reserves `format`.
 
+### Batches (next.md C3)
+- Step 1 of the Submit page can collect many structures: files, a ZIP of them, or database IDs.
+  They are added through `POST /api/v1/materials/bulk/` (`materials/bulk_service.py`) with the
+  normal upload checks, and the answer reports each structure separately. The whole request
+  body, a base64 ZIP included, is limited by `API_MAX_REQUEST_BYTES`.
+- The calculation is configured and previewed once. **Submit as a batch** calls
+  `POST .../batches/validate/` (per-structure validation and estimate, creates nothing) and
+  then `POST .../batches/` with an `Idempotency-Key`.
+- `calculations/batch_service.py` stores the parent in `app_batches` and creates one ordinary
+  calculation per structure through `submission_service.submit`. Each child has the key
+  `<key>-<index>` and a `batch_id`, so replays never duplicate a child.
+- The policies (`max_batch_size`, active and daily limits, core-hours) are checked once for the
+  whole batch.
+- A plain user's batch waits for approval as **one** item. Administrators get one notification
+  and approve or reject it with `/admin/approvals/batches/<id>/approve|reject/`.
+- A batch's status and counts are derived from its children on every read. Cancel and retry
+  act on every child they apply to and report per child.
+
 ### Step 9: files, cancel, retry
 - **Files tab:** `files_service.py` lists a job's run directory. It works only inside the
   workers' `work_dir` and never shows POTCAR files.
