@@ -41,6 +41,7 @@ for _cls in (StructureGraph, MoleculeGraph):
 VIEWERS = {
     "material": "material-structure",   # Submit page: the uploaded / selected material
     "result": "result-structure",       # Calculation page: the calculated (optimized) structure
+    "tools": "tools-structure",         # Tools page: the structure being edited (next.md E)
 }
 CACHE_TIMEOUT_SECONDS = 600
 

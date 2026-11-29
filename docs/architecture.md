@@ -242,6 +242,21 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
   post-submission questions: job to stage, and every step has a summary.
 - A job may carry its own `exec_config`, so the steps of one workflow can use different programs.
 
+### Tools (next.md E)
+- **`/tools`, Structure editor.**
+  - Load a structure: upload a file (`tools/structure/parse/`, not saved), pick one of your
+    materials, enter a database ID (C4), or use a calculation's final structure.
+  - Queue operations: substitute (composition), supercell, vacancy, substitutional defect,
+    interstitial. **Apply** sends them to `tools/structure/transform/`.
+  - Every result passes the upload checks (`tools_service.checked`: site limit, interatomic
+    distances, then `parse_structure`). The 3D view is the `tools` Crystal Toolkit viewer.
+  - Export the result as CIF, POSCAR or JSON, or save it as a material to use on the Submit page.
+- **`/tools`, Plotter.** An uploaded pymatgen JSON (`BandStructureSymmLine`, `Dos`/`CompleteDos`,
+  `PhononBandStructureSymmLine`, `PhononDos`, or an atomate2 phonon document) goes to
+  `tools/plot/parse/`. A stored result is fetched from `results/<kind>/`. Both are normalized by
+  `results/normalize.py` and drawn with the same `frontend/components/results.py` views. Uploads
+  are limited by `API_MAX_REQUEST_BYTES`.
+
 ### Step 9: files, cancel, retry
 - **Files tab:** `files_service.py` lists a job's run directory. It works only inside the
   workers' `work_dir` and never shows POTCAR files.

@@ -214,6 +214,7 @@ PLATFORM_SERVICES = [
     "backend.apps.cluster.service.SERVICE",
     "backend.apps.messaging.service.SERVICE",
     "backend.apps.workflows_custom.service.SERVICE",
+    "backend.apps.tools.service.SERVICE",
 ]
 # The "hello" example service (an echo engine); tests and docs only.
 ENABLE_EXAMPLE_SERVICES = env_bool("ENABLE_EXAMPLE_SERVICES", IS_TESTING)

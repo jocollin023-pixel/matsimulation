@@ -34,6 +34,7 @@ from frontend.pages import (
     not_found,
     results_browser,
     submit,
+    tools,
     workflows,
 )
 from frontend.security import init_security
@@ -50,6 +51,7 @@ PAGES = [
     ("batches", "/batches", "Batches", batches.list_layout),
     ("results_browser", "/results", "Results", results_browser.layout),
     ("workflows", "/workflows", "Custom workflows", workflows.list_layout),
+    ("tools", "/tools", "Tools", tools.layout),
     ("cluster", "/cluster", "Cluster status", cluster.layout),
     ("account", "/account", "Account", account.layout),
     ("messages", "/messages", "Messages", messages.inbox_layout),

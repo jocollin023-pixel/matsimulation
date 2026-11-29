@@ -321,6 +321,23 @@ class ApiClient:
         resp.close()
         raise self._error(resp, body, auth_expired=resp.status_code == 401 and bool(self.token))
 
+    # --- tools (next.md E) -----------------------------------------------------------------
+    def tools_parse(self, filename: str, content: str) -> dict:
+        return self._request("POST", "tools/structure/parse/", json={"filename": filename, "content": content})
+
+    def tools_transform(self, structure: dict, ops: list[dict]) -> dict:
+        return self._request("POST", "tools/structure/transform/", json={"structure": structure, "ops": ops},
+                             timeout=self.RESULTS_TIMEOUT)
+
+    def tools_export(self, structure: dict, fmt: str) -> tuple[str, bytes]:
+        return self._download_bytes("POST", "tools/structure/export/", json={"structure": structure, "format": fmt})
+
+    def tools_save(self, structure: dict, name: str = "") -> dict:
+        return self._request("POST", "tools/structure/save/", json={"structure": structure, "name": name})
+
+    def tools_plot(self, content: str) -> dict:
+        return self._request("POST", "tools/plot/parse/", json={"content": content}, timeout=self.RESULTS_TIMEOUT)
+
     # --- custom workflows (next.md D) -----------------------------------------------------
     def custom_workflows(self) -> list[dict]:
         return self._request("GET", "workflows/")["results"]

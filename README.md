@@ -8,7 +8,29 @@ calculations on an existing HPC cluster. The specification is in
 To understand the code, start with [docs/architecture.md](docs/architecture.md): the layers,
 where things are, and the life of a calculation from upload to results.
 
-**Status: Phases 1–4 and 6 done.** Phase 5 (credits and subscriptions) has not been started.
+**Status: Phases 1–4 and 6 done, plus Revision Spec v2 ([next.md](next.md)).** Phase 5 (credits and
+subscriptions) has not been started.
+
+- **Revision v2** (details in [docs/architecture.md](docs/architecture.md)):
+  - A2: pluggable services and engines; the navbar is built from `GET /api/v1/services/`
+    ([docs/adding-a-service.md](docs/adding-a-service.md))
+  - B: roles user / expert / admin, sharing calculations with experts, administrator approval of
+    users' calculations (`approval_required` policy), messaging between users, experts and admins
+  - C:
+    - readable errors and a My jobs page
+    - a Results browser with search and JSON/CIF/CSV export
+    - import by ID from the external materials database
+    - batch calculations
+    - Quantum ESPRESSO through QEpy
+  - D: custom workflows built from hand-edited QE/VASP inputs, versioned, shareable and runnable
+  - E: a Tools page with a structure editor (composition, supercells, defects, export) and a
+    band/DOS/phonon plotter for stored results or uploaded JSON
+  - Needs the cluster before production:
+    - the QEpy calls (`backend/workflow_engine/adapters/qe/qepy_runner.py`) and the custom-step
+      runners have not been run against real QE or VASP here (tests replace them); follow the
+      smoke test in [HPC-environment.md](HPC-environment.md)
+    - the materials-database contract must be implemented by the database project
+      ([docs/integration-contracts.md](docs/integration-contracts.md))
 
 - **Phase 6 (administration):** an Admin section in the navbar, shown to administrators only:
   - users: search, details and activity, role changes, enable/disable (signs the user out), password reset

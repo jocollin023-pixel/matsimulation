@@ -13,5 +13,6 @@ from frontend.callbacks import (  # noqa: F401
     results,
     results_browser,
     submission,
+    tools,
     workflows,
 )
