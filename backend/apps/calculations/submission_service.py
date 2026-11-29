@@ -47,6 +47,7 @@ from shared.enums import TERMINAL_STATUSES, ScientificOutcome, WorkflowStatus
 from backend.workflow_engine.adapters.base import HELPER_RESOURCES, resource_assignments
 from backend.workflow_engine.adapters.registry import get_adapter
 from backend.workflow_engine.planner import build_plan
+from backend.workflow_engine.error_messages import readable_error
 from backend.workflow_engine.status import derive_status
 
 logger = logging.getLogger(__name__)
@@ -426,9 +427,13 @@ def _job_view(job: dict) -> dict:
 def _notify(doc: dict, status: WorkflowStatus) -> None:
     if status in NOTIFY:
         kind, verb = NOTIFY[status]
-        NotificationRepository().create(doc["owner_id"], f"Calculation {doc['calculation_id']} "
-                                                         f"({doc['material']['formula']}) {verb}.",
-                                        kind=kind, calculation_id=doc["calculation_id"])
+        message = f"Calculation {doc['calculation_id']} ({doc['material']['formula']}) {verb}."
+        if status in (WorkflowStatus.FAILED, WorkflowStatus.PARTIALLY_COMPLETED):
+            fresh = CalculationRepository().get(doc["calculation_id"]) or doc
+            explained = readable_error({**fresh, "status": str(status)})
+            if explained:
+                message += f" {explained['title']}."
+        NotificationRepository().create(doc["owner_id"], message, kind=kind, calculation_id=doc["calculation_id"])
 
 
 # --- actions -------------------------------------------------------------------------

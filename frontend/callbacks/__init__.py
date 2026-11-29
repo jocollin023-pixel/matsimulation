@@ -7,6 +7,7 @@ from frontend.callbacks import (  # noqa: F401
     calculation,
     cluster,
     dashboard,
+    jobs,
     messages,
     results,
     submission,

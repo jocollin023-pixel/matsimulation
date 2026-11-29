@@ -18,6 +18,7 @@ from backend.apps.calculations.request_service import (
     validate_request,
 )
 from backend.apps.calculations.serializers import (
+    viewer_actions,
     CalculationListQuerySerializer,
     calculation_detail,
     calculation_summary,
@@ -43,7 +44,9 @@ class CalculationListView(APIView):
         )
         return Response(
             {
-                "results": [calculation_summary(d) for d in items],
+                "results": [{**calculation_summary(d), **viewer_actions(d, viewer_id=request.user.id,
+                                                                         viewer_is_admin=request.user.is_admin)}
+                            for d in items],
                 "count": total,
                 "page": params["page"],
                 "page_size": params["page_size"],

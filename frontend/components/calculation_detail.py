@@ -35,6 +35,22 @@ def actions(calc: dict) -> html.Div:
     return html.Div(buttons, className="d-flex")
 
 
+def error_alert(readable: dict | None):
+    """Readable failure explanation with the raw log behind a toggle (next.md C2)."""
+    if not readable:
+        return None
+    stage = readable.get("failed_stage")
+    raw = readable.get("raw")
+    return dbc.Alert([
+        html.Div([html.Strong(readable["title"]), html.Span(f" (stage: {stage})" if stage else "", className="small")]),
+        html.Div(readable.get("hint"), className="small"),
+        html.Details([html.Summary("Show the raw error log", className="small"),
+                      html.Pre(raw, className="small bg-white p-2 mt-2 mb-0",
+                               style={"whiteSpace": "pre-wrap", "maxHeight": "240px", "overflowY": "auto"})],
+                     className="mt-1") if raw else None,
+    ], color="danger", className="py-2")
+
+
 def approval_alert(calc: dict):
     """Approval state for calculations that needed it (next.md B2)."""
     if calc.get("status") == "pending_approval":
@@ -91,6 +107,7 @@ def detail_view(calc: dict, usage: dict | None = None) -> html.Div:
 
     sync_error = dbc.Alert(calc["sync_error"], color="warning", className="py-2") if calc.get("sync_error") else None
     approval = approval_alert(calc)
+    readable = error_alert(calc.get("readable_error"))
     sub_error = dbc.Alert(f"Submission problem: {calc['submission_error']}", color="warning", className="py-2") \
         if calc.get("submission_error") and calc["status"] == "recovery_required" else None
 
@@ -156,6 +173,6 @@ def detail_view(calc: dict, usage: dict | None = None) -> html.Div:
                  html.Small(f" → {h['status']}" if h.get("status") else "")])
         for h in reversed(calc.get("history", []))], className="small mb-0"))], className="shadow-sm mb-3")
 
-    return html.Div([header, approval, sync_error, sub_error,
+    return html.Div([header, approval, readable, sync_error, sub_error,
                      dbc.Row([dbc.Col(info, lg=6, className="mb-3"), dbc.Col(execution, lg=6, className="mb-3")]),
                      graph, stages, usage_view(usage), diagnostics, results, history])

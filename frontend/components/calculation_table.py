@@ -11,9 +11,30 @@ COLUMNS = ["Calculation ID", "Material", "Program", "Properties", "Method", "Sta
            "Credits"]
 
 
-def calculation_table(rows: list[dict]) -> html.Div:
+def _status_cell(r: dict):
+    """Status badge plus the readable error title of failed calculations (next.md C2)."""
+    title = r.get("error_title")
+    return [status_badge(r.get("status")), html.Div(title, className="small text-danger") if title else None]
+
+
+def _actions_cell(r: dict):
+    calc_id = r.get("calculation_id")
+    buttons = []
+    if r.get("can_cancel"):
+        buttons.append(dcc.ConfirmDialogProvider(
+            dbc.Button("Cancel", size="sm", color="outline-danger", className="me-1"),
+            id={"type": "job-cancel", "id": calc_id}, message=f"Cancel {calc_id}? Running jobs will be stopped."))
+    if r.get("can_retry"):
+        buttons.append(dbc.Button("Retry", id={"type": "job-retry", "id": calc_id}, size="sm",
+                                  color="outline-primary", n_clicks=0))
+    return html.Div(buttons, className="d-flex")
+
+
+def calculation_table(rows: list[dict], *, actions: bool = False) -> html.Div:
+    """Calculation rows; with ``actions`` a Cancel/Retry column is added (the My jobs page)."""
     if not rows:
         return html.Div("No calculations found.", className="text-muted py-3")
+    columns = COLUMNS + (["Actions"] if actions else [])
     body = [
         html.Tr([
             html.Td(dcc.Link(html.Code(r.get("calculation_id") or "—"), href=f"/calculations/{r.get('calculation_id')}")),
@@ -21,15 +42,16 @@ def calculation_table(rows: list[dict]) -> html.Div:
             html.Td((r.get("program") or "—").upper()),
             html.Td(", ".join(p.replace("_", " ") for p in r.get("properties") or []) or "—"),
             html.Td(r.get("method") or "—"),
-            html.Td(status_badge(r.get("status"))),
+            html.Td(_status_cell(r)),
             html.Td(fmt_time(r.get("submitted_at"))),
             html.Td(fmt_time(r.get("completed_at"))),
             html.Td("—" if r.get("credits") is None else str(r["credits"])),
+            html.Td(_actions_cell(r)) if actions else None,
         ])
         for r in rows
     ]
     return dbc.Table(
-        [html.Thead(html.Tr([html.Th(c) for c in COLUMNS])), html.Tbody(body)],
+        [html.Thead(html.Tr([html.Th(c) for c in columns])), html.Tbody(body)],
         hover=True, responsive=True, size="sm", className="align-middle",
     )
 

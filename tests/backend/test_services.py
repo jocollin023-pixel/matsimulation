@@ -31,7 +31,7 @@ def test_services_endpoint_lists_navigation(auth_client):
     ids = [s["id"] for s in body["services"]]
     assert "calculations" in ids
     calc = next(s for s in body["services"] if s["id"] == "calculations")
-    assert [n["path"] for n in calc["nav"]] == ["/", "/submit"]
+    assert [n["path"] for n in calc["nav"]] == ["/", "/submit", "/jobs"]
 
 
 def test_services_endpoint_requires_login(api):
