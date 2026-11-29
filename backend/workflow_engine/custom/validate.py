@@ -3,7 +3,7 @@
 step::
 
     {"key": "scf", "label": "SCF", "program_id": "qe", "method_id": "pbe" | None,
-     "files": {"pw.in": "..."},
+     "files": {"pw.in": "..."},        # generic steps: {"run.sh": "...", "<any name>": "..."}
      "uses": [{"step": "relax", "output": "structure" | "charge_density" | "wavefunction"}],
      "resources": {"nodes": 1, "walltime_hours": 2.0}}
 """
@@ -12,15 +12,17 @@ from __future__ import annotations
 
 import re
 
-from backend.workflow_engine.custom.runners import MAX_FILE_BYTES, OUTPUT_KINDS, get_runner
+from backend.workflow_engine.custom.runners import MAX_FILE_BYTES, OUTPUT_KINDS, RUNNERS, get_runner
 from backend.workflow_engine.dag import CycleError, topological_order
 
 MAX_STEPS = 20
 KEY = re.compile(r"^[a-z][a-z0-9_]{0,30}$")
 
 
-def validate_steps(steps, *, max_nodes: int, max_walltime_hours: float) -> list[str]:
-    """Human-readable problems; empty when the workflow can run."""
+def validate_steps(steps, *, max_nodes: int, max_walltime_hours: float,
+                   allowed_programs: set[str] | None = None) -> list[str]:
+    """Human-readable problems; empty when the workflow can run. ``allowed_programs`` limits the programs
+    the caller may use (None: every runner)."""
     if not isinstance(steps, list) or not steps:
         return ["Add at least one step."]
     if len(steps) > MAX_STEPS:
@@ -38,15 +40,20 @@ def validate_steps(steps, *, max_nodes: int, max_walltime_hours: float) -> list[
         if not isinstance(step.get("key"), str) or not KEY.match(step["key"]):
             errors.append(f"Step {i}: key must be 1-31 lowercase letters, digits or _ and start with a letter.")
         runner = get_runner(step.get("program_id"))
+        allowed = sorted(RUNNERS if allowed_programs is None else set(RUNNERS) & allowed_programs)
         if runner is None:
             errors.append(f"Step {name}: program '{step.get('program_id')}' cannot run hand-edited inputs "
-                          "(available: qe, vasp).")
+                          f"(available: {', '.join(allowed)}).")
+            continue
+        if runner.program_id not in allowed:
+            errors.append(f"Step {name}: {runner.program_id} steps can only be saved and run by experts and "
+                          "administrators.")
             continue
         files = step.get("files")
         if not isinstance(files, dict) or not all(isinstance(v, str) for v in files.values()):
             errors.append(f"Step {name}: files must map file names to text.")
             continue
-        unknown = sorted(set(files) - set(runner.files))
+        unknown = [] if getattr(runner, "free_files", False) else sorted(set(files) - set(runner.files))
         if unknown:
             errors.append(f"Step {name}: {runner.program_id} steps take {', '.join(runner.files)}; "
                           f"not {', '.join(unknown)}.")

@@ -12,7 +12,7 @@ from .conftest import USER, token_pair
 
 SERVICES = {"services": [
     {"id": "calculations", "name": "Calculations", "nav": [
-        {"label": "Dashboard", "path": "/", "order": 10},
+        {"label": "Dashboard", "path": "/dashboard", "order": 10},
         {"label": "Submit calculation", "path": "/submit", "order": 20}]},
     {"id": "tools", "name": "Tools", "nav": [{"label": "Tools", "path": "/tools", "order": 50}]},
 ]}
@@ -23,9 +23,9 @@ def _render(component) -> str:
 
 
 def test_nav_from_services_sorts_and_dedupes():
-    services_list = SERVICES["services"] + [{"id": "dup", "nav": [{"label": "Again", "path": "/", "order": 1}]}]
+    services_list = SERVICES["services"] + [{"id": "dup", "nav": [{"label": "Again", "path": "/dashboard", "order": 1}]}]
     paths = [e["path"] for e in services.nav_from_services(services_list)]
-    assert paths == ["/", "/submit", "/tools"]
+    assert paths == ["/dashboard", "/submit", "/tools"]
 
 
 def test_nav_is_fetched_once_and_cached(app, fake_api):
@@ -34,7 +34,7 @@ def test_nav_is_fetched_once_and_cached(app, fake_api):
         auth_session.login_session(token_pair(), USER)
         first = services.nav_entries()
         second = services.nav_entries()
-        assert first == second and [e["path"] for e in first] == ["/", "/submit", "/tools"]
+        assert first == second and [e["path"] for e in first] == ["/dashboard", "/submit", "/tools"]
         assert len([c for c in http.calls if c[1].endswith("/services/")]) == 1
         assert "/tools" in _render(navbar(USER))
 

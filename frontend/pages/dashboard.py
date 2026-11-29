@@ -1,14 +1,12 @@
-"""User dashboard (webapp.md 4.2; design: Dashboard.png). ``/`` shows the public landing page
-(pages/landing.py) to visitors who are not logged in."""
+"""User dashboard at ``/dashboard`` (webapp.md 4.2; design: Dashboard.png). ``/`` is the landing page
+(pages/landing.py) for everyone; /dashboard needs a login (frontend/security.py)."""
 
 from __future__ import annotations
 
 import dash_bootstrap_components as dbc
 from dash import dcc, html
 
-from frontend import session as auth_session
 from frontend.components.common import page_header, stat_card
-from frontend.pages import landing
 from shared.enums import WorkflowStatus
 
 REFRESH_MS = 30_000  # polls only while this page is open (webapp.md 2.3)
@@ -21,8 +19,6 @@ def _ink_stat(label: str, value_id: str) -> dbc.Col:
 
 
 def layout(**_):
-    if not auth_session.is_logged_in():
-        return landing.layout()
     status_options = [{"label": "All statuses", "value": ""}] + [
         {"label": s.value.replace("_", " ").capitalize(), "value": s.value} for s in WorkflowStatus
     ]

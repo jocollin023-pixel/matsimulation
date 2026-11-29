@@ -24,7 +24,7 @@ SERVICE = ServiceDescriptor(
         Mount("calculations/", "backend.apps.calculations.urls"),
     ),
     nav=(
-        NavEntry("Dashboard", "/", order=10),
+        NavEntry("Dashboard", "/dashboard", order=10),
         NavEntry("Submit calculation", "/submit", order=20),
         NavEntry("My jobs", "/jobs", order=30),
         NavEntry("Batches", "/batches", order=35),

@@ -20,6 +20,12 @@ from frontend.components.submission import material_option
 from frontend.components.workflow_graph import workflow_figure
 
 OUTPUT_LABELS = {"structure": "structure", "charge_density": "charge density", "wavefunction": "wavefunction"}
+PROGRAM_LABELS = {"qe": "QE", "vasp": "VASP", "generic": "Generic"}
+SCRIPT = "run.sh"   # the command file of a generic step; its other file is the input, named by the user
+
+
+def _input_name(files: dict) -> str | None:
+    return next((name for name in files if name != SCRIPT), None)
 
 
 def _expired():
@@ -46,7 +52,7 @@ def load_list(_n):
     if not data:
         return html.Div("No workflows yet.", className="text-muted")
     rows = [html.Tr([html.Td(dcc.Link(w["name"], href=f"/workflows/{w['workflow_id']}")),
-                     html.Td(", ".join(p.upper() for p in w["programs"])), html.Td(w["n_steps"]),
+                     html.Td(", ".join(PROGRAM_LABELS.get(p, p.upper()) for p in w["programs"])), html.Td(w["n_steps"]),
                      html.Td(f"v{w['version']}"), html.Td("yours" if w["is_owner"] else "shared with you"),
                      html.Td(fmt_time(w.get("updated_at")), className="small")]) for w in data]
     return dbc.Table([html.Thead(html.Tr([html.Th(h) for h in ("Name", "Programs", "Steps", "Version", "",
@@ -73,9 +79,11 @@ def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc
     res = step.get("resources") or {}
     files = step.get("files") or {}
     placeholders = (templates.get(step["program_id"]) or {}).get("placeholders", [])
+    generic = step["program_id"] == "generic"
+    program = PROGRAM_LABELS.get(step["program_id"], step["program_id"].upper())
     return dbc.Card([
         dbc.CardHeader(html.Div([
-            html.Span(f"Step {index + 1} · {step['program_id'].upper()}", className="fw-semibold"),
+            html.Span(f"Step {index + 1} · {program}", className="fw-semibold"),
             dbc.Button("Remove", id={"type": "wf-remove", "index": index}, size="sm", color="link", n_clicks=0,
                        className="p-0 text-danger"),
         ], className="d-flex justify-content-between")),
@@ -95,6 +103,14 @@ def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc
             dbc.Checklist(id={"type": "wf-uses", "index": index}, options=uses_options(steps, index, templates),
                           value=[f"{u['step']}:{u['output']}" for u in step.get("uses") or []], inline=True,
                           className="small mb-2"),
+            html.Div([
+                dbc.Label("Input file name", className="small mb-0"),
+                dbc.Input(id={"type": "wf-field", "index": index, "field": "input_name"},
+                          value=_input_name(files) or "input.in", placeholder="e.g. input.inp", size="sm",
+                          maxLength=64, className="mb-1", style={"maxWidth": "18rem"}),
+                html.Div("run.sh runs with bash in the job directory. Write output.cif to pass a structure on.",
+                         className="small text-muted mb-2"),
+            ]) if generic else None,
             *[html.Div([dbc.Label(name, className="small mb-0 fw-semibold"),
                         dbc.Textarea(id={"type": "wf-file", "index": index, "file": name}, value=text,
                                      className="font-monospace small", style={"minHeight": "180px"},
@@ -129,6 +145,13 @@ def collect_steps(steps, field_ids, field_values, file_ids, file_values, uses_id
         if uid["index"] < len(out):
             out[uid["index"]]["uses"] = [{"step": v.split(":", 1)[0], "output": v.split(":", 1)[1]}
                                          for v in values or []]
+    for fid, value in zip(field_ids or [], field_values or []):     # rename a generic step's input file
+        if fid["field"] != "input_name" or fid["index"] >= len(out):
+            continue
+        files = out[fid["index"]]["files"]
+        old, new = _input_name(files), (value or "").strip()
+        if old and new and new != old and new != SCRIPT and new not in files:
+            out[fid["index"]]["files"] = {(new if name == old else name): text for name, text in files.items()}
     return out
 
 

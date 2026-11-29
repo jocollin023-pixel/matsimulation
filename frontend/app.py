@@ -30,6 +30,7 @@ from frontend.pages import (
     cluster,
     dashboard,
     jobs,
+    landing,
     messages,
     not_found,
     results_browser,
@@ -44,7 +45,8 @@ ASSETS = Path(__file__).resolve().parent / "assets"
 
 # (module key, path, title, layout). Explicit registration: no folder auto-discovery.
 PAGES = [
-    ("dashboard", "/", "Dashboard", dashboard.layout),
+    ("landing", "/", "Home", landing.layout),
+    ("dashboard", "/dashboard", "Dashboard", dashboard.layout),
     ("login", "/login", "Log in", auth_pages.login_layout),
     ("register", "/register", "Register", auth_pages.register_layout),
     ("submit", "/submit", "Submit calculation", submit.layout),

@@ -3,8 +3,11 @@
 * Logged in: a left sidebar (logo, the service navigation from frontend/services.py with icons,
   account/admin links) and a top bar (where you are, theme toggle, unread messages, the user and
   log out) around the page container.
-* Logged out: a slim public header (logo, theme toggle, log in / get started). ``/`` shows the
-  landing page (pages/dashboard.py).
+* Logged out: a slim public header (logo, theme toggle, log in / get started).
+* ``/`` is the landing page (pages/landing.py) for everyone; the dashboard is ``/dashboard``. A
+  logged-in user's layout carries both the app shell and a home header; ``home_mode`` (clientside,
+  from the URL) shows the home header without sidebar and top bar on ``/``, so moving between the
+  landing page and the app needs no reload.
 
 The light/dark theme is the ``data-bs-theme`` attribute on <html>, set before rendering by
 assets/01-theme.js and flipped by the toggle through a clientside callback (no server round trip).
@@ -22,7 +25,7 @@ from frontend.components import structure_viewer
 
 BRAND = "Materials Simulation Platform"
 ROLE_LABELS = {"user": "Researcher", "expert": "Expert", "admin": "Administrator"}
-ICONS = {"/": "overview", "/submit": "plus", "/jobs": "bolt", "/batches": "layers", "/results": "chart",
+ICONS = {"/dashboard": "overview", "/submit": "plus", "/jobs": "bolt", "/batches": "layers", "/results": "chart",
          "/workflows": "flow", "/tools": "tools", "/messages": "chat", "/cluster": "server", "/account": "user",
          "/admin": "shield"}
 
@@ -42,7 +45,21 @@ def theme_toggle() -> html.Button:
 
 def _nav_link(label: str, path: str) -> dbc.NavLink:
     return dbc.NavLink([icon(ICONS.get(path, "overview")), html.Span(label)], href=path,
-                       active="exact" if path == "/" else "partial")
+                       active="exact" if path == "/dashboard" else "partial")
+
+
+def home_header(user: dict) -> html.Header:
+    """Header of the landing page for a logged-in user (shown on ``/`` only, see home_mode)."""
+    toggle = html.Button([icon("moon"), icon("sun")], id="theme-toggle-home", n_clicks=0,
+                         title="Switch light / dark theme", className="msp-icon-btn msp-theme-toggle",
+                         **{"aria-label": "Switch light or dark theme"})
+    return html.Header([
+        brand(),
+        html.Div([dcc.Link(dbc.Button("Workspace ↗", color="primary", size="sm"), href="/dashboard"),
+                  html.Span(user.get("full_name") or user.get("username"), className="small text-muted"),
+                  toggle],
+                 className="d-flex align-items-center gap-3"),
+    ], className="msp-landing-nav msp-landing msp-home-header")
 
 
 def navbar(user: dict | None, nav: list[dict] | None = None):
@@ -107,13 +124,14 @@ def serve_layout():
                          html.Div(dash.page_container, className="msp-landing pb-5"), viewer_state])
     return html.Div([
         dcc.Location(id="global-redirect", refresh=True),
+        home_header(user),
         html.Div([
             navbar(user),
             html.Main([topbar(user), html.Div(dash.page_container, className="msp-content"), footer()],
                       className="msp-main"),
         ], className="msp-shell"),
         viewer_state,
-    ])
+    ], id="msp-root", className="msp-root")
 
 
 # --- where am I (the top bar's crumb), from the client-side URL -------------------------------------
@@ -138,6 +156,23 @@ def crumb(pathname):
     title = page_title(pathname)
     return "Overview" if title in ("Dashboard", "") else title
 
+
+# Landing page (``/``) inside a logged-in session: hide sidebar, top bar and footer, show the home header.
+clientside_callback(
+    """function (pathname) { return pathname === "/" ? "msp-root is-home" : "msp-root"; }""",
+    Output("msp-root", "className"),
+    Input("_pages_location", "pathname"),
+)
+
+clientside_callback(
+    """function (n) {
+        if (n && window.mspToggleTheme) { window.mspToggleTheme(); }
+        return window.dash_clientside.no_update;
+    }""",
+    Output("theme-toggle-home", "title"),
+    Input("theme-toggle-home", "n_clicks"),
+    prevent_initial_call=True,
+)
 
 clientside_callback(
     """function (n) {

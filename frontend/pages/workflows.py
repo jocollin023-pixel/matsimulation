@@ -4,6 +4,8 @@ The editor shows one card per step. A step has a program, hand-edited input file
 from the program's template, with placeholders such as {{ATOMIC_POSITIONS}} filled on the
 compute node), the outputs it takes from earlier steps, and its resources. ``/workflows/new``
 starts an empty workflow. Every save creates a new version; runs record the version they used.
+Experts and administrators also get "+ Add step": a generic step (``run.sh`` plus a blank input file)
+for any program installed on the cluster; the backend refuses generic steps from other users.
 """
 
 from __future__ import annotations
@@ -31,9 +33,14 @@ def list_layout(**_):
     ])
 
 
+def can_add_generic(user: dict | None) -> bool:
+    return bool(user) and user.get("role") in ("expert", "admin")
+
+
 def editor_layout(workflow_id: str | None = None, **_):
     if not auth_session.is_logged_in():
         return login_required_notice()
+    generic = can_add_generic(auth_session.current_user())
     return html.Div([
         dcc.Link("← All workflows", href="/workflows", className="small"),
         dcc.Store(id="wf-id", data=None if workflow_id == "new" else workflow_id),
@@ -47,6 +54,10 @@ def editor_layout(workflow_id: str | None = None, **_):
         ], className="g-2 mb-2"),
         html.Div(id="wf-meta", className="small text-muted mb-2"),
         html.Div([
+            dbc.Button("+ Add step", id={"type": "wf-add", "program": "generic"}, size="sm",
+                       color="outline-primary", n_clicks=0, className="me-1",
+                       title="A blank step: your own run.sh and input file, for any program on the cluster")
+            if generic else None,
             dbc.Button("+ QE step", id={"type": "wf-add", "program": "qe"}, size="sm", color="outline-primary",
                        n_clicks=0, className="me-1"),
             dbc.Button("+ VASP step", id={"type": "wf-add", "program": "vasp"}, size="sm", color="outline-primary",

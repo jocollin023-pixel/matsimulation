@@ -5,7 +5,7 @@ import plotly
 from frontend import session as auth_session
 from frontend.api_client import client as client_module
 from frontend.layouts.shell import serve_layout
-from frontend.pages import account, auth_pages, dashboard
+from frontend.pages import account, auth_pages, dashboard, landing
 from frontend.security import CSRF_COOKIE, CSRF_HEADER
 
 from .conftest import USER, FakeHttp, iso_in, token_pair
@@ -48,12 +48,14 @@ def test_session_cookie_is_httponly(client):
 
 
 def test_pages_require_login(client):
-    for path in ("/account", "/submit", "/jobs"):
+    for path in ("/account", "/submit", "/jobs", "/dashboard"):
         resp = client.get(path)
         assert resp.status_code == 302 and resp.headers["Location"].endswith("/login")
     assert client.get("/").status_code == 200          # the public landing page
     _login(client)
     assert client.get("/account").status_code == 200
+    assert client.get("/dashboard").status_code == 200
+    assert client.get("/").status_code == 200          # the landing page stays the first page when logged in
 
 
 def test_removed_email_pages_are_not_public(client):
@@ -127,11 +129,20 @@ def test_navbar_reflects_login_state(app):
         auth_session.login_session(token_pair(), USER)
         rendered = _render(serve_layout())
         assert "logout-button" in rendered and "Alice" in rendered
+        assert "msp-root" in rendered and "theme-toggle-home" in rendered    # home header for ``/``
+
+
+def test_landing_layout_for_visitors_and_members(app):
+    with app.server.test_request_context("/"):
+        visitor = _render(landing.layout())
+        assert "to material insight." in visitor and "/register" in visitor and "/dashboard" not in visitor
+        auth_session.login_session(token_pair(), USER)
+        member = _render(landing.layout())
+        assert "to material insight." in member and "/dashboard" in member and "/register" not in member
 
 
 def test_dashboard_layout(app):
-    with app.server.test_request_context("/"):
-        assert "to material insight." in _render(dashboard.layout())    # landing page when logged out
+    with app.server.test_request_context("/dashboard"):
         auth_session.login_session(token_pair(), USER)
         rendered = _render(dashboard.layout())
         for component_id in ("stat-total", "calc-table", "calc-pagination", "dashboard-refresh", "dash-compute"):
@@ -186,7 +197,7 @@ def _walk(component):
 def test_registered_pages(app):
     import dash
     paths = {p["path"] for p in dash.page_registry.values()}
-    assert {"/", "/login", "/register", "/account", "/submit", "/cluster"} <= paths
+    assert {"/", "/dashboard", "/login", "/register", "/account", "/submit", "/cluster"} <= paths
     assert "/dev/scene-check" not in paths
     assert not paths & {"/forgot-password", "/reset-password", "/verify-email"}
 

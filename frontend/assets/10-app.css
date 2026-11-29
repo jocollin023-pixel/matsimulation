@@ -361,6 +361,58 @@ a:hover { text-decoration: underline; }
 .msp-faq h5 { margin-bottom: .3rem; }
 @media (max-width: 991px) { .msp-hero { grid-template-columns: 1fr; padding-top: 2.5rem; } }
 
+/* the landing page (/) for a logged-in user: home header instead of sidebar / top bar (layouts/shell.py) */
+.msp-root .msp-home-header { display: none; }
+.msp-root.is-home .msp-home-header { display: flex; }
+.msp-root.is-home .msp-sidebar, .msp-root.is-home .msp-topbar, .msp-root.is-home .msp-footer { display: none; }
+.msp-root.is-home .msp-content { max-width: 1180px; margin: 0 auto; padding: 0 1.5rem 3rem; }
+
+/* landing figures (frontend/components/landing_figures.py): example workspace under the hero */
+.msp-mock { display: grid; grid-template-columns: 200px 1fr; background: var(--msp-surface);
+            border: 1px solid var(--msp-border); border-radius: 8px; overflow: hidden;
+            box-shadow: 0 12px 32px rgba(31, 35, 31, .07); }
+.msp-mock-side { background: var(--msp-sidebar); padding: 1.1rem 1rem; display: flex; flex-direction: column;
+                 border-right: 1px solid var(--msp-border); }
+.msp-mock-logo { font-family: var(--msp-mono); color: var(--msp-accent); }
+.msp-mock-nav { font-size: .88rem; padding: .45rem .65rem; border-radius: 5px; color: var(--msp-muted); }
+.msp-mock-nav.active { background: var(--msp-soft-green); color: var(--msp-text); font-weight: 500; }
+.msp-mock-cluster { margin-top: 2rem; padding-top: 1rem; border-top: 1px solid var(--msp-border); }
+.msp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--msp-green);
+           margin-right: .45rem; vertical-align: middle; }
+.msp-mock-main { padding: 0 1.5rem 1.25rem; min-width: 0; }
+.msp-mock-top { display: flex; justify-content: space-between; align-items: center; padding: .9rem 0;
+                margin-bottom: 1.1rem; border-bottom: 1px solid var(--msp-border); }
+.msp-pill { font-size: .78rem; color: var(--msp-green); background: var(--msp-green-soft); padding: .25rem .75rem;
+            border-radius: 999px; white-space: nowrap; }
+.msp-fig-panel { background: var(--msp-subtle); border-radius: 6px; padding: .9rem 1rem; }
+.msp-fig-panel-plain { background: transparent; border: 1px solid var(--msp-border); }
+.msp-mock-jobs { display: flex; flex-wrap: wrap; gap: .5rem 2.5rem; align-items: center; background: var(--msp-subtle);
+                 border-radius: 6px; padding: .65rem 1rem; color: var(--msp-green); }
+@media (max-width: 767px) { .msp-mock { grid-template-columns: 1fr; } .msp-mock-side { display: none; } }
+
+/* "the right tools, at every scale" cards */
+.msp-scale { background: var(--msp-sidebar); border: 0; }
+.msp-scale-visual { height: 110px; border-top: 1px solid var(--msp-border); border-bottom: 1px solid var(--msp-border);
+                    margin-top: .75rem; display: flex; align-items: center; }
+.msp-scale-visual > * { width: 100%; }
+.msp-ink .msp-scale-visual { border-color: var(--msp-ink-line); border-top: 0; }
+.msp-states { display: flex; gap: .4rem; }
+.msp-states span { flex: 1; font-family: var(--msp-mono); font-size: .75rem; padding: .45rem .6rem; border-radius: 4px;
+                   background: var(--msp-ink-line); color: var(--msp-ink-muted); }
+.msp-states span.done { background: var(--msp-green-soft); color: var(--msp-green); }
+
+/* dark "results" band with the silicon bands / phonons card */
+.msp-results { padding: 3.5rem 3rem; }
+.msp-results h2 { font-size: clamp(2.4rem, 4.5vw, 3.6rem); color: var(--msp-ink-text); }
+.msp-ink-muted { color: var(--msp-ink-muted); }
+.msp-results-card { background: var(--msp-surface); color: var(--msp-text); border-radius: 8px; padding: 1.25rem 1.4rem; }
+.msp-results-foot { border-top: 1px solid var(--msp-ink-line); margin-top: 1.25rem; padding-top: 1rem; }
+.msp-seg.nav-tabs { background: var(--msp-subtle); border: 0; border-radius: 6px; padding: 3px; margin-bottom: .75rem; }
+.msp-seg .nav-item { flex: 1; }
+.msp-seg .nav-link { width: 100%; border: 0 !important; border-radius: 5px; color: var(--msp-muted); font-size: .88rem; }
+.msp-seg .nav-link.active { background: var(--msp-surface); color: var(--msp-text); }
+@media (max-width: 767px) { .msp-results { padding: 2rem 1.25rem; } }
+
 /* login / register */
 .msp-auth { max-width: 440px; margin: 4rem auto; }
 .msp-auth .card-header h4 { font-family: var(--msp-serif); font-size: 2.2rem; font-weight: 400; }
@@ -435,5 +487,14 @@ a:hover { text-decoration: underline; }
 .text-danger { color: var(--msp-red) !important; }
 .text-warning { color: var(--msp-amber) !important; }
 [data-bs-theme="dark"] .msp-ink { border: 1px solid var(--msp-border) !important; }
-.msp-ecosystem { display: flex; flex-wrap: wrap; gap: 1.5rem 3rem; justify-content: flex-end; }
+.msp-ecosystem { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem 2rem; }
+.msp-eco-item { display: block; color: inherit; }
+.msp-eco-item:hover { text-decoration: none; }
+.msp-eco-item .eco-mark { height: 44px; display: flex; align-items: center; }
+.msp-eco-item .logo { max-height: 100%; max-width: 100%; opacity: .9; transition: opacity .15s; }
+.msp-eco-item:hover .logo { opacity: 1; }
+.msp-eco-item .logo-dark { display: none; }
+[data-bs-theme="dark"] .msp-eco-item .logo-light { display: none; }
+[data-bs-theme="dark"] .msp-eco-item .logo-dark { display: block; }
 .msp-ecosystem .name { font-family: var(--msp-mono); font-size: 1.35rem; color: var(--msp-text); }
+@media (max-width: 575px) { .msp-ecosystem { grid-template-columns: 1fr; } }
