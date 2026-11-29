@@ -7,7 +7,7 @@ import plotly.graph_objects as go
 from dash import dcc, html
 
 from frontend import session as auth_session
-from frontend.components.common import login_required_notice
+from frontend.components.common import login_required_notice, page_header
 
 REFRESH_MS = 30_000
 STATE_COLORS = {"idle": "#198754", "mixed": "#0dcaf0", "allocated": "#0d6efd", "drained": "#ffc107",
@@ -18,7 +18,8 @@ def layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     return html.Div([
-        html.H2("Cluster status", className="mb-3"),
+        page_header("Cluster", eyebrow="Connected compute",
+                    lead="Nodes, cores and the queue of your HPC cluster (read-only, aggregated)."),
         dcc.Interval(id="cluster-refresh", interval=REFRESH_MS, n_intervals=0),
         dcc.Loading(html.Div(id="cluster-body"), delay_show=600),
     ])
@@ -48,9 +49,9 @@ def cluster_view(data: dict) -> html.Div:
     parts = data["partitions"]
     cpu_fig = go.Figure([
         go.Bar(name="allocated", x=[p["partition"] for p in parts], y=[p["cpus_allocated"] for p in parts],
-               marker_color="#0d6efd"),
+               marker_color="#c94b29"),
         go.Bar(name="idle", x=[p["partition"] for p in parts], y=[p["cpus_idle"] for p in parts],
-               marker_color="#198754"),
+               marker_color="#82997a"),
     ])
     cpu_fig.update_layout(barmode="stack", height=220, margin={"l": 10, "r": 10, "t": 10, "b": 10},
                           yaxis_title="CPUs", legend={"orientation": "h"})

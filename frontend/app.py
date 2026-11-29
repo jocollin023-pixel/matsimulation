@@ -38,6 +38,7 @@ from frontend.pages import (
     workflows,
 )
 from frontend.security import init_security
+from frontend.theme import register as register_plot_theme
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 
@@ -62,6 +63,7 @@ PAGES = [
 def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     settings = settings or load_settings()
     set_settings(settings)
+    register_plot_theme()
 
     server = Flask(__name__)
     init_security(server, settings)
@@ -117,7 +119,10 @@ def _use_reloader(settings: FrontendSettings) -> bool:
 def main() -> None:
     settings = load_settings()
     app = create_app(settings)
-    app.run(host=settings.host, port=settings.port, debug=settings.debug, use_reloader=_use_reloader(settings))
+    # dev_tools_disable_version_check: the debug tools would otherwise call dash-version.plotly.com;
+    # the platform must work without internet access.
+    app.run(host=settings.host, port=settings.port, debug=settings.debug, use_reloader=_use_reloader(settings),
+            dev_tools_disable_version_check=True)
 
 
 if __name__ == "__main__":

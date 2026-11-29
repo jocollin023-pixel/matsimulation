@@ -14,7 +14,7 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from frontend import session as auth_session
-from frontend.components.common import login_required_notice
+from frontend.components.common import login_required_notice, page_header
 from frontend.components.structure_viewer import viewer_layout
 
 OPERATIONS = [
@@ -95,7 +95,8 @@ def layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     return html.Div([
-        html.H2("Tools", className="mb-3"),
+        page_header("Tools", eyebrow="Edit / plot / export",
+                    lead="Shape a structure before you calculate it, and plot band structures, DOS and phonons."),
         dcc.Store(id="tools-original"),          # the loaded structure
         dcc.Store(id="tools-ops", data=[]),      # queued operations
         dcc.Store(id="tools-current"),           # the loaded structure with the operations applied

@@ -8,7 +8,7 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from frontend import session as auth_session
-from frontend.components.common import login_required_notice
+from frontend.components.common import login_required_notice, page_header
 from shared.enums import WorkflowStatus
 
 REFRESH_MS = 15_000
@@ -24,9 +24,9 @@ def layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     return html.Div([
-        html.Div([html.H2("My jobs", className="mb-0"),
-                  dcc.Link(dbc.Button("Submit calculation", color="primary", size="sm"), href="/submit")],
-                 className="d-flex justify-content-between align-items-center mb-3"),
+        page_header("Calculations", eyebrow="Your computational workspace",
+                    lead="Track every workflow, from the first submission to the final result.",
+                    actions=[dcc.Link(dbc.Button("+ New calculation", color="primary"), href="/submit")]),
         dcc.Interval(id="jobs-refresh", interval=REFRESH_MS, n_intervals=0),
         dcc.Store(id="jobs-version", data=0),
         dbc.Row([

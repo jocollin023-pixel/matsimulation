@@ -5,7 +5,7 @@ import pytest
 
 from frontend import session as auth_session
 from frontend.callbacks import calculation as cb
-from frontend.components.workflow_graph import workflow_figure
+from frontend.components.workflow_graph import PREVIEW_COLORS, STATE_COLORS, workflow_figure
 from frontend.pages import calculation_detail
 
 from .conftest import USER, token_pair
@@ -41,9 +41,9 @@ def logged_in(app):
 def test_workflow_figure_colors_by_state():
     fig = workflow_figure(PLAN, {"relax": "completed", "static": "failed"})
     marker_colors = fig.data[0].marker.color
-    assert marker_colors == ("#198754", "#dc3545") and len(fig.layout.annotations) == 1
+    assert marker_colors == (STATE_COLORS["completed"], STATE_COLORS["failed"]) and len(fig.layout.annotations) == 1
     preview = workflow_figure(PLAN)
-    assert preview.data[0].marker.color[0] == "#20c997"  # reusable stage highlighted
+    assert preview.data[0].marker.color[0] == PREVIEW_COLORS["reusable"]  # reusable stage highlighted
 
 
 def test_detail_page_layout(logged_in):

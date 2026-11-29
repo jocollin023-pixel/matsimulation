@@ -1,0 +1,19 @@
+/* Fonts of the design system, served from this app (no internet needed).
+   All three are under the SIL Open Font License 1.1; see the *-OFL.txt files in assets/fonts/.
+   Source: github.com/google/fonts (ofl/instrumentserif, ofl/inter, ofl/jetbrainsmono). */
+@font-face {
+  font-family: "Instrument Serif"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("fonts/InstrumentSerif-Regular.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Instrument Serif"; font-style: italic; font-weight: 400; font-display: swap;
+  src: url("fonts/InstrumentSerif-Italic.ttf") format("truetype");
+}
+@font-face {
+  font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("fonts/Inter-Variable.ttf") format("truetype");
+}
+@font-face {
+  font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap;
+  src: url("fonts/JetBrainsMono-Variable.ttf") format("truetype");
+}

@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import plotly.graph_objects as go
 
+# Design palette (frontend/theme.py).
 STATE_COLORS = {
-    "completed": "#198754", "running": "#0d6efd", "queued": "#6c757d", "pending": "#adb5bd",
-    "failed": "#dc3545", "stopped": "#343a40",
+    "completed": "#3e684d", "running": "#c94b29", "queued": "#b8863b", "pending": "#a7ab9f",
+    "failed": "#b3261e", "stopped": "#4b5a4d",
 }
-PREVIEW_COLORS = {"shared": "#6f42c1", "single": "#0d6efd", "reusable": "#20c997"}
+PREVIEW_COLORS = {"shared": "#82997a", "single": "#3e684d", "reusable": "#b8863b"}
 
 
 def workflow_figure(plan: dict, stage_states: dict[str, str] | None = None, height: int = 320) -> go.Figure:
@@ -19,7 +20,7 @@ def workflow_figure(plan: dict, stage_states: dict[str, str] | None = None, heig
     for src, dst in plan.get("edges", []):
         (x0, y0), (x1, y1) = pos[src], pos[dst]
         fig.add_annotation(x=x1, y=y1, ax=x0, ay=y0, xref="x", yref="y", axref="x", ayref="y", showarrow=True,
-                           arrowhead=3, arrowsize=1.2, arrowwidth=1.5, arrowcolor="#999", standoff=22,
+                           arrowhead=3, arrowsize=1.2, arrowwidth=1.5, arrowcolor="#8a9087", standoff=22,
                            startstandoff=22, text="")
 
     colors, hovers, labels = [], [], []
@@ -40,14 +41,14 @@ def workflow_figure(plan: dict, stage_states: dict[str, str] | None = None, heig
 
     fig.add_trace(go.Scatter(
         x=[pos[s["key"]][0] for s in stages], y=[pos[s["key"]][1] for s in stages], mode="markers+text",
-        marker={"size": 34, "color": colors, "line": {"width": 2, "color": "white"}},
+        marker={"size": 34, "color": colors, "line": {"width": 2, "color": "rgba(255,255,255,0.85)"}},
         text=labels, textposition="bottom center", textfont={"size": 11},
         hovertext=hovers, hoverinfo="text", showlegend=False,
     ))
     xs = [p[0] for p in pos.values()] or [0]
     ys = [p[1] for p in pos.values()] or [0]
     fig.update_layout(
-        height=height, margin={"l": 20, "r": 20, "t": 10, "b": 10}, plot_bgcolor="white", paper_bgcolor="white",
+        height=height, margin={"l": 20, "r": 20, "t": 10, "b": 10}, plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
         xaxis={"visible": False, "range": [min(xs) - 0.6, max(xs) + 0.6]},
         yaxis={"visible": False, "range": [min(ys) - 0.9, max(ys) + 0.6]},
         dragmode=False,

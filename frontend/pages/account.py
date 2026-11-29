@@ -7,7 +7,7 @@ from dash import html
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, session_client
-from frontend.components.common import field, fmt_time, login_required_notice
+from frontend.components.common import field, fmt_time, login_required_notice, page_header
 
 
 def layout(**_):
@@ -66,6 +66,6 @@ def layout(**_):
     ], className="shadow-sm mb-3")
 
     return html.Div([
-        html.H2("Account", className="mb-4"),
+        page_header("Account", eyebrow="You", lead="Your profile, password and sessions."),
         dbc.Row([dbc.Col([info, credits], md=5), dbc.Col([profile, password], md=7)]),
     ])

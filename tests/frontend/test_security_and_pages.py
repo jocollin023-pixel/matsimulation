@@ -48,11 +48,12 @@ def test_session_cookie_is_httponly(client):
 
 
 def test_pages_require_login(client):
-    for path in ("/", "/account", "/submit"):
+    for path in ("/account", "/submit", "/jobs"):
         resp = client.get(path)
         assert resp.status_code == 302 and resp.headers["Location"].endswith("/login")
+    assert client.get("/").status_code == 200          # the public landing page
     _login(client)
-    assert client.get("/").status_code == 200
+    assert client.get("/account").status_code == 200
 
 
 def test_removed_email_pages_are_not_public(client):
@@ -130,10 +131,10 @@ def test_navbar_reflects_login_state(app):
 
 def test_dashboard_layout(app):
     with app.server.test_request_context("/"):
-        assert "Log in again" in _render(dashboard.layout())
+        assert "to material insight." in _render(dashboard.layout())    # landing page when logged out
         auth_session.login_session(token_pair(), USER)
         rendered = _render(dashboard.layout())
-        for component_id in ("stat-total", "calc-table", "calc-pagination", "dashboard-refresh"):
+        for component_id in ("stat-total", "calc-table", "calc-pagination", "dashboard-refresh", "dash-compute"):
             assert component_id in rendered
 
 
@@ -192,3 +193,55 @@ def test_registered_pages(app):
 
 def test_iso_helper_sanity():
     assert iso_in(10) > iso_in(-10)
+
+
+# --- design system (light/dark theme, shell) ----------------------------------------------------
+
+def test_shell_has_sidebar_theme_toggle_and_crumb(app):
+    from frontend.layouts.shell import page_title
+    with app.server.test_request_context("/"):
+        public = _render(serve_layout())
+        assert "theme-toggle" in public and "/assets/logo.svg" in public and "Get started" in public
+        auth_session.login_session(token_pair(), USER)
+        shell = _render(serve_layout())
+        assert "msp-sidebar" in shell and "theme-toggle" in shell and "msp-crumb" in shell
+        assert "ico-bolt" in shell or "ico-plus" in shell
+    assert page_title("/jobs") == "My jobs"
+    assert page_title("/calculations/calc-1") == "Calculation"
+    assert page_title("/admin/users/u1") == "User"
+
+
+def test_theme_assets_are_served(client):
+    for asset in ("/assets/01-theme.js", "/assets/logo.svg", "/assets/10-app.css"):
+        assert client.get(asset).status_code == 200, asset
+    css = client.get("/assets/10-app.css").get_data(as_text=True)
+    assert '[data-bs-theme="dark"]' in css and "--msp-accent" in css
+
+
+def test_dashboard_compute_panel(app, fake_api):
+    from frontend.callbacks import dashboard as dash_cb
+    fake_api({("GET", "/cluster/summary/"): (200, {"nodes_total": 8, "cpus": {"allocated": 64, "total": 128},
+                                                    "queue": {"running": 3, "pending": 2}})}, dash_cb)
+    with app.server.test_request_context("/"):
+        auth_session.login_session(token_pair(), USER)
+        body, state = dash_cb.compute_panel(0)
+        assert "64 / 128" in _render(body) and "Online" in _render(state)
+
+
+def test_site_needs_no_internet(client):
+    """Offline operation: every stylesheet/font is served by the app, nothing points to a CDN."""
+    import re
+    from pathlib import Path
+    assets = Path(__file__).resolve().parents[2] / "frontend" / "assets"
+    for css in assets.glob("*.css"):
+        text = css.read_text(encoding="utf-8")
+        urls = re.findall(r"url\(\s*['\"]?([^'\")]+)", text)
+        remote = [u for u in urls if u.startswith(("http:", "https:", "//"))]
+        assert not remote, (css.name, remote)
+        for u in urls:
+            if not u.startswith("data:"):
+                assert (css.parent / u).is_file(), (css.name, u)
+    for font in ("Inter-Variable.ttf", "InstrumentSerif-Regular.ttf", "JetBrainsMono-Variable.ttf"):
+        assert client.get(f"/assets/fonts/{font}").status_code == 200
+    page = client.get("/").get_data(as_text=True)
+    assert not re.search(r"""(src|href)=["']https?://""", page), "the page references a remote resource"

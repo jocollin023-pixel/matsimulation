@@ -11,7 +11,7 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from frontend import session as auth_session
-from frontend.components.common import login_required_notice
+from frontend.components.common import login_required_notice, page_header
 
 INBOX_REFRESH_MS = 30_000
 THREAD_REFRESH_MS = 15_000
@@ -36,7 +36,8 @@ def inbox_layout(calculation: str | None = None, **_):
         ]),
     ], className="shadow-sm mb-3")
     return html.Div([
-        html.H2("Messages", className="mb-3"),
+        page_header("Messages", eyebrow="Ask / discuss / decide",
+                    lead="Talk to experts and administrators about your calculations."),
         dcc.Interval(id="msg-inbox-refresh", interval=INBOX_REFRESH_MS, n_intervals=0),
         dbc.Row([
             dbc.Col(dbc.Card([dbc.CardHeader(html.Span("Conversations", className="fw-semibold")),

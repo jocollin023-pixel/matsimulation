@@ -6,7 +6,7 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from frontend import session as auth_session
-from frontend.components.common import login_required_notice
+from frontend.components.common import login_required_notice, page_header
 
 REFRESH_MS = 15_000
 
@@ -15,7 +15,9 @@ def list_layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     return html.Div([
-        html.H2("Batches", className="mb-3"),
+        page_header("Batches", eyebrow="One setup, many structures",
+                    lead="Follow every structure of a batch calculation from one place.",
+                    actions=[dcc.Link(dbc.Button("+ New batch", color="primary"), href="/submit")]),
         dcc.Interval(id="batches-refresh", interval=REFRESH_MS, n_intervals=0),
         dcc.Loading(html.Div(id="batches-body"), delay_show=400),
     ])

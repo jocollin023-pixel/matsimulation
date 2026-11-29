@@ -12,7 +12,7 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from frontend import session as auth_session
-from frontend.components.common import login_required_notice
+from frontend.components.common import login_required_notice, page_header
 
 LIMITED_VALIDATION = ("Hand-edited inputs are run as written: the platform checks the workflow's structure, files "
                       "and resources, not the physics of your inputs.")
@@ -22,11 +22,10 @@ def list_layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     return html.Div([
-        html.Div([html.H2("Custom workflows", className="mb-0"),
-                  dcc.Link(dbc.Button("New workflow", color="primary", size="sm"), href="/workflows/new")],
-                 className="d-flex justify-content-between align-items-center mb-3"),
-        html.P("Build workflows from hand-edited inputs (Quantum ESPRESSO pw.x, VASP), wire steps together, "
-               "save them and run them on any of your materials.", className="small text-muted"),
+        page_header("Custom workflows", eyebrow="Build / reuse / reproduce",
+                    lead="Hand-edited Quantum ESPRESSO and VASP inputs, wired into workflows you can save, share "
+                         "and run on any of your materials.",
+                    actions=[dcc.Link(dbc.Button("+ New workflow", color="primary"), href="/workflows/new")]),
         dcc.Interval(id="wf-list-refresh", interval=60_000, n_intervals=0),
         dcc.Loading(html.Div(id="wf-list-body"), delay_show=400),
     ])
