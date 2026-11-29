@@ -1,0 +1,15 @@
+I am going to revise this project as following,
+- Assume this project runs on Ubuntu.
+- Now this project only focus on automatic calculation, but i am going to expend it for exploring database, and being able to run python code, and etc. Now I can't confirm what these are. So, for this, revise architecture of project to extend easily.
+Maybe logic seems like this:
+user ---> frontend----> requests ---> service (calculation service and other's serivces which will be added in the future) ---> engine ---> service ---> response ---> user
+
+- Add roles of user (normal user, computational expert, admin). When normal user submits calculation requests, it should be approved by admin to submit to calculation queue.
+- Add message function for user to computational expert, computational expert to computational expert, user & computational expert to admin.
+
+- Result pages, search, provenance and JSON, CIF and CSV export
+- Submit, monitor, cancel and retry jobs; show readable errors
+- Batch screening of many structures
+- MLIP elastic, phonon and molecular dynamics workflows
+- Custom workflow builder, defects, transport and bonding analysis
+- Import structures from the Database by ID
