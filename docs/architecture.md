@@ -55,6 +55,8 @@ Four ideas explain most of the code:
  ────────────────────────────────────────────────────────────── HTTP ───────
  backend/config/      settings, URL routing, WSGI
  backend/apps/        HTTP API per feature: views → services → repositories   (Django, DRF)
+ backend/services/    service registry: which features are mounted and shown (settings.PLATFORM_SERVICES)
+ backend/engines/     engine contracts and registry: the back-ends services run on  (no Django)
  backend/common/      helpers for the Django layer: env, errors, permissions, throttling
  backend/workflow_engine/   planning, adapters, status mapping, result normalization  (no Django)
  backend/integrations/      MongoDB client, jobflow-remote gateway, SLURM monitoring  (no Django)
@@ -305,6 +307,10 @@ administrator role. The frontend only hides the links.
 - Add a view in `backend/apps/<feature>/views.py` and its route in `urls.py`.
 - Put the rules in the feature's service module and database access in `repository.py`.
 - Call it from the frontend through a new method in `frontend/api_client/client.py`.
+
+### Add a whole new service
+See [adding-a-service.md](adding-a-service.md): a `ServiceDescriptor` plus one line in
+`settings.PLATFORM_SERVICES` mounts its API, registers its engine and adds its navbar entries.
 
 ---
 

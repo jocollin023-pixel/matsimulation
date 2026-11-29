@@ -39,7 +39,10 @@ from backend.apps.modeling_programs.service import VALIDATED
 from backend.apps.notifications.repository import NotificationRepository
 from backend.common.exceptions import AppError, NotFound
 from backend.common.timeutils import ensure_aware, utc_now
-from backend.integrations.jobflow_remote.gateway import GatewayUnavailable, SubmissionSpec, get_gateway
+from backend.engines.jobflow_remote import ENGINE_ID as JOBFLOW_REMOTE_ENGINE
+from backend.engines.registry import get_engine
+from backend.integrations.jobflow_remote.gateway import GatewayUnavailable, SubmissionSpec
+from backend.services.registry import load_services
 from shared.enums import TERMINAL_STATUSES, ScientificOutcome, WorkflowStatus
 from backend.workflow_engine.adapters.base import HELPER_RESOURCES, resource_assignments
 from backend.workflow_engine.adapters.registry import get_adapter
@@ -93,7 +96,9 @@ def _cfg() -> dict:
 
 
 def _gateway():
-    return get_gateway(_cfg()["PROJECT"] or None)
+    """The jobflow-remote gateway, through the calculations service's workflow engine."""
+    load_services()  # registers the engine on first use (management commands load no URLs)
+    return get_engine(JOBFLOW_REMOTE_ENGINE).gateway()
 
 
 def _event(name: str, **details) -> dict:

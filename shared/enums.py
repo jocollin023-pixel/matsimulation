@@ -13,6 +13,18 @@ class UserRole(StrEnum):
     ADMIN = "admin"
 
 
+# Role hierarchy for "at least this role" checks (service and navigation visibility).
+ROLE_RANK: dict[str, int] = {
+    UserRole.USER: 0,
+    UserRole.ADMIN: 100,
+}
+
+
+def role_at_least(role: str | None, minimum: str) -> bool:
+    """True when ``role`` ranks at or above ``minimum``. Unknown roles rank lowest."""
+    return ROLE_RANK.get(role or "", -1) >= ROLE_RANK[minimum]
+
+
 class AccountStatus(StrEnum):
     ACTIVE = "active"
     DISABLED = "disabled"

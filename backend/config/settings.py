@@ -196,6 +196,15 @@ FEATURES = {
     "CREDITS_ENABLED": env_bool("FEATURE_CREDITS_ENABLED", False),
 }
 
+# --- Pluggable services (backend/services, docs/adding-a-service.md) ----------
+# Each entry is a dotted path to a ServiceDescriptor. Order = navigation order on ties.
+PLATFORM_SERVICES = [
+    "backend.apps.calculations.service.SERVICE",
+    "backend.apps.cluster.service.SERVICE",
+]
+# The "hello" example service (an echo engine); tests and docs only.
+ENABLE_EXAMPLE_SERVICES = env_bool("ENABLE_EXAMPLE_SERVICES", IS_TESTING)
+
 # --- Django REST Framework ----------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],

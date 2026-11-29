@@ -131,6 +131,9 @@ class ApiClient:
                              json={"current_password": current_password, "new_password": new_password})
 
     # --- dashboard / calculations ------------------------------------------
+    def services(self) -> list[dict]:
+        return self._request("GET", "services/")["services"]
+
     def dashboard_summary(self) -> dict:
         return self._request("GET", "dashboard/summary/")
 

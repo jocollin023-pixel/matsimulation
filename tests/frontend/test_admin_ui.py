@@ -7,6 +7,7 @@ import plotly
 from frontend import session as auth_session
 from frontend.callbacks import admin as cb
 from frontend.layouts.shell import navbar
+from frontend.services import FALLBACK_NAV
 from frontend.pages import admin as pages
 
 from .conftest import USER, token_pair
@@ -19,8 +20,8 @@ def _render(component) -> str:
 
 
 def test_admin_link_only_for_admins():
-    assert "/admin" in _render(navbar(ADMIN_USER))
-    assert "/admin" not in _render(navbar({**USER, "role": "user"}))
+    assert "/admin" in _render(navbar(ADMIN_USER, FALLBACK_NAV))
+    assert "/admin" not in _render(navbar({**USER, "role": "user"}, FALLBACK_NAV))
 
 
 def test_admin_pages_blocked_for_regular_users(app):

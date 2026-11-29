@@ -84,3 +84,16 @@ def current_user() -> dict | None:
 def update_user(user: dict) -> None:
     if session.get(_USER) is not None:
         session[_USER] = {k: user.get(k) for k in _USER_FIELDS}
+
+
+# Navigation entries from the backend's service registry (GET /api/v1/services/), cached for
+# the login lifetime. login_session() clears it, so a role change shows after the next login.
+_NAV = "nav"
+
+
+def current_nav() -> list | None:
+    return session.get(_NAV) if is_logged_in() else None
+
+
+def set_nav(nav: list) -> None:
+    session[_NAV] = nav
