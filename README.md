@@ -100,9 +100,30 @@ python3.12 -m venv .venv-frontend
 cp .env.example .env   # then edit it
 ```
 
+Ubuntu (22.04/24.04 LTS) is the main platform; Windows is supported for development
+and for running the backend off-cluster ([docs/windows-backend.md](docs/windows-backend.md)).
 On Windows, use `.venv-backend\Scripts\python.exe` instead of `.venv-backend/bin/...`.
 The `.lock` files were generated on Windows. Regenerate them on the Linux head
-node before going to production.
+node before going to production (`pip freeze > requirements/backend.lock` in a fresh venv).
+
+## Local MongoDB (development, Ubuntu)
+
+Install MongoDB Community 8.0 from the official `mongodb-org` apt repository, then run a
+development instance (localhost only, no authentication) in its own terminal:
+
+```bash
+scripts/dev/start_mongodb.sh            # data in ~/.local/share/mongodb, Ctrl+C to stop
+```
+
+Then start the backend and frontend (each in its own terminal):
+
+```bash
+scripts/dev/start_backend.sh --init     # --init only needed once (indexes + catalog)
+scripts/dev/start_frontend.sh           # http://127.0.0.1:8050
+```
+
+For production on the head node, systemd user units are in [deploy/systemd/](deploy/systemd/)
+(backend, frontend and the jobflow-remote Runner).
 
 ## Local MongoDB (development, Windows)
 

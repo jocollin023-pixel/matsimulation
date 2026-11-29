@@ -1,0 +1,14 @@
+# systemd user unit for the Dash frontend (Ubuntu head node). See mpplatform-backend.service for install steps.
+[Unit]
+Description=Materials platform frontend (Dash, gunicorn)
+After=network-online.target mpplatform-backend.service
+
+[Service]
+WorkingDirectory=/opt/mpplatform/app
+EnvironmentFile=-/opt/mpplatform/app/.env
+ExecStart=/opt/mpplatform/app/.venv-frontend/bin/gunicorn frontend.wsgi:application -b 127.0.0.1:8050 -w 2 --timeout 60
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

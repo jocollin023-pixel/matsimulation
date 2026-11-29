@@ -1,0 +1,19 @@
+# systemd user unit for the Django REST backend (Ubuntu head node).
+# Install as the service account:
+#   mkdir -p ~/.config/systemd/user && cp deploy/systemd/*.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now mpplatform-backend
+#   loginctl enable-linger $USER      # keep user services running without a login session
+# CHANGE: WorkingDirectory if the app is not in /opt/mpplatform/app.
+[Unit]
+Description=Materials platform backend (Django REST, gunicorn)
+After=network-online.target
+
+[Service]
+WorkingDirectory=/opt/mpplatform/app
+EnvironmentFile=-/opt/mpplatform/app/.env
+ExecStart=/opt/mpplatform/app/.venv-backend/bin/gunicorn backend.config.wsgi:application -b 127.0.0.1:8000 -w 3 --timeout 60
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target
