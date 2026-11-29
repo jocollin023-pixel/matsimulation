@@ -20,6 +20,7 @@ FALLBACK_NAV = [
     {"label": "Dashboard", "path": "/", "order": 10},
     {"label": "Submit calculation", "path": "/submit", "order": 20},
     {"label": "My jobs", "path": "/jobs", "order": 30},
+    {"label": "Results", "path": "/results", "order": 40},
     {"label": "Messages", "path": "/messages", "order": 70},
     {"label": "Cluster", "path": "/cluster", "order": 80},
 ]

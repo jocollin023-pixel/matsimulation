@@ -195,6 +195,13 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
   retried job is read again.
 - `frontend/components/results.py` draws the plots with Plotly, and the structure with Crystal
   Toolkit.
+- Reading the overview also stores `result_summary` (energy, energy per atom, band gap, ...)
+  on the calculation record. The **Results browser** (`/results`, `GET .../calculations/search/`,
+  `search_service.py`) filters on it and on `material.elements`. Older records are filled by
+  `manage.py backfill_search_fields [--results]`.
+- **Export** (`export_service.py`): `GET .../{id}/export/?as=json|cif|csv` for one calculation,
+  and `POST .../calculations/export/ {ids, format}` for several (ZIP for JSON/CIF, one CSV).
+  The query parameter is `as`, not `format`, because DRF reserves `format`.
 
 ### Step 9: files, cancel, retry
 - **Files tab:** `files_service.py` lists a job's run directory. It works only inside the

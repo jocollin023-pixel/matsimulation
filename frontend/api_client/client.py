@@ -282,6 +282,29 @@ class ApiClient:
         resp.close()
         raise self._error(resp, body, auth_expired=resp.status_code == 401 and bool(self.token))
 
+    # --- export (next.md C1) ----------------------------------------------------------
+    def _download_bytes(self, method: str, path: str, *, json: dict | None = None,
+                        params: dict | None = None) -> tuple[str, bytes]:
+        """(filename, content) of a file response. Raises ApiError on failure."""
+        resp = self._send(method, path, json=json, params=params, token=self.token, timeout=self.RESULTS_TIMEOUT)
+        if resp.status_code == 401 and self.token and self.refresh_token:
+            self.refresh()
+            resp = self._send(method, path, json=json, params=params, token=self.token, timeout=self.RESULTS_TIMEOUT)
+        if not resp.ok:
+            raise self._error(resp, self._parse(resp), auth_expired=resp.status_code == 401 and bool(self.token))
+        disposition = resp.headers.get("Content-Disposition", "")
+        filename = disposition.split("filename=", 1)[1].strip('"') if "filename=" in disposition else "export"
+        return filename, resp.content
+
+    def export_calculation(self, calculation_id: str, fmt: str) -> tuple[str, bytes]:
+        return self._download_bytes("GET", f"calculations/{calculation_id}/export/", params={"as": fmt})
+
+    def export_calculations(self, ids: list[str], fmt: str) -> tuple[str, bytes]:
+        return self._download_bytes("POST", "calculations/export/", json={"ids": ids, "format": fmt})
+
+    def search_results(self, **params) -> dict:
+        return self._request("GET", "calculations/search/", params={k: v for k, v in params.items() if v})
+
     # --- cluster ------------------------------------------------------------------
     def cluster_summary(self) -> dict:
         return self._request("GET", "cluster/summary/")

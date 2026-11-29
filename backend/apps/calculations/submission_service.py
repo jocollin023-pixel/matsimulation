@@ -218,6 +218,14 @@ def _check_submission_policies(user, report) -> None:
                                          f"the limit of {max_core_hours:g} core-hours per calculation.")
 
 
+def material_fields(material: dict) -> dict:
+    """Material identity copied onto the calculation; ``elements``/``reduced_formula`` are the
+    search fields of the results browser (next.md C1)."""
+    return {"material_id": material["material_id"], "name": material["name"], "formula": material["formula"],
+            "reduced_formula": material.get("reduced_formula"),
+            "elements": sorted((material.get("facts") or {}).get("elements") or [])}
+
+
 def _create_record(user, report, calc_id: str, key: str, *, awaiting_approval: bool = False) -> dict:
     adapter, plan = _plan(user.id, report)
     material = MaterialRepository().get_owned(user.id, report.normalized["material_id"])
@@ -226,8 +234,7 @@ def _create_record(user, report, calc_id: str, key: str, *, awaiting_approval: b
         "calculation_id": calc_id,
         "owner_id": user.id,
         "shared_with": [],
-        "material": {"material_id": material["material_id"], "name": material["name"],
-                     "formula": material["formula"]},
+        "material": material_fields(material),
         "program_id": report.normalized["program_id"],
         "properties": report.normalized["properties"],
         "method": report.request.method["name"],

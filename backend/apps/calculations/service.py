@@ -27,6 +27,7 @@ SERVICE = ServiceDescriptor(
         NavEntry("Dashboard", "/", order=10),
         NavEntry("Submit calculation", "/submit", order=20),
         NavEntry("My jobs", "/jobs", order=30),
+        NavEntry("Results", "/results", order=40),
     ),
     engines={ENGINE_ID: _engine},
 )

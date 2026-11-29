@@ -46,7 +46,13 @@ def layout(calculation_id: str | None = None, **_):
         html.Div([
             html.Span("Results are read from the workflow outputs when a stage finishes.",
                       className="small text-muted"),
-            dbc.Button("Refresh results", id="results-refresh", size="sm", color="outline-secondary", n_clicks=0),
+            html.Div([
+                html.Span("Export: ", className="small text-muted me-1"),
+                dbc.ButtonGroup([dbc.Button(fmt.upper(), id={"type": "calc-export", "format": fmt}, size="sm",
+                                            color="outline-secondary", n_clicks=0) for fmt in ("json", "cif", "csv")],
+                                className="me-2"),
+                dbc.Button("Refresh results", id="results-refresh", size="sm", color="outline-secondary", n_clicks=0),
+            ], className="d-flex align-items-center"),
         ], className="d-flex justify-content-between align-items-center mb-2"),
         dcc.Loading(html.Div(id="results-summary"), delay_show=400),
         dbc.Row([
@@ -74,6 +80,7 @@ def layout(calculation_id: str | None = None, **_):
     return html.Div([
         dcc.Store(id="calc-id", data=calculation_id),
         dcc.Store(id="calc-version", data=0),
+        dcc.Download(id="calc-export-download"),
         dcc.Interval(id="calc-refresh", interval=REFRESH_MS, n_intervals=0),
         html.Div(id="calc-action-alert"),
         dbc.Tabs([dbc.Tab(label="Overview", tab_id="overview"), dbc.Tab(label="Results", tab_id="results"),

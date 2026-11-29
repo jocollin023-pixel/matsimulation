@@ -28,6 +28,8 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
         IndexModel([("calculation_id", ASCENDING)], unique=True, name="uniq_calculation_id"),
         IndexModel([("owner_id", ASCENDING), ("submitted_at", DESCENDING)], name="owner_submitted"),
         IndexModel([("owner_id", ASCENDING), ("status", ASCENDING)], name="owner_status"),
+        IndexModel([("material.elements", ASCENDING)], name="material_elements"),
+        IndexModel([("properties", ASCENDING)], name="properties"),
         IndexModel([("shared_with", ASCENDING)], name="shared_with"),
     ],
     c.MATERIALS: [

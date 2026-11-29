@@ -16,7 +16,7 @@ from typing import Any
 from backend.apps.calculations.submission_service import _gateway
 from backend.common.db import collection
 from backend.common.timeutils import utc_now
-from backend.integrations.mongodb.collections import MATERIALS, RESULTS
+from backend.integrations.mongodb.collections import CALCULATIONS, MATERIALS, RESULTS
 from backend.workflow_engine.adapters.registry import get_adapter
 from backend.workflow_engine.results.normalize import NormalizationError, normalize
 
@@ -119,6 +119,7 @@ def overview(doc: dict) -> dict:
         band_gap = {"energy_ev": headline["bandgap_ev"], "direct": headline.get("is_gap_direct"),
                     "transition": None}
     available = sorted({e["kind"] for e in entries if e.get("data")} - {"summary"})
+    _store_result_summary(doc, headline, band_gap, available)
     return {
         "status": doc.get("status"),
         "headline_stage": headline_stage,
@@ -135,6 +136,25 @@ def overview(doc: dict) -> dict:
         "errors": [{"stage": e["stage"], "kind": e["kind"], "message": e["error"]} for e in entries if e.get("error")]
                   + [{"stage": None, "kind": None, "message": p} for p in problems],
     }
+
+
+def result_summary(headline: dict | None, band_gap: dict | None, available: list[str]) -> dict:
+    """Scalar headline values kept on the calculation record for search and CSV export."""
+    headline = headline or {}
+    return {"energy_ev": headline.get("energy_ev"), "energy_per_atom_ev": headline.get("energy_per_atom_ev"),
+            "band_gap_ev": (band_gap or {}).get("energy_ev"), "is_metal": headline.get("is_metal"),
+            "efermi_ev": headline.get("efermi_ev"),
+            "max_force_ev_per_angstrom": headline.get("max_force_ev_per_angstrom"), "available": available}
+
+
+def _store_result_summary(doc: dict, headline, band_gap, available) -> None:
+    summary = result_summary(headline, band_gap, available)
+    if headline is None and not available:
+        return
+    if doc.get("result_summary") != summary:
+        collection(CALCULATIONS).update_one({"calculation_id": doc["calculation_id"]},
+                                            {"$set": {"result_summary": summary}})
+        doc["result_summary"] = summary
 
 
 def kind_results(doc: dict, kind: str) -> list[dict]:

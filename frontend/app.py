@@ -31,6 +31,7 @@ from frontend.pages import (
     jobs,
     messages,
     not_found,
+    results_browser,
     submit,
 )
 from frontend.security import init_security
@@ -44,6 +45,7 @@ PAGES = [
     ("register", "/register", "Register", auth_pages.register_layout),
     ("submit", "/submit", "Submit calculation", submit.layout),
     ("jobs", "/jobs", "My jobs", jobs.layout),
+    ("results_browser", "/results", "Results", results_browser.layout),
     ("cluster", "/cluster", "Cluster status", cluster.layout),
     ("account", "/account", "Account", account.layout),
     ("messages", "/messages", "Messages", messages.inbox_layout),

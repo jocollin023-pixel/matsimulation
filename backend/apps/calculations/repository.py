@@ -65,6 +65,41 @@ class CalculationRepository:
         )
         return list(cursor), total
 
+    def search(self, scope: dict, *, formula: str = "", elements: list[str] | None = None,
+               program_id: str | None = None, property_id: str | None = None, status: str | None = None,
+               owner_ids: list[str] | None = None, submitted_from=None, submitted_to=None,
+               has_results: bool = False, page: int = 1, page_size: int = 25) -> tuple[list[dict], int]:
+        """Results browser query (next.md C1). ``scope`` is the visibility filter of the viewer."""
+        clauses: list[dict] = [scope]
+        if formula:
+            pattern = re.compile(re.escape(formula.strip()), re.IGNORECASE)
+            clauses.append({"$or": [{"material.formula": pattern}, {"material.reduced_formula": pattern},
+                                    {"material.name": pattern}, {"calculation_id": pattern}]})
+        if elements:
+            clauses.append({"material.elements": {"$all": elements}})
+        if program_id:
+            clauses.append({"program_id": program_id})
+        if property_id:
+            clauses.append({"properties": property_id})
+        if status:
+            clauses.append({"status": status})
+        if owner_ids is not None:
+            clauses.append({"owner_id": {"$in": owner_ids}})
+        if submitted_from is not None:
+            clauses.append({"submitted_at": {"$gte": submitted_from}})
+        if submitted_to is not None:
+            clauses.append({"submitted_at": {"$lt": submitted_to}})
+        if has_results:
+            clauses.append({"result_summary.available.0": {"$exists": True}})
+        query = {"$and": clauses}
+        page_size = max(1, min(page_size, MAX_PAGE_SIZE))
+        page = max(1, page)
+        total = self.col.count_documents(query)
+        cursor = (self.col.find(query, {"_id": 0, "plan": 0, "stages": 0, "history": 0, "request": 0})
+                  .sort([("submitted_at", DESCENDING), ("calculation_id", DESCENDING)])
+                  .skip((page - 1) * page_size).limit(page_size))
+        return list(cursor), total
+
     def get_visible(self, user_id: str, calculation_id: str) -> dict | None:
         return self.col.find_one({"$and": [{"calculation_id": calculation_id}, visible_to(user_id)]}, {"_id": 0})
 
