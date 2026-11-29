@@ -1,0 +1,243 @@
+/* =====================================================================================
+   Modern theme: loaded after 10-app.css and overrides its tokens and key components.
+   Sans-serif display type (Inter, tight tracking), neutral surfaces, vivid orange accent
+   with a teal secondary, rounder corners, layered shadows, a frosted top bar and gradient
+   accents on the landing page. Delete this file to return to the classic design.
+   ===================================================================================== */
+
+:root,
+[data-bs-theme="light"] {
+  --msp-bg: #f7f7f8;
+  --msp-surface: #ffffff;
+  --msp-sidebar: #ffffff;
+  --msp-subtle: #f1f1f3;
+  --msp-soft-green: #fff1ea;        /* active nav / quiet panels: a warm accent tint */
+  --msp-border: #e7e7ea;
+  --msp-border-strong: #d6d6db;
+  --msp-text: #0f1012;
+  --msp-muted: #5d5f66;
+  --msp-faint: #8e9098;
+  --msp-accent: #f0531c;
+  --msp-accent-hover: #d9440f;
+  --msp-accent-2: #e8336b;          /* gradient partner of the accent */
+  --msp-accent-soft: #ffe9df;
+  --msp-green: #0f8f7e;             /* teal: links, completed */
+  --msp-green-soft: #dcf5f0;
+  --msp-sage: #5fb3a6;
+  --msp-amber: #b4690e;
+  --msp-amber-soft: #fdf0d8;
+  --msp-red: #d92d20;
+  --msp-red-soft: #fee4e2;
+  --msp-ink: #0d0f12;
+  --msp-ink-text: #f4f4f6;
+  --msp-ink-muted: #a1a3ab;
+  --msp-ink-line: #24272d;
+  --msp-shadow: 0 1px 2px rgba(16, 18, 24, .04), 0 2px 8px rgba(16, 18, 24, .04);
+  --msp-shadow-lg: 0 2px 4px rgba(16, 18, 24, .04), 0 12px 32px rgba(16, 18, 24, .08);
+  --msp-glass: rgba(255, 255, 255, .72);
+  --bs-link-color-rgb: 15, 143, 126;
+  --bs-link-hover-color: #0b6f62;
+  --bs-link-hover-color-rgb: 11, 111, 98;
+  --bs-primary-rgb: 240, 83, 28;
+  --bs-success-rgb: 15, 143, 126;
+}
+
+[data-bs-theme="dark"] {
+  --msp-bg: #09090b;
+  --msp-surface: #121215;
+  --msp-sidebar: #0d0d10;
+  --msp-subtle: #1a1a1f;
+  --msp-soft-green: #2a1710;
+  --msp-border: #232329;
+  --msp-border-strong: #2f2f37;
+  --msp-text: #f4f4f6;
+  --msp-muted: #a1a1aa;
+  --msp-faint: #71717a;
+  --msp-accent: #ff6a33;
+  --msp-accent-hover: #ff8455;
+  --msp-accent-2: #ff4d86;
+  --msp-accent-soft: #3a1a0f;
+  --msp-green: #2dd4bf;
+  --msp-green-soft: #0d2e2a;
+  --msp-sage: #5eead4;
+  --msp-amber: #fbbf24;
+  --msp-amber-soft: #33260b;
+  --msp-red: #f97066;
+  --msp-red-soft: #3b1513;
+  --msp-ink: #050506;
+  --msp-ink-text: #f4f4f6;
+  --msp-ink-muted: #a1a1aa;
+  --msp-ink-line: #1f1f24;
+  --msp-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  --msp-shadow-lg: 0 12px 40px rgba(0, 0, 0, .5);
+  --msp-glass: rgba(9, 9, 11, .72);
+  --bs-link-color-rgb: 45, 212, 191;
+  --bs-link-hover-color: #5eead4;
+  --bs-link-hover-color-rgb: 94, 234, 212;
+  --bs-primary-rgb: 255, 106, 51;
+  --bs-success-rgb: 45, 212, 191;
+}
+
+:root {
+  --msp-serif: var(--msp-sans);
+  --bs-border-radius: 10px;
+  --bs-border-radius-sm: 8px;
+  --bs-border-radius-lg: 14px;
+  --msp-radius: 14px;
+  --msp-gradient: linear-gradient(120deg, var(--msp-accent) 0%, var(--msp-accent-2) 100%);
+}
+
+/* --- type ------------------------------------------------------------------------- */
+html, body { overflow-x: clip; }   /* the landing glows reach past the viewport; never scroll sideways */
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; font-feature-settings: "cv11", "ss01"; }
+h1, h2, .msp-display { font-family: var(--msp-sans); font-weight: 650; letter-spacing: -.035em; }
+h2 { font-size: 2.25rem; line-height: 1.1; }
+h3, h4 { font-weight: 600; letter-spacing: -.02em; }
+h5, h6 { font-weight: 600; letter-spacing: -.01em; }
+a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
+.msp-eyebrow { font-family: var(--msp-sans); font-weight: 600; font-size: .74rem; letter-spacing: .09em;
+               color: var(--msp-accent); }
+.msp-eyebrow.on-ink { color: var(--msp-ink-muted); }
+
+/* --- shell ------------------------------------------------------------------------ */
+.msp-sidebar { background: var(--msp-sidebar); padding: 1.1rem .8rem 1rem; }
+.msp-brand { font-weight: 650; letter-spacing: -.01em; }
+.msp-brand img { width: 36px; height: 36px; border-radius: 10px; }
+.msp-nav-label { font-family: var(--msp-sans); font-weight: 600; font-size: .7rem; letter-spacing: .09em; }
+.msp-sidebar .nav-link { border-radius: 10px; padding: .5rem .7rem; font-size: .93rem; font-weight: 500;
+                         transition: background .15s, color .15s; }
+.msp-sidebar .nav-link .msp-ico { width: 18px; height: 18px; flex-basis: 18px; opacity: .85; }
+.msp-sidebar .nav-link.active { background: var(--msp-subtle); color: var(--msp-text); font-weight: 600; }
+.msp-sidebar .nav-link.active .msp-ico { color: var(--msp-accent); opacity: 1; }
+.msp-sidebar .nav-link.active::before { display: none; }
+
+.msp-topbar { height: 64px; background: var(--msp-glass); backdrop-filter: saturate(180%) blur(14px);
+              -webkit-backdrop-filter: saturate(180%) blur(14px); }
+.msp-crumbs { font-size: .93rem; }
+.msp-crumbs .here { font-weight: 600; }
+.msp-icon-btn { border-radius: 10px; border-color: var(--msp-border); background: var(--msp-surface);
+                transition: background .15s, border-color .15s; }
+.msp-icon-btn:hover { border-color: var(--msp-border-strong); }
+.msp-content { padding: 2rem 2.5rem 3rem; }
+
+/* --- page header ------------------------------------------------------------------- */
+.msp-page-head h2 { font-size: clamp(2rem, 3.2vw, 2.6rem); }
+.msp-page-head .lead { font-size: 1rem; }
+
+/* --- surfaces ---------------------------------------------------------------------- */
+.card { border-radius: var(--msp-radius); border-color: var(--msp-border); }
+.card-header { font-weight: 600; font-size: 1rem; letter-spacing: -.01em; }
+.msp-ink { border-radius: var(--msp-radius); position: relative; overflow: hidden;
+           background: radial-gradient(120% 80% at 100% 0%, rgba(240, 83, 28, .22), transparent 55%),
+                       var(--msp-ink) !important; }
+.msp-quiet { border-radius: var(--msp-radius); }
+.msp-stat-value { font-weight: 650; letter-spacing: -.03em; font-feature-settings: "tnum"; }
+.msp-stat-label { font-size: .88rem; font-weight: 500; }
+
+/* --- buttons ----------------------------------------------------------------------- */
+.btn { border-radius: 10px; font-weight: 600; letter-spacing: -.005em; transition: transform .12s, box-shadow .15s,
+       background-color .15s, border-color .15s; }
+.btn:active { transform: translateY(1px); }
+.btn-primary { background-image: var(--msp-gradient); border-color: transparent;
+               box-shadow: 0 1px 2px rgba(240, 83, 28, .25), 0 6px 16px -6px rgba(232, 51, 107, .45); }
+.btn-primary:hover { background-image: var(--msp-gradient); filter: brightness(1.05);
+                     box-shadow: 0 2px 4px rgba(240, 83, 28, .3), 0 10px 22px -8px rgba(232, 51, 107, .55); }
+.btn-success { --bs-btn-hover-bg: #0b7a6b; --bs-btn-hover-border-color: #0b7a6b; }
+.btn-outline-secondary, .btn-outline-dark, .btn-light, .btn-outline-primary { box-shadow: var(--msp-shadow); }
+.btn-sm { border-radius: 8px; }
+
+/* --- forms ------------------------------------------------------------------------- */
+.form-control, .form-select, .input-group-text { border-radius: 10px; border-color: var(--msp-border); }
+.form-control:focus, .form-select:focus { border-color: var(--msp-accent);
+  box-shadow: 0 0 0 4px rgba(var(--bs-primary-rgb), .14); }
+.form-check-input:checked { background-color: var(--msp-accent); border-color: var(--msp-accent); }
+.Select-control { border-radius: 10px !important; }
+
+/* --- tables ------------------------------------------------------------------------ */
+.table > thead th { font-family: var(--msp-sans); font-weight: 600; font-size: .72rem; letter-spacing: .06em;
+                    background: transparent; border-bottom: 1px solid var(--msp-border); color: var(--msp-faint); }
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner th { font-family: var(--msp-sans);
+  font-weight: 600 !important; }
+
+/* --- tabs, pills ------------------------------------------------------------------- */
+.nav-tabs .nav-link { font-weight: 500; }
+.nav-tabs .nav-link.active { font-weight: 600; box-shadow: inset 0 -2px 0 var(--msp-accent); }
+.nav-pills .nav-link { border-radius: 999px; }
+.nav-pills .nav-link.active { background: var(--msp-text); color: var(--msp-bg); }
+.progress { border-radius: 999px; }
+.progress-bar { background-image: var(--msp-gradient); }
+
+/* --- status pills, badges, alerts --------------------------------------------------- */
+.msp-status { border-radius: 999px; padding: .2rem .65rem; font-size: .78rem; font-weight: 600; }
+.badge { border-radius: 999px; font-weight: 600; }
+.alert { border-radius: 12px; }
+
+/* --- landing page ----------------------------------------------------------------- */
+/* full-width bar: edge to edge, frosted, stays at the top while scrolling */
+.msp-landing-nav { max-width: none; width: 100%; margin: 0; min-height: 68px; padding: .75rem clamp(1.25rem, 3vw, 2.5rem);
+                   align-items: center; position: sticky; top: 0; z-index: 30;
+                   background: var(--msp-glass); backdrop-filter: saturate(180%) blur(14px);
+                   -webkit-backdrop-filter: saturate(180%) blur(14px);
+                   border-bottom: 1px solid color-mix(in srgb, var(--msp-border) 70%, transparent); }
+.msp-landing-nav .msp-brand { padding: 0; }      /* the sidebar's bottom padding misaligned the header */
+.msp-landing-nav > div { align-items: center; }
+.msp-hero { position: relative; padding: 5.5rem 0 3.5rem; grid-template-columns: 2.1fr 1fr; }
+@media (max-width: 991px) { .msp-hero { grid-template-columns: 1fr; } }
+.msp-hero::before { content: ""; position: absolute; z-index: -1; inset: -12rem -50vw auto; height: 820px;
+                    background:
+                      radial-gradient(40% 55% at 22% 30%, rgba(240, 83, 28, .16), transparent 70%),
+                      radial-gradient(35% 50% at 70% 20%, rgba(232, 51, 107, .12), transparent 70%),
+                      radial-gradient(30% 45% at 55% 75%, rgba(15, 143, 126, .10), transparent 70%);
+                    pointer-events: none; }
+.msp-hero h1 { font-size: clamp(2.6rem, 5.2vw, 4.5rem); font-weight: 700; letter-spacing: -.05em; line-height: .98; }
+.msp-hero h1 em { font-style: normal; background: var(--msp-gradient); -webkit-background-clip: text;
+                  background-clip: text; color: transparent; }
+.msp-hero .tag { font-size: 1.2rem; font-weight: 600; letter-spacing: -.02em; }
+.msp-section { border-top: 0; padding: 4.5rem 0; }
+.msp-section h2, .msp-results h2 { font-size: clamp(2rem, 3.8vw, 3rem); letter-spacing: -.04em; }
+
+.msp-mock { border-radius: 18px; box-shadow: var(--msp-shadow-lg); border-color: var(--msp-border); }
+.msp-mock-side { background: var(--msp-subtle); }
+.msp-mock-logo { font-family: var(--msp-sans); font-weight: 700; }
+.msp-mock-nav { border-radius: 8px; }
+.msp-mock-nav.active { background: var(--msp-surface); box-shadow: var(--msp-shadow); }
+.msp-fig-panel { border-radius: 12px; }
+.msp-mock-jobs { border-radius: 12px; }
+.msp-pill { font-weight: 600; }
+
+.msp-step { border-top: 0; background: var(--msp-surface); border: 1px solid var(--msp-border);
+            border-radius: var(--msp-radius); padding: 1.5rem; height: 100%; box-shadow: var(--msp-shadow); }
+.msp-step .num { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem;
+                 border-radius: 10px; background: var(--msp-accent-soft); font-family: var(--msp-sans);
+                 font-weight: 700; font-size: .8rem; }
+.msp-chip { font-family: var(--msp-sans); font-weight: 500; border-radius: 999px; padding: .28rem .75rem;
+            color: var(--msp-text); background: var(--msp-subtle); border: 1px solid var(--msp-border); }
+.msp-scale { background: var(--msp-surface); border: 1px solid var(--msp-border) !important; }
+.msp-landing .card, .msp-step { transition: transform .2s, box-shadow .2s; }
+.msp-landing .card:hover, .msp-step:hover { transform: translateY(-3px); box-shadow: var(--msp-shadow-lg) !important; }
+.msp-states span { border-radius: 999px; text-align: center; font-family: var(--msp-sans); font-weight: 600; }
+.msp-results { border-radius: 24px !important; padding: 4rem 3.5rem;
+               background: radial-gradient(60% 70% at 90% 10%, rgba(240, 83, 28, .25), transparent 60%),
+                           radial-gradient(50% 60% at 0% 100%, rgba(15, 143, 126, .18), transparent 60%),
+                           var(--msp-ink) !important; }
+.msp-results-card { border-radius: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.msp-seg.nav-tabs { border-radius: 10px; }
+.msp-seg .nav-link { border-radius: 8px; font-weight: 600; }
+.msp-seg .nav-link.active { box-shadow: var(--msp-shadow); }
+.msp-faq { border-bottom: 1px solid var(--msp-border); }
+.msp-band-accent { border-radius: 24px !important; background: var(--msp-gradient); position: relative;
+                   overflow: hidden; }
+.msp-band-accent::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+                          background: radial-gradient(50% 80% at 85% 0%, rgba(255, 255, 255, .25), transparent 60%); }
+.msp-band-accent > * { position: relative; z-index: 1; }
+.msp-ecosystem .name { font-family: var(--msp-sans); font-weight: 700; letter-spacing: -.03em; }
+.msp-step-num { font-family: var(--msp-sans); font-weight: 700; }
+
+/* login / register */
+.msp-auth .card { box-shadow: var(--msp-shadow-lg) !important; }
+.msp-auth .card-header h4 { font-family: var(--msp-sans); font-weight: 650; font-size: 1.8rem; letter-spacing: -.035em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .msp-landing .card, .msp-step { transition: none; }
+  .msp-landing .card:hover, .msp-step:hover { transform: none; }
+}

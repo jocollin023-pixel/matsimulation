@@ -41,7 +41,7 @@ def run(user, workflow_id: str, data: dict, idempotency_key: str | None) -> tupl
         raise ValidationError({"Idempotency-Key": ["Header required: 8-100 characters [A-Za-z0-9_-]."]})
     workflow = workflow_service.get_visible(user, workflow_id)
     version, steps = workflow_service.version_steps(workflow, data.get("version"))
-    problems = workflow_service.check(steps)
+    problems = workflow_service.check(steps, user)
     if problems:
         raise ValidationError({"steps": problems})
     material_id = data.get("material_id")

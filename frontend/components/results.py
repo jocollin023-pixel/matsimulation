@@ -9,9 +9,14 @@ import plotly.graph_objects as go
 from dash import dcc, html
 from plotly.subplots import make_subplots
 
+from frontend.theme import ACCENT, COLORWAY, GREEN, register
+
+register()                       # the "msp" Plotly template (light and dark pages)
+PLOT_TEMPLATE = "plotly_white+msp"
+
 GRAPH_CONFIG = {"displaylogo": False, "toImageButtonOptions": {"format": "png", "scale": 2}}
-UP, DOWN = "#1f77b4", "#d62728"
-PALETTE = ["#1f77b4", "#ff7f0e", "#2ca02c", "#9467bd", "#8c564b", "#e377c2", "#17becf", "#bcbd22"]
+UP, DOWN = GREEN, ACCENT   # design system (frontend/theme.py)
+PALETTE = COLORWAY
 LATTICE_ROWS = [("a", "a (Å)", 4), ("b", "b (Å)", 4), ("c", "c (Å)", 4), ("alpha", "α (°)", 2), ("beta", "β (°)", 2),
                 ("gamma", "γ (°)", 2), ("volume", "Volume (Å³)", 3), ("density", "Density (g/cm³)", 4)]
 
@@ -25,7 +30,7 @@ def _fmt(value, digits: int = 4, unit: str = "") -> str:
 
 
 def _graph(fig: go.Figure, height: int = 420) -> dcc.Graph:
-    fig.update_layout(height=height, margin={"l": 60, "r": 20, "t": 30, "b": 50}, template="plotly_white",
+    fig.update_layout(height=height, margin={"l": 60, "r": 20, "t": 30, "b": 50}, template=PLOT_TEMPLATE,
                       legend={"orientation": "h", "y": -0.18})
     return dcc.Graph(figure=fig, config=GRAPH_CONFIG)
 

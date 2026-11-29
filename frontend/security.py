@@ -25,7 +25,8 @@ CSRF_COOKIE = "_csrf_token"
 CSRF_HEADER = "X-CSRFToken"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
-PUBLIC_PATHS = frozenset({"/login", "/register", "/healthz"})
+# "/" is the public landing page for visitors (pages/dashboard.py shows it when logged out).
+PUBLIC_PATHS = frozenset({"/", "/login", "/register", "/healthz"})
 _FRAMEWORK_PREFIXES = ("/_dash", "/_reload", "/_favicon", "/assets/")
 
 

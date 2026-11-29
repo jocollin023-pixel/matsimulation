@@ -24,9 +24,10 @@ STATUS_COLORS = {
 }
 
 
-def status_badge(status: str | None) -> dbc.Badge:
+def status_badge(status: str | None) -> html.Span:
+    """Soft tinted status pill of the design system (``.msp-status.s-<status>`` in assets/10-app.css)."""
     status = status or "unknown"
-    return dbc.Badge(status.replace("_", " ").title(), color=STATUS_COLORS.get(status, "light"), className="text-wrap")
+    return html.Span(status.replace("_", " ").capitalize(), className=f"msp-status s-{status}")
 
 
 def fmt_time(value: str | None) -> str:
@@ -38,24 +39,45 @@ def fmt_time(value: str | None) -> str:
         return value
 
 
-def stat_card(label: str, value_id: str, color: str = "primary") -> dbc.Col:
+TONES = {"primary": "", "secondary": "", "warning": "tone-amber", "success": "tone-green", "danger": "tone-red",
+         "info": "", "accent": "tone-accent"}
+
+
+def stat_card(label: str, value_id: str, color: str = "primary", note: str | None = None, *,
+              width: dict | None = None) -> dbc.Col:
+    """Design-system stat card: label, large number, optional coloured note."""
+    tone = TONES.get(color, "")
     return dbc.Col(
         dbc.Card(
             dbc.CardBody([
-                html.Div(label, className="text-muted small text-uppercase"),
-                html.H3("…", id=value_id, className=f"mb-0 text-{color}"),
+                html.Div(label, className="msp-stat-label"),
+                html.Div("…", id=value_id, className="msp-stat-value"),
+                html.Div(note, className=f"msp-stat-note {tone}") if note else None,
             ]),
-            className="h-100 shadow-sm",
+            className="h-100 msp-stat",
         ),
-        xs=6, md=4, xl=2, className="mb-3",
+        **(width or {"xs": 6, "md": 4, "xl": 2}), className="mb-3",
     )
+
+
+def page_header(title: str, *, eyebrow: str | None = None, lead: str | None = None, actions=None) -> html.Div:
+    """Page title block of the design: mono eyebrow, serif title, lead text, actions on the right."""
+    return html.Div([
+        html.Div([html.Div(eyebrow, className="msp-eyebrow") if eyebrow else None,
+                  html.H2(title), html.P(lead, className="lead") if lead else None]),
+        html.Div(actions, className="d-flex gap-2 flex-wrap") if actions else None,
+    ], className="msp-page-head")
 
 
 def auth_card(title: str, body: list, footer: list | None = None) -> dbc.Row:
     card = [dbc.CardHeader(html.H4(title, className="mb-0")), dbc.CardBody(body)]
     if footer:
         card.append(dbc.CardFooter(footer, className="small"))
-    return dbc.Row(dbc.Col(dbc.Card(card, className="shadow-sm"), md=8, lg=5), justify="center")
+    return html.Div([
+        html.Div(html.Img(src="/assets/logo.svg", alt="", style={"width": "52px", "height": "52px"}),
+                 className="text-center mb-3"),
+        dbc.Card(card),
+    ], className="msp-auth")
 
 
 def field(label: str, component) -> html.Div:

@@ -10,7 +10,7 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from frontend import session as auth_session
-from frontend.components.common import login_required_notice
+from frontend.components.common import login_required_notice, page_header
 
 SECTIONS = [("approvals", "Approvals", "/admin/approvals"),
             ("users", "Users", "/admin/users"), ("catalog", "Catalog", "/admin/catalog"),
@@ -36,7 +36,8 @@ def _guard():
 
 def admin_nav(active: str) -> html.Div:
     return html.Div([
-        html.H2("Administration", className="mb-2"),
+        page_header("Admin overview", eyebrow="Administration",
+                    lead="Keep your team, infrastructure, and research resources in balance."),
         dbc.Nav([dbc.NavItem(dbc.NavLink(label, href=href, active=key == active)) for key, label, href in SECTIONS],
                 pills=True, className="mb-3 flex-wrap"),
     ])

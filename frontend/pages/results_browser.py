@@ -6,7 +6,7 @@ import dash_bootstrap_components as dbc
 from dash import dash_table, dcc, html
 
 from frontend import session as auth_session
-from frontend.components.common import login_required_notice
+from frontend.components.common import login_required_notice, page_header
 from shared.enums import WorkflowStatus
 
 PAGE_SIZE = 50
@@ -53,7 +53,8 @@ def layout(**_):
         html.Span(id="rb-selected-count", className="small text-muted ms-2"),
     ], className="mb-2")
     return html.Div([
-        html.H2("Results", className="mb-3"),
+        page_header("Results", eyebrow="From calculation to insight",
+                    lead="Explore the properties behind your materials. Every result, connected to its workflow."),
         filters,
         html.Div(id="rb-alert"),
         export,

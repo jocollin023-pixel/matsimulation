@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import math
 
-from dash import Input, Output, callback, no_update
+import dash_bootstrap_components as dbc
+from dash import Input, Output, callback, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, session_client
@@ -84,3 +85,33 @@ def refresh_table(search, status, page, _n):
         max(1, math.ceil(count / PAGE_SIZE)),
         f"{count} calculation{'s' if count != 1 else ''}",
     )
+
+
+# --- connected compute panel (design: Dashboard.png) --------------------------------------------
+
+@callback(
+    Output("dash-compute", "children"),
+    Output("dash-compute-state", "children"),
+    Input("dashboard-refresh", "n_intervals"),
+)
+def compute_panel(_n):
+    """Live, aggregated cluster numbers from the read-only SLURM monitor (no per-user data)."""
+    try:
+        data = session_client().cluster_summary()
+    except ApiError:
+        return html.Div("Cluster status is not available right now.", className="small"), \
+            html.Span("Unknown", className="msp-status s-cancelled")
+    if data.get("available") is False:
+        return html.Div(f"Cluster monitoring unavailable: {data.get('reason', '')}", className="small"), \
+            html.Span("Unavailable", className="msp-status s-cancelled")
+    cpus = data.get("cpus") or {}
+    queue = data.get("queue") or {}
+    used, total = cpus.get("allocated", 0), cpus.get("total", 0) or 0
+    share = round(100 * used / total) if total else 0
+    return html.Div([
+        html.Div([html.Span("Cores in use"), html.Span(f"{used:,} / {total:,}", className="font-monospace")],
+                 className="d-flex justify-content-between small mb-1"),
+        dbc.Progress(value=share, style={"height": "6px"}, className="mb-2"),
+        html.Div(f"{data.get('nodes_total', 0)} nodes · {queue.get('running', 0)} running · "
+                 f"{queue.get('pending', 0)} pending jobs on the cluster", className="small"),
+    ]), html.Span("Online", className="msp-status s-completed")

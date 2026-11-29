@@ -24,7 +24,7 @@ from backend.common.db import collection
 from backend.common.exceptions import NotFound
 from backend.common.timeutils import iso, utc_now
 from backend.integrations.mongodb.collections import CUSTOM_WORKFLOWS
-from backend.workflow_engine.custom.runners import RUNNERS
+from backend.workflow_engine.custom.runners import EXPERT_ONLY, RUNNERS
 from backend.workflow_engine.custom.validate import validate_steps
 from shared.enums import UserRole
 
@@ -36,13 +36,22 @@ def _col():
     return collection(CUSTOM_WORKFLOWS)
 
 
-def check(steps) -> list[str]:
+def allowed_programs(user) -> set[str] | None:
+    """Programs ``user`` may put in a workflow: generic script steps run arbitrary commands on the
+    cluster, so only experts and administrators may use them. None: no user to check (queue side)."""
+    if user is None or user.is_admin or user.is_expert:
+        return None
+    return set(RUNNERS) - EXPERT_ONLY
+
+
+def check(steps, user=None) -> list[str]:
     limits = cluster_limits()
-    return validate_steps(steps, max_nodes=limits.max_nodes, max_walltime_hours=limits.max_walltime_hours)
+    return validate_steps(steps, max_nodes=limits.max_nodes, max_walltime_hours=limits.max_walltime_hours,
+                          allowed_programs=allowed_programs(user))
 
 
-def _clean_steps(steps) -> list[dict]:
-    errors = check(steps)
+def _clean_steps(steps, user) -> list[dict]:
+    errors = check(steps, user)
     if errors:
         raise ValidationError({"steps": errors})
     return [{"key": s["key"], "label": str(s.get("label") or s["key"])[:100], "program_id": s["program_id"],
@@ -95,7 +104,7 @@ def list_for(user) -> list[dict]:
 
 
 def create(user, data: dict) -> dict:
-    steps = _clean_steps(data.get("steps"))
+    steps = _clean_steps(data.get("steps"), user)
     now = utc_now()
     doc = {"workflow_id": "wf-" + uuid.uuid4().hex[:12], "owner_id": user.id, "name": _name(data.get("name")),
            "description": str(data.get("description") or "")[:2000], "version": 1, "steps": steps,
@@ -110,7 +119,7 @@ def create(user, data: dict) -> dict:
 def save(user, workflow_id: str, data: dict) -> dict:
     """Save a new version (and optionally rename)."""
     doc = _owned(user, workflow_id)
-    steps = _clean_steps(data.get("steps", doc["steps"]))
+    steps = _clean_steps(data.get("steps", doc["steps"]), user)
     now = utc_now()
     version = doc["version"] + 1
     versions = (doc["versions"] + [{"version": version, "steps": steps, "saved_at": now}])[-MAX_VERSIONS:]
@@ -166,7 +175,9 @@ def share(user, workflow_id: str, usernames, *, remove: bool = False) -> dict:
     return _col().find_one({"workflow_id": doc["workflow_id"]}, {"_id": 0})
 
 
-def templates() -> dict:
-    """Starting files per program, and what each program can pass on (for the editor)."""
+def templates(user=None) -> dict:
+    """Starting files per program the user may use, and what each program can pass on (for the editor)."""
+    allowed = allowed_programs(user)
     return {pid: {"files": r.template(), "outputs": list(r.outputs), "consumes": list(r.consumes),
-                  "placeholders": list(r.placeholders)} for pid, r in RUNNERS.items()}
+                  "placeholders": list(r.placeholders), "free_files": bool(getattr(r, "free_files", False))}
+            for pid, r in RUNNERS.items() if allowed is None or pid in allowed}

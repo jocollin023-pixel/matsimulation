@@ -10,7 +10,7 @@ from dash import dcc, html
 from frontend import session as auth_session
 from frontend.pages import batches as batches_page
 from frontend.api_client import ApiError, AuthExpired, session_client
-from frontend.components.common import login_required_notice
+from frontend.components.common import login_required_notice, page_header
 from frontend.components.structure_viewer import viewer_layout
 from frontend.components.submission import material_option, step_card
 
@@ -103,5 +103,7 @@ def layout(**_):
         dcc.Loading(html.Div(id="estimate-result", className="mt-3")),
     ])
 
-    return html.Div([html.H2("Submit a calculation", className="mb-4"), step1, step2, step3, step4, step5, step6,
+    header = page_header("New calculation", eyebrow="Calculations / create",
+                         lead="Start with a material. Define the physics. Run on your cluster.")
+    return html.Div([header, step1, step2, step3, step4, step5, step6,
                      step7])

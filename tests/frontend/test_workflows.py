@@ -58,6 +58,36 @@ def test_layouts(logged_in):
     assert "wf-step-cards" in editor and "run as written" in editor
 
 
+def test_add_generic_step_only_for_experts_and_admins(app):
+    with app.server.test_request_context("/workflows/new"):
+        auth_session.login_session(token_pair(), USER)
+        assert "+ Add step" not in _render(pages.editor_layout("new"))
+        for role in ("expert", "admin"):
+            auth_session.login_session(token_pair(), {**USER, "role": role})
+            editor = _render(pages.editor_layout("new"))
+            assert "+ Add step" in editor and '"program": "generic"' in editor
+
+
+GENERIC = {"key": "post", "label": "Post", "program_id": "generic",
+           "files": {"run.sh": "my_code < input.in", "input.in": "x = 1"}, "uses": [],
+           "resources": {"nodes": 1, "walltime_hours": 1}}
+
+
+def test_generic_step_card_and_input_rename():
+    templates = {**TEMPLATES, "generic": {"files": {"run.sh": "", "input.in": ""}, "outputs": ["structure"],
+                                          "consumes": ["structure"], "placeholders": ["CIF"], "free_files": True}}
+    out = _render(cb.render_cards(STEPS[:1] + [GENERIC], templates))
+    assert "Step 2 \\u00b7 Generic" in out and "input_name" in out and "output.cif" in out
+    ids, values, *rest = states([GENERIC])
+    renamed = cb.collect_steps([GENERIC], ids + [{"type": "wf-field", "index": 0, "field": "input_name"}],
+                               values + ["cp2k.inp"], *rest)
+    assert renamed[0]["files"] == {"run.sh": "my_code < input.in", "cp2k.inp": "x = 1"}
+    for bad in ("run.sh", "", None):           # the script's name and empty names are ignored
+        kept = cb.collect_steps([GENERIC], ids + [{"type": "wf-field", "index": 0, "field": "input_name"}],
+                                values + [bad], *rest)
+        assert kept[0]["files"] == GENERIC["files"]
+
+
 def test_collect_steps_round_trips_the_cards():
     collected = cb.collect_steps(STEPS, *states(STEPS))
     assert [(s["key"], s["files"], s["uses"], s["resources"]) for s in collected] == \

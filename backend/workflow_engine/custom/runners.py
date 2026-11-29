@@ -10,6 +10,7 @@ A runner knows, for one program:
   normalizers read.
 
 Hand-edited inputs are executed as given: beyond the checks here, validation is limited.
+The generic runner runs a user's own ``run.sh``; see :class:`GenericScriptRunner` for who may use it.
 """
 
 from __future__ import annotations
@@ -189,6 +190,82 @@ class VaspRawRunner:
                              efermi=float(run.efermi) if run.efermi is not None else None, dir_name=str(workdir))
 
 
+class GenericScriptRunner:
+    """Any program installed on the cluster: ``run.sh`` (run with bash in the job directory) plus input files
+    the user names and writes from scratch.
+
+    Placeholders in every file are filled from the step's structure. To hand a structure to later steps,
+    the script writes it to ``output.cif``; otherwise the step's own structure is passed on. Generic steps
+    execute arbitrary commands under the cluster account, so only experts and administrators may save or
+    run workflows that contain one (``EXPERT_ONLY``, enforced in apps/workflows_custom).
+    """
+
+    program_id = "generic"
+    files = ("run.sh",)                   # required; further input files are named freely
+    free_files = True
+    max_files = 6
+    outputs = ("structure",)
+    consumes = ("structure",)
+    placeholders = ("POSCAR", "CIF", "XYZ", "NAT", "FORMULA")
+    output_structure = "output.cif"
+    reserved = ("run.out", "run.err", "POTCAR")
+    FILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+
+    def template(self) -> dict[str, str]:
+        return {"run.sh": "#!/bin/bash\n# Runs with bash in the job directory on the compute node.\n"
+                          "# Load modules and run your program, e.g.:\n"
+                          "#   module load my_code\n#   srun my_code < input.in > output.log\n"
+                          "# Write output.cif to pass a structure on to later steps.\nset -euo pipefail\n\n",
+                "input.in": ""}
+
+    def check(self, files: dict[str, str]) -> list[str]:
+        errors = []
+        if len(files) > self.max_files:
+            errors.append(f"at most {self.max_files} files (run.sh included).")
+        bad = sorted(n for n in files if not self.FILE_NAME.match(n) or n in self.reserved)
+        if bad:
+            errors.append(f"invalid file name(s) {', '.join(bad)}: use letters, digits, '.', '_' or '-' "
+                          f"(not {', '.join(self.reserved)}).")
+        return errors
+
+    def fill(self, files: dict[str, str], structure: dict) -> dict[str, str]:
+        from pymatgen.io.cif import CifWriter
+        from pymatgen.io.vasp import Poscar
+        from pymatgen.io.xyz import XYZ
+
+        s = _structure(structure)
+        values = {"POSCAR": Poscar(s).get_str().rstrip(), "CIF": str(CifWriter(s)).rstrip(),
+                  "XYZ": str(XYZ(s)).rstrip(), "NAT": str(len(s)), "FORMULA": s.composition.reduced_formula}
+        return {name: _fill(text, values) for name, text in files.items()}
+
+    def run(self, files: dict[str, str], structure: dict, upstream: dict[str, str], workdir: Path,
+            method_settings: dict) -> dict:
+        import subprocess
+
+        from backend.workflow_engine.adapters.qe.outputs import task_document
+
+        for name, text in self.fill(files, structure).items():
+            (workdir / name).write_text(text)
+        with open(workdir / "run.out", "w") as out, open(workdir / "run.err", "w") as err:
+            code = subprocess.run(["bash", "run.sh"], cwd=workdir, stdout=out, stderr=err, check=False).returncode
+        if code:
+            tail = (workdir / "run.err").read_text(errors="replace").strip().splitlines()[-15:]
+            raise RuntimeError(f"run.sh exited with status {code}." + ("\n" + "\n".join(tail) if tail else ""))
+        result = structure
+        produced = workdir / self.output_structure
+        if produced.exists():
+            from pymatgen.core import Structure
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                result = Structure.from_file(str(produced)).as_dict()
+        return task_document(structure=result, energy=None, forces=None, stress=None, efermi=None,
+                             dir_name=str(workdir))
+
+
+# Programs whose steps only experts and administrators may save or run.
+EXPERT_ONLY = frozenset({GenericScriptRunner.program_id})
+
+
 def _mass(element: str) -> float:
     from pymatgen.core import Element
     return float(Element(element).atomic_mass)
@@ -199,7 +276,7 @@ def _ase(structure):
     return AseAtomsAdaptor.get_atoms(structure)
 
 
-RUNNERS = {r.program_id: r for r in (QeRawRunner(), VaspRawRunner())}
+RUNNERS = {r.program_id: r for r in (QeRawRunner(), VaspRawRunner(), GenericScriptRunner())}
 
 
 def get_runner(program_id: str):

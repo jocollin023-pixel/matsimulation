@@ -1,5 +1,6 @@
 """Custom (manual) workflows: definitions, versions, sharing and runs (next.md D)."""
 
+import shutil
 import uuid
 
 import pytest
@@ -48,11 +49,51 @@ def run(client, wf_id, mid, key=None, **extra):
                        HTTP_IDEMPOTENCY_KEY=key or uuid.uuid4().hex)
 
 
-def test_templates(expert):
+def generic_step(key, script="echo done\n", files=None, uses=()):
+    return {"key": key, "label": key, "program_id": "generic", "method_id": None,
+            "files": {"run.sh": script, **(files if files is not None else {"input.in": ""})},
+            "uses": [{"step": s, "output": o} for s, o in uses], "resources": {"nodes": 1, "walltime_hours": 1}}
+
+
+def test_templates(expert, auth_client):
     client, *_ = expert
     programs = client.get(f"{W}/templates/").json()["programs"]
-    assert set(programs) == {"qe", "vasp"} and "{{ATOMIC_POSITIONS}}" in programs["qe"]["files"]["pw.in"]
+    assert set(programs) == {"qe", "vasp", "generic"} and "{{ATOMIC_POSITIONS}}" in programs["qe"]["files"]["pw.in"]
     assert programs["vasp"]["files"]["POSCAR"].strip() == "{{POSCAR}}"
+    assert set(programs["generic"]["files"]) == {"run.sh", "input.in"} and programs["generic"]["free_files"]
+    researcher, _ = auth_client("rita")
+    assert set(researcher.get(f"{W}/templates/").json()["programs"]) == {"qe", "vasp"}
+
+
+# --- generic (script) steps: experts and administrators only ---------------------------------
+
+def test_generic_steps_for_experts_and_admins_only(expert, auth_client):
+    client, *_ = expert
+    steps = [qe_step("scf"), generic_step("post", files={"in.inp": "{{CIF}}"}, uses=[("scf", "structure")])]
+    assert client.post(f"{W}/validate/", {"steps": steps}, format="json").json()["valid"]
+    wf = create(client, steps).json()["workflow"]
+    assert wf["programs"] == ["generic", "qe"] and wf["steps"][1]["files"]["in.inp"] == "{{CIF}}"
+    admin, _ = auth_client("root", role=UserRole.ADMIN)
+    assert create(admin, steps).status_code == 201
+    researcher, _ = auth_client("rita")
+    for resp in (create(researcher, steps),
+                 researcher.post(f"{W}/validate/", {"steps": steps}, format="json")):
+        assert "only be saved and run by experts and administrators" in str(resp.json())
+    assert create(researcher, steps).status_code == 400
+
+
+@pytest.mark.parametrize("files, message", [
+    ({}, "missing run.sh"),
+    ({"run.sh": "", "input.in": ""}, "missing run.sh"),
+    ({"run.sh": "x", "../evil": ""}, "invalid file name"),
+    ({"run.sh": "x", "run.out": ""}, "invalid file name"),
+    ({"run.sh": "x", **{f"f{i}": "" for i in range(6)}}, "at most 6 files"),
+])
+def test_generic_step_files_are_checked(expert, files, message):
+    client, *_ = expert
+    step = {**generic_step("g"), "files": files}
+    body = client.post(f"{W}/validate/", {"steps": [step]}, format="json").json()
+    assert not body["valid"] and message in str(body["errors"]), body
 
 
 @pytest.mark.parametrize("steps, message", [
@@ -193,6 +234,26 @@ def test_vasp_runner_fills_poscar():
     filled = vasp.fill(vasp.template(), st.silicon().as_dict())
     assert "Si" in filled["POSCAR"] and "{{" not in filled["POSCAR"]
     assert vasp.check({"POTCAR": "x"})
+
+
+def test_generic_runner_fills_placeholders():
+    g = runners.GenericScriptRunner()
+    filled = g.fill({"run.sh": "echo {{FORMULA}} {{NAT}}", "a.cif": "{{CIF}}", "p": "{{POSCAR}}", "x": "{{XYZ}}"},
+                    st.silicon().as_dict())
+    assert filled["run.sh"] == "echo Si 8" and "_cell_length_a" in filled["a.cif"]
+    assert "Si" in filled["p"] and filled["x"].startswith("8")
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_generic_step_job_runs_the_script(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    script = "set -e\ncp in.cif output.cif\necho hi\n"
+    doc = run_custom_step.original("generic", {"run.sh": script, "in.cif": "{{CIF}}"}, st.silicon().as_dict(),
+                                   {}, {})
+    assert (tmp_path / "run.out").read_text().strip() == "hi"
+    assert len(doc["output"]["structure"]["sites"]) == 8 and doc["dir_name"] == str(tmp_path)
+    with pytest.raises(RuntimeError, match="exited with status 3"):
+        run_custom_step.original("generic", {"run.sh": "echo boom >&2; exit 3"}, st.silicon().as_dict(), {}, {})
 
 
 def test_validate_returns_a_plan_preview(expert):

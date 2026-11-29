@@ -24,7 +24,7 @@ class WorkflowsView(APIView):
 
 class TemplatesView(APIView):
     def get(self, request):
-        return Response({"programs": svc.templates()})
+        return Response({"programs": svc.templates(request.user)})
 
 
 class ValidateView(APIView):
@@ -33,7 +33,7 @@ class ValidateView(APIView):
 
     def post(self, request):
         steps = _data(request).get("steps")
-        errors = svc.check(steps)
+        errors = svc.check(steps, request.user)
         plan = None
         if not errors:
             from backend.apps.calculations.request_service import cluster_limits
