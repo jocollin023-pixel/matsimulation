@@ -141,7 +141,7 @@ def check_workers(project) -> None:
             say("WARN", f"Worker {name} resources", str(w.resources),
                 "Ignored for platform jobs; set SBATCH_PARTITION/SBATCH_ACCOUNT in the Runner's environment.")
     ec = project.exec_config or {}
-    for prog in ("vasp", "cp2k", "abinit", "aims", "forcefields"):
+    for prog in ("vasp", "qe", "cp2k", "abinit", "aims", "forcefields"):
         if prog not in ec:
             say("SKIP", f"exec_config {prog}", "not defined (fine if the program is not offered)")
             continue

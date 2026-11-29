@@ -12,11 +12,12 @@ from dash import dcc, html
 from frontend import session as auth_session
 from frontend.components.common import login_required_notice
 
-SECTIONS = [("users", "Users", "/admin/users"), ("catalog", "Catalog", "/admin/catalog"),
+SECTIONS = [("approvals", "Approvals", "/admin/approvals"),
+            ("users", "Users", "/admin/users"), ("catalog", "Catalog", "/admin/catalog"),
             ("workflows", "Workflows", "/admin/workflows"), ("calculations", "Calculations", "/admin/calculations"),
             ("policies", "Policies", "/admin/policies"), ("cluster", "Cluster", "/admin/cluster"),
             ("audit", "Audit log", "/admin/audit")]
-STATUSES = ["queued", "submitted", "running", "completed", "partially_completed", "failed", "cancelled",
+STATUSES = ["pending_approval", "rejected", "queued", "submitted", "running", "completed", "partially_completed", "failed", "cancelled",
             "recovery_required", "pending", "submitting", "cancelling"]
 
 
@@ -59,6 +60,7 @@ def overview_layout(**_):
     cards = [dbc.Col(dbc.Card(dbc.CardBody([html.H5(dcc.Link(label, href=href)), html.Div(text, className="small")]),
                               className="shadow-sm h-100"), md=6, lg=4, className="mb-3")
              for (key, label, href), text in zip(SECTIONS, [
+                 "Users' calculations waiting for approval before they are queued.",
                  "Search accounts, change roles, enable or disable accounts, reset passwords.",
                  "Programs, properties, methods, profiles, parameters, prices and estimation coefficients.",
                  "Workflow implementations, stages and dependencies, execution history and failures.",
@@ -69,18 +71,35 @@ def overview_layout(**_):
     return html.Div([admin_nav(""), dbc.Row(cards)])
 
 
+def approvals_layout(**_):
+    return _page("approvals",
+                 html.Div("Calculations submitted by users wait here until an administrator approves them. "
+                          "Approving submits them to the queue; rejecting needs a reason, which the user sees.",
+                          className="small text-muted mb-2"),
+                 dbc.Row([dbc.Col(dbc.Input(id="admin-reject-reason", placeholder="Reason (required to reject)",
+                                            maxLength=1000), md=8),
+                          dbc.Col(_refresh("admin-approvals-refresh"), md=4, className="text-md-end")],
+                         className="g-2 mb-2"),
+                 html.Div(id="admin-approvals-alert"),
+                 dcc.Store(id="admin-approvals-version", data=0),
+                 dcc.Loading(html.Div(id="admin-approvals-body")))
+
+
 def users_layout(**_):
     return _page("users",
                  dbc.Row([
                      dbc.Col(dbc.Input(id="admin-user-search", placeholder="Username, name, company or position",
                                        debounce=True), md=5),
                      dbc.Col(dcc.Dropdown(id="admin-user-role", placeholder="Any role",
-                                          options=[{"label": r, "value": r} for r in ("user", "admin")]), md=2),
+                                          options=[{"label": r, "value": r} for r in ROLES]), md=2),
                      dbc.Col(dcc.Dropdown(id="admin-user-status", placeholder="Any status",
                                           options=[{"label": s, "value": s} for s in ("active", "disabled")]), md=2),
                      dbc.Col(_refresh("admin-users-refresh"), md=3, className="text-md-end"),
                  ], className="g-2 mb-2"),
                  dcc.Loading(html.Div(id="admin-users-body")))
+
+
+ROLES = ("user", "expert", "admin")
 
 
 def user_detail_layout(user_id: str | None = None, **_):
@@ -191,6 +210,7 @@ def audit_layout(**_):
 
 ADMIN_PAGES = [
     ("admin", "/admin", "Administration", overview_layout),
+    ("admin_approvals", "/admin/approvals", "Approvals", approvals_layout),
     ("admin_users", "/admin/users", "Users", users_layout),
     ("admin_catalog", "/admin/catalog", "Catalog", catalog_layout),
     ("admin_workflows", "/admin/workflows", "Workflows", workflows_layout),

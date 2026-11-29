@@ -76,7 +76,7 @@ def test_register_shows_validation_errors(app, fake_api):
 
 
 def test_dashboard_summary_callback(app, fake_api):
-    summary = {"counts": {"total": 3, "running": 1, "queued": 1, "completed": 1, "failed": 0},
+    summary = {"counts": {"total": 3, "running": 1, "queued": 1, "completed": 1, "failed": 0, "pending": 2},
                "credits": {"enabled": False, "available": None},
                "recent_activity": [{"calculation_id": "calc-1", "material": "Si", "status": "running"}],
                "recent_results": [], "notifications": [], "unread_notifications": 0}
@@ -84,9 +84,9 @@ def test_dashboard_summary_callback(app, fake_api):
     with app.server.test_request_context("/"):
         auth_session.login_session(token_pair(), USER)
         out = dash_cb.refresh_summary(0)
-    assert out[:5] == ("3", "1", "1", "1", "0")
-    assert out[5] == "—"  # credits disabled
-    assert "calc-1" in _render(out[6])
+    assert out[:6] == ("3", "1", "1", "1", "0", "2")   # total, running, queued, completed, failed, pending
+    assert out[6] == "—"  # credits disabled
+    assert "calc-1" in _render(out[7])
     assert out[-1] is None
 
 

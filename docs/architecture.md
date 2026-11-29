@@ -55,6 +55,8 @@ Four ideas explain most of the code:
  ────────────────────────────────────────────────────────────── HTTP ───────
  backend/config/      settings, URL routing, WSGI
  backend/apps/        HTTP API per feature: views → services → repositories   (Django, DRF)
+ backend/services/    service registry: which features are mounted and shown (settings.PLATFORM_SERVICES)
+ backend/engines/     engine contracts and registry: the back-ends services run on  (no Django)
  backend/common/      helpers for the Django layer: env, errors, permissions, throttling
  backend/workflow_engine/   planning, adapters, status mapping, result normalization  (no Django)
  backend/integrations/      MongoDB client, jobflow-remote gateway, SLURM monitoring  (no Django)
@@ -193,6 +195,67 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
   retried job is read again.
 - `frontend/components/results.py` draws the plots with Plotly, and the structure with Crystal
   Toolkit.
+- Reading the overview also stores `result_summary` (energy, energy per atom, band gap, ...)
+  on the calculation record. The **Results browser** (`/results`, `GET .../calculations/search/`,
+  `search_service.py`) filters on it and on `material.elements`. Older records are filled by
+  `manage.py backfill_search_fields [--results]`.
+- **Export** (`export_service.py`): `GET .../{id}/export/?as=json|cif|csv` for one calculation,
+  and `POST .../calculations/export/ {ids, format}` for several (ZIP for JSON/CIF, one CSV).
+  The query parameter is `as`, not `format`, because DRF reserves `format`.
+
+### Batches (next.md C3)
+- Step 1 of the Submit page can collect many structures: files, a ZIP of them, or database IDs.
+  They are added through `POST /api/v1/materials/bulk/` (`materials/bulk_service.py`) with the
+  normal upload checks, and the answer reports each structure separately. The whole request
+  body, a base64 ZIP included, is limited by `API_MAX_REQUEST_BYTES`.
+- The calculation is configured and previewed once. **Submit as a batch** calls
+  `POST .../batches/validate/` (per-structure validation and estimate, creates nothing) and
+  then `POST .../batches/` with an `Idempotency-Key`.
+- `calculations/batch_service.py` stores the parent in `app_batches` and creates one ordinary
+  calculation per structure through `submission_service.submit`. Each child has the key
+  `<key>-<index>` and a `batch_id`, so replays never duplicate a child.
+- The policies (`max_batch_size`, active and daily limits, core-hours) are checked once for the
+  whole batch.
+- A plain user's batch waits for approval as **one** item. Administrators get one notification
+  and approve or reject it with `/admin/approvals/batches/<id>/approve|reject/`.
+- A batch's status and counts are derived from its children on every read. Cancel and retry
+  act on every child they apply to and report per child.
+
+### Custom workflows (next.md D)
+- `/workflows` lists saved workflows and `/workflows/<id>` edits one. A workflow is a DAG of
+  steps, each with a program (QE or VASP), hand-edited input files, the outputs it takes from
+  earlier steps (structure, charge density, wavefunction) and its resources.
+- Every save is a new, immutable version (`apps/workflows_custom/workflow_service.py`,
+  collection `app_custom_workflows`). Owners can share a workflow with experts.
+- `workflow_engine/custom/` has no Django imports:
+  - `validate.py` checks the definition: keys, files, the `uses` links, resources, and that
+    there are no cycles (`dag.topological_order`).
+  - `runners.py` holds one raw runner per program. A runner fills the placeholders such as
+    `{{ATOMIC_POSITIONS}}` and `{{POSCAR}}` on the compute node, copies upstream charge
+    densities, runs the step and returns a task document.
+  - `builder.py` builds the plan (the user's resources) and one `run_custom_step` job per step.
+- A run (`POST /workflows/<id>/runs/`) is an ordinary calculation with `kind="custom"`,
+  `workflow.implementation="custom"` and a snapshot of the version. It goes through the same
+  idempotency, policies, approval, durable submission, sync, cancel, retry, results and files.
+  `submission_service._build_for_queue` hands custom records to `run_service.build_for_queue`.
+- The `custom` adapter (`workflow_engine/custom/adapter.py`) only answers the
+  post-submission questions: job to stage, and every step has a summary.
+- A job may carry its own `exec_config`, so the steps of one workflow can use different programs.
+
+### Tools (next.md E)
+- **`/tools`, Structure editor.**
+  - Load a structure: upload a file (`tools/structure/parse/`, not saved), pick one of your
+    materials, enter a database ID (C4), or use a calculation's final structure.
+  - Queue operations: substitute (composition), supercell, vacancy, substitutional defect,
+    interstitial. **Apply** sends them to `tools/structure/transform/`.
+  - Every result passes the upload checks (`tools_service.checked`: site limit, interatomic
+    distances, then `parse_structure`). The 3D view is the `tools` Crystal Toolkit viewer.
+  - Export the result as CIF, POSCAR or JSON, or save it as a material to use on the Submit page.
+- **`/tools`, Plotter.** An uploaded pymatgen JSON (`BandStructureSymmLine`, `Dos`/`CompleteDos`,
+  `PhononBandStructureSymmLine`, `PhononDos`, or an atomate2 phonon document) goes to
+  `tools/plot/parse/`. A stored result is fetched from `results/<kind>/`. Both are normalized by
+  `results/normalize.py` and drawn with the same `frontend/components/results.py` views. Uploads
+  are limited by `API_MAX_REQUEST_BYTES`.
 
 ### Step 9: files, cancel, retry
 - **Files tab:** `files_service.py` lists a job's run directory. It works only inside the
@@ -255,6 +318,14 @@ something failed, and it decides whether retry makes sense.
 The **submission state** (`pending → submitting → submitted | uncertain | failed`) only
 describes the hand-over to the queue (section 4, step 6).
 
+**Approval** (next.md B2): when the `approval_required` policy is on (the default), a calculation
+submitted by a plain *user* is stored as status `pending_approval` with submission state
+`awaiting_approval`. Nothing is sent to jobflow-remote, and status sync and reconcile skip it.
+An administrator approves it on `/admin/approvals` (it becomes `submitted`/`pending` and goes
+through the normal durable submission) or rejects it with a reason (status `rejected`, terminal).
+The owner can cancel it while it waits. Experts and administrators never need approval.
+Code: `backend/apps/calculations/approval_service.py`.
+
 ---
 
 ## 7. The frontend
@@ -305,6 +376,10 @@ administrator role. The frontend only hides the links.
 - Add a view in `backend/apps/<feature>/views.py` and its route in `urls.py`.
 - Put the rules in the feature's service module and database access in `repository.py`.
 - Call it from the frontend through a new method in `frontend/api_client/client.py`.
+
+### Add a whole new service
+See [adding-a-service.md](adding-a-service.md): a `ServiceDescriptor` plus one line in
+`settings.PLATFORM_SERVICES` mounts its API, registers its engine and adds its navbar entries.
 
 ---
 

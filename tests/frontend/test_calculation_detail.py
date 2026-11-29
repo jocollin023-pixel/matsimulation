@@ -90,3 +90,37 @@ def test_cancel_and_retry_actions(logged_in, fake_api, monkeypatch):
     alert_, version = cb.act(None, 1, "calc-1", 1)
     assert "Nothing to retry" in _render(alert_) and version == 2
     assert [c[0] for c in http.calls] == ["POST", "POST"]
+
+
+# --- sharing with experts (next.md B1) --------------------------------------------------
+
+def test_share_card_hidden_for_non_owners(logged_in, fake_api):
+    fake_api({("GET", "/calculations/calc-1/share/"): (404, {"error": {"code": "not_found",
+                                                                       "message": "Calculation not found."}})}, cb)
+    _, style = cb.load_shares("calc-1")
+    assert style == {"display": "none"}
+
+
+def test_share_and_unshare(logged_in, fake_api, monkeypatch):
+    erin = {"id": "u2", "username": "erin", "full_name": "Erin Expert"}
+    http = fake_api({("GET", "/calculations/calc-1/share/"): (200, {"shared_with": []}),
+                     ("POST", "/calculations/calc-1/share/"): (200, {"shared_with": [erin]}),
+                     ("DELETE", "/calculations/calc-1/share/"): (200, {"shared_with": []})}, cb)
+    listing, style = cb.load_shares("calc-1")
+    assert style == {} and "Not shared" in _render(listing)
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": "share-add"})())
+    listing, alert_, value = cb.change_shares(1, [], " erin ", "calc-1")
+    assert "Erin Expert" in _render(listing) and "Shared with erin" in _render(alert_) and value == ""
+    assert http.calls[-1][2]["json"] == {"usernames": ["erin"]}
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "share-remove", "username": "erin"}})())
+    listing, _, _ = cb.change_shares(1, [1], None, "calc-1")
+    assert "Not shared" in _render(listing) and http.calls[-1][0] == "DELETE"
+
+
+def test_detail_shows_approval_state():
+    from frontend.components.calculation_detail import detail_view
+    pending = {**CALC, "status": "pending_approval", "can_cancel": True, "approval": {"decision": None}}
+    assert "Waiting for an administrator" in _render(detail_view(pending))
+    rejected = {**CALC, "status": "rejected", "can_cancel": False,
+                "approval": {"decision": "rejected", "reason": "Use a smaller cell."}}
+    assert "Use a smaller cell." in _render(detail_view(rejected))

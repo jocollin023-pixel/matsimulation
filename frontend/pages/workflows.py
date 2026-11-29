@@ -1,0 +1,81 @@
+"""/workflows (list) and /workflows/<workflow_id> (editor) for custom workflows (next.md D).
+
+The editor shows one card per step. A step has a program, hand-edited input files (prefilled
+from the program's template, with placeholders such as {{ATOMIC_POSITIONS}} filled on the
+compute node), the outputs it takes from earlier steps, and its resources. ``/workflows/new``
+starts an empty workflow. Every save creates a new version; runs record the version they used.
+"""
+
+from __future__ import annotations
+
+import dash_bootstrap_components as dbc
+from dash import dcc, html
+
+from frontend import session as auth_session
+from frontend.components.common import login_required_notice
+
+LIMITED_VALIDATION = ("Hand-edited inputs are run as written: the platform checks the workflow's structure, files "
+                      "and resources, not the physics of your inputs.")
+
+
+def list_layout(**_):
+    if not auth_session.is_logged_in():
+        return login_required_notice()
+    return html.Div([
+        html.Div([html.H2("Custom workflows", className="mb-0"),
+                  dcc.Link(dbc.Button("New workflow", color="primary", size="sm"), href="/workflows/new")],
+                 className="d-flex justify-content-between align-items-center mb-3"),
+        html.P("Build workflows from hand-edited inputs (Quantum ESPRESSO pw.x, VASP), wire steps together, "
+               "save them and run them on any of your materials.", className="small text-muted"),
+        dcc.Interval(id="wf-list-refresh", interval=60_000, n_intervals=0),
+        dcc.Loading(html.Div(id="wf-list-body"), delay_show=400),
+    ])
+
+
+def editor_layout(workflow_id: str | None = None, **_):
+    if not auth_session.is_logged_in():
+        return login_required_notice()
+    return html.Div([
+        dcc.Link("← All workflows", href="/workflows", className="small"),
+        dcc.Store(id="wf-id", data=None if workflow_id == "new" else workflow_id),
+        dcc.Store(id="wf-steps", data=[]),
+        dcc.Store(id="wf-templates"),
+        dcc.Location(id="wf-redirect", refresh="callback-nav"),
+        dbc.Alert(LIMITED_VALIDATION, color="warning", className="py-2 small mt-2"),
+        dbc.Row([
+            dbc.Col(dbc.Input(id="wf-name", placeholder="Workflow name", maxLength=200), md=5),
+            dbc.Col(dbc.Input(id="wf-description", placeholder="Description (optional)", maxLength=2000), md=7),
+        ], className="g-2 mb-2"),
+        html.Div(id="wf-meta", className="small text-muted mb-2"),
+        html.Div([
+            dbc.Button("+ QE step", id={"type": "wf-add", "program": "qe"}, size="sm", color="outline-primary",
+                       n_clicks=0, className="me-1"),
+            dbc.Button("+ VASP step", id={"type": "wf-add", "program": "vasp"}, size="sm", color="outline-primary",
+                       n_clicks=0, className="me-3"),
+            dbc.Button("Check", id="wf-validate", size="sm", color="outline-secondary", n_clicks=0,
+                       className="me-1"),
+            dbc.Button("Save new version", id="wf-save", size="sm", color="success", n_clicks=0, className="me-1"),
+            dbc.Button("Duplicate", id="wf-duplicate", size="sm", color="outline-secondary", n_clicks=0),
+        ], className="mb-2"),
+        html.Div(id="wf-alert"),
+        dbc.Row([
+            dbc.Col(html.Div(id="wf-step-cards"), lg=8),
+            dbc.Col([
+                dbc.Card([dbc.CardHeader("Workflow graph"), dbc.CardBody(html.Div(id="wf-graph"))],
+                         className="shadow-sm mb-3"),
+                dbc.Card([dbc.CardHeader("Run"), dbc.CardBody([
+                    dcc.Dropdown(id="wf-run-material", placeholder="Material", className="mb-2"),
+                    dbc.Button("Run saved workflow", id="wf-run", color="primary", size="sm", n_clicks=0),
+                    dcc.Store(id="wf-run-key"),
+                    html.Div(id="wf-run-alert", className="mt-2"),
+                    html.Div(id="wf-runs", className="mt-2"),
+                ])], className="shadow-sm mb-3"),
+                dbc.Card([dbc.CardHeader("Share with experts"), dbc.CardBody([
+                    dbc.InputGroup([dbc.Input(id="wf-share-user", placeholder="Expert username"),
+                                    dbc.Button("Share", id="wf-share", n_clicks=0, color="outline-primary")],
+                                   size="sm"),
+                    html.Div(id="wf-share-alert", className="mt-2 small"),
+                ])], className="shadow-sm"),
+            ], lg=4),
+        ]),
+    ])

@@ -131,6 +131,36 @@ class ApiClient:
                              json={"current_password": current_password, "new_password": new_password})
 
     # --- dashboard / calculations ------------------------------------------
+    def services(self) -> list[dict]:
+        return self._request("GET", "services/")["services"]
+
+    # --- messaging (next.md B3) ------------------------------------------------------
+    def conversations(self) -> dict:
+        return self._request("GET", "messaging/conversations/")
+
+    def start_conversation(self, recipient: str, body: str, *, calculation_id: str | None = None) -> dict:
+        payload = {"recipient": recipient, "body": body}
+        if calculation_id:
+            payload["calculation_id"] = calculation_id
+        return self._request("POST", "messaging/conversations/", json=payload)
+
+    def conversation_messages(self, conversation_id: str, *, before: str | None = None) -> dict:
+        return self._request("GET", f"messaging/conversations/{conversation_id}/messages/",
+                             params={"before": before} if before else None)
+
+    def send_message(self, conversation_id: str, body: str) -> dict:
+        return self._request("POST", f"messaging/conversations/{conversation_id}/messages/",
+                             json={"body": body})["message"]
+
+    def mark_conversation_read(self, conversation_id: str) -> None:
+        self._request("POST", f"messaging/conversations/{conversation_id}/read/")
+
+    def message_contacts(self, search: str = "") -> list[dict]:
+        return self._request("GET", "messaging/contacts/", params={"search": search} if search else None)["results"]
+
+    def unread_messages(self) -> int:
+        return self._request("GET", "messaging/unread/")["unread"]
+
     def dashboard_summary(self) -> dict:
         return self._request("GET", "dashboard/summary/")
 
@@ -149,6 +179,45 @@ class ApiClient:
     # --- materials ------------------------------------------------------------
     def upload_material(self, filename: str, content: str, name: str = "") -> dict:
         return self._request("POST", "materials/upload/", json={"filename": filename, "content": content, "name": name})
+
+    def materials_import_enabled(self) -> bool:
+        return bool(self._request("GET", "materials/import/").get("enabled"))
+
+    def import_materials(self, ids: list[str]) -> dict:
+        """Import structures from the external materials database (next.md C4)."""
+        return self._request("POST", "materials/import/", json={"ids": ids}, timeout=self.RESULTS_TIMEOUT)
+
+    def bulk_materials(self, payload: dict) -> dict:
+        """Add many structures (files, a base64 ZIP, database IDs) at once (next.md C3)."""
+        return self._request("POST", "materials/bulk/", json=payload, timeout=self.RESULTS_TIMEOUT)
+
+    # --- batches (next.md C3) ------------------------------------------------------
+    def validate_batch(self, config: dict, material_ids: list[str]) -> dict:
+        return self._request("POST", "calculations/batches/validate/",
+                             json={"config": config, "material_ids": material_ids}, timeout=self.RESULTS_TIMEOUT)
+
+    def submit_batch(self, config: dict, material_ids: list[str], idempotency_key: str, name: str = "") -> dict:
+        return self._request("POST", "calculations/batches/", json={"config": config, "material_ids": material_ids,
+                                                                    "name": name},
+                             headers={"Idempotency-Key": idempotency_key}, timeout=self.RESULTS_TIMEOUT)
+
+    def batches(self) -> dict:
+        return self._request("GET", "calculations/batches/")
+
+    def batch(self, batch_id: str) -> dict:
+        return self._request("GET", f"calculations/batches/{batch_id}/", timeout=self.RESULTS_TIMEOUT)["batch"]
+
+    def cancel_batch(self, batch_id: str) -> dict:
+        return self._request("POST", f"calculations/batches/{batch_id}/cancel/", timeout=self.RESULTS_TIMEOUT)
+
+    def retry_batch(self, batch_id: str) -> dict:
+        return self._request("POST", f"calculations/batches/{batch_id}/retry/", timeout=self.RESULTS_TIMEOUT)
+
+    def admin_approve_batch(self, batch_id: str) -> dict:
+        return self._request("POST", f"admin/approvals/batches/{batch_id}/approve/", timeout=self.RESULTS_TIMEOUT)
+
+    def admin_reject_batch(self, batch_id: str, reason: str) -> dict:
+        return self._request("POST", f"admin/approvals/batches/{batch_id}/reject/", json={"reason": reason})
 
     def list_materials(self, search: str = "", page_size: int = 100) -> dict:
         params = {"page_size": page_size}
@@ -206,6 +275,16 @@ class ApiClient:
     def retry_calculation(self, calculation_id: str) -> dict:
         return self._request("POST", f"calculations/{calculation_id}/retry/")["calculation"]
 
+    def calculation_shares(self, calculation_id: str) -> list[dict]:
+        return self._request("GET", f"calculations/{calculation_id}/share/")["shared_with"]
+
+    def share_calculation(self, calculation_id: str, usernames: list[str]) -> list[dict]:
+        return self._request("POST", f"calculations/{calculation_id}/share/", json={"usernames": usernames})["shared_with"]
+
+    def unshare_calculation(self, calculation_id: str, usernames: list[str]) -> list[dict]:
+        return self._request("DELETE", f"calculations/{calculation_id}/share/",
+                             json={"usernames": usernames})["shared_with"]
+
     def calculation_resource_usage(self, calculation_id: str) -> dict:
         return self._request("GET", f"calculations/{calculation_id}/resource-usage/")
 
@@ -242,6 +321,80 @@ class ApiClient:
         resp.close()
         raise self._error(resp, body, auth_expired=resp.status_code == 401 and bool(self.token))
 
+    # --- tools (next.md E) -----------------------------------------------------------------
+    def tools_parse(self, filename: str, content: str) -> dict:
+        return self._request("POST", "tools/structure/parse/", json={"filename": filename, "content": content})
+
+    def tools_transform(self, structure: dict, ops: list[dict]) -> dict:
+        return self._request("POST", "tools/structure/transform/", json={"structure": structure, "ops": ops},
+                             timeout=self.RESULTS_TIMEOUT)
+
+    def tools_export(self, structure: dict, fmt: str) -> tuple[str, bytes]:
+        return self._download_bytes("POST", "tools/structure/export/", json={"structure": structure, "format": fmt})
+
+    def tools_save(self, structure: dict, name: str = "") -> dict:
+        return self._request("POST", "tools/structure/save/", json={"structure": structure, "name": name})
+
+    def tools_plot(self, content: str) -> dict:
+        return self._request("POST", "tools/plot/parse/", json={"content": content}, timeout=self.RESULTS_TIMEOUT)
+
+    # --- custom workflows (next.md D) -----------------------------------------------------
+    def custom_workflows(self) -> list[dict]:
+        return self._request("GET", "workflows/")["results"]
+
+    def custom_workflow_templates(self) -> dict:
+        return self._request("GET", "workflows/templates/")["programs"]
+
+    def custom_workflow(self, workflow_id: str) -> dict:
+        return self._request("GET", f"workflows/{workflow_id}/")["workflow"]
+
+    def validate_custom_workflow(self, steps: list[dict]) -> dict:
+        return self._request("POST", "workflows/validate/", json={"steps": steps})
+
+    def create_custom_workflow(self, payload: dict) -> dict:
+        return self._request("POST", "workflows/", json=payload)["workflow"]
+
+    def save_custom_workflow(self, workflow_id: str, payload: dict) -> dict:
+        return self._request("PUT", f"workflows/{workflow_id}/", json=payload)["workflow"]
+
+    def duplicate_custom_workflow(self, workflow_id: str) -> dict:
+        return self._request("POST", f"workflows/{workflow_id}/duplicate/")["workflow"]
+
+    def share_custom_workflow(self, workflow_id: str, usernames: list[str]) -> dict:
+        return self._request("POST", f"workflows/{workflow_id}/share/", json={"usernames": usernames})["workflow"]
+
+    def custom_workflow_runs(self, workflow_id: str) -> list[dict]:
+        return self._request("GET", f"workflows/{workflow_id}/runs/")["results"]
+
+    def run_custom_workflow(self, workflow_id: str, material_id: str, idempotency_key: str,
+                            version: int | None = None) -> dict:
+        body = {"material_id": material_id, **({"version": version} if version else {})}
+        return self._request("POST", f"workflows/{workflow_id}/runs/", json=body,
+                             headers={"Idempotency-Key": idempotency_key}, timeout=self.RESULTS_TIMEOUT)["calculation"]
+
+    # --- export (next.md C1) ----------------------------------------------------------
+    def _download_bytes(self, method: str, path: str, *, json: dict | None = None,
+                        params: dict | None = None) -> tuple[str, bytes]:
+        """(filename, content) of a file response. Raises ApiError on failure."""
+        resp = self._send(method, path, json=json, params=params, token=self.token, timeout=self.RESULTS_TIMEOUT)
+        if resp.status_code == 401 and self.token and self.refresh_token:
+            self.refresh()
+            resp = self._send(method, path, json=json, params=params, token=self.token, timeout=self.RESULTS_TIMEOUT)
+        if not resp.ok:
+            raise self._error(resp, self._parse(resp), auth_expired=resp.status_code == 401 and bool(self.token))
+        disposition = resp.headers.get("Content-Disposition", "")
+        filename = disposition.split("filename=", 1)[1].strip('"') if "filename=" in disposition else "export"
+        return filename, resp.content
+
+    def export_calculation(self, calculation_id: str, fmt: str) -> tuple[str, bytes]:
+        return self._download_bytes("GET", f"calculations/{calculation_id}/export/", params={"as": fmt})
+
+    def export_calculations(self, ids: list[str], fmt: str) -> tuple[str, bytes]:
+        return self._download_bytes("POST", "calculations/export/", json={"ids": ids, "format": fmt})
+
+    def search_results(self, **params) -> dict:
+        return self._request("GET", "calculations/search/", params={k: v for k, v in params.items() if v})
+
     # --- cluster ------------------------------------------------------------------
     def cluster_summary(self) -> dict:
         return self._request("GET", "cluster/summary/")
@@ -273,6 +426,16 @@ class ApiClient:
 
     def admin_calculations(self, **params) -> dict:
         return self._request("GET", "admin/calculations/", params={k: v for k, v in params.items() if v})
+
+    def admin_approvals(self, page: int = 1) -> dict:
+        return self._request("GET", "admin/approvals/", params={"page": page})
+
+    def admin_approve(self, calculation_id: str) -> dict:
+        return self._request("POST", f"admin/approvals/{calculation_id}/approve/",
+                             timeout=self.RESULTS_TIMEOUT)["calculation"]
+
+    def admin_reject(self, calculation_id: str, reason: str) -> dict:
+        return self._request("POST", f"admin/approvals/{calculation_id}/reject/", json={"reason": reason})["calculation"]
 
     def admin_reconcile(self) -> dict:
         return self._request("POST", "admin/calculations/reconcile/", timeout=self.RESULTS_TIMEOUT)

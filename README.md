@@ -8,7 +8,29 @@ calculations on an existing HPC cluster. The specification is in
 To understand the code, start with [docs/architecture.md](docs/architecture.md): the layers,
 where things are, and the life of a calculation from upload to results.
 
-**Status: Phases 1–4 and 6 done.** Phase 5 (credits and subscriptions) has not been started.
+**Status: Phases 1–4 and 6 done, plus Revision Spec v2 ([next.md](next.md)).** Phase 5 (credits and
+subscriptions) has not been started.
+
+- **Revision v2** (details in [docs/architecture.md](docs/architecture.md)):
+  - A2: pluggable services and engines; the navbar is built from `GET /api/v1/services/`
+    ([docs/adding-a-service.md](docs/adding-a-service.md))
+  - B: roles user / expert / admin, sharing calculations with experts, administrator approval of
+    users' calculations (`approval_required` policy), messaging between users, experts and admins
+  - C:
+    - readable errors and a My jobs page
+    - a Results browser with search and JSON/CIF/CSV export
+    - import by ID from the external materials database
+    - batch calculations
+    - Quantum ESPRESSO through QEpy
+  - D: custom workflows built from hand-edited QE/VASP inputs, versioned, shareable and runnable
+  - E: a Tools page with a structure editor (composition, supercells, defects, export) and a
+    band/DOS/phonon plotter for stored results or uploaded JSON
+  - Needs the cluster before production:
+    - the QEpy calls (`backend/workflow_engine/adapters/qe/qepy_runner.py`) and the custom-step
+      runners have not been run against real QE or VASP here (tests replace them); follow the
+      smoke test in [HPC-environment.md](HPC-environment.md)
+    - the materials-database contract must be implemented by the database project
+      ([docs/integration-contracts.md](docs/integration-contracts.md))
 
 - **Phase 6 (administration):** an Admin section in the navbar, shown to administrators only:
   - users: search, details and activity, role changes, enable/disable (signs the user out), password reset
@@ -100,9 +122,30 @@ python3.12 -m venv .venv-frontend
 cp .env.example .env   # then edit it
 ```
 
+Ubuntu (22.04/24.04 LTS) is the main platform; Windows is supported for development
+and for running the backend off-cluster ([docs/windows-backend.md](docs/windows-backend.md)).
 On Windows, use `.venv-backend\Scripts\python.exe` instead of `.venv-backend/bin/...`.
 The `.lock` files were generated on Windows. Regenerate them on the Linux head
-node before going to production.
+node before going to production (`pip freeze > requirements/backend.lock` in a fresh venv).
+
+## Local MongoDB (development, Ubuntu)
+
+Install MongoDB Community 8.0 from the official `mongodb-org` apt repository, then run a
+development instance (localhost only, no authentication) in its own terminal:
+
+```bash
+scripts/dev/start_mongodb.sh            # data in ~/.local/share/mongodb, Ctrl+C to stop
+```
+
+Then start the backend and frontend (each in its own terminal):
+
+```bash
+scripts/dev/start_backend.sh --init     # --init only needed once (indexes + catalog)
+scripts/dev/start_frontend.sh           # http://127.0.0.1:8050
+```
+
+For production on the head node, systemd user units are in [deploy/systemd/](deploy/systemd/)
+(backend, frontend and the jobflow-remote Runner).
 
 ## Local MongoDB (development, Windows)
 

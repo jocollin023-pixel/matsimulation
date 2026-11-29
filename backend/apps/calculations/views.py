@@ -7,9 +7,10 @@ touches the workflow queue). Results and files are in ``results_views.py``.
 
 from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
-from backend.apps.calculations import submission_service
+from backend.apps.calculations import batch_service, sharing_service, submission_service
 from backend.apps.calculations.repository import CalculationRepository
 from backend.apps.calculations.request_service import (
     CalculationRequestSerializer,
@@ -17,12 +18,13 @@ from backend.apps.calculations.request_service import (
     validate_request,
 )
 from backend.apps.calculations.serializers import (
+    viewer_actions,
     CalculationListQuerySerializer,
     calculation_detail,
     calculation_summary,
 )
 from backend.common.exceptions import NotFound
-from backend.common.throttling import SubmitThrottle
+from backend.common.throttling import SubmitThrottle, UserRateThrottle
 
 
 class CalculationListView(APIView):
@@ -42,7 +44,9 @@ class CalculationListView(APIView):
         )
         return Response(
             {
-                "results": [calculation_summary(d) for d in items],
+                "results": [{**calculation_summary(d), **viewer_actions(d, viewer_id=request.user.id,
+                                                                         viewer_is_admin=request.user.is_admin)}
+                            for d in items],
                 "count": total,
                 "page": params["page"],
                 "page_size": params["page_size"],
@@ -122,3 +126,67 @@ class CalculationEstimateView(APIView):
 
     def post(self, request):
         return Response(estimate_request(request.user.id, _request_data(request)))
+
+
+class CalculationShareView(APIView):
+    """GET: experts the calculation is shared with. POST/DELETE ``{"usernames": [...]}``: share/unshare."""
+
+    def _usernames(self, request):
+        return request.data.get("usernames") if isinstance(request.data, dict) else None
+
+    def get(self, request, calculation_id: str):
+        return Response({"shared_with": sharing_service.list_shares(request.user, calculation_id)})
+
+    def post(self, request, calculation_id: str):
+        return Response({"shared_with": sharing_service.share(
+            request.user, calculation_id, self._usernames(request), ip=BaseThrottle().get_ident(request))})
+
+    def delete(self, request, calculation_id: str):
+        return Response({"shared_with": sharing_service.unshare(
+            request.user, calculation_id, self._usernames(request), ip=BaseThrottle().get_ident(request))})
+
+
+# --- batches (next.md C3) -------------------------------------------------------------------
+
+def _data(request) -> dict:
+    return request.data if isinstance(request.data, dict) else {}
+
+
+class BatchValidateView(APIView):
+    """POST {config, material_ids} -> per-structure validation and estimate; creates nothing."""
+
+    def post(self, request):
+        data = _data(request)
+        return Response(batch_service.validate(request.user, data.get("config"), data.get("material_ids")))
+
+
+class BatchListView(APIView):
+    """GET: the user's batches. POST {name?, config, material_ids} with an Idempotency-Key: submit a batch."""
+
+    def get(self, request):
+        q = request.query_params
+        return Response(batch_service.list_batches(request.user, page=int(q.get("page", 1) or 1)))
+
+    def post(self, request):
+        doc, created = batch_service.submit(request.user, _data(request), request.headers.get("Idempotency-Key"))
+        body = {"batch": batch_service.batch_public(doc, request.user, with_children=True), "created": created}
+        return Response(body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+
+    def get_throttles(self):
+        # Submitting counts against the submission rate; listing only against the general one.
+        return [UserRateThrottle(), SubmitThrottle()] if self.request.method == "POST" else [UserRateThrottle()]
+
+
+class BatchDetailView(APIView):
+    def get(self, request, batch_id: str):
+        return Response({"batch": batch_service.detail(request.user, batch_id)})
+
+
+class BatchCancelView(APIView):
+    def post(self, request, batch_id: str):
+        return Response(batch_service.cancel(request.user, batch_id))
+
+
+class BatchRetryView(APIView):
+    def post(self, request, batch_id: str):
+        return Response(batch_service.retry(request.user, batch_id))

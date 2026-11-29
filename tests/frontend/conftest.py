@@ -25,15 +25,20 @@ TEST_SETTINGS = FrontendSettings(
 
 
 class FakeResponse:
-    def __init__(self, status: int, body=None):
+    def __init__(self, status: int, body=None, headers: dict | None = None):
         self.status_code = status
         self._body = body
         self.ok = 200 <= status < 300
+        self.headers = headers or {}
 
     def json(self):
-        if self._body is None:
+        if self._body is None or isinstance(self._body, bytes):
             raise ValueError("no body")
         return self._body
+
+    @property
+    def content(self) -> bytes:
+        return self._body if isinstance(self._body, bytes) else b""
 
 
 class FakeHttp:
@@ -48,9 +53,9 @@ class FakeHttp:
         self.calls.append((method, url, kwargs))
         if self.exc:
             raise self.exc
-        for (m, suffix), (status, body) in self.routes.items():
+        for (m, suffix), reply in self.routes.items():
             if m == method and url.endswith(suffix):
-                return FakeResponse(status, body)
+                return FakeResponse(*reply)   # (status, body) or (status, body, headers)
         return FakeResponse(404, {"error": {"code": "not_found", "message": "Not found."}})
 
 

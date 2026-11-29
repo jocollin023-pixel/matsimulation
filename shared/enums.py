@@ -9,8 +9,22 @@ from enum import StrEnum
 
 
 class UserRole(StrEnum):
-    USER = "user"
+    USER = "user"        # calculations need administrator approval before they are queued
+    EXPERT = "expert"    # submits without approval; sees calculations shared with them
     ADMIN = "admin"
+
+
+# Role hierarchy for "at least this role" checks (service and navigation visibility).
+ROLE_RANK: dict[str, int] = {
+    UserRole.USER: 0,
+    UserRole.EXPERT: 50,
+    UserRole.ADMIN: 100,
+}
+
+
+def role_at_least(role: str | None, minimum: str) -> bool:
+    """True when ``role`` ranks at or above ``minimum``. Unknown roles rank lowest."""
+    return ROLE_RANK.get(role or "", -1) >= ROLE_RANK[minimum]
 
 
 class AccountStatus(StrEnum):
@@ -22,6 +36,8 @@ class WorkflowStatus(StrEnum):
     """Application-level workflow status. Kept separate from scientific outcome."""
 
     DRAFT = "draft"
+    PENDING_APPROVAL = "pending_approval"   # waiting for an administrator (users' submissions)
+    REJECTED = "rejected"                   # an administrator declined it; never queued
     SUBMITTED = "submitted"
     VALIDATING = "validating"
     QUEUED = "queued"
@@ -50,6 +66,7 @@ class ScientificOutcome(StrEnum):
 
 # Dashboard counters (webapp.md 4.2) -> the workflow statuses they include.
 DASHBOARD_STATUS_GROUPS: dict[str, tuple[WorkflowStatus, ...]] = {
+    "pending": (WorkflowStatus.PENDING_APPROVAL,),
     "queued": (WorkflowStatus.SUBMITTED, WorkflowStatus.VALIDATING, WorkflowStatus.QUEUED),
     "running": (WorkflowStatus.RUNNING, WorkflowStatus.CANCELLATION_REQUESTED),
     "completed": (WorkflowStatus.COMPLETED, WorkflowStatus.PARTIALLY_COMPLETED),
@@ -62,5 +79,6 @@ TERMINAL_STATUSES: frozenset[WorkflowStatus] = frozenset(
         WorkflowStatus.PARTIALLY_COMPLETED,
         WorkflowStatus.FAILED,
         WorkflowStatus.CANCELLED,
+        WorkflowStatus.REJECTED,
     }
 )

@@ -12,8 +12,10 @@ from frontend.api_client import ApiError, AuthExpired, error_message, session_cl
 from frontend.components.calculation_table import calculation_table
 from frontend.components.common import alert, fmt_time, login_required_notice, status_badge
 from frontend.components.files import human_size
+from frontend.pages.admin import ROLES
 
 ROW = {"className": "small"}
+ROLE_COLORS = {"admin": "dark", "expert": "info", "user": "secondary"}
 
 
 def _call(fn):
@@ -52,7 +54,7 @@ def load_users(search, role, status, _n):
     rows = [html.Tr([
         html.Td(dcc.Link(u["username"], href=f"/admin/users/{u['id']}")), html.Td(u["full_name"]),
         html.Td(u.get("company") or "—"), html.Td(u.get("position") or "—"),
-        html.Td(dbc.Badge(u["role"], color="dark" if u["role"] == "admin" else "secondary")),
+        html.Td(dbc.Badge(u["role"], color=ROLE_COLORS.get(u["role"], "secondary"))),
         html.Td(dbc.Badge(u["status"], color="success" if u["status"] == "active" else "danger")),
         html.Td(u.get("calculations", 0), className="text-end"), html.Td(fmt_time(u.get("last_login_at")), **ROW),
     ]) for u in data["results"]]
@@ -73,9 +75,10 @@ def load_user(user_id, _version):
     u = data["user"]
     me = (auth_session.current_user() or {}).get("id")
     controls = html.Div([
-        dbc.Button("Make administrator" if u["role"] == "user" else "Remove administrator role",
-                   id={"type": "admin-user-action", "action": "role"}, size="sm", color="outline-dark", n_clicks=0,
-                   disabled=u["id"] == me, className="me-2"),
+        html.Div([html.Span("Role: ", className="small text-muted me-1"), dbc.ButtonGroup([
+            dbc.Button(role, id={"type": "admin-user-action", "action": f"role-{role}"}, size="sm", n_clicks=0,
+                       color="dark" if u["role"] == role else "outline-dark", disabled=u["id"] == me or u["role"] == role)
+            for role in ROLES], size="sm")], className="mb-2"),
         dbc.Button("Disable account" if u["status"] == "active" else "Enable account",
                    id={"type": "admin-user-action", "action": "status"}, size="sm",
                    color="outline-danger" if u["status"] == "active" else "outline-success", n_clicks=0,
@@ -84,7 +87,7 @@ def load_user(user_id, _version):
                  "Disabling signs the user out everywhere.", className="small text-muted mt-1"),
     ])
     info = dbc.Card([dbc.CardHeader([html.Span(u["username"], className="fw-semibold me-2"),
-                                     dbc.Badge(u["role"], color="dark" if u["role"] == "admin" else "secondary"),
+                                     dbc.Badge(u["role"], color=ROLE_COLORS.get(u["role"], "secondary")),
                                      dbc.Badge(u["status"], className="ms-1",
                                                color="success" if u["status"] == "active" else "danger")]),
                      dbc.CardBody(dbc.Row([
@@ -125,8 +128,9 @@ def load_user(user_id, _version):
 def user_action(clicks, user, version):
     if not ctx.triggered_id or not any(clicks or []) or not user:
         return no_update, no_update
-    if ctx.triggered_id["action"] == "role":
-        change = {"role": "admin" if user["role"] == "user" else "user"}
+    action = ctx.triggered_id["action"]
+    if action.startswith("role-"):
+        change = {"role": action.removeprefix("role-")}
     else:
         change = {"status": "disabled" if user["status"] == "active" else "active"}
     _, err = _call(lambda c: c.admin_update_user(user["id"], **change))
@@ -698,3 +702,79 @@ def audit(action, actor, target, start, end, page, _n):
     return (html.Div([html.Div(f"{data['count']} entries", className="small text-muted mb-1"),
                       _table(["Time", "Action", "Actor", "Target", "Details", "IP"], rows)]),
             [{"label": a, "value": a} for a in data.get("actions") or []], pages)
+
+
+# --- approvals (next.md B2) ---------------------------------------------------------------------------------------
+
+@callback(
+    Output("admin-approvals-body", "children"),
+    Input("admin-approvals-refresh", "n_clicks"),
+    Input("admin-approvals-version", "data"),
+)
+def load_approvals(_n, _version):
+    data, err = _call(lambda c: c.admin_approvals())
+    if err:
+        return err
+    batches = data.get("batches") or []
+    if not data["results"] and not batches:
+        return html.Div("Nothing is waiting for approval.", className="text-muted")
+    batch_rows = [html.Tr([
+        html.Td([dbc.Badge("batch", color="info", className="me-1"), html.Code(b["batch_id"]),
+                 html.Div(b.get("name") or "", className="small text-muted")]),
+        html.Td(b.get("owner") or "—"), html.Td(f"{b['count']} structures"), html.Td((b.get("program") or "").upper()),
+        html.Td(", ".join(p.replace("_", " ") for p in b.get("properties", []))),
+        html.Td(_num((b.get("estimate") or {}).get("total_core_hours"), 1), className="text-end"),
+        html.Td(fmt_time(b.get("submitted_at")), **ROW),
+        html.Td([dbc.Button("Approve batch", id={"type": "admin-approval", "action": "approve-batch",
+                                                 "id": b["batch_id"]}, size="sm", color="success", n_clicks=0,
+                            className="me-1"),
+                 dbc.Button("Reject batch", id={"type": "admin-approval", "action": "reject-batch",
+                                                "id": b["batch_id"]}, size="sm", color="outline-danger",
+                            n_clicks=0)], className="text-nowrap"),
+    ]) for b in batches]
+    rows = [html.Tr([
+        html.Td(dcc.Link(html.Code(r["calculation_id"]), href=f"/calculations/{r['calculation_id']}")),
+        html.Td([r.get("owner") or "—", html.Div(r.get("owner_full_name") or "", className="small text-muted")]),
+        html.Td(f"{r.get('material')}"), html.Td((r.get("program") or "").upper()),
+        html.Td(", ".join(p.replace("_", " ") for p in r.get("properties", []))),
+        html.Td(_num((r.get("estimate") or {}).get("total_core_hours"), 1), className="text-end"),
+        html.Td(fmt_time(r.get("submitted_at")), **ROW),
+        html.Td([dbc.Button("Approve", id={"type": "admin-approval", "action": "approve", "id": r["calculation_id"]},
+                            size="sm", color="success", n_clicks=0, className="me-1"),
+                 dbc.Button("Reject", id={"type": "admin-approval", "action": "reject", "id": r["calculation_id"]},
+                            size="sm", color="outline-danger", n_clicks=0)], className="text-nowrap"),
+    ]) for r in data["results"]] + batch_rows
+    return html.Div([html.Div(f"{data['count']} waiting", className="small text-muted mb-1"),
+                     _table(["Calculation", "User", "Material", "Program", "Properties", "Core-h (est.)",
+                             "Submitted", ""], rows)])
+
+
+@callback(
+    Output("admin-approvals-alert", "children"),
+    Output("admin-approvals-version", "data"),
+    Input({"type": "admin-approval", "action": ALL, "id": ALL}, "n_clicks"),
+    State("admin-reject-reason", "value"),
+    State("admin-approvals-version", "data"),
+    prevent_initial_call=True,
+)
+def decide_approval(clicks, reason, version):
+    trigger = ctx.triggered_id
+    if not isinstance(trigger, dict) or not any(clicks or []):
+        return no_update, no_update
+    calc_id = trigger["id"]
+    action = trigger["action"]
+    if action.startswith("reject") and not (reason or "").strip():
+        return alert("Enter a reason first; the user will see it.", "warning"), no_update
+    if action == "approve-batch":
+        result, err = _call(lambda c: c.admin_approve_batch(calc_id))
+        message = f"Batch {calc_id} approved ({len((result or {}).get('statuses', {}))} calculations)."
+    elif action == "reject-batch":
+        result, err = _call(lambda c: c.admin_reject_batch(calc_id, reason.strip()))
+        message = f"Batch {calc_id} rejected."
+    elif action == "reject":
+        calc, err = _call(lambda c: c.admin_reject(calc_id, reason.strip()))
+        message = f"{calc_id} rejected."
+    else:
+        calc, err = _call(lambda c: c.admin_approve(calc_id))
+        message = f"{calc_id} approved. Status: {(calc or {}).get('status', '').replace('_', ' ')}."
+    return (err or alert(message, "success")), (version or 0) + 1

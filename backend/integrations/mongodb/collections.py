@@ -20,6 +20,10 @@ RATE_LIMITS = "rate_limits"
 CLUSTER_CACHE = "cluster_cache"
 RESULTS = "results"
 SETTINGS = "settings"
+CONVERSATIONS = "conversations"
+MESSAGES = "messages"
+BATCHES = "batches"
+CUSTOM_WORKFLOWS = "custom_workflows"
 
 ALL = (
     USERS,
@@ -37,4 +41,8 @@ ALL = (
     CLUSTER_CACHE,
     RESULTS,
     SETTINGS,
+    CONVERSATIONS,
+    MESSAGES,
+    BATCHES,
+    CUSTOM_WORKFLOWS,
 )

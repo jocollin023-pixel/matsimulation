@@ -1,0 +1,131 @@
+"""pw.x input preparation (next.md C5). Pure Python + ASE: no QEpy, testable anywhere.
+
+* **Pseudopotentials** come from ``$QE_PSEUDO_DIR/<family>/`` (for example the SSSP
+  "efficiency" or "precision" libraries). For each element the file whose name starts with the
+  symbol followed by ``.``, ``_`` or ``-`` is used (case-insensitive), e.g. ``Si.pbe-n-rrkjus_psl.1.0.0.UPF``.
+* **Settings** are the request's parameters mapped onto pw.x namelists; the same dict drives
+  every stage so that SCF and non-SCF runs are consistent.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+from pathlib import Path
+
+PSEUDO_ENV = "QE_PSEUDO_DIR"
+PREFIX = "mp"                 # pw.x prefix: <outdir>/mp.save
+OUTDIR = "out"
+
+
+class PseudopotentialError(RuntimeError):
+    pass
+
+
+def pseudo_dir(family: str, root: str | None = None) -> Path:
+    base = root or os.environ.get(PSEUDO_ENV)
+    if not base:
+        raise PseudopotentialError(f"{PSEUDO_ENV} is not set on the compute node; it must point to the "
+                                   "pseudopotential libraries.")
+    path = Path(base) / family
+    if not path.is_dir():
+        raise PseudopotentialError(f"Pseudopotential library '{family}' not found in {base}.")
+    return path
+
+
+def pseudopotentials(elements: list[str], directory: Path) -> dict[str, str]:
+    """{element: file name} for every element, or PseudopotentialError naming the missing ones."""
+    files = sorted(p.name for p in directory.iterdir() if p.suffix.lower() == ".upf")
+    found, missing = {}, []
+    for el in elements:
+        pattern = re.compile(rf"^{re.escape(el)}[._\-]", re.IGNORECASE)
+        match = next((f for f in files if pattern.match(f)), None)
+        if match is None:
+            missing.append(el)
+        else:
+            found[el] = match
+    if missing:
+        raise PseudopotentialError(f"No pseudopotential (UPF) found for {', '.join(missing)} in {directory}.")
+    return found
+
+
+def qe_settings(parameters: dict, method_settings: dict) -> dict:
+    """The stage-independent settings every QE job receives (JSON-serializable)."""
+    return {
+        "pseudo_family": method_settings.get("pseudo_family", "SSSP_efficiency"),
+        "input_dft": method_settings.get("input_dft"),
+        "ecutwfc": float(parameters["ecutwfc"]),
+        "ecutrho": float(parameters.get("ecutrho") or 8 * float(parameters["ecutwfc"])),
+        "kspacing": float(parameters["kspacing"]),
+        "dos_kspacing": float(parameters.get("dos_kspacing") or parameters["kspacing"] / 2),
+        "band_line_density": int(parameters.get("band_line_density") or 20),
+        "smearing": bool(parameters.get("smearing", True)),
+        "degauss": float(parameters.get("degauss") or 0.01),
+        "conv_thr": float(parameters.get("conv_thr") or 1e-8),
+        "spin_polarized": bool(parameters.get("spin_polarized", False)),
+        "relax_fmax": float(parameters.get("relax_fmax") or 0.02),
+        "relax_steps": int(parameters.get("relax_steps") or 100),
+        "nbnd_factor": float(parameters.get("nbnd_factor") or 1.5),
+    }
+
+
+def input_data(settings: dict, calculation: str, *, pseudo_directory: Path, nbnd: int | None = None) -> dict:
+    """ASE ``input_data`` for pw.x (namelists control/system/electrons)."""
+    system = {"ecutwfc": settings["ecutwfc"], "ecutrho": settings["ecutrho"]}
+    if settings.get("input_dft"):
+        system["input_dft"] = settings["input_dft"]
+    if settings["smearing"] or calculation in ("bands", "nscf"):
+        system.update({"occupations": "smearing", "smearing": "mv", "degauss": settings["degauss"]})
+    if settings["spin_polarized"]:
+        system["nspin"] = 2
+    if nbnd:
+        system["nbnd"] = nbnd
+    return {
+        "control": {"calculation": calculation, "prefix": PREFIX, "outdir": OUTDIR,
+                    "pseudo_dir": str(pseudo_directory), "tprnfor": True, "tstress": True,
+                    "verbosity": "high" if calculation in ("bands", "nscf") else "low"},
+        "system": system,
+        "electrons": {"conv_thr": settings["conv_thr"], "mixing_beta": 0.4},
+    }
+
+
+def write_pw_input(path: Path, atoms, data: dict, pseudos: dict[str, str], *, kspacing: float | None = None,
+                   kpts=None, explicit_kpoints=None) -> Path:
+    """Write a pw.x input with ASE. ``explicit_kpoints`` (fractional, weight 1) is used for band paths."""
+    from ase.io.espresso import write_espresso_in
+
+    with open(path, "w") as fd:
+        if explicit_kpoints is not None:
+            write_espresso_in(fd, atoms, input_data=data, pseudopotentials=pseudos, kpts=None, koffset=None,
+                              crystal_coordinates=False)
+        else:
+            write_espresso_in(fd, atoms, input_data=data, pseudopotentials=pseudos, kspacing=kspacing, kpts=kpts)
+    if explicit_kpoints is not None:
+        _replace_kpoints(path, explicit_kpoints)
+    return path
+
+
+def _replace_kpoints(path: Path, kpoints) -> None:
+    """Swap ASE's K_POINTS card for an explicit list in crystal coordinates."""
+    text = path.read_text()
+    card = ["K_POINTS crystal", str(len(kpoints))] + [
+        f"{k[0]:.10f} {k[1]:.10f} {k[2]:.10f} 1.0" for k in kpoints]
+    lines, out, skip = text.splitlines(), [], 0
+    for line in lines:
+        if skip:
+            skip -= 1
+            continue
+        if line.strip().upper().startswith("K_POINTS"):
+            kind = line.split()[1].lower() if len(line.split()) > 1 else ""
+            skip = 0 if "gamma" in kind else 1     # automatic: one line of mesh follows
+            out.extend(card)
+            continue
+        out.append(line)
+    path.write_text("\n".join(out) + "\n")
+
+
+def n_bands(atoms, pseudos_valence: int | None, factor: float) -> int | None:
+    """Bands for non-SCF runs: ``factor`` x occupied bands (needs the valence count)."""
+    if not pseudos_valence:
+        return None
+    return max(8, int(round(factor * pseudos_valence / 2)) + 4)

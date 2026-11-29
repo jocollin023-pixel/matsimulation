@@ -28,7 +28,9 @@ def gateway():
 
 @pytest.fixture
 def setup(auth_client, catalog, gateway):
-    client, user = auth_client()
+    # An expert: their calculations go straight to the queue, which is what these tests exercise.
+    # The approval gate for plain users is tested in test_approval.py.
+    client, user = auth_client(role=UserRole.EXPERT)
     mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
     return client, user, mid
 

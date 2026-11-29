@@ -1,0 +1,202 @@
+"""Custom (manual) workflows: definitions, versions, sharing and runs (next.md D)."""
+
+import uuid
+
+import pytest
+
+from backend.common.db import collection
+from backend.integrations.mongodb.collections import CALCULATIONS
+from backend.workflow_engine.custom import runners
+from backend.workflow_engine.custom.builder import run_custom_step
+from backend.workflow_engine.results.normalize import normalize
+from shared.enums import UserRole
+
+from . import structures as st
+from .test_materials import upload
+from .test_qe_adapter import pseudo_root  # noqa: F401  (fixture)
+from .test_submission import gateway, no_sync_throttle  # noqa: F401  (fixtures)
+
+W = "/api/v1/workflows"
+QE = runners.QeRawRunner()
+
+
+def qe_step(key, uses=(), calculation="scf", nodes=1):
+    files = QE.template()
+    files["pw.in"] = files["pw.in"].replace("calculation = 'scf'", f"calculation = '{calculation}'")
+    return {"key": key, "label": key.upper(), "program_id": "qe", "method_id": "pbe", "files": files,
+            "uses": [{"step": s, "output": o} for s, o in uses], "resources": {"nodes": nodes, "walltime_hours": 1}}
+
+
+def two_steps():
+    return [qe_step("scf"), qe_step("bands", uses=[("scf", "structure"), ("scf", "charge_density")],
+                                    calculation="bands")]
+
+
+@pytest.fixture
+def expert(auth_client, catalog, gateway):
+    client, user = auth_client("erin", role=UserRole.EXPERT)
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    return client, user, mid
+
+
+def create(client, steps=None, name="Si bands"):
+    return client.post(f"{W}/", {"name": name, "steps": two_steps() if steps is None else steps}, format="json")
+
+
+def run(client, wf_id, mid, key=None, **extra):
+    return client.post(f"{W}/{wf_id}/runs/", {"material_id": mid, **extra}, format="json",
+                       HTTP_IDEMPOTENCY_KEY=key or uuid.uuid4().hex)
+
+
+def test_templates(expert):
+    client, *_ = expert
+    programs = client.get(f"{W}/templates/").json()["programs"]
+    assert set(programs) == {"qe", "vasp"} and "{{ATOMIC_POSITIONS}}" in programs["qe"]["files"]["pw.in"]
+    assert programs["vasp"]["files"]["POSCAR"].strip() == "{{POSCAR}}"
+
+
+@pytest.mark.parametrize("steps, message", [
+    ([], "at least one step"),
+    ([qe_step("a", uses=[("b", "structure")]), qe_step("b", uses=[("a", "structure")])], "cycle"),
+    ([{**qe_step("a"), "program_id": "siesta"}], "cannot run hand-edited inputs"),
+    ([{**qe_step("a"), "files": {}}], "missing pw.in"),
+    ([qe_step("a", uses=[("zzz", "structure")])], "unknown step"),
+    ([qe_step("a"), qe_step("b", uses=[("a", "wavefunction")])], "cannot use the wavefunction"),
+    ([qe_step("a", calculation="vc-relax")], "not supported in custom steps"),
+    ([qe_step("Bad Key")], "key must be"),
+    ([qe_step("a", nodes=999)], "nodes must be between"),
+    ([qe_step("a"), qe_step("a")], "unique"),
+])
+def test_invalid_definitions_are_explained(expert, steps, message):
+    client, *_ = expert
+    resp = create(client, steps)
+    assert resp.status_code == 400 and message in str(resp.json()), resp.json()
+    check = client.post(f"{W}/validate/", {"steps": steps}, format="json").json()
+    assert check["valid"] is False
+
+
+def test_charge_density_only_between_same_program(expert):
+    client, *_ = expert
+    vasp = {"key": "v", "program_id": "vasp", "files": runners.VaspRawRunner().template(), "uses": [],
+            "resources": {"nodes": 1, "walltime_hours": 1}}
+    resp = create(client, [vasp, qe_step("q", uses=[("v", "charge_density")])])
+    assert resp.status_code == 400 and "same program" in str(resp.json())
+
+
+def test_create_save_versions_duplicate_and_share(expert, auth_client):
+    client, _, _ = expert
+    wf = create(client).json()["workflow"]
+    assert wf["version"] == 1 and wf["n_steps"] == 2 and wf["programs"] == ["qe"]
+    steps = two_steps()
+    steps[1]["label"] = "Band structure"
+    saved = client.put(f"{W}/{wf['workflow_id']}/", {"steps": steps, "name": "Si bands v2"}, format="json").json()
+    assert saved["workflow"]["version"] == 2 and [v["version"] for v in saved["workflow"]["versions"]] == [1, 2]
+    copy = client.post(f"{W}/{wf['workflow_id']}/duplicate/").json()["workflow"]
+    assert copy["name"] == "Si bands v2 (copy)" and copy["version"] == 1
+    assert {w["workflow_id"] for w in client.get(f"{W}/").json()["results"]} == {wf["workflow_id"], copy["workflow_id"]}
+
+    other, _ = auth_client("evan", role=UserRole.EXPERT)
+    user, _ = auth_client("ursula")
+    assert other.get(f"{W}/{wf['workflow_id']}/").status_code == 404
+    assert client.post(f"{W}/{wf['workflow_id']}/share/", {"usernames": ["ursula"]}, format="json").status_code == 400
+    client.post(f"{W}/{wf['workflow_id']}/share/", {"usernames": ["evan"]}, format="json")
+    assert other.get(f"{W}/{wf['workflow_id']}/").json()["workflow"]["is_owner"] is False
+    assert other.put(f"{W}/{wf['workflow_id']}/", {"steps": steps}, format="json").status_code == 404
+    assert user.get(f"{W}/{wf['workflow_id']}/").status_code == 404
+
+
+def test_run_queues_a_wired_flow(expert, gateway):
+    client, _, mid = expert
+    wf = create(client).json()["workflow"]
+    key = uuid.uuid4().hex
+    resp = run(client, wf["workflow_id"], mid, key)
+    assert resp.status_code == 201, resp.json()
+    calc = resp.json()["calculation"]
+    assert calc["status"] == "queued" and calc["kind"] == "custom" and calc["warnings"]
+    assert calc["custom_workflow"] == {"workflow_id": wf["workflow_id"], "name": "Si bands", "version": 1}
+    flow, spec = gateway.submissions[0]
+    assert [j.name for j in flow.jobs] == ["scf", "bands"]
+    scf, bands = flow.jobs
+    refs = [a for a in bands.function_args if hasattr(a, "uuid")] + [
+        v for v in bands.function_args[3].values() if hasattr(v, "uuid")]
+    assert {r.uuid for r in refs} == {scf.uuid}            # structure and charge density come from scf
+    assert all(res["worker_kind"] == "single" for _, res in spec.job_resources)
+    # replay: same calculation, nothing submitted twice
+    again = run(client, wf["workflow_id"], mid, key)
+    assert again.status_code == 200 and len(gateway.submissions) == 1
+    assert client.get(f"{W}/{wf['workflow_id']}/runs/").json()["results"][0]["calculation_id"] == calc["calculation_id"]
+
+
+def test_users_runs_wait_for_approval(auth_client, catalog, gateway):
+    client, _ = auth_client("ursula")
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    wf = create(client).json()["workflow"]
+    calc = run(client, wf["workflow_id"], mid).json()["calculation"]
+    assert calc["status"] == "pending_approval" and gateway.submissions == []
+    admin, _ = auth_client("root", role=UserRole.ADMIN)
+    resp = admin.post(f"/api/v1/admin/approvals/{calc['calculation_id']}/approve/")
+    assert resp.status_code == 200 and resp.json()["calculation"]["status"] == "queued"
+    assert [j.name for j in gateway.submissions[0][0].jobs] == ["scf", "bands"]
+
+
+def test_run_needs_own_material_and_a_kept_version(expert, auth_client):
+    client, _, mid = expert
+    wf = create(client).json()["workflow"]
+    assert run(client, wf["workflow_id"], "mat-nope").status_code == 400
+    assert run(client, wf["workflow_id"], mid, version=7).status_code == 400
+    stranger, _ = auth_client("evan", role=UserRole.EXPERT)
+    assert run(stranger, wf["workflow_id"], mid).status_code == 404
+
+
+def test_status_and_results_of_a_custom_run(expert, gateway):
+    client, _, mid = expert
+    wf = create(client).json()["workflow"]
+    calc = run(client, wf["workflow_id"], mid).json()["calculation"]
+    flow_uuid = next(iter(gateway.flows))
+    gateway.set_jobs(flow_uuid, lambda j: True, "COMPLETED")
+    gateway.set_flow(flow_uuid, "COMPLETED")
+    from backend.workflow_engine.adapters.qe.outputs import task_document
+    gateway.set_output(flow_uuid, lambda j: j.name == "scf",
+                       task_document(structure=st.silicon().as_dict(), energy=-310.5, forces=None, stress=None,
+                                     efermi=6.1))
+    detail = client.get(f"/api/v1/calculations/{calc['calculation_id']}/").json()["calculation"]
+    assert detail["status"] == "completed" and set(detail["completed_properties"]) == {"scf", "bands"}
+    results = client.get(f"/api/v1/calculations/{calc['calculation_id']}/results/").json()
+    assert results["stages"]["scf"]["energy_ev"] == -310.5
+
+
+# --- runners --------------------------------------------------------------------------------
+
+def test_qe_runner_fills_placeholders():
+    filled = QE.fill(QE.template(), st.silicon().as_dict(), "/pseudo/SSSP", {"Si": "Si.upf"})["pw.in"]
+    assert "{{" not in filled and "nat = 8" in filled and "ATOMIC_SPECIES\n  Si 28.0855 Si.upf" in filled
+    assert "CELL_PARAMETERS angstrom" in filled and "ATOMIC_POSITIONS crystal" in filled
+    with pytest.raises(runners.StepInputError, match="Unknown placeholder"):
+        QE.fill({"pw.in": "{{NOPE}}"}, st.silicon().as_dict(), "/p", {"Si": "Si.upf"})
+
+
+def test_qe_step_job_with_qepy_replaced(tmp_path, pseudo_root, monkeypatch):
+    from ase.calculators.emt import EMT
+    from backend.workflow_engine.adapters.qe import qepy_runner
+    from .test_qe_adapter import copper
+    lib = pseudo_root
+    (lib / "Cu.pbe.UPF").write_text("fake")
+    monkeypatch.setattr(qepy_runner, "calculator", lambda input_path, log_path: EMT())
+    monkeypatch.chdir(tmp_path)
+    doc = run_custom_step.original("qe", QE.template(), copper().as_dict(), {}, {"pseudo_family": "SSSP_efficiency"})
+    assert "{{" not in (tmp_path / "pw.in").read_text()
+    assert normalize("summary", doc)["energy_ev"] is not None
+
+
+def test_vasp_runner_fills_poscar():
+    vasp = runners.VaspRawRunner()
+    filled = vasp.fill(vasp.template(), st.silicon().as_dict())
+    assert "Si" in filled["POSCAR"] and "{{" not in filled["POSCAR"]
+    assert vasp.check({"POTCAR": "x"})
+
+
+def test_validate_returns_a_plan_preview(expert):
+    client, *_ = expert
+    body = client.post(f"{W}/validate/", {"steps": two_steps()}, format="json").json()
+    assert body["valid"] and body["plan"]["edges"] == [["scf", "bands"]]
+    assert body["plan"]["estimate"]["total_core_hours"] > 0

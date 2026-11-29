@@ -1,0 +1,17 @@
+# systemd user unit for the jobflow-remote Runner (docs/hpc-connection.md, section 7).
+# `jf runner start` daemonizes itself, so the unit is of type forking and stops it with `jf runner stop`.
+# CHANGE: the values in ~/.mpplatform-runner.env (deploy/runner.env).
+[Unit]
+Description=Materials platform jobflow-remote Runner
+After=network-online.target
+
+[Service]
+Type=forking
+# runner.env uses `export` lines (shell syntax), so bash sources it; EnvironmentFile cannot read it.
+ExecStart=/bin/bash -c 'source %h/.mpplatform-runner.env && exec /opt/mpplatform/app/.venv-backend/bin/jf runner start'
+ExecStop=/bin/bash -c 'source %h/.mpplatform-runner.env && exec /opt/mpplatform/app/.venv-backend/bin/jf runner stop'
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=default.target

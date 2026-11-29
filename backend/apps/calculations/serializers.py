@@ -9,6 +9,7 @@ from rest_framework import serializers
 from backend.apps.calculations.repository import MAX_PAGE_SIZE
 from backend.common.timeutils import iso
 from shared.enums import WorkflowStatus
+from backend.workflow_engine.error_messages import readable_error
 
 
 class CalculationListQuerySerializer(serializers.Serializer):
@@ -29,13 +30,7 @@ def _job_public(job: dict) -> dict:
 
 def calculation_detail(doc: dict, *, viewer_id: str, viewer_is_admin: bool) -> dict:
     """Full calculation view (webapp.md 4.4). Internal paths and fingerprints of other users are never exposed."""
-    from backend.apps.calculations.submission_service import CANCELLABLE, NOT_RETRYABLE_OUTCOMES, RETRYABLE
-    from shared.enums import ScientificOutcome, WorkflowStatus
-
-    status = WorkflowStatus(doc["status"])
     is_owner = doc.get("owner_id") == viewer_id
-    can_act = is_owner or viewer_is_admin
-    outcome = doc.get("outcome")
     return {
         **calculation_summary(doc),
         "material": doc.get("material"),
@@ -58,11 +53,36 @@ def calculation_detail(doc: dict, *, viewer_id: str, viewer_is_admin: bool) -> d
         "synced_at": iso(doc.get("synced_at")),
         "history": [{**h, "at": iso(h.get("at"))} for h in doc.get("history", [])][-50:],
         "is_owner": is_owner,
-        "can_cancel": can_act and status in CANCELLABLE,
-        "can_retry": can_act and status in RETRYABLE and not (
-            outcome and ScientificOutcome(outcome) in NOT_RETRYABLE_OUTCOMES),
+        **viewer_actions(doc, viewer_id=viewer_id, viewer_is_admin=viewer_is_admin),
         "sync_error": doc.get("sync_error"),
+        "approval": _approval_public(doc),
+        "readable_error": readable_error(doc),
+        "kind": doc.get("kind", "standard"),
+        "custom_workflow": ({k: doc["custom_workflow"].get(k) for k in ("workflow_id", "name", "version")}
+                            if doc.get("custom_workflow") else None),
+        "warnings": list(doc.get("warnings") or []),
     }
+
+
+def _approval_public(doc: dict) -> dict | None:
+    """Approval decision for calculations that needed one (next.md B2); None otherwise."""
+    approval = doc.get("approval") or {}
+    if not approval.get("required"):
+        return None
+    return {"decision": approval.get("decision"), "at": iso(approval.get("at")), "reason": approval.get("reason")}
+
+
+def viewer_actions(doc: dict, *, viewer_id: str, viewer_is_admin: bool) -> dict:
+    """What the viewer may do with the calculation (owner or administrator only)."""
+    from backend.apps.calculations.submission_service import CANCELLABLE, NOT_RETRYABLE_OUTCOMES, RETRYABLE
+    from shared.enums import ScientificOutcome
+
+    status = WorkflowStatus(doc["status"])
+    can_act = doc.get("owner_id") == viewer_id or viewer_is_admin
+    outcome = doc.get("outcome")
+    return {"can_cancel": can_act and status in CANCELLABLE,
+            "can_retry": can_act and status in RETRYABLE and not (
+                outcome and ScientificOutcome(outcome) in NOT_RETRYABLE_OUTCOMES)}
 
 
 def calculation_summary(doc: dict) -> dict:
@@ -81,4 +101,5 @@ def calculation_summary(doc: dict) -> dict:
         "completed_at": iso(doc.get("completed_at")),
         "updated_at": iso(doc.get("updated_at")),
         "credits": credits["consumed"] if credits.get("consumed") is not None else credits.get("estimated"),
+        "error_title": (readable_error(doc) or {}).get("title"),
     }

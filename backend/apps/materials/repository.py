@@ -22,6 +22,13 @@ from backend.workflow_engine.structures import ParsedStructure, facts_to_dict
 LIST_PROJECTION = {"_id": 0, "structure": 0}
 
 
+def _source_public(source: dict) -> dict:
+    public = {k: source.get(k) for k in ("type", "filename", "format")}
+    if source.get("db_id"):            # imported from the materials database (next.md C4)
+        public["db_id"] = source["db_id"]
+    return public
+
+
 def to_public(doc: dict) -> dict:
     summary = doc.get("summary") or {}
     return {
@@ -34,7 +41,7 @@ def to_public(doc: dict) -> dict:
         "lattice": summary.get("lattice"),
         "density": summary.get("density"),
         "spacegroup": summary.get("spacegroup"),
-        "source": {k: (doc.get("source") or {}).get(k) for k in ("type", "filename", "format")},
+        "source": _source_public(doc.get("source") or {}),
         "created_at": iso(doc.get("created_at")),
     }
 
@@ -46,7 +53,8 @@ class MaterialRepository:
     def find_duplicate(self, owner_id: str, content_hash: str) -> dict | None:
         return self.col.find_one({"owner_id": owner_id, "content_hash": content_hash}, LIST_PROJECTION)
 
-    def create(self, owner_id: str, parsed: ParsedStructure, *, name: str, filename: str) -> dict:
+    def create(self, owner_id: str, parsed: ParsedStructure, *, name: str, filename: str,
+               source: dict | None = None) -> dict:
         doc = {
             "material_id": "mat-" + uuid.uuid4().hex[:16],
             "owner_id": owner_id,
@@ -57,7 +65,7 @@ class MaterialRepository:
             "summary": parsed.summary,
             "facts": facts_to_dict(parsed.facts),
             "structure": parsed.structure.as_dict(),
-            "source": {"type": "upload", "filename": filename[:255], "format": parsed.file_format},
+            "source": source or {"type": "upload", "filename": filename[:255], "format": parsed.file_format},
             "created_at": utc_now(),
         }
         self.col.insert_one(doc)

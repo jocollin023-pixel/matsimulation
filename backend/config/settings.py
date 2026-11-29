@@ -49,6 +49,8 @@ INSTALLED_APPS = [
     "backend.apps.notifications",
     "backend.apps.dashboard",
     "backend.apps.administration",
+    "backend.apps.messaging",
+    "backend.apps.workflows_custom",
 ]
 
 MIDDLEWARE = [
@@ -129,6 +131,15 @@ MATERIALS = {
     "SYMPREC": float(env_str("MATERIALS_SYMPREC", "0.1")),
 }
 
+# --- External materials database (next.md C4, docs/integration-contracts.md) ------
+MATERIALS_DB = {
+    "URL": env_str("MATERIALS_DB_URL", ""),           # empty: import by ID is switched off
+    "API_KEY": env_str("MATERIALS_DB_API_KEY", ""),
+    "TIMEOUT_SECONDS": float(env_str("MATERIALS_DB_TIMEOUT", "10")),
+    "VERIFY_TLS": env_bool("MATERIALS_DB_VERIFY_TLS", True),
+    "MAX_IMPORT": env_int("MATERIALS_DB_MAX_IMPORT", 100),
+}
+
 # --- Catalog (webapp.md 5.2, 5.3) ------------------------------------------------
 CATALOG = {
     # Users see only "validated" properties. In development, unvalidated ones are
@@ -196,6 +207,18 @@ FEATURES = {
     "CREDITS_ENABLED": env_bool("FEATURE_CREDITS_ENABLED", False),
 }
 
+# --- Pluggable services (backend/services, docs/adding-a-service.md) ----------
+# Each entry is a dotted path to a ServiceDescriptor. Order = navigation order on ties.
+PLATFORM_SERVICES = [
+    "backend.apps.calculations.service.SERVICE",
+    "backend.apps.cluster.service.SERVICE",
+    "backend.apps.messaging.service.SERVICE",
+    "backend.apps.workflows_custom.service.SERVICE",
+    "backend.apps.tools.service.SERVICE",
+]
+# The "hello" example service (an echo engine); tests and docs only.
+ENABLE_EXAMPLE_SERVICES = env_bool("ENABLE_EXAMPLE_SERVICES", IS_TESTING)
+
 # --- Django REST Framework ----------------------------------------------------
 REST_FRAMEWORK = {
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
@@ -219,6 +242,7 @@ REST_FRAMEWORK = {
         "auth_register": env_str("THROTTLE_AUTH_REGISTER", "10/hour"),
         "auth_refresh": env_str("THROTTLE_AUTH_REFRESH", "60/min"),
         "calc_submit": env_str("THROTTLE_CALC_SUBMIT", "30/hour"),
+        "message_send": env_str("THROTTLE_MESSAGE_SEND", "30/min"),
     },
     # Number of trusted reverse proxies in front of the API (used for client IPs).
     "NUM_PROXIES": env_int("API_NUM_PROXIES", 1 if IS_PRODUCTION else 0),

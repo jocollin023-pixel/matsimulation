@@ -53,6 +53,8 @@ run the check script:
 | P8 | FHI-aims modules and run command (must write `aims.out`) | `fhi-aims/240507`, `srun aims.x > aims.out` | project file: `exec_config.aims` (`ATOMATE2_AIMS_CMD`) | |
 | P9 | FHI-aims species_defaults directory | `/opt/aims/species_defaults` | `.pmgrc.yaml`: `AIMS_SPECIES_DIR` | |
 | P10 | Do compute nodes have internet access? (ML force-field model download) | no | if not, pre-download the models on the head node | |
+| P11 | Modules QEpy was built with (compiler, MPI) | `intel/2023.2` | project file: `exec_config.qe.modules` | |
+| P12 | Pseudopotential root holding `SSSP_efficiency/` and `SSSP_precision/` | `/opt/qe/pseudo` | project file: `exec_config.qe.export.QE_PSEUDO_DIR` | |
 
 ---
 
@@ -81,6 +83,16 @@ The databases must not end in `_dev`. That suffix is reserved for development.
 | W3 | Where the frontend runs, and the backend URL it uses | same node, `http://127.0.0.1:8000/api/v1` | `.env`: `BACKEND_API_URL` | |
 | W4 | Number of reverse proxies in front | `1` | `.env`: `API_NUM_PROXIES` | |
 | W5 | Is registration open, or do admins create accounts? | open | `.env`: `REGISTRATION_OPEN` | |
+
+### External materials database (optional, next.md C4)
+
+| # | Value | Example | Goes to | Your value |
+|---|---|---|---|---|
+| D1 | Base URL of the materials database API (empty = import by ID off) | `https://materials-db.example.org` | `.env`: `MATERIALS_DB_URL` | |
+| D2 | API key the database issued to this platform | (secret) | `.env`: `MATERIALS_DB_API_KEY`; never commit | |
+| D3 | Request timeout in seconds | `10` | `.env`: `MATERIALS_DB_TIMEOUT` | |
+| D4 | Verify the database's TLS certificate | `true` | `.env`: `MATERIALS_DB_VERIFY_TLS` | |
+| D5 | Most structures one import (or batch) may take | `100` | `.env`: `MATERIALS_DB_MAX_IMPORT` | |
 
 ---
 

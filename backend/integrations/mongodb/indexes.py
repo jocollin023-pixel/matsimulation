@@ -28,6 +28,9 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
         IndexModel([("calculation_id", ASCENDING)], unique=True, name="uniq_calculation_id"),
         IndexModel([("owner_id", ASCENDING), ("submitted_at", DESCENDING)], name="owner_submitted"),
         IndexModel([("owner_id", ASCENDING), ("status", ASCENDING)], name="owner_status"),
+        IndexModel([("material.elements", ASCENDING)], name="material_elements"),
+        IndexModel([("batch_id", ASCENDING)], name="batch_id"),
+        IndexModel([("properties", ASCENDING)], name="properties"),
         IndexModel([("shared_with", ASCENDING)], name="shared_with"),
     ],
     c.MATERIALS: [
@@ -46,6 +49,24 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
     ],
     c.PROFILES: [
         IndexModel([("program_id", ASCENDING), ("profile_id", ASCENDING)], unique=True, name="uniq_program_profile"),
+    ],
+    c.CONVERSATIONS: [
+        IndexModel([("conversation_id", ASCENDING)], unique=True, name="uniq_conversation_id"),
+        IndexModel([("pair_key", ASCENDING)], unique=True, name="uniq_pair_subject"),
+        IndexModel([("participants", ASCENDING), ("last_message_at", DESCENDING)], name="participant_recent"),
+    ],
+    c.CUSTOM_WORKFLOWS: [
+        IndexModel([("workflow_id", ASCENDING)], unique=True, name="uniq_workflow_id"),
+        IndexModel([("owner_id", ASCENDING), ("updated_at", DESCENDING)], name="owner_updated"),
+        IndexModel([("shared_with", ASCENDING)], name="shared_with"),
+    ],
+    c.BATCHES: [
+        IndexModel([("batch_id", ASCENDING)], unique=True, name="uniq_batch_id"),
+        IndexModel([("owner_id", ASCENDING), ("idempotency_key", ASCENDING)], unique=True, name="uniq_owner_key"),
+        IndexModel([("owner_id", ASCENDING), ("created_at", DESCENDING)], name="owner_created"),
+    ],
+    c.MESSAGES: [
+        IndexModel([("conversation_id", ASCENDING), ("created_at", DESCENDING)], name="conversation_created"),
     ],
     c.NOTIFICATIONS: [
         IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created"),

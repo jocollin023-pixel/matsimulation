@@ -16,12 +16,12 @@ from __future__ import annotations
 
 import mimetypes
 
-from django.http import FileResponse
+from django.http import FileResponse, HttpResponse
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from backend.apps.administration.audit import AuditLog
-from backend.apps.calculations import files_service, results_service, submission_service
+from backend.apps.calculations import export_service, files_service, results_service, search_service, submission_service
 from backend.apps.calculations.repository import CalculationRepository
 from backend.common.exceptions import FileTooLarge, NotFound
 
@@ -86,3 +86,35 @@ class FileDownloadView(APIView):
         response["Content-Length"] = str(found.size)
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+# --- search and export (next.md C1) ---------------------------------------------------------
+
+def _download(item) -> HttpResponse:
+    response = HttpResponse(item.content, content_type=item.content_type)
+    response["Content-Disposition"] = f'attachment; filename="{item.filename}"'
+    response["Content-Length"] = str(len(item.content))
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+class SearchView(APIView):
+    """GET /api/v1/calculations/search/ - the results browser."""
+
+    def get(self, request):
+        return Response(search_service.search(request.user, request.query_params))
+
+
+class ExportOneView(APIView):
+    """GET /api/v1/calculations/<id>/export/?as=json|cif|csv (not ?format=: DRF reserves it for content negotiation)"""
+
+    def get(self, request, calculation_id: str):
+        return _download(export_service.export_one(request.user, calculation_id, request.query_params.get("as")))
+
+
+class ExportManyView(APIView):
+    """POST /api/v1/calculations/export/ {"ids": [...], "format": "json|cif|csv"}"""
+
+    def post(self, request):
+        data = request.data if isinstance(request.data, dict) else {}
+        return _download(export_service.export_many(request.user, data.get("ids"), data.get("format")))
