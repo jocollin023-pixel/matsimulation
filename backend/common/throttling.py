@@ -130,3 +130,15 @@ class LoginUsernameThrottle(MongoRateThrottle):
         if not isinstance(username, str) or not username.strip():
             return None
         return "n:" + hashlib.sha256(username.strip().lower().encode()).hexdigest()
+
+
+class MessageThrottle(MongoRateThrottle):
+    """Messages sent per user (next.md B3)."""
+
+    scope = "message_send"
+
+    def get_ident_key(self, request, view):
+        if request.method != "POST":
+            return None
+        user = request.user
+        return f"u:{user.id}" if user is not None and getattr(user, "is_authenticated", False) else None

@@ -134,6 +134,33 @@ class ApiClient:
     def services(self) -> list[dict]:
         return self._request("GET", "services/")["services"]
 
+    # --- messaging (next.md B3) ------------------------------------------------------
+    def conversations(self) -> dict:
+        return self._request("GET", "messaging/conversations/")
+
+    def start_conversation(self, recipient: str, body: str, *, calculation_id: str | None = None) -> dict:
+        payload = {"recipient": recipient, "body": body}
+        if calculation_id:
+            payload["calculation_id"] = calculation_id
+        return self._request("POST", "messaging/conversations/", json=payload)
+
+    def conversation_messages(self, conversation_id: str, *, before: str | None = None) -> dict:
+        return self._request("GET", f"messaging/conversations/{conversation_id}/messages/",
+                             params={"before": before} if before else None)
+
+    def send_message(self, conversation_id: str, body: str) -> dict:
+        return self._request("POST", f"messaging/conversations/{conversation_id}/messages/",
+                             json={"body": body})["message"]
+
+    def mark_conversation_read(self, conversation_id: str) -> None:
+        self._request("POST", f"messaging/conversations/{conversation_id}/read/")
+
+    def message_contacts(self, search: str = "") -> list[dict]:
+        return self._request("GET", "messaging/contacts/", params={"search": search} if search else None)["results"]
+
+    def unread_messages(self) -> int:
+        return self._request("GET", "messaging/unread/")["unread"]
+
     def dashboard_summary(self) -> dict:
         return self._request("GET", "dashboard/summary/")
 

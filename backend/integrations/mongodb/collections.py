@@ -20,6 +20,8 @@ RATE_LIMITS = "rate_limits"
 CLUSTER_CACHE = "cluster_cache"
 RESULTS = "results"
 SETTINGS = "settings"
+CONVERSATIONS = "conversations"
+MESSAGES = "messages"
 
 ALL = (
     USERS,
@@ -37,4 +39,6 @@ ALL = (
     CLUSTER_CACHE,
     RESULTS,
     SETTINGS,
+    CONVERSATIONS,
+    MESSAGES,
 )

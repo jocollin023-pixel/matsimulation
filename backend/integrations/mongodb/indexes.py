@@ -47,6 +47,14 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
     c.PROFILES: [
         IndexModel([("program_id", ASCENDING), ("profile_id", ASCENDING)], unique=True, name="uniq_program_profile"),
     ],
+    c.CONVERSATIONS: [
+        IndexModel([("conversation_id", ASCENDING)], unique=True, name="uniq_conversation_id"),
+        IndexModel([("pair_key", ASCENDING)], unique=True, name="uniq_pair_subject"),
+        IndexModel([("participants", ASCENDING), ("last_message_at", DESCENDING)], name="participant_recent"),
+    ],
+    c.MESSAGES: [
+        IndexModel([("conversation_id", ASCENDING), ("created_at", DESCENDING)], name="conversation_created"),
+    ],
     c.NOTIFICATIONS: [
         IndexModel([("user_id", ASCENDING), ("created_at", DESCENDING)], name="user_created"),
         IndexModel([("user_id", ASCENDING), ("read", ASCENDING)], name="user_read"),

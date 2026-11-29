@@ -28,6 +28,7 @@ from frontend.pages import (
     calculation_detail,
     cluster,
     dashboard,
+    messages,
     not_found,
     submit,
 )
@@ -43,6 +44,7 @@ PAGES = [
     ("submit", "/submit", "Submit calculation", submit.layout),
     ("cluster", "/cluster", "Cluster status", cluster.layout),
     ("account", "/account", "Account", account.layout),
+    ("messages", "/messages", "Messages", messages.inbox_layout),
     ("not_found_404", "/404", "Not found", not_found.layout),
 ]
 
@@ -71,6 +73,9 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     dash.register_page("calculation_detail", path_template="/calculations/<calculation_id>",
                        title="Calculation · Materials Modeling Platform", name="Calculation",
                        layout=calculation_detail.layout)
+    dash.register_page("message_thread", path_template="/messages/<conversation_id>",
+                       title="Conversation · Materials Modeling Platform", name="Conversation",
+                       layout=messages.thread_layout)
     # Administrator interface (webapp.md 5); the backend enforces the administrator role.
     for module, path, title, layout in admin_pages.ADMIN_PAGES:
         dash.register_page(module, path=path, title=f"{title} · Materials Modeling Platform", name=title,

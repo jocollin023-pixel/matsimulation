@@ -26,6 +26,11 @@ def navbar(user: dict | None, nav: list[dict] | None = None) -> dbc.Navbar:
         if user.get("role") == "admin":
             links.append(dbc.NavItem(dbc.NavLink("Admin", href="/admin", active="partial")))
         right = [
+            # Unread-messages badge (next.md B3), polled by callbacks/messages.unread_badge. The
+            # "Messages" link itself comes from the messaging service's nav entry.
+            dcc.Interval(id="nav-unread-poll", interval=30_000, n_intervals=0),
+            dcc.Link(dbc.Badge(id="nav-unread-messages", color="danger", pill=True, title="Unread messages"),
+                     href="/messages", className="me-3 text-decoration-none"),
             html.Span(user.get("full_name") or user.get("username"), className="navbar-text me-3 small"),
             dbc.Button("Log out", id="logout-button", color="light", size="sm", outline=True),
         ]

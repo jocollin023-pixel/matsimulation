@@ -49,6 +49,7 @@ INSTALLED_APPS = [
     "backend.apps.notifications",
     "backend.apps.dashboard",
     "backend.apps.administration",
+    "backend.apps.messaging",
 ]
 
 MIDDLEWARE = [
@@ -201,6 +202,7 @@ FEATURES = {
 PLATFORM_SERVICES = [
     "backend.apps.calculations.service.SERVICE",
     "backend.apps.cluster.service.SERVICE",
+    "backend.apps.messaging.service.SERVICE",
 ]
 # The "hello" example service (an echo engine); tests and docs only.
 ENABLE_EXAMPLE_SERVICES = env_bool("ENABLE_EXAMPLE_SERVICES", IS_TESTING)
@@ -228,6 +230,7 @@ REST_FRAMEWORK = {
         "auth_register": env_str("THROTTLE_AUTH_REGISTER", "10/hour"),
         "auth_refresh": env_str("THROTTLE_AUTH_REFRESH", "60/min"),
         "calc_submit": env_str("THROTTLE_CALC_SUBMIT", "30/hour"),
+        "message_send": env_str("THROTTLE_MESSAGE_SEND", "30/min"),
     },
     # Number of trusted reverse proxies in front of the API (used for client IPs).
     "NUM_PROXIES": env_int("API_NUM_PROXIES", 1 if IS_PRODUCTION else 0),

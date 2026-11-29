@@ -26,6 +26,9 @@ def actions(calc: dict) -> html.Div:
         buttons.append(dcc.ConfirmDialogProvider(
             dbc.Button("Cancel calculation", color="outline-danger", size="sm"), id="calc-cancel",
             message=f"Cancel {calc['calculation_id']}? Running jobs will be stopped."))
+    # Ask an expert about this calculation (next.md B3).
+    buttons.append(dcc.Link(dbc.Button("Ask an expert", color="outline-secondary", size="sm", className="ms-2"),
+                            href=f"/messages?calculation={calc['calculation_id']}"))
     if calc.get("can_retry"):
         buttons.append(dbc.Button("Retry failed jobs", id="calc-retry", color="outline-primary", size="sm",
                                   n_clicks=0, className="ms-2"))
