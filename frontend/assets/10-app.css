@@ -136,10 +136,7 @@ a:hover { text-decoration: underline; }
 .msp-sidebar .nav-link.active { color: var(--msp-text); background: var(--msp-soft-green); font-weight: 500; }
 .msp-sidebar .nav-link.active::before { content: ""; position: absolute; left: -.9rem; top: 22%; bottom: 22%;
                                          width: 3px; border-radius: 2px; background: var(--msp-accent); }
-.msp-sidebar-card { margin-top: auto; background: var(--msp-soft-green); border-radius: 6px; padding: 1rem 1.1rem;
-                    font-size: .88rem; color: var(--msp-muted); }
-.msp-sidebar-card .msp-display { font-size: 1.45rem; color: var(--msp-text); line-height: 1.1; margin-bottom: .3rem; }
-.msp-sidebar-foot { border-top: 1px solid var(--msp-border); margin-top: 1rem; padding-top: .8rem; font-size: .8rem;
+.msp-sidebar-foot { border-top: 1px solid var(--msp-border); margin-top: auto; padding-top: .8rem; font-size: .8rem;
                     color: var(--msp-faint); }
 
 .msp-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
@@ -164,7 +161,7 @@ a:hover { text-decoration: underline; }
 @media (max-width: 991px) {
   .msp-shell { flex-direction: column; }
   .msp-sidebar { width: 100%; flex: none; height: auto; position: static; padding-bottom: .5rem; }
-  .msp-sidebar-card, .msp-sidebar-foot { display: none; }
+  .msp-sidebar-foot { display: none; }
   .msp-sidebar .nav { flex-direction: row !important; flex-wrap: wrap; }
   .msp-topbar, .msp-content, .msp-footer { padding-left: 1rem; padding-right: 1rem; }
 }

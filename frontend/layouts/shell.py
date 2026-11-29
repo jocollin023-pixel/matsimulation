@@ -82,11 +82,6 @@ def navbar(user: dict | None, nav: list[dict] | None = None):
         dbc.Nav(links, vertical=True, pills=False),
         html.Div("You", className="msp-nav-label"),
         dbc.Nav(personal, vertical=True, pills=False),
-        html.Div([
-            html.Div("Built for discovery.", className="msp-display"),
-            html.Div("Reuse hand-edited inputs as custom workflows, or edit structures and plot results in Tools."),
-            dcc.Link("Explore workflows →", href="/workflows", className="d-inline-block mt-2"),
-        ], className="msp-sidebar-card"),
         html.Div(f"{user.get('username')} · {ROLE_LABELS.get(user.get('role'), user.get('role'))}",
                  className="msp-sidebar-foot"),
     ], className="msp-sidebar")

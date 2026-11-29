@@ -110,12 +110,6 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-sidebar .nav-link.active { background: var(--msp-subtle); color: var(--msp-text); font-weight: 600; }
 .msp-sidebar .nav-link.active .msp-ico { color: var(--msp-accent); opacity: 1; }
 .msp-sidebar .nav-link.active::before { display: none; }
-.msp-sidebar-card { border-radius: var(--msp-radius); background: var(--msp-ink); color: var(--msp-ink-muted);
-                    position: relative; overflow: hidden; }
-.msp-sidebar-card::after { content: ""; position: absolute; inset: auto -30% -60% auto; width: 160px; height: 160px;
-                           background: var(--msp-gradient); filter: blur(50px); opacity: .45; pointer-events: none; }
-.msp-sidebar-card .msp-display { color: var(--msp-ink-text); font-size: 1.15rem; letter-spacing: -.02em; }
-.msp-sidebar-card a { color: #fff; position: relative; z-index: 1; font-weight: 500; }
 
 .msp-topbar { height: 64px; background: var(--msp-glass); backdrop-filter: saturate(180%) blur(14px);
               -webkit-backdrop-filter: saturate(180%) blur(14px); }
