@@ -20,7 +20,7 @@ from rest_framework.exceptions import ValidationError
 from backend.apps.administration.audit import AuditLog
 from backend.apps.materials import import_service
 from backend.apps.materials.repository import MaterialRepository, to_public
-from backend.workflow_engine.structures import StructureError, detect_format, parse_structure
+from backend.engines.workflow.structures import StructureError, detect_format, parse_structure
 
 MAX_ZIP_BYTES = 20 * 1024 * 1024
 MAX_ZIP_MEMBER_BYTES = 2 * 1024 * 1024

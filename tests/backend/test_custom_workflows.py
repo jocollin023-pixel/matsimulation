@@ -7,9 +7,9 @@ import pytest
 
 from backend.common.db import collection
 from backend.integrations.mongodb.collections import CALCULATIONS
-from backend.workflow_engine.custom import runners
-from backend.workflow_engine.custom.builder import run_custom_step
-from backend.workflow_engine.results.normalize import normalize
+from backend.engines.workflow.custom import runners
+from backend.engines.workflow.custom.builder import run_custom_step
+from backend.engines.workflow.results.normalize import normalize
 from shared.enums import UserRole
 
 from . import structures as st
@@ -196,7 +196,7 @@ def test_status_and_results_of_a_custom_run(expert, gateway):
     flow_uuid = next(iter(gateway.flows))
     gateway.set_jobs(flow_uuid, lambda j: True, "COMPLETED")
     gateway.set_flow(flow_uuid, "COMPLETED")
-    from backend.workflow_engine.adapters.qe.outputs import task_document
+    from backend.engines.workflow.adapters.qe.outputs import task_document
     gateway.set_output(flow_uuid, lambda j: j.name == "scf",
                        task_document(structure=st.silicon().as_dict(), energy=-310.5, forces=None, stress=None,
                                      efermi=6.1))
@@ -218,7 +218,7 @@ def test_qe_runner_fills_placeholders():
 
 def test_qe_step_job_with_qepy_replaced(tmp_path, pseudo_root, monkeypatch):
     from ase.calculators.emt import EMT
-    from backend.workflow_engine.adapters.qe import qepy_runner
+    from backend.engines.workflow.adapters.qe import qepy_runner
     from .test_qe_adapter import copper
     lib = pseudo_root
     (lib / "Cu.pbe.UPF").write_text("fake")

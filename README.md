@@ -26,7 +26,7 @@ subscriptions) has not been started.
   - E: a Tools page with a structure editor (composition, supercells, defects, export) and a
     band/DOS/phonon plotter for stored results or uploaded JSON
   - Needs the cluster before production:
-    - the QEpy calls (`backend/workflow_engine/adapters/qe/qepy_runner.py`) and the custom-step
+    - the QEpy calls (`backend/engines/workflow/adapters/qe/qepy_runner.py`) and the custom-step
       runners have not been run against real QE or VASP here (tests replace them); follow the
       smoke test in [HPC-environment.md](HPC-environment.md)
     - the materials-database contract must be implemented by the database project
@@ -92,8 +92,13 @@ backend/        Django + DRF API (no ORM, DATABASES = {})
   apps/         authentication (JWT), users, calculations, notifications, dashboard, administration
   integrations/ framework-independent integrations: mongodb/, jobflow_remote/ (gateway),
                 slurm_monitoring/ (read-only queries)
-  workflow_engine/ planner + DAG, status mapping, parameter rules, structures, results normalization,
-                adapters/<program>/ (catalog, checks, estimation, input mapping, atomate2 flow builder)
+  services/     service registry (which features are mounted, their engines and navigation)
+  engines/      execution engines, one package each (contracts in base.py, registry.py):
+    workflow/       planner + DAG, status mapping, parameter rules, structures, results normalization,
+                    custom workflows, adapters/<program>/ (catalog, checks, estimation, input mapping,
+                    atomate2 flow builder)
+    jobflow_remote/ runs jobflow flows on the SLURM cluster
+    echo/           in-memory example task engine (tests and docs)
 frontend/       Dash 3 UI with Crystal Toolkit (talks only to the REST API)
   app.py        app factory; pages are registered explicitly
   pages/ callbacks/ components/ layouts/ api_client/ assets/

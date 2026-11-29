@@ -109,11 +109,11 @@ revealed.
 ### Catalog rules
 
 - **Seeding:** `manage.py seed_catalog` loads the version-controlled defaults from
-  `backend/workflow_engine/adapters/vasp/catalog.py`. Existing documents are left
+  `backend/engines/workflow/adapters/vasp/catalog.py`. Existing documents are left
   unchanged unless `--update` is passed.
 - **Program visibility:** a program is usable only when it is `enabled` and its
   `workflow_implementation` names an adapter registered in
-  `backend/workflow_engine/adapters/registry.py`.
+  `backend/engines/workflow/adapters/registry.py`.
 - **Property visibility:** a property is visible when it is `enabled` and has
   `validation_status == "validated"`. `CATALOG_INCLUDE_UNVALIDATED` (development
   only) also shows unvalidated properties, flagged in the UI and returned as a
@@ -150,7 +150,7 @@ stage_core_hours[stage] × (atoms/10)^2 × (ENCUT/520)^1.5 × (k-points/64)
 
 ### Workflow execution (Phase 3, verified with atomate2 0.1.7, jobflow 0.4.0, jobflow-remote 1.0.1)
 
-**Planner** (`backend/workflow_engine/planner.py`):
+**Planner** (`backend/engines/workflow/planner.py`):
 - Builds the stage DAG from the stages the properties need. Each stage appears
   once, even when several properties need it.
 - Fingerprints each stage with SHA-256 over: the structure content hash, the
@@ -205,7 +205,7 @@ stage_core_hours[stage] × (atoms/10)^2 × (ENCUT/520)^1.5 × (k-points/64)
    `uncertain` record, is first looked up in the queue. It is resubmitted only when
    it is not there, with at most 3 attempts.
 
-**Status mapping** (`backend/workflow_engine/status.py`):
+**Status mapping** (`backend/engines/workflow/status.py`):
 
 | jobflow-remote job state | Stage state |
 |---|---|
@@ -231,11 +231,11 @@ stage_core_hours[stage] × (atoms/10)^2 × (ENCUT/520)^1.5 × (k-points/64)
 
 ### Programs and adapters
 
-Each program has an adapter in `backend/workflow_engine/adapters/<program>/` with its
+Each program has an adapter in `backend/engines/workflow/adapters/<program>/` with its
 catalog (`catalog.py`), its stages, checks and estimate (`adapter.py`), and its
 atomate2 flow builder (`workflow.py`). Planning, checks and estimation are shared
-(`backend/workflow_engine/adapters/staged.py`). Common property descriptions live in
-`backend/workflow_engine/adapters/catalog_common.py`.
+(`backend/engines/workflow/adapters/staged.py`). Common property descriptions live in
+`backend/engines/workflow/adapters/catalog_common.py`.
 
 | Program (`program_id`) | Stages | Runtime-created jobs (name filter) |
 |---|---|---|
@@ -256,13 +256,13 @@ atomate2 flow builder (`workflow.py`). Planning, checks and estimation are share
 ### Results and files (Phase 4)
 
 - **Retrieval:** request-driven. When results are requested, each completed stage that provides results
-  (`RESULT_SOURCES` in `backend/workflow_engine/adapters/staged.py`) is mapped to its output job:
+  (`RESULT_SOURCES` in `backend/engines/workflow/adapters/staged.py`) is mapped to its output job:
   - a stage's own job (for example `static`)
   - or an analysis job: `generate_frequencies_eigenvectors`, `fit_elastic_tensor`, or the EOS post-processing job
 - **Loading and caching:**
   - Outputs are loaded with `JobController.get_job_output(..., load=True)`, which also resolves the
     jobstore's additional stores (band structures, DOS).
-  - They are normalized in `backend/workflow_engine/results/normalize.py` and cached in `app_results`, one document per
+  - They are normalized in `backend/engines/workflow/results/normalize.py` and cached in `app_results`, one document per
     calculation, stage and kind. The cache key includes the job UUID and run index, so a rerun job is read again.
 - **Where the data lives in atomate2 0.1.7:**
   - Totals (energy, structure, band gap): each task document's `output` field.

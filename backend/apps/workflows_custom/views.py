@@ -37,7 +37,7 @@ class ValidateView(APIView):
         plan = None
         if not errors:
             from backend.apps.calculations.request_service import cluster_limits
-            from backend.workflow_engine.custom.builder import build_plan
+            from backend.engines.workflow.custom.builder import build_plan
             plan = build_plan(steps, structure_hash="preview",
                               cores_per_node=cluster_limits().cores_per_node).to_dict()
         return Response({"valid": not errors, "errors": errors, "plan": plan})

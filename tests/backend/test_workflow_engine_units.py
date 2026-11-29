@@ -1,16 +1,16 @@
-"""Pure unit tests for workflow_engine (no Django views)."""
+"""Pure unit tests for the workflow engine, backend/engines/workflow (no Django views)."""
 
 import pytest
 
-from backend.workflow_engine.adapters.vasp import catalog
-from backend.workflow_engine.adapters.vasp.adapter import displacements_per_site, kpoint_count, phonon_supercell
-from backend.workflow_engine.parameters import (
+from backend.engines.workflow.adapters.vasp import catalog
+from backend.engines.workflow.adapters.vasp.adapter import displacements_per_site, kpoint_count, phonon_supercell
+from backend.engines.workflow.parameters import (
     resolve_defaults,
     schema_for,
     validate_parameters,
     validate_schema,
 )
-from backend.workflow_engine.structures import StructureError, content_hash, detect_format, parse_structure
+from backend.engines.workflow.structures import StructureError, content_hash, detect_format, parse_structure
 
 from . import structures as st
 

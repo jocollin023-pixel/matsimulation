@@ -2,7 +2,7 @@
 
 Request-driven like status synchronization (webapp.md 2.3): when a client asks for
 results, every completed stage that provides results is looked up, its job output is
-loaded once from the jobflow jobstore, normalized (``backend.workflow_engine.results``) and
+loaded once from the jobflow jobstore, normalized (``backend.engines.workflow.results``) and
 cached in ``app_results``. The cache key includes the job uuid and run index, so a
 retried job is read again. Raw atomate2 documents stay in the jobstore; only bounded,
 plot-ready data is stored here.
@@ -17,8 +17,8 @@ from backend.apps.calculations.submission_service import _gateway
 from backend.common.db import collection
 from backend.common.timeutils import utc_now
 from backend.integrations.mongodb.collections import CALCULATIONS, MATERIALS, RESULTS
-from backend.workflow_engine.adapters.registry import get_adapter
-from backend.workflow_engine.results.normalize import NormalizationError, normalize
+from backend.engines.workflow.adapters.registry import get_adapter
+from backend.engines.workflow.results.normalize import NormalizationError, normalize
 
 logger = logging.getLogger(__name__)
 
@@ -173,7 +173,7 @@ def _material_doc(doc: dict) -> dict | None:
 
 
 def _initial_lattice(doc: dict) -> dict | None:
-    from backend.workflow_engine.results.normalize import lattice_summary
+    from backend.engines.workflow.results.normalize import lattice_summary
     material = _material_doc(doc)
     if not material or not material.get("structure"):
         return None

@@ -16,7 +16,7 @@ from backend.apps.cluster.monitor import get_monitor
 from backend.common.db import collection
 from backend.common.timeutils import iso
 from backend.integrations.mongodb.collections import AUDIT_LOGS, MODELING_PROGRAMS, PROPERTIES, USERS
-from backend.workflow_engine.adapters.registry import ADAPTERS
+from backend.engines.workflow.adapters.registry import ADAPTERS
 
 MAX_PAGE_SIZE = 100
 MAX_REPORT_DAYS = 92

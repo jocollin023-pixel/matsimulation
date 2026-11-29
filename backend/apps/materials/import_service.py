@@ -25,7 +25,7 @@ from backend.integrations.materials_db.client import (
     get_client,
     valid_id,
 )
-from backend.workflow_engine.structures import StructureError, parse_structure
+from backend.engines.workflow.structures import StructureError, parse_structure
 
 
 class MaterialsDbDown(AppError):

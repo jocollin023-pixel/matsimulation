@@ -46,7 +46,7 @@ def test_template_worker_names_match_settings_defaults():
 
 
 def test_template_has_an_exec_config_per_program_adapter():
-    import backend.workflow_engine.adapters as adapters
+    import backend.engines.workflow.adapters as adapters
 
     programs = {d.name for d in Path(adapters.__file__).parent.iterdir()
                 if d.is_dir() and (d / "__init__.py").exists()}

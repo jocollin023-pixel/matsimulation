@@ -5,16 +5,16 @@ import warnings
 import pytest
 
 from shared.enums import ScientificOutcome, WorkflowStatus
-from backend.workflow_engine.adapters.base import CalculationRequest, ClusterLimits, resource_assignments
-from backend.workflow_engine.adapters.vasp import catalog
-from backend.workflow_engine.adapters.vasp.adapter import VaspAdapter
-from backend.workflow_engine.adapters.vasp.inputs import base_incar, nscf_incar, reciprocal_density, relax_incar
-from backend.workflow_engine.adapters.vasp.workflow import stage_for_job_name
-from backend.workflow_engine.dag import CycleError, layers, topological_order
-from backend.workflow_engine.planner import build_plan
-from backend.workflow_engine.parameters import resolve_defaults, schema_for
-from backend.workflow_engine.status import aggregate_stage_state, classify_failure, derive_status
-from backend.workflow_engine.structures import facts_and_summary
+from backend.engines.workflow.adapters.base import CalculationRequest, ClusterLimits, resource_assignments
+from backend.engines.workflow.adapters.vasp import catalog
+from backend.engines.workflow.adapters.vasp.adapter import VaspAdapter
+from backend.engines.workflow.adapters.vasp.inputs import base_incar, nscf_incar, reciprocal_density, relax_incar
+from backend.engines.workflow.adapters.vasp.workflow import stage_for_job_name
+from backend.engines.workflow.dag import CycleError, layers, topological_order
+from backend.engines.workflow.planner import build_plan
+from backend.engines.workflow.parameters import resolve_defaults, schema_for
+from backend.engines.workflow.status import aggregate_stage_state, classify_failure, derive_status
+from backend.engines.workflow.structures import facts_and_summary
 
 from . import structures as st
 

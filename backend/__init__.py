@@ -8,8 +8,14 @@ Layers, from the outside in (an arrow means "may import"):
        |          \
        |           common/   env helpers, errors, permissions, throttling, time
        v
-    workflow_engine/   planning, program adapters (atomate2 flows), status mapping,
-       |               result normalization. No Django.
+    services/          service registry: which features are mounted, their engines and nav
+       |
+    engines/           execution engines, one package each, one contract (engines/base.py).
+       |               No Django.
+       |   workflow/        planning, program adapters (atomate2 flows), custom workflows,
+       |                    status mapping, result normalization
+       |   jobflow_remote/  runs jobflow flows on the SLURM cluster
+       |   echo/            in-memory example TaskEngine (tests and docs)
        v
     integrations/      MongoDB, jobflow-remote, SLURM (read-only). No Django.
 

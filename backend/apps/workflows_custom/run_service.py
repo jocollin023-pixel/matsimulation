@@ -24,7 +24,7 @@ from backend.apps.materials.repository import MaterialRepository
 from backend.apps.modeling_programs.repository import CatalogRepository
 from backend.apps.workflows_custom import workflow_service
 from backend.common.timeutils import utc_now
-from backend.workflow_engine.custom.builder import WORKFLOW_VERSION, build_custom_workflow, build_plan
+from backend.engines.workflow.custom.builder import WORKFLOW_VERSION, build_custom_workflow, build_plan
 from shared.enums import WorkflowStatus
 
 LIMITED_VALIDATION = ("Hand-edited inputs are run as written. The platform checked the workflow's structure, "

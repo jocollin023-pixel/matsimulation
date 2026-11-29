@@ -4,7 +4,7 @@ import pytest
 
 from backend.common.db import collection
 from backend.integrations.mongodb.collections import NOTIFICATIONS
-from backend.workflow_engine.error_messages import RAW_LIMIT, explain_failure, readable_error
+from backend.engines.workflow.error_messages import RAW_LIMIT, explain_failure, readable_error
 
 from .test_catalog_and_requests import req
 from .test_submission import detail, gateway, no_sync_throttle, setup, submitted  # noqa: F401  (fixtures)

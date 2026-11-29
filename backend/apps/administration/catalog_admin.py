@@ -1,7 +1,7 @@
 """Catalog administration: programs, properties, methods, profiles (webapp.md 5.2, 5.3, 5.5).
 
 Administrators change catalog *data* only. Workflow code stays in version-controlled
-adapters (``backend/workflow_engine/adapters``), so:
+adapters (``backend/engines/workflow/adapters``), so:
 
 * stages a property may use, and parameter keys, must already exist in the program's
   adapter; new parameters or stages cannot be invented here;
@@ -26,8 +26,8 @@ from backend.common.db import collection
 from backend.common.exceptions import NotFound
 from backend.common.timeutils import utc_now
 from backend.integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
-from backend.workflow_engine.adapters.registry import ADAPTERS, get_adapter
-from backend.workflow_engine.parameters import validate_parameters, validate_schema
+from backend.engines.workflow.adapters.registry import ADAPTERS, get_adapter
+from backend.engines.workflow.parameters import validate_parameters, validate_schema
 
 VALIDATION_STATUSES = ("testing", "validated", "deprecated")
 CATEGORIES = ("structural", "electronic", "vibrational", "advanced")

@@ -14,9 +14,9 @@ import pytest
 
 from backend.common.db import collection
 from backend.integrations.mongodb.collections import CALCULATIONS
-from backend.workflow_engine.adapters.qe import inputs, jobs, outputs, qepy_runner
-from backend.workflow_engine.adapters.qe.inputs import PseudopotentialError
-from backend.workflow_engine.results.normalize import normalize
+from backend.engines.workflow.adapters.qe import inputs, jobs, outputs, qepy_runner
+from backend.engines.workflow.adapters.qe.inputs import PseudopotentialError
+from backend.engines.workflow.results.normalize import normalize
 
 from . import structures as st
 from .test_materials import upload
@@ -160,8 +160,8 @@ def test_relax_job_records_steps(tmp_path, pseudo_root, fake_qepy, monkeypatch):
 
 
 def test_relax_that_does_not_converge_fails_readably(tmp_path, pseudo_root, fake_qepy, monkeypatch):
-    from backend.workflow_engine.error_messages import explain_failure
-    from backend.workflow_engine.status import classify_failure
+    from backend.engines.workflow.error_messages import explain_failure
+    from backend.engines.workflow.status import classify_failure
     monkeypatch.chdir(tmp_path)
     strained = copper()
     strained.apply_strain(0.08)

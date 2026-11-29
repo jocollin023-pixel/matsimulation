@@ -39,7 +39,7 @@ Four ideas explain most of the code:
    database is the source of truth for what ran and how it went.
 3. **The catalog is data, the workflow code is code.** Programs, properties, methods, profiles,
    parameter schemas and prices live in MongoDB and are edited on the admin pages. What a
-   property actually *runs* is Python in `backend/workflow_engine/adapters/`, under version
+   property actually *runs* is Python in `backend/engines/workflow/adapters/`, under version
    control (webapp.md 5.5). A catalog program is usable only if an adapter with its
    `workflow_implementation` id is registered.
 4. **One code path for every program.** VASP, CP2K, ABINIT, FHI-aims and the ML force fields
@@ -56,15 +56,17 @@ Four ideas explain most of the code:
  backend/config/      settings, URL routing, WSGI
  backend/apps/        HTTP API per feature: views → services → repositories   (Django, DRF)
  backend/services/    service registry: which features are mounted and shown (settings.PLATFORM_SERVICES)
- backend/engines/     engine contracts and registry: the back-ends services run on  (no Django)
  backend/common/      helpers for the Django layer: env, errors, permissions, throttling
- backend/workflow_engine/   planning, adapters, status mapping, result normalization  (no Django)
- backend/integrations/      MongoDB client, jobflow-remote gateway, SLURM monitoring  (no Django)
+ backend/engines/     execution engines, one package each; contracts and registry   (no Django)
+   workflow/          planning, adapters, custom workflows, status mapping, result normalization
+   jobflow_remote/    runs jobflow flows on the SLURM cluster
+   echo/              in-memory example task engine (tests and docs)
+ backend/integrations/ MongoDB client, jobflow-remote gateway, SLURM monitoring  (no Django)
  shared/              stdlib-only enums used by both sides
 ```
 
 The rules, which hold today:
-- **`workflow_engine` and `integrations` never import Django.** They can be tested and reused
+- **`engines` and `integrations` never import Django.** They can be tested and reused
   without a web server.
 - **The frontend never imports the backend and never touches MongoDB.** It talks only to
   `/api/v1/` (`frontend/api_client/client.py`).
@@ -84,20 +86,20 @@ The rules, which hold today:
 | Settings and every environment variable | `backend/config/settings.py`, `.env.example` |
 | The API's URLs | `backend/config/urls.py`, then `backend/apps/<feature>/urls.py` |
 | Login, tokens, sessions | `backend/apps/authentication/services.py`, `jwt_tokens.py` |
-| Structure upload and validation | `backend/apps/materials/views.py`, `backend/workflow_engine/structures.py` |
+| Structure upload and validation | `backend/apps/materials/views.py`, `backend/engines/workflow/structures.py` |
 | What users can pick (programs, properties, methods, parameters) | `backend/apps/modeling_programs/service.py` |
-| Parameter validation | `backend/workflow_engine/parameters.py` |
-| Request checks and estimates | `backend/apps/calculations/request_service.py`, `backend/workflow_engine/adapters/staged.py` |
-| Turning a request into stages | `backend/workflow_engine/planner.py` |
-| How a program builds its atomate2 flow | `backend/workflow_engine/adapters/<program>/workflow.py` |
+| Parameter validation | `backend/engines/workflow/parameters.py` |
+| Request checks and estimates | `backend/apps/calculations/request_service.py`, `backend/engines/workflow/adapters/staged.py` |
+| Turning a request into stages | `backend/engines/workflow/planner.py` |
+| How a program builds its atomate2 flow | `backend/engines/workflow/adapters/<program>/workflow.py` |
 | Submission, status sync, cancel, retry, reconcile | `backend/apps/calculations/submission_service.py` |
 | Talking to jobflow-remote | `backend/integrations/jobflow_remote/gateway.py` |
-| jobflow-remote state → calculation status | `backend/workflow_engine/status.py` |
-| Results (energies, bands, DOS, phonons, ...) | `backend/apps/calculations/results_service.py`, `backend/workflow_engine/results/normalize.py` |
+| jobflow-remote state → calculation status | `backend/engines/workflow/status.py` |
+| Results (energies, bands, DOS, phonons, ...) | `backend/apps/calculations/results_service.py`, `backend/engines/workflow/results/normalize.py` |
 | Job files (Files tab) | `backend/apps/calculations/files_service.py` |
 | Cluster pages | `backend/integrations/slurm_monitoring/`, `backend/apps/cluster/` |
 | Admin API | `backend/apps/administration/` (one module per admin area) |
-| Default catalog and how it is loaded | `backend/workflow_engine/adapters/<program>/catalog.py`, `manage.py seed_catalog` |
+| Default catalog and how it is loaded | `backend/engines/workflow/adapters/<program>/catalog.py`, `manage.py seed_catalog` |
 | Collections and indexes | `backend/integrations/mongodb/collections.py`, `indexes.py` |
 | A page in the UI | `frontend/pages/<page>.py` (layout), `frontend/callbacks/<page>.py` (behaviour) |
 
@@ -117,7 +119,7 @@ Follow one request: a user computes the band structure of silicon with VASP.
   the access token automatically.
 
 ### Step 2: upload the structure (Submit page, step 1)
-- `POST /api/v1/materials/upload/` → `materials/views.py` → `workflow_engine/structures.py`.
+- `POST /api/v1/materials/upload/` → `materials/views.py` → `engines/workflow/structures.py`.
 - The file is untrusted. Its size, format, lattice, species and interatomic distances are
   checked. It is converted into a canonical pymatgen structure with a **content hash**.
 - The result is stored in `app_materials`. The 3D preview is Crystal Toolkit's viewer
@@ -130,7 +132,7 @@ Follow one request: a user computes the band structure of silicon with VASP.
   - the property must be enabled and validated (unvalidated ones only in development)
   - methods are those that support all the selected properties
 - Parameter forms are generated from the program's **parameter schema**
-  (`workflow_engine/parameters.py`, `schema_for`). Defaults come from the selected profile.
+  (`engines/workflow/parameters.py`, `schema_for`). Defaults come from the selected profile.
 
 ### Step 4: validate and estimate (step 6)
 - `POST /api/v1/calculations/validate/` and `.../estimate/` →
@@ -177,7 +179,7 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
 ### Step 7: status
 - Opening the calculation calls `GET /api/v1/calculations/{id}/` → `submission_service.sync`.
 - At most every `STATUS_SYNC_MIN_INTERVAL_SECONDS`, it reads the job states through
-  `gateway.jobs` and maps them with `workflow_engine/status.py` (section 6).
+  `gateway.jobs` and maps them with `engines/workflow/status.py` (section 6).
 - It updates the record with a **conditional** update, so two concurrent requests can't move
   the status backwards or report a change twice.
 - On a final status it creates a notification (`app_notifications`).
@@ -185,7 +187,7 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
 ### Step 8: results
 - The Results tab calls `GET /api/v1/calculations/{id}/results/` → `results_service.py`.
 - For each completed stage that produces results, the job output is loaded once from the
-  jobstore (`gateway.job_output`). It is normalized by `workflow_engine/results/normalize.py`
+  jobstore (`gateway.job_output`). It is normalized by `engines/workflow/results/normalize.py`
   into program-independent, plot-ready JSON:
   - energies and the relaxed structure
   - band structure and DOS
@@ -227,7 +229,7 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
   earlier steps (structure, charge density, wavefunction) and its resources.
 - Every save is a new, immutable version (`apps/workflows_custom/workflow_service.py`,
   collection `app_custom_workflows`). Owners can share a workflow with experts.
-- `workflow_engine/custom/` has no Django imports:
+- `engines/workflow/custom/` has no Django imports:
   - `validate.py` checks the definition: keys, files, the `uses` links, resources, and that
     there are no cycles (`dag.topological_order`).
   - `runners.py` holds one raw runner per program. A runner fills the placeholders such as
@@ -238,7 +240,7 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
   `workflow.implementation="custom"` and a snapshot of the version. It goes through the same
   idempotency, policies, approval, durable submission, sync, cancel, retry, results and files.
   `submission_service._build_for_queue` hands custom records to `run_service.build_for_queue`.
-- The `custom` adapter (`workflow_engine/custom/adapter.py`) only answers the
+- The `custom` adapter (`engines/workflow/custom/adapter.py`) only answers the
   post-submission questions: job to stage, and every step has a summary.
 - A job may carry its own `exec_config`, so the steps of one workflow can use different programs.
 
@@ -299,7 +301,7 @@ through the gateway.
 
 ## 6. Status
 
-There are three levels, from fine to coarse (`workflow_engine/status.py`):
+There are three levels, from fine to coarse (`engines/workflow/status.py`):
 
 1. **jobflow-remote job state**, e.g. `READY`, `SUBMITTED`, `RUNNING`, `COMPLETED`,
    `FAILED`, `REMOTE_ERROR`.
@@ -357,7 +359,7 @@ administrator role. The frontend only hides the links.
    dependencies (`STAGE_DEPENDENCIES`) and its cost in `stage_cost`.
 3. **Flow builder:** in `adapters/<program>/workflow.py`, build the stage's atomate2 job(s).
 4. **Results:** if the property produces a new kind of result, add a normalizer in
-   `workflow_engine/results/normalize.py` and a plot in `frontend/components/results.py`.
+   `engines/workflow/results/normalize.py` and a plot in `frontend/components/results.py`.
 5. **Load and validate:** run `manage.py seed_catalog --update` to load it. Run it on the
    cluster, then set it to *validated* in Admin > Catalog.
 

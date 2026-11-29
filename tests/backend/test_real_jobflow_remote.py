@@ -17,9 +17,9 @@ import warnings
 import pytest
 
 from backend.integrations.jobflow_remote.gateway import JobflowRemoteGateway, SubmissionSpec
-from backend.workflow_engine.adapters.base import HELPER_RESOURCES, resource_assignments
-from backend.workflow_engine.adapters.vasp.adapter import VaspAdapter
-from backend.workflow_engine.planner import build_plan
+from backend.engines.workflow.adapters.base import HELPER_RESOURCES, resource_assignments
+from backend.engines.workflow.adapters.vasp.adapter import VaspAdapter
+from backend.engines.workflow.planner import build_plan
 
 from .test_workflow_phase3_units import LIMITS, request_for
 

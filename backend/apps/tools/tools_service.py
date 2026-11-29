@@ -29,8 +29,8 @@ from rest_framework.exceptions import ValidationError
 
 from backend.apps.administration.audit import AuditLog
 from backend.apps.materials.repository import MaterialRepository, to_public
-from backend.workflow_engine.results.normalize import NormalizationError, normalize
-from backend.workflow_engine.structures import StructureError, parse_structure
+from backend.engines.workflow.results.normalize import NormalizationError, normalize
+from backend.engines.workflow.structures import StructureError, parse_structure
 
 MAX_OPS = 20
 MAX_PLOT_BYTES = 20 * 1024 * 1024

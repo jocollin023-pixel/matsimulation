@@ -12,7 +12,7 @@ from backend.apps.administration.audit import AuditLog
 from backend.apps.materials import bulk_service, import_service
 from backend.apps.materials.repository import MaterialRepository, to_public
 from backend.common.exceptions import NotFound
-from backend.workflow_engine.structures import StructureError, StructureLimits, parse_structure
+from backend.engines.workflow.structures import StructureError, StructureLimits, parse_structure
 
 
 def structure_limits() -> StructureLimits:

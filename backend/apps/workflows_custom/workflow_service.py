@@ -24,8 +24,8 @@ from backend.common.db import collection
 from backend.common.exceptions import NotFound
 from backend.common.timeutils import iso, utc_now
 from backend.integrations.mongodb.collections import CUSTOM_WORKFLOWS
-from backend.workflow_engine.custom.runners import EXPERT_ONLY, RUNNERS
-from backend.workflow_engine.custom.validate import validate_steps
+from backend.engines.workflow.custom.runners import EXPERT_ONLY, RUNNERS
+from backend.engines.workflow.custom.validate import validate_steps
 from shared.enums import UserRole
 
 MAX_VERSIONS = 50

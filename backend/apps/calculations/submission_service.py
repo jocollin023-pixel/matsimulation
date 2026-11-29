@@ -44,11 +44,11 @@ from backend.engines.registry import get_engine
 from backend.integrations.jobflow_remote.gateway import GatewayUnavailable, SubmissionSpec
 from backend.services.registry import load_services
 from shared.enums import TERMINAL_STATUSES, ScientificOutcome, WorkflowStatus
-from backend.workflow_engine.adapters.base import HELPER_RESOURCES, resource_assignments
-from backend.workflow_engine.adapters.registry import get_adapter
-from backend.workflow_engine.planner import build_plan
-from backend.workflow_engine.error_messages import readable_error
-from backend.workflow_engine.status import derive_status
+from backend.engines.workflow.adapters.base import HELPER_RESOURCES, resource_assignments
+from backend.engines.workflow.adapters.registry import get_adapter
+from backend.engines.workflow.planner import build_plan
+from backend.engines.workflow.error_messages import readable_error
+from backend.engines.workflow.status import derive_status
 
 logger = logging.getLogger(__name__)
 

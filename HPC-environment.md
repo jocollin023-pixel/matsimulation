@@ -253,7 +253,7 @@ and access requirements with the VASP administrator.
 
 ### Quantum ESPRESSO through QEpy (optional, next.md C5)
 
-The QE jobs (`backend/workflow_engine/adapters/qe/jobs.py`) are Python functions that run
+The QE jobs (`backend/engines/workflow/adapters/qe/jobs.py`) are Python functions that run
 pw.x **in-process** through [QEpy](https://github.com/Quantum-MultiScale/QEpy). There is no
 `pw.x` command line. QEpy is Quantum ESPRESSO compiled as a Python extension, so it is built
 in the worker environment against the cluster's compiler and MPI:
@@ -277,7 +277,7 @@ Pseudopotentials: put the SSSP libraries (UPF files) under one root, one folder 
 A file is used for an element when its name starts with the symbol followed by `.`, `_` or
 `-` (case-insensitive). The project file's `exec_config.qe` sets `QE_PSEUDO_DIR` to the root
 (P12). It also puts the platform checkout on `PYTHONPATH`, because the workers import the QE
-jobs from it (`backend.workflow_engine` does not need Django). The administrator then sets
+jobs from it (`backend.engines.workflow` does not need Django). The administrator then sets
 the QE program's exec_config to `qe` on the Catalog admin page.
 
 **Smoke test before enabling QE for users.** The QEpy calls are isolated in
@@ -288,7 +288,7 @@ here, on a compute node, inside an allocation:
 srun -N1 -n4 python - <<'EOF'
 from pathlib import Path
 from pymatgen.core import Structure, Lattice
-from backend.workflow_engine.adapters.qe import inputs, jobs
+from backend.engines.workflow.adapters.qe import inputs, jobs
 s = Structure.from_spacegroup("Fd-3m", Lattice.cubic(5.43), ["Si"], [[0, 0, 0]]).as_dict()
 settings = inputs.qe_settings({"ecutwfc": 30, "kspacing": 0.4}, {"pseudo_family": "SSSP_efficiency"})
 doc = jobs.qe_scf.original(s, settings)
