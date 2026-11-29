@@ -9,13 +9,13 @@ import plotly.graph_objects as go
 from dash import dcc, html
 from plotly.subplots import make_subplots
 
-from frontend.theme import COLORWAY, register
+from frontend.theme import ACCENT, COLORWAY, GREEN, register
 
 register()                       # the "msp" Plotly template (light and dark pages)
 PLOT_TEMPLATE = "plotly_white+msp"
 
 GRAPH_CONFIG = {"displaylogo": False, "toImageButtonOptions": {"format": "png", "scale": 2}}
-UP, DOWN = "#3e684d", "#c94b29"   # design system (frontend/theme.py)
+UP, DOWN = GREEN, ACCENT   # design system (frontend/theme.py)
 PALETTE = COLORWAY
 LATTICE_ROWS = [("a", "a (Å)", 4), ("b", "b (Å)", 4), ("c", "c (Å)", 4), ("alpha", "α (°)", 2), ("beta", "β (°)", 2),
                 ("gamma", "γ (°)", 2), ("volume", "Volume (Å³)", 3), ("density", "Density (g/cm³)", 4)]

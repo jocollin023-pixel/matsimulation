@@ -49,9 +49,9 @@ def cluster_view(data: dict) -> html.Div:
     parts = data["partitions"]
     cpu_fig = go.Figure([
         go.Bar(name="allocated", x=[p["partition"] for p in parts], y=[p["cpus_allocated"] for p in parts],
-               marker_color="#c94b29"),
+               marker_color="#f0531c"),
         go.Bar(name="idle", x=[p["partition"] for p in parts], y=[p["cpus_idle"] for p in parts],
-               marker_color="#82997a"),
+               marker_color="#5fb3a6"),
     ])
     cpu_fig.update_layout(barmode="stack", height=220, margin={"l": 10, "r": 10, "t": 10, "b": 10},
                           yaxis_title="CPUs", legend={"orientation": "h"})

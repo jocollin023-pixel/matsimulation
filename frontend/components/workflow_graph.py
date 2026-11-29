@@ -6,10 +6,10 @@ import plotly.graph_objects as go
 
 # Design palette (frontend/theme.py).
 STATE_COLORS = {
-    "completed": "#3e684d", "running": "#c94b29", "queued": "#b8863b", "pending": "#a7ab9f",
+    "completed": "#0f8f7e", "running": "#f0531c", "queued": "#d08a1c", "pending": "#a7ab9f",
     "failed": "#b3261e", "stopped": "#4b5a4d",
 }
-PREVIEW_COLORS = {"shared": "#82997a", "single": "#3e684d", "reusable": "#b8863b"}
+PREVIEW_COLORS = {"shared": "#5fb3a6", "single": "#0f8f7e", "reusable": "#d08a1c"}
 
 
 def workflow_figure(plan: dict, stage_states: dict[str, str] | None = None, height: int = 320) -> go.Figure:
