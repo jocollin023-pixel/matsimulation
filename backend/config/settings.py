@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "backend.apps.dashboard",
     "backend.apps.administration",
     "backend.apps.messaging",
+    "backend.apps.workflows_custom",
 ]
 
 MIDDLEWARE = [
@@ -212,6 +213,7 @@ PLATFORM_SERVICES = [
     "backend.apps.calculations.service.SERVICE",
     "backend.apps.cluster.service.SERVICE",
     "backend.apps.messaging.service.SERVICE",
+    "backend.apps.workflows_custom.service.SERVICE",
 ]
 # The "hello" example service (an echo engine); tests and docs only.
 ENABLE_EXAMPLE_SERVICES = env_bool("ENABLE_EXAMPLE_SERVICES", IS_TESTING)

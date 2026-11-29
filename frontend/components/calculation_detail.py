@@ -108,6 +108,11 @@ def detail_view(calc: dict, usage: dict | None = None) -> html.Div:
     sync_error = dbc.Alert(calc["sync_error"], color="warning", className="py-2") if calc.get("sync_error") else None
     approval = approval_alert(calc)
     readable = error_alert(calc.get("readable_error"))
+    custom = calc.get("custom_workflow")
+    custom_note = dbc.Alert([
+        "Custom workflow ", dcc.Link(custom["name"], href=f"/workflows/{custom['workflow_id']}"),
+        f" (version {custom['version']}). ", *calc.get("warnings", [])], color="info", className="py-2 small") \
+        if custom else None
     sub_error = dbc.Alert(f"Submission problem: {calc['submission_error']}", color="warning", className="py-2") \
         if calc.get("submission_error") and calc["status"] == "recovery_required" else None
 
@@ -173,6 +178,6 @@ def detail_view(calc: dict, usage: dict | None = None) -> html.Div:
                  html.Small(f" → {h['status']}" if h.get("status") else "")])
         for h in reversed(calc.get("history", []))], className="small mb-0"))], className="shadow-sm mb-3")
 
-    return html.Div([header, approval, readable, sync_error, sub_error,
+    return html.Div([header, approval, readable, custom_note, sync_error, sub_error,
                      dbc.Row([dbc.Col(info, lg=6, className="mb-3"), dbc.Col(execution, lg=6, className="mb-3")]),
                      graph, stages, usage_view(usage), diagnostics, results, history])

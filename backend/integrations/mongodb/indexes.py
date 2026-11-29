@@ -55,6 +55,11 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
         IndexModel([("pair_key", ASCENDING)], unique=True, name="uniq_pair_subject"),
         IndexModel([("participants", ASCENDING), ("last_message_at", DESCENDING)], name="participant_recent"),
     ],
+    c.CUSTOM_WORKFLOWS: [
+        IndexModel([("workflow_id", ASCENDING)], unique=True, name="uniq_workflow_id"),
+        IndexModel([("owner_id", ASCENDING), ("updated_at", DESCENDING)], name="owner_updated"),
+        IndexModel([("shared_with", ASCENDING)], name="shared_with"),
+    ],
     c.BATCHES: [
         IndexModel([("batch_id", ASCENDING)], unique=True, name="uniq_batch_id"),
         IndexModel([("owner_id", ASCENDING), ("idempotency_key", ASCENDING)], unique=True, name="uniq_owner_key"),

@@ -34,6 +34,7 @@ from frontend.pages import (
     not_found,
     results_browser,
     submit,
+    workflows,
 )
 from frontend.security import init_security
 
@@ -48,6 +49,7 @@ PAGES = [
     ("jobs", "/jobs", "My jobs", jobs.layout),
     ("batches", "/batches", "Batches", batches.list_layout),
     ("results_browser", "/results", "Results", results_browser.layout),
+    ("workflows", "/workflows", "Custom workflows", workflows.list_layout),
     ("cluster", "/cluster", "Cluster status", cluster.layout),
     ("account", "/account", "Account", account.layout),
     ("messages", "/messages", "Messages", messages.inbox_layout),
@@ -81,6 +83,9 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
                        layout=calculation_detail.layout)
     dash.register_page("batch_detail", path_template="/batches/<batch_id>",
                        title="Batch · Materials Modeling Platform", name="Batch", layout=batches.detail_layout)
+    dash.register_page("workflow_editor", path_template="/workflows/<workflow_id>",
+                       title="Workflow · Materials Modeling Platform", name="Workflow",
+                       layout=workflows.editor_layout)
     dash.register_page("message_thread", path_template="/messages/<conversation_id>",
                        title="Conversation · Materials Modeling Platform", name="Conversation",
                        layout=messages.thread_layout)

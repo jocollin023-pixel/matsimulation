@@ -321,6 +321,40 @@ class ApiClient:
         resp.close()
         raise self._error(resp, body, auth_expired=resp.status_code == 401 and bool(self.token))
 
+    # --- custom workflows (next.md D) -----------------------------------------------------
+    def custom_workflows(self) -> list[dict]:
+        return self._request("GET", "workflows/")["results"]
+
+    def custom_workflow_templates(self) -> dict:
+        return self._request("GET", "workflows/templates/")["programs"]
+
+    def custom_workflow(self, workflow_id: str) -> dict:
+        return self._request("GET", f"workflows/{workflow_id}/")["workflow"]
+
+    def validate_custom_workflow(self, steps: list[dict]) -> dict:
+        return self._request("POST", "workflows/validate/", json={"steps": steps})
+
+    def create_custom_workflow(self, payload: dict) -> dict:
+        return self._request("POST", "workflows/", json=payload)["workflow"]
+
+    def save_custom_workflow(self, workflow_id: str, payload: dict) -> dict:
+        return self._request("PUT", f"workflows/{workflow_id}/", json=payload)["workflow"]
+
+    def duplicate_custom_workflow(self, workflow_id: str) -> dict:
+        return self._request("POST", f"workflows/{workflow_id}/duplicate/")["workflow"]
+
+    def share_custom_workflow(self, workflow_id: str, usernames: list[str]) -> dict:
+        return self._request("POST", f"workflows/{workflow_id}/share/", json={"usernames": usernames})["workflow"]
+
+    def custom_workflow_runs(self, workflow_id: str) -> list[dict]:
+        return self._request("GET", f"workflows/{workflow_id}/runs/")["results"]
+
+    def run_custom_workflow(self, workflow_id: str, material_id: str, idempotency_key: str,
+                            version: int | None = None) -> dict:
+        body = {"material_id": material_id, **({"version": version} if version else {})}
+        return self._request("POST", f"workflows/{workflow_id}/runs/", json=body,
+                             headers={"Idempotency-Key": idempotency_key}, timeout=self.RESULTS_TIMEOUT)["calculation"]
+
     # --- export (next.md C1) ----------------------------------------------------------
     def _download_bytes(self, method: str, path: str, *, json: dict | None = None,
                         params: dict | None = None) -> tuple[str, bytes]:

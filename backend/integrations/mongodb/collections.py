@@ -23,6 +23,7 @@ SETTINGS = "settings"
 CONVERSATIONS = "conversations"
 MESSAGES = "messages"
 BATCHES = "batches"
+CUSTOM_WORKFLOWS = "custom_workflows"
 
 ALL = (
     USERS,
@@ -43,4 +44,5 @@ ALL = (
     CONVERSATIONS,
     MESSAGES,
     BATCHES,
+    CUSTOM_WORKFLOWS,
 )

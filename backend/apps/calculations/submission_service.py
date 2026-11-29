@@ -288,31 +288,49 @@ def _rebuild(doc: dict):
     return report, adapter, plan
 
 
+def _build_for_queue(doc: dict):
+    """(built workflow, planned stages, default exec_config, per-stage exec_config) or None when the
+    stored request is no longer valid. Custom workflows (next.md D) are built from their snapshot."""
+    from pymatgen.core import Structure
+    material = MaterialRepository().get_owned(doc["owner_id"], doc["material"]["material_id"], with_structure=True)
+    if material is None:
+        return None
+    structure = Structure.from_dict(material["structure"])
+    if doc.get("kind") == "custom":
+        from backend.apps.workflows_custom import run_service
+        return run_service.build_for_queue(doc, structure)
+    report, adapter, plan = _rebuild(doc)
+    if report is None:
+        return None
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        built = adapter.build_workflow(report.request, [s.key for s in plan.stages], structure,
+                                       name=doc["calculation_id"])
+    return built, plan.stages, (report.request.program.get("execution") or {}).get("exec_config") or None, {}
+
+
 def _submit_to_queue(doc: dict) -> dict:
     repo = CalculationRepository()
     calc_id = doc["calculation_id"]
-    report, adapter, plan = _rebuild(doc)
-    if report is None:
+    prepared = _build_for_queue(doc)
+    if prepared is None:
         repo.update_if(calc_id, {}, {"submission.state": "failed", "status": str(WorkflowStatus.FAILED),
                                      "outcome": str(ScientificOutcome.INPUT_ERROR), "updated_at": utc_now(),
                                      "submission.error": "The request is no longer valid."}, _event("submit_failed"))
         return repo.get(calc_id)
-
-    from pymatgen.core import Structure
-    material = MaterialRepository().get_owned(doc["owner_id"], doc["material"]["material_id"], with_structure=True)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        built = adapter.build_workflow(report.request, [s.key for s in plan.stages],
-                                       Structure.from_dict(material["structure"]), name=calc_id)
-    job_res, dyn_res = resource_assignments(built, plan.stages, cluster_limits())
+    built, stages, exec_config, stage_exec = prepared
+    job_res, dyn_res = resource_assignments(built, stages, cluster_limits())
+    stage_of = built.job_stages
     cfg = _cfg()
     spec = SubmissionSpec(
         calculation_id=calc_id,
         workers={"single": cfg["WORKER_SINGLE_NODE"], "multi": cfg["WORKER_MULTI_NODE"]},
         default_resources=HELPER_RESOURCES.to_dict(),
-        job_resources=[(job, r.to_dict()) for job, r in job_res],
+        job_resources=[(job, {**r.to_dict(), **({"exec_config": stage_exec[stage_of[job.uuid]]}
+                                                 if stage_exec.get(stage_of.get(job.uuid)) else {})})
+                       for job, r in job_res],
         dynamic_resources=[(flt, r.to_dict()) for flt, r in dyn_res],
-        exec_config=(report.request.program.get("execution") or {}).get("exec_config") or None,
+        exec_config=exec_config,
     )
     # Durable intent: record what is about to be submitted before touching the queue.
     if not repo.update_if(calc_id, {"submission.state": {"$in": ["pending", "submitting", "uncertain", "failed"]}},

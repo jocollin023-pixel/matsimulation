@@ -1,0 +1,127 @@
+"""Custom workflow pages (next.md D)."""
+
+import json
+
+import plotly
+import pytest
+
+from frontend import session as auth_session
+from frontend.callbacks import workflows as cb
+from frontend.pages import workflows as pages
+
+from .conftest import USER, token_pair
+
+TEMPLATES = {"qe": {"files": {"pw.in": "&CONTROL\n/\n{{ATOMIC_POSITIONS}}\n"}, "outputs": ["structure",
+                                                                                         "charge_density"],
+                    "consumes": ["structure", "charge_density"], "placeholders": ["ATOMIC_POSITIONS"]},
+             "vasp": {"files": {"INCAR": "", "KPOINTS": "", "POSCAR": "{{POSCAR}}"},
+                      "outputs": ["structure", "charge_density", "wavefunction"],
+                      "consumes": ["structure", "charge_density", "wavefunction"], "placeholders": ["POSCAR"]}}
+STEPS = [{"key": "scf", "label": "SCF", "program_id": "qe", "files": {"pw.in": "scf input"}, "uses": [],
+          "resources": {"nodes": 1, "walltime_hours": 1}},
+         {"key": "bands", "label": "Bands", "program_id": "qe", "files": {"pw.in": "bands input"},
+          "uses": [{"step": "scf", "output": "charge_density"}], "resources": {"nodes": 2, "walltime_hours": 3}}]
+WORKFLOW = {"workflow_id": "wf-1", "name": "Si bands", "version": 2, "is_owner": True, "owner": "alice",
+            "shared_with": [], "steps": STEPS, "programs": ["qe"], "n_steps": 2}
+
+
+def _render(component) -> str:
+    return json.dumps(component, cls=plotly.utils.PlotlyJSONEncoder)
+
+
+@pytest.fixture
+def logged_in(app):
+    with app.server.test_request_context("/workflows"):
+        auth_session.login_session(token_pair(), USER)
+        yield
+
+
+def states(steps):
+    """The pattern-matching (ids, values) the editor's inputs would send for ``steps``."""
+    field_ids, field_values, file_ids, file_values, uses_ids, uses_values = [], [], [], [], [], []
+    for i, s in enumerate(steps):
+        for field, value in (("key", s["key"]), ("label", s["label"]), ("nodes", s["resources"]["nodes"]),
+                             ("walltime", s["resources"]["walltime_hours"])):
+            field_ids.append({"type": "wf-field", "index": i, "field": field})
+            field_values.append(value)
+        for name, text in s["files"].items():
+            file_ids.append({"type": "wf-file", "index": i, "file": name})
+            file_values.append(text)
+        uses_ids.append({"type": "wf-uses", "index": i})
+        uses_values.append([f"{u['step']}:{u['output']}" for u in s["uses"]])
+    return field_ids, field_values, file_ids, file_values, uses_ids, uses_values
+
+
+def test_layouts(logged_in):
+    assert "wf-list-body" in _render(pages.list_layout())
+    editor = _render(pages.editor_layout("new"))
+    assert "wf-step-cards" in editor and "run as written" in editor
+
+
+def test_collect_steps_round_trips_the_cards():
+    collected = cb.collect_steps(STEPS, *states(STEPS))
+    assert [(s["key"], s["files"], s["uses"], s["resources"]) for s in collected] == \
+           [(s["key"], s["files"], s["uses"], s["resources"]) for s in STEPS]
+
+
+def test_cards_offer_only_compatible_uses():
+    out = _render(cb.render_cards(STEPS, TEMPLATES))
+    assert "charge density of scf" in out and "structure of scf" in out and "{{ATOMIC_POSITIONS}}" in out
+    mixed = STEPS[:1] + [{**STEPS[1], "program_id": "vasp", "files": TEMPLATES["vasp"]["files"]}]
+    values = [o["value"] for o in cb.uses_options(mixed, 1, TEMPLATES)]
+    assert values == ["scf:structure"]          # densities only between steps of one program
+
+
+def test_add_and_remove_keep_typed_values(monkeypatch):
+    typed = [{**STEPS[0], "files": {"pw.in": "edited by hand"}}, STEPS[1]]
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "wf-add", "program": "vasp"}})())
+    added = cb.add_or_remove([0, 1], [0, 0], STEPS, TEMPLATES, *states(typed))
+    assert added[0]["files"]["pw.in"] == "edited by hand" and added[2]["program_id"] == "vasp"
+    assert added[2]["files"] == TEMPLATES["vasp"]["files"]
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "wf-remove", "index": 0}})())
+    removed = cb.add_or_remove([0, 0], [1, 0], STEPS, TEMPLATES, *states(STEPS))
+    assert [s["key"] for s in removed] == ["bands"] and removed[0]["uses"] == []
+
+
+def test_load_editor(logged_in, fake_api):
+    fake_api({("GET", "/workflows/templates/"): (200, {"programs": TEMPLATES}),
+              ("GET", "/materials/"): (200, {"results": [{"material_id": "mat-1", "name": "Si", "formula": "Si2"}]}),
+              ("GET", "/workflows/wf-1/"): (200, {"workflow": WORKFLOW}),
+              ("GET", "/workflows/wf-1/runs/"): (200, {"results": []})}, cb)
+    templates, steps, name, _desc, meta, options, key, runs = cb.load_editor("wf-1")
+    assert templates == TEMPLATES and steps == STEPS and name == "Si bands" and "Version 2" in meta
+    assert options[0]["value"] == "mat-1" and key and "No runs yet" in _render(runs)
+
+
+def test_check_draws_the_graph_or_lists_errors(logged_in, fake_api, monkeypatch):
+    plan = {"stages": [{"key": "scf", "label": "SCF", "properties": ["scf"], "position": [0, 0], "jobs": 1},
+                       {"key": "bands", "label": "Bands", "properties": ["bands"], "position": [1, 0], "jobs": 1}],
+            "edges": [["scf", "bands"]], "estimate": {"total_core_hours": 128}}
+    fake_api({("POST", "/workflows/validate/"): (200, {"valid": True, "errors": [], "plan": plan})}, cb)
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": "wf-validate"})())
+    graph, note = cb.check(1, STEPS, *states(STEPS))
+    assert "Graph" in _render(graph) and "128 core-hours" in _render(note)
+    fake_api({("POST", "/workflows/validate/"): (200, {"valid": False, "errors": ["Step a: missing pw.in."],
+                                                       "plan": None})}, cb)
+    _, note = cb.check(1, STEPS, *states(STEPS))
+    assert "missing pw.in" in _render(note)
+
+
+def test_save_creates_then_versions(logged_in, fake_api, monkeypatch):
+    http = fake_api({("POST", "/workflows/"): (201, {"workflow": {**WORKFLOW, "version": 1}}),
+                     ("PUT", "/workflows/wf-1/"): (200, {"workflow": {**WORKFLOW, "version": 3}})}, cb)
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": "wf-save"})())
+    alert_, href, _ = cb.save_or_duplicate(1, 0, None, "Si bands", "", STEPS, *states(STEPS))
+    assert href == "/workflows/wf-1" and http.calls[-1][2]["json"]["steps"][1]["uses"] == STEPS[1]["uses"]
+    alert_, href, steps = cb.save_or_duplicate(2, 0, "wf-1", "Si bands", "", STEPS, *states(STEPS))
+    assert "version 3" in _render(alert_) and http.calls[-1][0] == "PUT"
+
+
+def test_run_submits_with_a_key(logged_in, fake_api):
+    http = fake_api({("POST", "/workflows/wf-1/runs/"): (201, {"calculation": {"calculation_id": "calc-9",
+                                                                              "status": "pending_approval"}})}, cb)
+    assert "Choose a material" in _render(cb.run(1, "wf-1", None, "k" * 32))
+    out = _render(cb.run(1, "wf-1", "mat-1", "k" * 32))
+    assert "calc-9" in out and "pending approval" in out
+    assert http.calls[-1][2]["json"] == {"material_id": "mat-1"}
+    assert http.calls[-1][2]["headers"]["Idempotency-Key"].startswith("k" * 32)

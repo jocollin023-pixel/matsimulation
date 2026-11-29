@@ -120,7 +120,9 @@ class JobflowRemoteGateway:
 
         extra = {"exec_config": spec.exec_config} if spec.exec_config else {}
         for job, res in spec.job_resources:
-            set_run_config(job, resources=qres(res), worker=spec.workers[res["worker_kind"]], dynamic=False, **extra)
+            # A job may name its own exec_config (custom workflows mixing programs, next.md D).
+            own = {"exec_config": res["exec_config"]} if res.get("exec_config") else extra
+            set_run_config(job, resources=qres(res), worker=spec.workers[res["worker_kind"]], dynamic=False, **own)
         for name_filter, res in spec.dynamic_resources:
             set_run_config(flow, name_filter=name_filter, resources=qres(res),
                            worker=spec.workers[res["worker_kind"]], dynamic=True, **extra)

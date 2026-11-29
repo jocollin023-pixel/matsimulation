@@ -57,6 +57,10 @@ def calculation_detail(doc: dict, *, viewer_id: str, viewer_is_admin: bool) -> d
         "sync_error": doc.get("sync_error"),
         "approval": _approval_public(doc),
         "readable_error": readable_error(doc),
+        "kind": doc.get("kind", "standard"),
+        "custom_workflow": ({k: doc["custom_workflow"].get(k) for k in ("workflow_id", "name", "version")}
+                            if doc.get("custom_workflow") else None),
+        "warnings": list(doc.get("warnings") or []),
     }
 
 

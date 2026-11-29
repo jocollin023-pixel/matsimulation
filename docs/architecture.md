@@ -221,6 +221,27 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
 - A batch's status and counts are derived from its children on every read. Cancel and retry
   act on every child they apply to and report per child.
 
+### Custom workflows (next.md D)
+- `/workflows` lists saved workflows and `/workflows/<id>` edits one. A workflow is a DAG of
+  steps, each with a program (QE or VASP), hand-edited input files, the outputs it takes from
+  earlier steps (structure, charge density, wavefunction) and its resources.
+- Every save is a new, immutable version (`apps/workflows_custom/workflow_service.py`,
+  collection `app_custom_workflows`). Owners can share a workflow with experts.
+- `workflow_engine/custom/` has no Django imports:
+  - `validate.py` checks the definition: keys, files, the `uses` links, resources, and that
+    there are no cycles (`dag.topological_order`).
+  - `runners.py` holds one raw runner per program. A runner fills the placeholders such as
+    `{{ATOMIC_POSITIONS}}` and `{{POSCAR}}` on the compute node, copies upstream charge
+    densities, runs the step and returns a task document.
+  - `builder.py` builds the plan (the user's resources) and one `run_custom_step` job per step.
+- A run (`POST /workflows/<id>/runs/`) is an ordinary calculation with `kind="custom"`,
+  `workflow.implementation="custom"` and a snapshot of the version. It goes through the same
+  idempotency, policies, approval, durable submission, sync, cancel, retry, results and files.
+  `submission_service._build_for_queue` hands custom records to `run_service.build_for_queue`.
+- The `custom` adapter (`workflow_engine/custom/adapter.py`) only answers the
+  post-submission questions: job to stage, and every step has a summary.
+- A job may carry its own `exec_config`, so the steps of one workflow can use different programs.
+
 ### Step 9: files, cancel, retry
 - **Files tab:** `files_service.py` lists a job's run directory. It works only inside the
   workers' `work_dir` and never shows POTCAR files.
