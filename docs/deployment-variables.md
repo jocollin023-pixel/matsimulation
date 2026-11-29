@@ -53,6 +53,8 @@ run the check script:
 | P8 | FHI-aims modules and run command (must write `aims.out`) | `fhi-aims/240507`, `srun aims.x > aims.out` | project file: `exec_config.aims` (`ATOMATE2_AIMS_CMD`) | |
 | P9 | FHI-aims species_defaults directory | `/opt/aims/species_defaults` | `.pmgrc.yaml`: `AIMS_SPECIES_DIR` | |
 | P10 | Do compute nodes have internet access? (ML force-field model download) | no | if not, pre-download the models on the head node | |
+| P11 | Modules QEpy was built with (compiler, MPI) | `intel/2023.2` | project file: `exec_config.qe.modules` | |
+| P12 | Pseudopotential root holding `SSSP_efficiency/` and `SSSP_precision/` | `/opt/qe/pseudo` | project file: `exec_config.qe.export.QE_PSEUDO_DIR` | |
 
 ---
 

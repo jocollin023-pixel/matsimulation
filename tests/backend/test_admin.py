@@ -115,7 +115,7 @@ def test_catalog_overview_includes_disabled_entries(admin):
     vasp = next(p for p in body["programs"] if p["program_id"] == "vasp")
     assert vasp["adapter_registered"] and "nscf_line" in vasp["adapter_stages"]
     assert any(p["property_id"] == "dos" and p["enabled"] is False for p in vasp["properties"])
-    assert {"cp2k", "abinit", "aims", "forcefields"} <= set(body["registered_adapters"])
+    assert {"cp2k", "abinit", "aims", "forcefields", "qe"} <= set(body["registered_adapters"])
 
 
 def test_program_update_is_validated_and_audited(admin):

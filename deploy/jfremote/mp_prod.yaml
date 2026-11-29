@@ -80,6 +80,14 @@ exec_config:
       # Run through bash; atomate2 parses aims.out, so keep the redirect.
       ATOMATE2_AIMS_CMD: "srun aims.x > aims.out"          # CHANGE (P8)
       OMP_NUM_THREADS: 1
+  qe:
+    # Quantum ESPRESSO through QEpy (HPC-environment.md, "Quantum ESPRESSO"). The jobs are
+    # Python functions of this platform, so the checkout must be importable on the workers.
+    modules: [intel/2023.2]                                # CHANGE (P11): MPI/compiler modules QEpy was built with
+    export:
+      QE_PSEUDO_DIR: /opt/qe/pseudo                        # CHANGE (P12): contains SSSP_efficiency/, SSSP_precision/
+      PYTHONPATH: /opt/mpplatform/app                      # CHANGE (H3): the platform checkout
+      OMP_NUM_THREADS: 1
   forcefields:
     export:
       OMP_NUM_THREADS: 8

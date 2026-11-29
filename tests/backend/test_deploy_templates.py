@@ -29,7 +29,7 @@ def test_jobflow_remote_project_template_is_valid():
         assert worker.type == "local"
         assert worker.scheduler_type == "slurm"
         assert not worker.resources  # partition etc. come from SBATCH_* (job resources replace this)
-    assert set(project.exec_config) == {"vasp", "cp2k", "abinit", "aims", "forcefields"}
+    assert set(project.exec_config) == {"vasp", "cp2k", "abinit", "aims", "forcefields", "qe"}
     assert "aims.out" in project.exec_config["aims"].export["ATOMATE2_AIMS_CMD"]
     assert not project.queue.store["database"].endswith("_dev")
 

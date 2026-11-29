@@ -12,6 +12,7 @@ from backend.workflow_engine.adapters.aims.adapter import AimsAdapter
 from backend.workflow_engine.adapters.base import ProgramAdapter
 from backend.workflow_engine.adapters.cp2k.adapter import Cp2kAdapter
 from backend.workflow_engine.adapters.forcefields.adapter import ForceFieldAdapter
+from backend.workflow_engine.adapters.qe.adapter import QeAdapter
 from backend.workflow_engine.adapters.vasp.adapter import VaspAdapter
 
 ADAPTERS: dict[str, ProgramAdapter] = {
@@ -20,6 +21,7 @@ ADAPTERS: dict[str, ProgramAdapter] = {
     "abinit": AbinitAdapter(),
     "aims": AimsAdapter(),
     "forcefields": ForceFieldAdapter(),
+    "qe": QeAdapter(),
 }
 
 

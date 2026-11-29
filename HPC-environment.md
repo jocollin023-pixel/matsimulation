@@ -251,6 +251,55 @@ Confirm that the functional and potential family are compatible with the
 atomate2 workflow settings and the scientific protocol. Confirm license
 and access requirements with the VASP administrator.
 
+### Quantum ESPRESSO through QEpy (optional, next.md C5)
+
+The QE jobs (`backend/workflow_engine/adapters/qe/jobs.py`) are Python functions that run
+pw.x **in-process** through [QEpy](https://github.com/Quantum-MultiScale/QEpy). There is no
+`pw.x` command line. QEpy is Quantum ESPRESSO compiled as a Python extension, so it is built
+in the worker environment against the cluster's compiler and MPI:
+
+``` bash
+module load intel/2023.2                       # the compiler/MPI QEpy is built with (P11)
+source /opt/mpplatform/worker-env/bin/activate
+pip install mpi4py                             # MPI-parallel pw.x under srun
+# Build QE as a shared library and QEpy on top of it, following QEpy's README for the
+# matching QE version (QEpy pins a specific QE release).
+python -c "import qepy, qepy.driver, qepy.calculator; print(qepy.__file__)"
+```
+
+Pseudopotentials: put the SSSP libraries (UPF files) under one root, one folder per family:
+
+```
+/opt/qe/pseudo/SSSP_efficiency/Si.pbe-n-rrkjus_psl.1.0.0.UPF ...
+/opt/qe/pseudo/SSSP_precision/...
+```
+
+A file is used for an element when its name starts with the symbol followed by `.`, `_` or
+`-` (case-insensitive). The project file's `exec_config.qe` sets `QE_PSEUDO_DIR` to the root
+(P12). It also puts the platform checkout on `PYTHONPATH`, because the workers import the QE
+jobs from it (`backend.workflow_engine` does not need Django). The administrator then sets
+the QE program's exec_config to `qe` on the Catalog admin page.
+
+**Smoke test before enabling QE for users.** The QEpy calls are isolated in
+`adapters/qe/qepy_runner.py`. The platform's tests replace that module, so it must be checked
+here, on a compute node, inside an allocation:
+
+``` bash
+srun -N1 -n4 python - <<'EOF'
+from pathlib import Path
+from pymatgen.core import Structure, Lattice
+from backend.workflow_engine.adapters.qe import inputs, jobs
+s = Structure.from_spacegroup("Fd-3m", Lattice.cubic(5.43), ["Si"], [[0, 0, 0]]).as_dict()
+settings = inputs.qe_settings({"ecutwfc": 30, "kspacing": 0.4}, {"pseudo_family": "SSSP_efficiency"})
+doc = jobs.qe_scf.original(s, settings)
+print(doc["output"]["energy"], doc["output"]["efermi"])
+EOF
+```
+
+Then submit a Si "band structure + DOS" calculation with the Quick profile from the platform
+and check that its Results tab shows the bands and DOS. If QEpy's `Driver`/`QEpyCalculator`
+keyword names differ in your QEpy version, only `qepy_runner.py` needs adapting.
+
 ## 8. Configure atomate2
 
 Create:

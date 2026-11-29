@@ -54,6 +54,7 @@ exec_config:
   abinit: {}
   aims: {}
   forcefields: {}
+  qe: {}
 
 # The MongoDB that the Runner uses on the cluster side, reached through the SSH tunnel
 # (scripts/deploy/start_mongodb_tunnel.ps1 forwards localhost:27018 to the cluster's MongoDB).
