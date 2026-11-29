@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from dash import Input, Output, State, callback, ctx, no_update
+import dash_bootstrap_components as dbc
+from dash import ALL, Input, Output, State, callback, ctx, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
@@ -64,3 +65,61 @@ def act(cancel_clicks, retry_clicks, calc_id, version):
     except ApiError as exc:
         return alert(error_message(exc)), (version or 0) + 1
     return alert(message, "info"), (version or 0) + 1
+
+
+# --- sharing with experts (next.md B1) ------------------------------------------------------
+
+def _share_list(shares: list[dict]):
+    if not shares:
+        return html.Div("Not shared with anyone.", className="small text-muted")
+    return html.Ul([html.Li([html.Span(s.get("full_name") or s["username"], className="me-2"),
+                             html.Code(s["username"], className="me-2"),
+                             dbc.Button("Remove", id={"type": "share-remove", "username": s["username"]},
+                                        size="sm", color="link", className="p-0", n_clicks=0)])
+                    for s in shares], className="list-unstyled small mb-0")
+
+
+@callback(
+    Output("share-list", "children"),
+    Output("share-card", "style"),
+    Input("calc-id", "data"),
+)
+def load_shares(calc_id):
+    if not calc_id:
+        return None, {"display": "none"}
+    try:
+        shares = session_client().calculation_shares(calc_id)
+    except ApiError:
+        # Not the owner (404) or not logged in: sharing is owner/administrator only.
+        return None, {"display": "none"}
+    return _share_list(shares), {}
+
+
+@callback(
+    Output("share-list", "children", allow_duplicate=True),
+    Output("share-alert", "children"),
+    Output("share-username", "value"),
+    Input("share-add", "n_clicks"),
+    Input({"type": "share-remove", "username": ALL}, "n_clicks"),
+    State("share-username", "value"),
+    State("calc-id", "data"),
+    prevent_initial_call=True,
+)
+def change_shares(add_clicks, remove_clicks, username, calc_id):
+    trigger = ctx.triggered_id
+    try:
+        client = session_client()
+        if trigger == "share-add":
+            if not add_clicks or not (username or "").strip():
+                return no_update, alert("Enter an expert's username.", "warning"), no_update
+            shares = client.share_calculation(calc_id, [username.strip()])
+            return _share_list(shares), alert(f"Shared with {username.strip()}.", "success"), ""
+        if isinstance(trigger, dict) and any(remove_clicks or []):
+            shares = client.unshare_calculation(calc_id, [trigger["username"]])
+            return _share_list(shares), None, no_update
+    except AuthExpired:
+        auth_session.logout_session()
+        return no_update, login_required_notice(), no_update
+    except ApiError as exc:
+        return no_update, alert(error_message(exc)), no_update
+    return no_update, no_update, no_update

@@ -23,6 +23,22 @@ REFRESH_MS = 15_000
 TABS = ("overview", "results", "files")
 
 
+def share_card() -> dbc.Card:
+    """Owner/administrator only: share the calculation with experts (next.md B1)."""
+    return dbc.Card([
+        dbc.CardHeader(html.Span("Share with experts", className="fw-semibold")),
+        dbc.CardBody([
+            html.Div("Experts you share with can view this calculation and its results.",
+                     className="small text-muted mb-2"),
+            dbc.InputGroup([dbc.Input(id="share-username", placeholder="Expert username"),
+                            dbc.Button("Share", id="share-add", n_clicks=0, color="outline-primary")], size="sm",
+                           className="mb-2"),
+            html.Div(id="share-alert"),
+            html.Div(id="share-list"),
+        ]),
+    ], id="share-card", className="shadow-sm mb-3")
+
+
 def layout(calculation_id: str | None = None, **_):
     if not auth_session.is_logged_in():
         return login_required_notice()
@@ -63,8 +79,8 @@ def layout(calculation_id: str | None = None, **_):
         dbc.Tabs([dbc.Tab(label="Overview", tab_id="overview"), dbc.Tab(label="Results", tab_id="results"),
                   dbc.Tab(label="Files", tab_id="files")], id="calc-tabs", active_tab="overview", className="mb-3"),
         html.Div([
-            html.Div(dcc.Loading(html.Div(id="calc-detail-body"), delay_show=600), id="pane-overview",
-                     className="calc-pane"),
+            html.Div([dcc.Loading(html.Div(id="calc-detail-body"), delay_show=600), share_card()],
+                     id="pane-overview", className="calc-pane"),
             results_pane,
             files_pane,
         ], className="calc-panes"),

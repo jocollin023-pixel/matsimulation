@@ -209,6 +209,16 @@ class ApiClient:
     def retry_calculation(self, calculation_id: str) -> dict:
         return self._request("POST", f"calculations/{calculation_id}/retry/")["calculation"]
 
+    def calculation_shares(self, calculation_id: str) -> list[dict]:
+        return self._request("GET", f"calculations/{calculation_id}/share/")["shared_with"]
+
+    def share_calculation(self, calculation_id: str, usernames: list[str]) -> list[dict]:
+        return self._request("POST", f"calculations/{calculation_id}/share/", json={"usernames": usernames})["shared_with"]
+
+    def unshare_calculation(self, calculation_id: str, usernames: list[str]) -> list[dict]:
+        return self._request("DELETE", f"calculations/{calculation_id}/share/",
+                             json={"usernames": usernames})["shared_with"]
+
     def calculation_resource_usage(self, calculation_id: str) -> dict:
         return self._request("GET", f"calculations/{calculation_id}/resource-usage/")
 

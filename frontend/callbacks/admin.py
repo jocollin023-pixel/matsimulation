@@ -12,8 +12,10 @@ from frontend.api_client import ApiError, AuthExpired, error_message, session_cl
 from frontend.components.calculation_table import calculation_table
 from frontend.components.common import alert, fmt_time, login_required_notice, status_badge
 from frontend.components.files import human_size
+from frontend.pages.admin import ROLES
 
 ROW = {"className": "small"}
+ROLE_COLORS = {"admin": "dark", "expert": "info", "user": "secondary"}
 
 
 def _call(fn):
@@ -52,7 +54,7 @@ def load_users(search, role, status, _n):
     rows = [html.Tr([
         html.Td(dcc.Link(u["username"], href=f"/admin/users/{u['id']}")), html.Td(u["full_name"]),
         html.Td(u.get("company") or "—"), html.Td(u.get("position") or "—"),
-        html.Td(dbc.Badge(u["role"], color="dark" if u["role"] == "admin" else "secondary")),
+        html.Td(dbc.Badge(u["role"], color=ROLE_COLORS.get(u["role"], "secondary"))),
         html.Td(dbc.Badge(u["status"], color="success" if u["status"] == "active" else "danger")),
         html.Td(u.get("calculations", 0), className="text-end"), html.Td(fmt_time(u.get("last_login_at")), **ROW),
     ]) for u in data["results"]]
@@ -73,9 +75,10 @@ def load_user(user_id, _version):
     u = data["user"]
     me = (auth_session.current_user() or {}).get("id")
     controls = html.Div([
-        dbc.Button("Make administrator" if u["role"] == "user" else "Remove administrator role",
-                   id={"type": "admin-user-action", "action": "role"}, size="sm", color="outline-dark", n_clicks=0,
-                   disabled=u["id"] == me, className="me-2"),
+        html.Div([html.Span("Role: ", className="small text-muted me-1"), dbc.ButtonGroup([
+            dbc.Button(role, id={"type": "admin-user-action", "action": f"role-{role}"}, size="sm", n_clicks=0,
+                       color="dark" if u["role"] == role else "outline-dark", disabled=u["id"] == me or u["role"] == role)
+            for role in ROLES], size="sm")], className="mb-2"),
         dbc.Button("Disable account" if u["status"] == "active" else "Enable account",
                    id={"type": "admin-user-action", "action": "status"}, size="sm",
                    color="outline-danger" if u["status"] == "active" else "outline-success", n_clicks=0,
@@ -84,7 +87,7 @@ def load_user(user_id, _version):
                  "Disabling signs the user out everywhere.", className="small text-muted mt-1"),
     ])
     info = dbc.Card([dbc.CardHeader([html.Span(u["username"], className="fw-semibold me-2"),
-                                     dbc.Badge(u["role"], color="dark" if u["role"] == "admin" else "secondary"),
+                                     dbc.Badge(u["role"], color=ROLE_COLORS.get(u["role"], "secondary")),
                                      dbc.Badge(u["status"], className="ms-1",
                                                color="success" if u["status"] == "active" else "danger")]),
                      dbc.CardBody(dbc.Row([
@@ -125,8 +128,9 @@ def load_user(user_id, _version):
 def user_action(clicks, user, version):
     if not ctx.triggered_id or not any(clicks or []) or not user:
         return no_update, no_update
-    if ctx.triggered_id["action"] == "role":
-        change = {"role": "admin" if user["role"] == "user" else "user"}
+    action = ctx.triggered_id["action"]
+    if action.startswith("role-"):
+        change = {"role": action.removeprefix("role-")}
     else:
         change = {"status": "disabled" if user["status"] == "active" else "active"}
     _, err = _call(lambda c: c.admin_update_user(user["id"], **change))

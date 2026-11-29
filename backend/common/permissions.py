@@ -16,3 +16,12 @@ class IsAdmin(IsAuthenticatedUser):
 
     def has_permission(self, request, view) -> bool:
         return super().has_permission(request, view) and bool(getattr(request.user, "is_admin", False))
+
+
+class IsExpertOrAdmin(IsAuthenticatedUser):
+    message = "Expert or administrator role required."
+
+    def has_permission(self, request, view) -> bool:
+        user = request.user
+        return super().has_permission(request, view) and (
+            bool(getattr(user, "is_admin", False)) or bool(getattr(user, "is_expert", False)))

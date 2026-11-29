@@ -88,3 +88,20 @@ def test_catalog_editor_renders_program(app):
 def test_number_parsing_for_saves():
     assert cb._number_or_none("2") == 2 and cb._number_or_none("2.5") == 2.5
     assert cb._number_or_none("") is None and cb._number_or_none("abc") == "abc"   # backend reports the error
+
+
+def test_user_detail_offers_three_roles_and_sets_one(app, fake_api, monkeypatch):
+    user = {"id": "u9", "username": "bob", "full_name": "Bob", "role": "user", "status": "active"}
+    detail = {"user": user, "materials": 0, "credits": {"reason": "n/a"},
+              "calculations": {"total": 0, "by_status": {}, "recent": []}, "sessions": [], "activity": []}
+    http = fake_api({("GET", "/admin/users/u9/"): (200, detail),
+                     ("PATCH", "/admin/users/u9/"): (200, {"user": {**user, "role": "expert"}})}, cb)
+    with app.server.test_request_context("/admin/users/u9"):
+        auth_session.login_session(token_pair(), ADMIN_USER)
+        out = _render(cb.load_user("u9", 0))
+        assert all(f"role-{r}" in out for r in ("user", "expert", "admin"))
+        monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "admin-user-action",
+                                                                         "action": "role-expert"}})())
+        alert_, version = cb.user_action([0, 1, 0, 0], user, 0)
+        assert "Saved" in _render(alert_) and version == 1
+        assert http.calls[-1][0] == "PATCH" and http.calls[-1][2]["json"] == {"role": "expert"}

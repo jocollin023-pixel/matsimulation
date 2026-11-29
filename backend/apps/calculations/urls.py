@@ -13,6 +13,7 @@ urlpatterns = [
     path("<str:calculation_id>/", views.CalculationDetailView.as_view(), name="calculation-detail"),
     path("<str:calculation_id>/cancel/", views.CalculationCancelView.as_view(), name="calculation-cancel"),
     path("<str:calculation_id>/retry/", views.CalculationRetryView.as_view(), name="calculation-retry"),
+    path("<str:calculation_id>/share/", views.CalculationShareView.as_view(), name="calculation-share"),
     path("<str:calculation_id>/resource-usage/", CalculationResourceUsageView.as_view(),
          name="calculation-resource-usage"),
     # Results and files (Phase 4)

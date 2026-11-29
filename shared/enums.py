@@ -9,13 +9,15 @@ from enum import StrEnum
 
 
 class UserRole(StrEnum):
-    USER = "user"
+    USER = "user"        # calculations need administrator approval before they are queued
+    EXPERT = "expert"    # submits without approval; sees calculations shared with them
     ADMIN = "admin"
 
 
 # Role hierarchy for "at least this role" checks (service and navigation visibility).
 ROLE_RANK: dict[str, int] = {
     UserRole.USER: 0,
+    UserRole.EXPERT: 50,
     UserRole.ADMIN: 100,
 }
 

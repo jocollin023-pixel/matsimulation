@@ -75,12 +75,15 @@ def users_layout(**_):
                      dbc.Col(dbc.Input(id="admin-user-search", placeholder="Username, name, company or position",
                                        debounce=True), md=5),
                      dbc.Col(dcc.Dropdown(id="admin-user-role", placeholder="Any role",
-                                          options=[{"label": r, "value": r} for r in ("user", "admin")]), md=2),
+                                          options=[{"label": r, "value": r} for r in ROLES]), md=2),
                      dbc.Col(dcc.Dropdown(id="admin-user-status", placeholder="Any status",
                                           options=[{"label": s, "value": s} for s in ("active", "disabled")]), md=2),
                      dbc.Col(_refresh("admin-users-refresh"), md=3, className="text-md-end"),
                  ], className="g-2 mb-2"),
                  dcc.Loading(html.Div(id="admin-users-body")))
+
+
+ROLES = ("user", "expert", "admin")
 
 
 def user_detail_layout(user_id: str | None = None, **_):

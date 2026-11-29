@@ -47,6 +47,15 @@ class AppUser:
         return self.role == UserRole.ADMIN
 
     @property
+    def is_expert(self) -> bool:
+        return self.role == UserRole.EXPERT
+
+    @property
+    def needs_approval(self) -> bool:
+        """Calculations of plain users wait for an administrator's approval (next.md B2)."""
+        return self.role == UserRole.USER
+
+    @property
     def is_active(self) -> bool:
         return self.status == AccountStatus.ACTIVE
 

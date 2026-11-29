@@ -7,9 +7,10 @@ touches the workflow queue). Results and files are in ``results_views.py``.
 
 from rest_framework import status
 from rest_framework.response import Response
+from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
-from backend.apps.calculations import submission_service
+from backend.apps.calculations import sharing_service, submission_service
 from backend.apps.calculations.repository import CalculationRepository
 from backend.apps.calculations.request_service import (
     CalculationRequestSerializer,
@@ -122,3 +123,21 @@ class CalculationEstimateView(APIView):
 
     def post(self, request):
         return Response(estimate_request(request.user.id, _request_data(request)))
+
+
+class CalculationShareView(APIView):
+    """GET: experts the calculation is shared with. POST/DELETE ``{"usernames": [...]}``: share/unshare."""
+
+    def _usernames(self, request):
+        return request.data.get("usernames") if isinstance(request.data, dict) else None
+
+    def get(self, request, calculation_id: str):
+        return Response({"shared_with": sharing_service.list_shares(request.user, calculation_id)})
+
+    def post(self, request, calculation_id: str):
+        return Response({"shared_with": sharing_service.share(
+            request.user, calculation_id, self._usernames(request), ip=BaseThrottle().get_ident(request))})
+
+    def delete(self, request, calculation_id: str):
+        return Response({"shared_with": sharing_service.unshare(
+            request.user, calculation_id, self._usernames(request), ip=BaseThrottle().get_ident(request))})
