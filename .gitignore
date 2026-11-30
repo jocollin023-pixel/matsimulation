@@ -19,8 +19,13 @@ __pycache__/
 Thumbs.db
 
 *.tar.gz
-*.whl
+
 *.zip
 *.deb
 # Python Lab notebooks, project files and kernel registry (PYLAB_ROOT)
 var/
+
+# Offline package bundles (scripts/deploy/download_wheels.py; see requirements/wheels/README.md):
+# large and rebuilt on demand, so only the README is version-controlled
+
+!requirements/wheels/README.md
