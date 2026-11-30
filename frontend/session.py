@@ -8,6 +8,7 @@ absolute session lifetime).
 
 from __future__ import annotations
 
+import time
 from datetime import datetime, timezone
 
 from flask import session
@@ -18,6 +19,8 @@ _REFRESH = "refresh"
 _REFRESH_EXP = "refresh_expires_at"
 _USER = "user"
 _USER_FIELDS = ("id", "username", "full_name", "role")
+_USER_CHECKED = "user_checked_at"
+USER_REFRESH_SECONDS = 60
 
 
 def _parse(value: str | None) -> datetime | None:
@@ -42,6 +45,7 @@ def login_session(tokens: dict, user: dict) -> None:
     session.permanent = True
     update_tokens(tokens)
     session[_USER] = {k: user.get(k) for k in _USER_FIELDS}
+    session[_USER_CHECKED] = time.time()
 
 
 def update_tokens(tokens: dict) -> None:
@@ -86,8 +90,25 @@ def update_user(user: dict) -> None:
         session[_USER] = {k: user.get(k) for k in _USER_FIELDS}
 
 
-# Navigation entries from the backend's service registry (GET /api/v1/services/), cached for
-# the login lifetime. login_session() clears it, so a role change shows after the next login.
+def user_check_due() -> bool:
+    """Is the stored user (role, name) older than USER_REFRESH_SECONDS? See services.refresh_user."""
+    return time.time() - float(session.get(_USER_CHECKED) or 0) >= USER_REFRESH_SECONDS
+
+
+def refresh_user(user: dict) -> bool:
+    """Store the user as the backend now reports it; True when the role changed (the navigation, which
+    depends on the role, is then dropped and rebuilt)."""
+    old = session.get(_USER) or {}
+    update_user(user)
+    session[_USER_CHECKED] = time.time()
+    changed = old.get("role") != user.get("role")
+    if changed:
+        session.pop(_NAV, None)
+    return changed
+
+
+# Navigation entries from the backend's service registry (GET /api/v1/services/), cached in the
+# session; dropped when the user's role changes (refresh_user) and at login.
 _NAV = "nav"
 
 

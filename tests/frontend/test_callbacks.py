@@ -49,6 +49,8 @@ def test_logout_clears_session_even_if_api_fails(app, fake_api):
         auth_session.login_session(token_pair(), USER)
         assert auth_cb.logout(1) == "/login"
         assert auth_session.current_token() is None
+        auth_session.login_session(token_pair(), USER)            # the landing page header's button
+        assert auth_cb.logout(None, 1) == "/login" and auth_session.current_token() is None
 
 
 def test_register_password_mismatch_never_calls_api(app, fake_api):

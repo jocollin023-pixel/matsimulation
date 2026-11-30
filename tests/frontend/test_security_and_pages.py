@@ -130,6 +130,7 @@ def test_navbar_reflects_login_state(app):
         rendered = _render(serve_layout())
         assert "logout-button" in rendered and "Alice" in rendered
         assert "msp-root" in rendered and "theme-toggle-home" in rendered    # home header for ``/``
+        assert "logout-button-home" in rendered
 
 
 def test_landing_layout_for_visitors_and_members(app):

@@ -17,9 +17,11 @@ if __name__ == "__main__":
 import dash
 from flask import Flask
 
+from frontend import services
 from frontend.components import structure_viewer
 from frontend.config import FrontendSettings, load_settings, set_settings
 from frontend.downloads import init_downloads
+from frontend.lab_ws import init_lab_ws
 from frontend.layouts.shell import serve_layout
 from frontend.pages import admin as admin_pages
 from frontend.pages import (
@@ -70,7 +72,9 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
 
     server = Flask(__name__)
     init_security(server, settings)
+    services.init_user_refresh(server)      # an administrator's role change applies within a minute
     init_downloads(server)
+    init_lab_ws(server)
 
     app = dash.Dash(
         __name__,
@@ -78,6 +82,8 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
         use_pages=True,
         pages_folder="",
         assets_folder=str(ASSETS),
+        # Served, but not added to every page: the Python Lab loads Monaco on demand (assets/vendor/monaco).
+        assets_path_ignore=["vendor"],
         title="Materials Modeling Platform",
         suppress_callback_exceptions=True,  # page components exist only on their own page
         serve_locally=True,                 # no CDN dependency on the head node

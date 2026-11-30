@@ -459,6 +459,11 @@ SLURM_MONITORING_ENABLED=false         # no SLURM commands on this PC; the clust
    | 2 | Tunnel | `scripts\deploy\start_mongodb_tunnel.ps1 ...` (section 4.2) |
    | 3 | Backend | `.\.venv-backend\Scripts\python.exe -m waitress --listen=127.0.0.1:8000 --threads=8 backend.config.wsgi:application` |
    | 4 | Frontend | `.\.venv-frontend\Scripts\python.exe -m waitress --listen=127.0.0.1:8050 --threads=8 frontend.wsgi:application` |
+   | 5 | Python Lab WebSockets | `.\.venv-backend\Scripts\daphne.exe -b 127.0.0.1 -p 8001 backend.config.asgi:application` |
+
+   Row 5 is needed only for the Python Lab: waitress serves no WebSockets. Set
+   `FRONTEND_PYLAB_WS_URL=ws://127.0.0.1:8001` in `.env` (or `same-origin` behind a reverse proxy that
+   sends `/ws/` to port 8001). In development, `manage.py runserver` serves both on port 8000.
 
    Run the backend and frontend commands from the project folder (`C:\Users\DELL\Desktop\MP`).
    For development you can use `scripts\dev\start_backend.ps1` and `python -m frontend.app`

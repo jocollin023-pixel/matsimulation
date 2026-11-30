@@ -15,7 +15,7 @@ Layers, from the outside in (an arrow means "may import"):
        |   workflow/        planning, program adapters (atomate2 flows), custom workflows,
        |                    status mapping, result normalization
        |   jobflow_remote/  runs jobflow flows on the SLURM cluster
-       |   python_kernel/   Python Lab notebook kernels on the backend host
+       |   jupyter/         Python Lab: Jupyter Server + IPython kernels on the backend host
        |   echo/            in-memory example TaskEngine (tests and docs)
        v
     integrations/      MongoDB, jobflow-remote, SLURM (read-only). No Django.

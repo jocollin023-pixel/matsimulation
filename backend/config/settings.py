@@ -39,6 +39,8 @@ ALLOWED_HOSTS = env_list(
 )
 
 INSTALLED_APPS = [
+    "daphne",            # first: `manage.py runserver` then serves HTTP and the Python Lab's WebSockets (ASGI)
+    "channels",
     "rest_framework",
     "backend.apps.authentication",
     "backend.apps.users",
@@ -61,6 +63,7 @@ MIDDLEWARE = [
 
 ROOT_URLCONF = "backend.config.urls"
 WSGI_APPLICATION = "backend.config.wsgi.application"
+ASGI_APPLICATION = "backend.config.asgi.application"
 
 # MongoDB is the only database (webapp.md 2.2). Never add an SQL database here.
 DATABASES: dict = {}
@@ -218,12 +221,15 @@ PLATFORM_SERVICES = [
     "backend.apps.pylab.service.SERVICE",
 ]
 
-# --- Python Lab (backend/apps/pylab, kernels: backend/engines/python_kernel) ------
-# Notebook kernels run on this host; notebooks' project folders and the kernel registry live
-# under PYLAB_ROOT, which must be shared by all backend workers (one machine).
+# --- Python Lab (backend/apps/pylab; engine: backend/engines/jupyter) --------------
+# Notebooks are .ipynb files of a Jupyter Server on this host, run by IPython kernels. PYLAB_ROOT holds
+# the projects (notebooks + data), the server's private configuration and its registry; it must be
+# shared by all backend processes (one machine). Without PYLAB_JUPYTER_URL the backend starts and
+# manages the server itself; with it, it uses a server started elsewhere (same root, token required).
 PYLAB = {
     "ROOT": env_str("PYLAB_ROOT", str(ROOT_DIR / "var" / "pylab")),
-    "CELL_TIMEOUT_SECONDS": float(env_str("PYLAB_CELL_TIMEOUT_SECONDS", "45")),   # < gunicorn --timeout
+    "JUPYTER_URL": env_str("PYLAB_JUPYTER_URL", ""),
+    "JUPYTER_TOKEN": env_str("PYLAB_JUPYTER_TOKEN", ""),
     "MEMORY_MB": int(env_str("PYLAB_MEMORY_MB", "4096")),
     "FILE_MB": int(env_str("PYLAB_FILE_MB", "512")),
     "IDLE_MINUTES": int(env_str("PYLAB_IDLE_MINUTES", "30")),

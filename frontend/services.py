@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 
 from frontend import session as auth_session
-from frontend.api_client.client import ApiError, session_client
+from frontend.api_client.client import ApiError, AuthExpired, session_client
 
 logger = logging.getLogger(__name__)
 
@@ -52,3 +52,36 @@ def nav_entries() -> list[dict]:
         return FALLBACK_NAV
     auth_session.set_nav(entries)
     return entries
+
+
+# --- keeping the session's role current ----------------------------------------------------------
+
+SKIP_PREFIXES = ("/assets/", "/_dash-component-suites/", "/_favicon", "/_reload", "/healthz")
+
+
+def refresh_user() -> None:
+    """Re-read the logged-in user from the backend (at most once a minute) so that a role an
+    administrator changed applies without logging in again: the navigation and role-gated pages
+    (Python Lab, Administration) follow. A disabled or deleted account ends the session. The backend
+    checks the role on every request in any case; this only keeps the frontend's view current."""
+    if not auth_session.is_logged_in() or not auth_session.user_check_due():
+        return
+    try:
+        user = session_client().me()
+    except AuthExpired:
+        auth_session.logout_session()
+        return
+    except ApiError as exc:                           # backend unreachable: keep the stored user for now
+        logger.info("Could not refresh the session user (%s).", exc)
+        return
+    auth_session.refresh_user(user)
+
+
+def init_user_refresh(server) -> None:
+    from flask import request
+
+    @server.before_request
+    def _refresh_user():
+        if not request.path.startswith(SKIP_PREFIXES):
+            refresh_user()
+        return None

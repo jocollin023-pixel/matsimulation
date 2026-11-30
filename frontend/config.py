@@ -40,6 +40,9 @@ class FrontendSettings:
     behind_proxy: bool
     host: str
     port: int
+    # Public base of the Python Lab's WebSocket (daphne): "ws(s)://host[:port]", or "same-origin" when the
+    # reverse proxy sends /ws/ to daphne on the frontend's own address. Empty: derived from BACKEND_API_URL.
+    pylab_ws_url: str = ""
 
     @property
     def is_production(self) -> bool:
@@ -75,10 +78,24 @@ def load_settings() -> FrontendSettings:
         behind_proxy=_bool("FRONTEND_BEHIND_PROXY", prod),
         host=_get("FRONTEND_HOST", "127.0.0.1"),
         port=int(_get("FRONTEND_PORT", "8050")),
+        pylab_ws_url=(_get("FRONTEND_PYLAB_WS_URL", "") or "").rstrip("/"),
     )
 
 
 _settings: FrontendSettings | None = None
+
+
+def pylab_ws_base(settings: FrontendSettings) -> str:
+    """Where browsers open the Python Lab's WebSocket ("" = the page's own origin)."""
+    value = settings.pylab_ws_url
+    if value == "same-origin":
+        return ""
+    if value:
+        return value
+    from urllib.parse import urlsplit                # development: the backend itself (runserver = daphne)
+    parts = urlsplit(settings.backend_api_url)
+    scheme = "wss" if parts.scheme == "https" else "ws"
+    return f"{scheme}://{parts.netloc}"
 
 
 def get_settings() -> FrontendSettings:

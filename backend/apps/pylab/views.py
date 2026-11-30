@@ -1,4 +1,7 @@
-"""Python Lab API. Thin views; the rules are in notebook_service. Experts and administrators only."""
+"""Python Lab REST API. Thin views; the rules are in notebook_service. Experts and administrators only.
+
+Running cells and saving happen over the notebook's WebSocket (consumers.py); ``ticket/`` opens it.
+"""
 
 from rest_framework import status
 from rest_framework.response import Response
@@ -42,15 +45,16 @@ class NotebookView(LabView):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class ExecuteView(LabView):
-    """POST {cell_id, source?}: save the cell's source and run it in the notebook's kernel."""
+class TicketView(LabView):
+    """POST: a signed ticket (60 s) for the notebook's WebSocket, ``/ws/pylab/<notebook_id>/?ticket=``."""
 
     def post(self, request, notebook_id: str):
-        data = _data(request)
-        return Response(svc.execute(request.user, notebook_id, str(data.get("cell_id") or ""), data.get("source")))
+        return Response(svc.ticket(request.user, notebook_id))
 
 
 class RestartView(LabView):
+    """POST: stop the notebook's kernel (a fresh one starts when the notebook is opened again)."""
+
     def post(self, request, notebook_id: str):
         return Response({"kernel": svc.restart(request.user, notebook_id)})
 
@@ -82,7 +86,7 @@ class ConnectView(LabView):
 
 
 class ExportView(LabView):
-    """GET: the notebook as Jupyter .ipynb (nbformat 4) JSON."""
+    """GET: the notebook as last saved, as Jupyter .ipynb (nbformat 4) JSON."""
 
     def get(self, request, notebook_id: str):
         name, content = svc.export_ipynb(request.user, notebook_id)

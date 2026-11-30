@@ -40,22 +40,35 @@ def _num(value, digits=2):
 
 # --- users ----------------------------------------------------------------------------------------------------
 
+def status_toggle(user: dict, me: str | None):
+    """The account status as a button that switches access (a plain label on the admin's own row)."""
+    active = user["status"] == "active"
+    if user["id"] == me:
+        return dbc.Badge(user["status"], color="success" if active else "danger", title="Your own account")
+    return html.Button(user["status"], type="button", n_clicks=0,
+                       id={"type": "admin-status-toggle", "user": user["id"], "name": user["username"],
+                           "status": user["status"]},
+                       title="Click to disable access" if active else "Click to enable access",
+                       className="msp-status-toggle " + ("is-active" if active else "is-disabled"))
+
 @callback(
     Output("admin-users-body", "children"),
     Input("admin-user-search", "value"),
     Input("admin-user-role", "value"),
     Input("admin-user-status", "value"),
     Input("admin-users-refresh", "n_clicks"),
+    Input("admin-users-version", "data"),
 )
-def load_users(search, role, status, _n):
+def load_users(search, role, status, _n, _version):
     data, err = _call(lambda c: c.admin_users(search=search, role=role, status=status, page_size=100))
     if err:
         return err
+    me = (auth_session.current_user() or {}).get("id")
     rows = [html.Tr([
         html.Td(dcc.Link(u["username"], href=f"/admin/users/{u['id']}")), html.Td(u["full_name"]),
         html.Td(u.get("company") or "—"), html.Td(u.get("position") or "—"),
         html.Td(dbc.Badge(u["role"], color=ROLE_COLORS.get(u["role"], "secondary"))),
-        html.Td(dbc.Badge(u["status"], color="success" if u["status"] == "active" else "danger")),
+        html.Td(status_toggle(u, me)),
         html.Td(u.get("calculations", 0), className="text-end"), html.Td(fmt_time(u.get("last_login_at")), **ROW),
     ]) for u in data["results"]]
     return html.Div([html.Div(f"{data['count']} users", className="small text-muted mb-1"),
@@ -778,3 +791,43 @@ def decide_approval(clicks, reason, version):
         calc, err = _call(lambda c: c.admin_approve(calc_id))
         message = f"{calc_id} approved. Status: {(calc or {}).get('status', '').replace('_', ' ')}."
     return (err or alert(message, "success")), (version or 0) + 1
+
+
+@callback(
+    Output("admin-status-pending", "data"),
+    Output("admin-status-confirm", "displayed"),
+    Output("admin-status-confirm", "message"),
+    Output("admin-users-alert", "children"),
+    Output("admin-users-version", "data", allow_duplicate=True),
+    Input({"type": "admin-status-toggle", "user": ALL, "name": ALL, "status": ALL}, "n_clicks"),
+    State("admin-users-version", "data"),
+    prevent_initial_call=True,
+)
+def toggle_status(_clicks, version):
+    """Enabling applies at once; disabling (which signs the user out everywhere) asks first."""
+    trigger = ctx.triggered_id
+    if not isinstance(trigger, dict) or not ctx.triggered or not ctx.triggered[0]["value"]:
+        return no_update, no_update, no_update, no_update, no_update
+    if trigger["status"] == "active":
+        return ({"id": trigger["user"], "name": trigger["name"]}, True,
+                f"Disable {trigger['name']}? They are signed out everywhere and cannot log in until you enable "
+                "the account again.", no_update, no_update)
+    _, err = _call(lambda c: c.admin_update_user(trigger["user"], status="active"))
+    return (None, False, no_update, err or alert(f"{trigger['name']} can log in again.", "success"),
+            (version or 0) + 1)
+
+
+@callback(
+    Output("admin-users-alert", "children", allow_duplicate=True),
+    Output("admin-users-version", "data", allow_duplicate=True),
+    Output("admin-status-pending", "data", allow_duplicate=True),
+    Input("admin-status-confirm", "submit_n_clicks"),
+    State("admin-status-pending", "data"),
+    State("admin-users-version", "data"),
+    prevent_initial_call=True,
+)
+def confirm_disable(confirmed, pending, version):
+    if not confirmed or not pending:
+        return no_update, no_update, no_update
+    _, err = _call(lambda c: c.admin_update_user(pending["id"], status="disabled"))
+    return (err or alert(f"{pending['name']} is disabled and signed out.", "warning"), (version or 0) + 1, None)

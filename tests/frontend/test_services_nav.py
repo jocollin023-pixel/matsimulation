@@ -45,3 +45,46 @@ def test_nav_falls_back_when_backend_is_down(app, fake_api):
         auth_session.login_session(token_pair(), USER)
         assert services.nav_entries() == services.FALLBACK_NAV
         assert auth_session.current_nav() is None  # not cached: retried on the next page load
+
+
+# --- an administrator's role change reaches a logged-in user without a new login ------------------
+
+def test_role_change_applies_without_logging_in_again(app, fake_api, monkeypatch):
+    import time
+
+    expert = {**USER, "role": "expert"}
+    http = fake_api({("GET", "/auth/me/"): (200, {"user": expert})}, services)
+    with app.server.test_request_context("/"):
+        auth_session.login_session(token_pair(), USER)
+        auth_session.set_nav([{"label": "Dashboard", "path": "/dashboard", "order": 10}])
+        services.refresh_user()
+        assert http.calls == []                                   # just logged in: nothing to check yet
+        monkeypatch.setattr(time, "time", lambda: 1e12)           # a minute later (and more)
+        services.refresh_user()
+        assert auth_session.current_user()["role"] == "expert"
+        assert auth_session.current_nav() is None                 # rebuilt with the expert's entries
+        services.refresh_user()
+        assert len(http.calls) == 1                               # at most once a minute
+
+
+def test_a_disabled_account_ends_the_session(app, fake_api, monkeypatch):
+    import time
+
+    disabled = (401, {"error": {"code": "account_disabled", "message": "Disabled."}})
+    fake_api({("GET", "/auth/me/"): disabled, ("POST", "/auth/refresh/"): disabled}, services)
+    with app.server.test_request_context("/"):
+        auth_session.login_session(token_pair(), USER)
+        monkeypatch.setattr(time, "time", lambda: 1e12)
+        services.refresh_user()
+        assert not auth_session.is_logged_in()
+
+
+def test_unreachable_backend_keeps_the_session(app, fake_api, monkeypatch):
+    import time
+
+    fake_api({("GET", "/auth/me/"): (503, {"error": {"code": "unavailable", "message": "Down."}})}, services)
+    with app.server.test_request_context("/"):
+        auth_session.login_session(token_pair(), USER)
+        monkeypatch.setattr(time, "time", lambda: 1e12)
+        services.refresh_user()
+        assert auth_session.current_user()["role"] == "user"

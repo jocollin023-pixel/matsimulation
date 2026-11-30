@@ -26,3 +26,13 @@ seekpath>=2.1
 
 # Production WSGI server (Linux head node; not used on Windows dev machines).
 gunicorn>=23; sys_platform != "win32"
+
+# Python Lab (backend/apps/pylab): notebooks run in IPython kernels managed by a Jupyter Server on
+# this host; Django Channels relays the kernels' messages to the browser over WebSocket, served by
+# daphne (ASGI) next to gunicorn. Verified with the versions in the comments.
+channels~=4.3        # 4.3.2
+daphne~=4.2          # 4.2.3
+jupyter_server~=2.21 # 2.21.1
+ipykernel~=7.4       # 7.4.0
+nbformat~=5.11       # 5.11.1
+websockets>=14       # 17.4 (consumer -> Jupyter Server kernel channels)

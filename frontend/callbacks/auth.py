@@ -32,10 +32,11 @@ def login(_clicks, _submits, username, password):
 @callback(
     Output("global-redirect", "href"),
     Input("logout-button", "n_clicks"),
+    Input("logout-button-home", "n_clicks"),       # the landing page's header (layouts/shell.py)
     prevent_initial_call=True,
 )
-def logout(n_clicks):
-    if not n_clicks:
+def logout(n_clicks, n_clicks_home=None):
+    if not n_clicks and not n_clicks_home:
         return no_update
     try:
         session_client().logout()

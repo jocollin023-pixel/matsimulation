@@ -97,6 +97,12 @@ def users_layout(**_):
                                           options=[{"label": s, "value": s} for s in ("active", "disabled")]), md=2),
                      dbc.Col(_refresh("admin-users-refresh"), md=3, className="text-md-end"),
                  ], className="g-2 mb-2"),
+                 html.Div("Click a status to change access: disabling signs the user out everywhere.",
+                          className="small text-muted mb-2"),
+                 html.Div(id="admin-users-alert"),
+                 dcc.Store(id="admin-users-version", data=0),
+                 dcc.Store(id="admin-status-pending"),
+                 dcc.ConfirmDialog(id="admin-status-confirm"),
                  dcc.Loading(html.Div(id="admin-users-body")))
 
 

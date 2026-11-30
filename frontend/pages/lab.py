@@ -1,9 +1,10 @@
 """/lab and /lab/<notebook_id>: the Python Lab (design: Python Lab.png). Experts and administrators.
 
-A notebook editor in the centre (tabs of the project's notebooks, toolbar, code and markdown cells
-with their outputs) and three cards on the right: the connected calculation result, the project's
-files and the kernel's environment. Cells run on the backend in the notebook's kernel; "Run all"
-runs them one request at a time (callbacks/lab.py), so no request outlives the server timeouts.
+A Jupyter notebook in the centre and three cards on the right: the connected calculation result,
+the project's files and the kernel's environment. The notebook itself (Monaco editors, cells, outputs
+and the WebSocket to the notebook's IPython kernel) is run in the browser by assets/lab-notebook.js
+inside ``#lab-notebook``; no Dash callback touches that element. The toolbar buttons are plain
+buttons that script handles. Dash keeps the tabs, the side cards, new/switch/delete and export.
 """
 
 from __future__ import annotations
@@ -13,8 +14,6 @@ from dash import dcc, html
 
 from frontend import session as auth_session
 from frontend.components.common import login_required_notice, page_header
-
-EXEC_TICK_MS = 250
 
 
 def can_use_lab(user: dict | None) -> bool:
@@ -48,13 +47,18 @@ def layout(notebook_id: str | None = None, **_):
         return login_required_notice()
     if not can_use_lab(auth_session.current_user()):
         return dbc.Alert("The Python Lab is available to experts and administrators.", color="info")
+    def tool(label, button_id, title, cls="btn btn-sm btn-outline-secondary"):   # handled by lab-notebook.js
+        return html.Button(label, id=button_id, title=title, className=cls, type="button")
+
     toolbar = html.Div([
-        dbc.Button("▷ Run all", id="lab-run-all", color="primary", size="sm", n_clicks=0),
-        dbc.Button("+ Cell", id="lab-add-code", color="outline-secondary", size="sm", n_clicks=0),
-        dbc.Button("+ Text", id="lab-add-md", color="outline-secondary", size="sm", n_clicks=0),
-        dbc.Button("↻ Restart", id="lab-restart", color="link", size="sm", n_clicks=0, className="text-muted"),
+        tool("▷ Run all", "lab-run-all", "Run every cell from the top", "btn btn-sm btn-primary"),
+        tool("+ Cell", "lab-add-code", "Add a code cell"),
+        tool("+ Text", "lab-add-md", "Add a Markdown cell"),
+        tool("■ Interrupt", "lab-interrupt", "Stop the running cell", "btn btn-sm btn-link text-muted"),
+        tool("↻ Restart", "lab-restart", "Restart the kernel (clears all variables)", "btn btn-sm btn-link text-muted"),
+        tool("Save", "lab-save", "Save the notebook (Ctrl+S)", "btn btn-sm btn-outline-secondary msp-lab-save"),
         html.Span(id="lab-python", className="msp-lab-python ms-auto"),
-        html.Span(id="lab-kernel-state", className="msp-lab-state"),
+        html.Span("Connecting…", id="lab-kernel-state", className="msp-lab-dot busy"),
     ], className="msp-lab-toolbar")
     notebook = html.Div([
         html.Div([html.Div(id="lab-tabs", className="msp-lab-tabs"),
@@ -62,8 +66,12 @@ def layout(notebook_id: str | None = None, **_):
                   html.Span(id="lab-saved", className="msp-lab-saved ms-auto")], className="msp-lab-tabbar"),
         toolbar,
         html.Div(id="lab-alert"),
-        dcc.Loading(html.Div(id="lab-cells-view", className="msp-lab-cells"), delay_show=600, type="dot"),
-        html.Div([html.Span(id="lab-executed"), html.Span(id="lab-project-note")], className="msp-lab-foot"),
+        html.Div(id="lab-js-alert", className="alert alert-warning py-2 small m-3", style={"display": "none"}),
+        html.Div(html.Div(id="lab-cells", className="msp-lab-cells"), id="lab-notebook",
+                 **{"data-notebook-id": notebook_id or ""}),
+        html.Div([html.Span(id="lab-executed"),
+                  html.Span("Shift+Enter runs a cell · Ctrl+S saves", className="msp-lab-hint"),
+                  html.Span(id="lab-project-note")], className="msp-lab-foot"),
     ], className="msp-lab")
     side = [
         _card("Connected result", [
@@ -85,18 +93,18 @@ def layout(notebook_id: str | None = None, **_):
     ]
     return html.Div([
         dcc.Store(id="lab-nb-id", data=notebook_id),
-        dcc.Store(id="lab-cells", data=[]),
         dcc.Store(id="lab-meta", data=None),
-        dcc.Store(id="lab-queue", data=[]),
         dcc.Store(id="lab-env-data", data=None),
-        dcc.Interval(id="lab-exec", interval=EXEC_TICK_MS, disabled=True),
-        dcc.Interval(id="lab-poll", interval=15_000, n_intervals=0),
         dcc.Location(id="lab-redirect", refresh="callback-nav"),
         dcc.Download(id="lab-download"),
+        dcc.ConfirmDialog(id="lab-delete-confirm"),
         new_notebook_modal(),
         page_header("Python Lab", eyebrow="Analyze / Explore / Reproduce",
                     lead="Take your results further, in a notebook connected to your research.",
-                    actions=[dbc.Button("Export notebook ↓", id="lab-export", color="outline-secondary", n_clicks=0)]),
+                    actions=[dcc.Dropdown(id="lab-switch", placeholder="Open a notebook…", clearable=False,
+                                          className="msp-lab-switch"),
+                             dbc.Button("Export notebook ↓", id="lab-export", color="outline-secondary", n_clicks=0,
+                                        title="Download the notebook as last saved (.ipynb)")]),
         html.Div(id="lab-empty"),
         dbc.Row([dbc.Col(notebook, lg=8, className="mb-3"), dbc.Col(side, lg=4)], id="lab-main"),
     ])

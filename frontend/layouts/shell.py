@@ -57,7 +57,9 @@ def home_header(user: dict) -> html.Header:
         brand(),
         html.Div([dcc.Link(dbc.Button("Workspace ↗", color="primary", size="sm"), href="/dashboard"),
                   html.Span(user.get("full_name") or user.get("username"), className="small text-muted"),
-                  toggle],
+                  toggle,
+                  html.Button(icon("logout"), id="logout-button-home", n_clicks=0, title="Log out",
+                              className="msp-icon-btn", **{"aria-label": "Log out"})],
                  className="d-flex align-items-center gap-3"),
     ], className="msp-landing-nav msp-landing msp-home-header")
 

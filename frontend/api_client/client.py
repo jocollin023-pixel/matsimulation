@@ -363,8 +363,7 @@ class ApiClient:
     def share_custom_workflow(self, workflow_id: str, usernames: list[str]) -> dict:
         return self._request("POST", f"workflows/{workflow_id}/share/", json={"usernames": usernames})["workflow"]
 
-    # --- Python Lab (experts and administrators) ------------------------------------
-    LAB_EXECUTE_TIMEOUT = 60.0          # a cell may run up to PYLAB_CELL_TIMEOUT_SECONDS on the backend
+    # --- Python Lab (experts and administrators; cells run over the notebook's WebSocket) ------
 
     def lab_notebooks(self) -> list[dict]:
         return self._request("GET", "pylab/notebooks/")["results"]
@@ -381,10 +380,8 @@ class ApiClient:
     def delete_lab_notebook(self, notebook_id: str) -> None:
         self._request("DELETE", f"pylab/notebooks/{notebook_id}/")
 
-    def lab_execute(self, notebook_id: str, cell_id: str, source: str | None = None) -> dict:
-        body = {"cell_id": cell_id} if source is None else {"cell_id": cell_id, "source": source}
-        return self._request("POST", f"pylab/notebooks/{notebook_id}/execute/", json=body,
-                             timeout=self.LAB_EXECUTE_TIMEOUT)
+    def lab_ticket(self, notebook_id: str) -> dict:
+        return self._request("POST", f"pylab/notebooks/{notebook_id}/ticket/")
 
     def lab_restart(self, notebook_id: str) -> dict:
         return self._request("POST", f"pylab/notebooks/{notebook_id}/restart/")["kernel"]
@@ -395,9 +392,18 @@ class ApiClient:
     def lab_files(self, notebook_id: str) -> dict:
         return self._request("GET", f"pylab/notebooks/{notebook_id}/files/")
 
+    LAB_UPLOAD_CHUNK = 2_400_000        # base64 characters (1.8 MB of data) per request: under the API body limit
+
     def lab_upload(self, notebook_id: str, path: str, content_base64: str) -> dict:
-        return self._request("POST", f"pylab/notebooks/{notebook_id}/files/",
-                             json={"path": path, "content_base64": content_base64}, timeout=self.RESULTS_TIMEOUT)
+        """Upload a file in parts that each fit the backend's request size limit."""
+        step = self.LAB_UPLOAD_CHUNK                     # a multiple of 4, so every part is valid base64
+        parts = [content_base64[i:i + step] for i in range(0, len(content_base64), step)] or [""]
+        listing = None
+        for n, part in enumerate(parts):
+            listing = self._request("POST", f"pylab/notebooks/{notebook_id}/files/",
+                                    json={"path": path, "content_base64": part, "append": n > 0},
+                                    timeout=self.RESULTS_TIMEOUT)
+        return listing
 
     def lab_delete_file(self, notebook_id: str, path: str) -> dict:
         return self._request("DELETE", f"pylab/notebooks/{notebook_id}/files/", params={"path": path})

@@ -111,8 +111,7 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-sidebar .nav-link.active .msp-ico { color: var(--msp-accent); opacity: 1; }
 .msp-sidebar .nav-link.active::before { display: none; }
 
-.msp-topbar { height: 64px; background: var(--msp-glass); backdrop-filter: saturate(180%) blur(14px);
-              -webkit-backdrop-filter: saturate(180%) blur(14px); }
+.msp-topbar { height: 64px; background: var(--msp-bg); }                       /* solid, not see-through */
 .msp-crumbs { font-size: .93rem; }
 .msp-crumbs .here { font-weight: 600; }
 .msp-icon-btn { border-radius: 10px; border-color: var(--msp-border); background: var(--msp-surface);
@@ -173,11 +172,10 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .alert { border-radius: 12px; }
 
 /* --- landing page ----------------------------------------------------------------- */
-/* full-width bar: edge to edge, frosted, stays at the top while scrolling */
+/* full-width bar: edge to edge, solid, stays at the top while scrolling */
 .msp-landing-nav { max-width: none; width: 100%; margin: 0; min-height: 68px; padding: .75rem clamp(1.25rem, 3vw, 2.5rem);
                    align-items: center; position: sticky; top: 0; z-index: 30;
-                   background: var(--msp-glass); backdrop-filter: saturate(180%) blur(14px);
-                   -webkit-backdrop-filter: saturate(180%) blur(14px);
+                   background: var(--msp-bg);                     /* solid, not see-through */
                    border-bottom: 1px solid color-mix(in srgb, var(--msp-border) 70%, transparent); }
 .msp-landing-nav .msp-brand { padding: 0; }      /* the sidebar's bottom padding misaligned the header */
 .msp-landing-nav > div { align-items: center; }
@@ -315,3 +313,32 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-link { color: var(--bs-link-color); cursor: pointer; font-weight: 500; }
 .msp-lab-toolbar .btn-link { text-decoration: none; }
 .msp-lab-side ~ .msp-quiet .msp-display, .col-lg-4 > .msp-quiet .msp-display { font-size: 1.3rem; letter-spacing: -.02em; }
+.msp-lab-tab { padding: 0; }
+.msp-lab-tab-link { display: inline-flex; align-items: center; gap: .55rem; padding: .7rem .4rem .7rem 1.1rem; color: inherit; }
+.msp-lab-tab-link:hover { color: var(--msp-text); }
+.msp-lab-tab:not(.active) .msp-lab-tab-link { padding-right: 1.1rem; }
+.msp-lab-tab-close { border: 0; background: transparent; color: var(--msp-faint); padding: 0 .8rem 0 .3rem; font-size: 1.05rem; }
+.msp-lab-tab-close:hover { color: var(--msp-red); }
+.msp-lab-switch { min-width: 260px; font-size: .9rem; }
+
+/* Python Lab, Jupyter notebook (assets/lab-notebook.js): Monaco editors, rich outputs, save state */
+.msp-lab-editor { border: 1px solid var(--msp-border); border-radius: 10px; overflow: hidden; background: var(--msp-subtle); }
+.msp-lab-editor .monaco-editor, .msp-lab-editor .monaco-editor .margin,
+.msp-lab-editor .monaco-editor-background { background-color: var(--msp-subtle) !important; }
+.msp-lab-cell:focus-within .msp-lab-editor { border-color: var(--msp-accent); box-shadow: 0 0 0 3px rgba(var(--bs-primary-rgb), .12); }
+.msp-lab-cell.queued .msp-lab-editor { border-color: var(--msp-accent); }
+.msp-lab-input .msp-lab-tools { z-index: 5; }
+.msp-lab-cell.markdown .msp-lab-md { cursor: text; min-height: 1.5rem; }
+.msp-lab-md pre { background: var(--msp-subtle); border-radius: 8px; padding: .6rem .8rem; }
+.msp-lab-html { width: 100%; border: 0; display: block; background: transparent; min-height: 40px; }
+.msp-lab-saved.dirty { color: var(--msp-accent); font-weight: 600; }
+.msp-lab-save.dirty { border-color: var(--msp-accent) !important; color: var(--msp-accent) !important; }
+.msp-lab-dot.dead { color: var(--msp-red); } .msp-lab-dot.dead::before { background: var(--msp-red); }
+.msp-lab-hint { color: var(--msp-faint) !important; }
+
+/* admin users list: the status switches access (callbacks/admin.py status_toggle) */
+.msp-status-toggle { border: 1px solid transparent; border-radius: 999px; padding: .15rem .65rem; font-size: .78rem;
+                     font-weight: 600; cursor: pointer; transition: border-color .15s, box-shadow .15s; }
+.msp-status-toggle.is-active { background: var(--msp-green-soft); color: var(--msp-green); }
+.msp-status-toggle.is-disabled { background: var(--msp-red-soft); color: var(--msp-red); }
+.msp-status-toggle:hover, .msp-status-toggle:focus-visible { border-color: currentColor; box-shadow: var(--msp-shadow); }

@@ -1,16 +1,20 @@
-"""Python Lab notebooks: storage, execution, project files, connected results and export.
+"""Python Lab notebooks: metadata, files on the Jupyter Server, project files, connected results, export.
 
 Notebook document (``<prefix>pylab_notebooks``)::
 
-    {notebook_id, owner_id, name, project,
-     cells: [{cell_id, cell_type: "code"|"markdown", source, outputs: [...], execution_count}],
+    {notebook_id, owner_id, name, project, path,
      connected: {calculation_id, title, material, program, status, band_gap_ev, files} | None,
      created_at, updated_at}
 
-Notebooks belong to a *project*: a folder ``<PYLAB_ROOT>/projects/<owner_id>/<project slug>/`` that
-is the kernel's working directory and holds the project's data files, so every notebook of a
-project sees the same ``data/``. Cells run in the notebook's kernel (engine ``python_kernel``);
-outputs are stored with the cell. Notebooks are private to their owner.
+The notebook itself is a Jupyter ``.ipynb`` file at ``path`` (relative to ``<PYLAB_ROOT>/projects``),
+read and written through the Jupyter Server's contents API (engine ``jupyter``). It runs in an IPython
+kernel of that server, reached over WebSocket (backend/apps/pylab/consumers.py); users save it
+explicitly. Notebooks belong to a *project*: a folder ``<PYLAB_ROOT>/projects/<owner>/<project slug>/``
+holding the notebooks and their ``data/``, which is also the kernels' working directory. Notebooks are
+private to their owner.
+
+Notebooks created before the Jupyter Server (cells stored in MongoDB) are written to ``.ipynb`` files
+the first time they are opened.
 """
 
 from __future__ import annotations
@@ -25,22 +29,22 @@ import uuid
 from pathlib import Path, PurePosixPath
 
 from django.conf import settings
+from django.core import signing
 from rest_framework.exceptions import ValidationError
 
 from backend.common.db import collection
 from backend.common.exceptions import NotFound
 from backend.common.timeutils import iso, utc_now
-from backend.engines.python_kernel import ENGINE_ID, KernelError
+from backend.engines.jupyter import ENGINE_ID, JupyterError
 from backend.engines.registry import get_engine
 from backend.integrations.mongodb.collections import PYLAB_NOTEBOOKS
 
-MAX_CELLS = 200
-MAX_SOURCE = 100_000
-MAX_OUTPUT_BYTES = 8_000_000        # per notebook document (MongoDB documents stop at 16 MB)
 DEFAULT_PROJECT = "My notebooks"
-CELL_TYPES = ("code", "markdown")
 FILE_PART = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._ -]{0,99}$")
 CONNECTABLE = ("completed", "partially_completed")
+TICKET_SALT = "pylab-websocket"
+TICKET_SECONDS = 60
+MAX_NOTEBOOK_BYTES = 16 * 1024 * 1024
 
 STARTER_CELLS = [
     ("markdown", "# New notebook\n\nLoad your data from `data/` and explore it with Python."),
@@ -61,9 +65,30 @@ def _cfg() -> dict:
     return settings.PYLAB
 
 
-def _cell(cell_type: str = "code", source: str = "") -> dict:
-    return {"cell_id": "c" + uuid.uuid4().hex[:10], "cell_type": cell_type, "source": source, "outputs": [],
-            "execution_count": None}
+def new_notebook(cells: list[tuple[str, str]] | None = None) -> dict:
+    """An nbformat 4 notebook with the given (cell_type, source) cells."""
+    out = []
+    for cell_type, source in cells if cells is not None else STARTER_CELLS:
+        cell = {"cell_type": cell_type, "id": uuid.uuid4().hex[:12], "metadata": {}, "source": source}
+        if cell_type == "code":
+            cell.update({"execution_count": None, "outputs": []})
+        out.append(cell)
+    return {"nbformat": 4, "nbformat_minor": 5, "cells": out,
+            "metadata": {"kernelspec": {"name": "pylab", "display_name": "Python 3 (Python Lab)",
+                                        "language": "python"},
+                         "language_info": {"name": "python"}}}
+
+
+def _jupyter(fn):
+    """Run an engine call; a notebook-server failure becomes a 503 the client can show."""
+    try:
+        return fn()
+    except JupyterError as exc:
+        from rest_framework.exceptions import APIException
+
+        error = APIException(str(exc))
+        error.status_code = 503
+        raise error from exc
 
 
 # --- projects and their folders -------------------------------------------------------------
@@ -77,8 +102,17 @@ def _slug(project: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", project.lower()).strip("-")[:50] or "project"
 
 
+def _owner_dir(owner_id: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]", "_", owner_id)
+
+
+def project_rel(owner_id: str, project: str) -> str:
+    """The project folder relative to <PYLAB_ROOT>/projects (the Jupyter Server's root)."""
+    return f"{_owner_dir(owner_id)}/{_slug(project)}"
+
+
 def project_dir(owner_id: str, project: str) -> Path:
-    path = Path(_cfg()["ROOT"]) / "projects" / re.sub(r"[^A-Za-z0-9_-]", "_", owner_id) / _slug(project)
+    path = Path(_cfg()["ROOT"]) / "projects" / project_rel(owner_id, project)
     (path / "data").mkdir(parents=True, exist_ok=True)
     return path
 
@@ -96,134 +130,127 @@ def _safe_path(base: Path, relative: str) -> Path:
 
 # --- notebooks ----------------------------------------------------------------------------
 
-def public(doc: dict, *, full: bool = True) -> dict:
-    body = {"notebook_id": doc["notebook_id"], "name": doc["name"], "project": doc["project"],
-            "n_cells": len(doc["cells"]), "connected": doc.get("connected"),
+def public(doc: dict) -> dict:
+    return {"notebook_id": doc["notebook_id"], "name": doc["name"], "project": doc["project"],
+            "path": doc.get("path"), "connected": doc.get("connected"),
             "created_at": iso(doc.get("created_at")), "updated_at": iso(doc.get("updated_at"))}
-    if full:
-        body["cells"] = doc["cells"]
-    return body
 
 
 def _name(value) -> str:
     name = str(value or "").strip()[:120]
+    if name.endswith(".ipynb"):
+        name = name[:-6]
+    name = re.sub(r"[^A-Za-z0-9._ -]", "_", name).strip().lstrip("._- ")
     if not name:
-        raise ValidationError({"name": ["Give the notebook a name."]})
-    return name if name.endswith(".ipynb") else name + ".ipynb"
+        raise ValidationError({"name": ["Give the notebook a name (letters, digits, '.', '_', '-', spaces)."]})
+    return name + ".ipynb"
+
+
+def _path(owner_id: str, project: str, name: str) -> str:
+    return f"{project_rel(owner_id, project)}/{name}"
 
 
 def get_owned(user, notebook_id: str) -> dict:
     doc = _col().find_one({"notebook_id": notebook_id, "owner_id": user.id}, {"_id": 0})
     if doc is None:
         raise NotFound("Notebook not found.")
+    if not doc.get("path"):
+        doc = _migrate(doc)
+    return doc
+
+
+def _migrate(doc: dict) -> dict:
+    """Write a notebook of the first Python Lab (cells in MongoDB) to an .ipynb file."""
+    nb = new_notebook([])
+    for c in doc.get("cells") or []:
+        cell = {"cell_type": c.get("cell_type", "code"), "id": c.get("cell_id") or uuid.uuid4().hex[:12],
+                "metadata": {}, "source": c.get("source", "")}
+        if cell["cell_type"] == "code":
+            cell.update({"execution_count": c.get("execution_count"), "outputs": _legacy_outputs(c)})
+        nb["cells"].append(cell)
+    path = _path(doc["owner_id"], doc["project"], doc["name"])
+    project_dir(doc["owner_id"], doc["project"])
+    _jupyter(lambda: _engine().save_notebook(path, nb))
+    _col().update_one({"notebook_id": doc["notebook_id"]}, {"$set": {"path": path}, "$unset": {"cells": ""}})
+    doc = {**doc, "path": path}
+    doc.pop("cells", None)
     return doc
 
 
 def list_for(user) -> list[dict]:
-    docs = _col().find({"owner_id": user.id}, {"_id": 0}).sort("updated_at", -1).limit(500)
-    return [public(d, full=False) for d in docs]
+    docs = _col().find({"owner_id": user.id}, {"_id": 0, "cells": 0}).sort("updated_at", -1).limit(500)
+    return [public(d) for d in docs]
 
 
 def create(user, data: dict) -> dict:
+    project, name = _project_name(data.get("project")), _name(data.get("name"))
+    path = _path(user.id, project, name)
+    if _col().find_one({"owner_id": user.id, "path": path}) or _jupyter(lambda: _engine().exists(path)):
+        raise ValidationError({"name": ["The project already has a notebook with this name."]})
+    project_dir(user.id, project)
+    _jupyter(lambda: _engine().save_notebook(path, new_notebook()))
     now = utc_now()
-    doc = {"notebook_id": "nb-" + uuid.uuid4().hex[:12], "owner_id": user.id, "name": _name(data.get("name")),
-           "project": _project_name(data.get("project")),
-           "cells": [_cell(t, s) for t, s in STARTER_CELLS], "connected": None, "created_at": now,
-           "updated_at": now}
-    project_dir(user.id, doc["project"])
+    doc = {"notebook_id": "nb-" + uuid.uuid4().hex[:12], "owner_id": user.id, "name": name, "project": project,
+           "path": path, "connected": None, "created_at": now, "updated_at": now}
     _col().insert_one(dict(doc))
     return doc
 
 
-def _clean_cells(cells, existing: dict[str, dict]) -> list[dict]:
-    if not isinstance(cells, list):
-        raise ValidationError({"cells": ["Must be a list."]})
-    if len(cells) > MAX_CELLS:
-        raise ValidationError({"cells": [f"A notebook has at most {MAX_CELLS} cells."]})
-    out = []
-    for c in cells:
-        if not isinstance(c, dict) or c.get("cell_type") not in CELL_TYPES or not isinstance(c.get("source", ""), str):
-            raise ValidationError({"cells": ["Each cell needs a cell_type (code or markdown) and a text source."]})
-        if len(c.get("source", "")) > MAX_SOURCE:
-            raise ValidationError({"cells": [f"A cell holds at most {MAX_SOURCE // 1000} kB of text."]})
-        old = existing.get(c.get("cell_id")) if isinstance(c.get("cell_id"), str) else None
-        cell = old.copy() if old else _cell(c["cell_type"])
-        cell["cell_type"], cell["source"] = c["cell_type"], c.get("source", "")
-        if cell["cell_type"] == "markdown":
-            cell["outputs"], cell["execution_count"] = [], None
-        out.append(cell)
-    return out
-
-
 def save(user, notebook_id: str, data: dict) -> dict:
-    """Rename, move to another project, or save the cells (sources and order; outputs are kept)."""
+    """Rename the notebook or move it to another project (its kernel is stopped: the path changes)."""
     doc = get_owned(user, notebook_id)
+    name = _name(data["name"]) if "name" in data else doc["name"]
+    project = _project_name(data["project"]) if "project" in data else doc["project"]
     changes: dict = {"updated_at": utc_now()}
-    if "name" in data:
-        changes["name"] = _name(data["name"])
-    if "project" in data and _project_name(data["project"]) != doc["project"]:
-        changes["project"] = _project_name(data["project"])
-        project_dir(user.id, changes["project"])
-        _engine().stop(notebook_id)                     # the kernel's working folder changes
-    if "cells" in data:
-        changes["cells"] = _clean_cells(data["cells"], {c["cell_id"]: c for c in doc["cells"]})
+    path = _path(user.id, project, name)
+    if path != doc["path"]:
+        if _col().find_one({"owner_id": user.id, "path": path}) or _jupyter(lambda: _engine().exists(path)):
+            raise ValidationError({"name": ["The project already has a notebook with this name."]})
+        project_dir(user.id, project)
+        _jupyter(lambda: _engine().stop_session(doc["path"]))
+        _jupyter(lambda: _engine().rename(doc["path"], path))
+        changes.update({"name": name, "project": project, "path": path})
     _col().update_one({"notebook_id": notebook_id}, {"$set": changes})
     return {**doc, **changes}
 
 
 def delete(user, notebook_id: str) -> None:
-    get_owned(user, notebook_id)
-    _engine().stop(notebook_id)
+    doc = get_owned(user, notebook_id)
+    engine = _engine()
+    _jupyter(lambda: engine.stop_session(doc["path"]))
+    _jupyter(lambda: engine.delete(doc["path"]))
     _col().delete_one({"notebook_id": notebook_id})
 
 
-# --- kernel ---------------------------------------------------------------------------------
-
-def _fit_outputs(doc: dict, cell_id: str, outputs: list[dict]) -> list[dict]:
-    others = sum(len(json.dumps(c.get("outputs") or [])) for c in doc["cells"] if c["cell_id"] != cell_id)
-    if others + len(json.dumps(outputs)) <= MAX_OUTPUT_BYTES:
-        return outputs
-    kept = [o for o in outputs if o.get("type") != "image"]
-    kept.append({"type": "stream", "name": "stderr",
-                 "text": "Figures were not saved: the notebook's outputs are too large. Clear some outputs.\n"})
-    return kept
+def touch(notebook_id: str) -> None:
+    _col().update_one({"notebook_id": notebook_id}, {"$set": {"updated_at": utc_now()}})
 
 
-def execute(user, notebook_id: str, cell_id: str, source: str | None = None) -> dict:
-    doc = get_owned(user, notebook_id)
-    cell = next((c for c in doc["cells"] if c["cell_id"] == cell_id), None)
-    if cell is None:
-        raise NotFound("Cell not found.")
-    if source is not None:
-        if not isinstance(source, str) or len(source) > MAX_SOURCE:
-            raise ValidationError({"source": [f"Text of at most {MAX_SOURCE // 1000} kB."]})
-        cell["source"] = source
-    if cell["cell_type"] == "markdown":
-        result = {"status": "ok", "execution_count": None, "outputs": []}
-    else:
-        try:
-            result = _engine().execute(notebook_id, project_dir(user.id, doc["project"]), cell["source"])
-        except KernelError as exc:
-            result = {"status": "error", "execution_count": None,
-                      "outputs": [{"type": "error", "ename": "KernelError", "evalue": str(exc), "traceback": ""}]}
-    cell["outputs"] = _fit_outputs(doc, cell_id, result.get("outputs") or [])
-    cell["execution_count"] = result.get("execution_count")
-    _col().update_one({"notebook_id": notebook_id, "cells.cell_id": cell_id},
-                      {"$set": {"cells.$.source": cell["source"], "cells.$.outputs": cell["outputs"],
-                                "cells.$.execution_count": cell["execution_count"], "updated_at": utc_now()}})
-    return {"cell": cell, "status": result.get("status", "ok"), "restarted": bool(result.get("restarted"))}
+# --- kernel access for the WebSocket consumer -----------------------------------------------
 
-
-def restart(user, notebook_id: str) -> dict:
+def ticket(user, notebook_id: str) -> dict:
+    """A short-lived, signed ticket that opens the notebook's WebSocket (the browser never holds the JWT)."""
     get_owned(user, notebook_id)
-    _engine().stop(notebook_id)
-    return {"state": "stopped"}
+    value = signing.dumps({"u": user.id, "n": notebook_id}, salt=TICKET_SALT)
+    return {"ticket": value, "expires_in": TICKET_SECONDS}
+
+
+def read_ticket(value: str) -> tuple[str, str]:
+    """(user id, notebook id) of a valid ticket; raises signing.BadSignature otherwise."""
+    data = signing.loads(value, salt=TICKET_SALT, max_age=TICKET_SECONDS)
+    return data["u"], data["n"]
 
 
 def kernel_status(user, notebook_id: str) -> dict:
-    get_owned(user, notebook_id)
-    status = _engine().status(notebook_id)
-    return {k: status.get(k) for k in ("state", "execution_count", "memory_bytes", "python")}
+    doc = get_owned(user, notebook_id)
+    return {"state": _engine().kernel_state(doc["path"])}
+
+
+def restart(user, notebook_id: str) -> dict:
+    """Stop the notebook's kernel (a new one starts when the notebook is opened or run again)."""
+    doc = get_owned(user, notebook_id)
+    _jupyter(lambda: _engine().stop_session(doc["path"]))
+    return {"state": "stopped"}
 
 
 def environment() -> dict:
@@ -243,49 +270,75 @@ def _csv_shape(path: Path) -> tuple[int, int] | None:
     return (max(len(rows) - 1, 0), len(rows[0]) if rows else 0)
 
 
+def _project_notebooks(user, project: str) -> list[dict]:
+    return list(_col().find({"owner_id": user.id, "project": project},
+                            {"_id": 0, "notebook_id": 1, "name": 1, "path": 1}).sort("name", 1))
+
+
+def _notebook_files(user, project: str) -> set[str]:
+    """The project's notebook files, relative to the project folder (listed as notebooks, not as files)."""
+    names = {d["name"] for d in _project_notebooks(user, project)}
+    return names | {n.lower() for n in names}
+
+
 def files(user, notebook_id: str) -> dict:
     doc = get_owned(user, notebook_id)
     base = project_dir(user.id, doc["project"])
+    notebook_files = _notebook_files(user, doc["project"])
     entries = []
     for path in sorted(base.rglob("*")):
         rel = path.relative_to(base)
-        if not path.is_file() or any(p.startswith(".") for p in rel.parts):
+        if not path.is_file() or any(p.startswith(".") for p in rel.parts) or rel.as_posix() in notebook_files:
             continue
         shape = _csv_shape(path)
         entries.append({"path": rel.as_posix(), "size": path.stat().st_size,
                         "rows": shape[0] if shape else None, "columns": shape[1] if shape else None})
-    notebooks = [{"notebook_id": d["notebook_id"], "name": d["name"]}
-                 for d in _col().find({"owner_id": user.id, "project": doc["project"]},
-                                      {"_id": 0, "notebook_id": 1, "name": 1}).sort("name", 1)]
+    notebooks = [{"notebook_id": d["notebook_id"], "name": d["name"]} for d in _project_notebooks(user, doc["project"])]
     return {"project": doc["project"], "notebooks": notebooks, "files": entries,
             "used_bytes": sum(e["size"] for e in entries)}
 
 
 def upload(user, notebook_id: str, data: dict) -> dict:
+    """Write a file into the project. Large files arrive in several requests: the first with
+    ``append`` false, the rest with ``append`` true (each request stays under the API's body limit)."""
     doc = get_owned(user, notebook_id)
     base = project_dir(user.id, doc["project"])
     rel = str(data.get("path") or "")
     if "/" not in rel.replace("\\", "/"):
         rel = f"data/{rel}"                             # bare file names go to data/
     path = _safe_path(base, rel)
+    if path.relative_to(base).as_posix() in _notebook_files(user, doc["project"]):
+        raise ValidationError({"path": ["A notebook of this project has that name."]})
+    append = bool(data.get("append"))
     try:
         content = base64.b64decode(str(data.get("content_base64") or ""), validate=True)
     except (binascii.Error, ValueError):
         raise ValidationError({"content_base64": ["Not valid base64."]}) from None
+    if append and not path.is_file():
+        raise ValidationError({"append": ["Nothing to append to: send the first part without append."]})
+    existing = path.stat().st_size if append else 0
     limit = _cfg()["MAX_UPLOAD_MB"] * 1024 * 1024
-    if len(content) > limit:
+    if existing + len(content) > limit:
+        if append:
+            path.unlink(missing_ok=True)                # do not keep a truncated file
         raise ValidationError({"content_base64": [f"Files are limited to {_cfg()['MAX_UPLOAD_MB']} MB."]})
-    used = sum(p.stat().st_size for p in base.rglob("*") if p.is_file())
+    used = sum(p.stat().st_size for p in base.rglob("*") if p.is_file() and p != path) + existing
     if used + len(content) > _cfg()["MAX_PROJECT_MB"] * 1024 * 1024:
+        if append:
+            path.unlink(missing_ok=True)
         raise ValidationError({"content_base64": [f"The project would exceed {_cfg()['MAX_PROJECT_MB']} MB."]})
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(content)
+    with path.open("ab" if append else "wb") as fh:
+        fh.write(content)
     return files(user, notebook_id)
 
 
 def delete_file(user, notebook_id: str, relative: str) -> dict:
     doc = get_owned(user, notebook_id)
-    path = _safe_path(project_dir(user.id, doc["project"]), relative)
+    base = project_dir(user.id, doc["project"])
+    path = _safe_path(base, relative)
+    if path.relative_to(base).as_posix() in _notebook_files(user, doc["project"]):
+        raise ValidationError({"path": ["This is a notebook: delete it from its tab."]})
     if not path.is_file():
         raise NotFound("File not found.")
     path.unlink()
@@ -359,9 +412,10 @@ def connect(user, notebook_id: str, calculation_id) -> dict:
     return {**nb, "connected": connected}
 
 
-# --- export as .ipynb ------------------------------------------------------------------------
+# --- export, and outputs of notebooks of the first Python Lab ----------------------------------------
 
-def _nb_outputs(cell: dict) -> list[dict]:
+def _legacy_outputs(cell: dict) -> list[dict]:
+    """nbformat outputs from the first Python Lab's output records (used when migrating)."""
     out = []
     for o in cell.get("outputs") or []:
         kind = o.get("type")
@@ -388,16 +442,27 @@ def _nb_outputs(cell: dict) -> list[dict]:
 
 
 def export_ipynb(user, notebook_id: str) -> tuple[str, str]:
+    """The notebook as last saved, as Jupyter .ipynb JSON."""
     doc = get_owned(user, notebook_id)
-    env = _engine().environment()
-    cells = []
-    for c in doc["cells"]:
-        base = {"cell_type": c["cell_type"], "id": c["cell_id"], "metadata": {}, "source": c["source"]}
-        if c["cell_type"] == "code":
-            base.update({"execution_count": c.get("execution_count"), "outputs": _nb_outputs(c)})
-        cells.append(base)
-    notebook = {"nbformat": 4, "nbformat_minor": 5, "cells": cells,
-                "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"},
-                             "language_info": {"name": "python", "version": env.get("python")},
-                             "materials_platform": {"project": doc["project"], "connected": doc.get("connected")}}}
+    notebook = _jupyter(lambda: _engine().get_notebook(doc["path"]))
+    notebook.setdefault("metadata", {})["materials_platform"] = {"project": doc["project"],
+                                                                  "connected": doc.get("connected")}
     return doc["name"], json.dumps(notebook, indent=1)
+
+
+def validate_notebook(notebook) -> dict:
+    """A notebook sent by the browser for saving, checked against nbformat 4."""
+    import nbformat
+
+    if not isinstance(notebook, dict) or not isinstance(notebook.get("cells"), list):
+        raise ValueError("Not a notebook.")
+    if len(json.dumps(notebook)) > MAX_NOTEBOOK_BYTES:
+        raise ValueError(f"The notebook is larger than {MAX_NOTEBOOK_BYTES // (1024 * 1024)} MB; clear some outputs.")
+    notebook = {"nbformat": 4, "nbformat_minor": max(int(notebook.get("nbformat_minor") or 5), 5),
+                "metadata": notebook.get("metadata") or {}, "cells": notebook["cells"]}
+    node = nbformat.from_dict(notebook)
+    try:
+        nbformat.validate(node, version=4)
+    except nbformat.ValidationError as exc:
+        raise ValueError(f"Invalid notebook: {str(exc).splitlines()[0][:200]}") from None
+    return notebook

@@ -28,6 +28,9 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 # "/" is the public landing page for visitors (pages/dashboard.py shows it when logged out).
 PUBLIC_PATHS = frozenset({"/", "/login", "/register", "/healthz"})
 _FRAMEWORK_PREFIXES = ("/_dash", "/_reload", "/_favicon", "/assets/")
+# Request body limits: 5 MB for everyone (MAX_CONTENT_LENGTH); logged-in users may send more, because a
+# Python Lab upload (up to PYLAB_MAX_UPLOAD_MB, 20 MB by default) travels base64-encoded in one Dash request.
+LOGGED_IN_MAX_REQUEST_BYTES = 32 * 1024 * 1024
 
 
 def _origin_of(url: str) -> str | None:
@@ -62,6 +65,12 @@ def init_security(server: Flask, settings: FrontendSettings) -> None:
     )
     if settings.behind_proxy:
         server.wsgi_app = ProxyFix(server.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+    @server.before_request
+    def _request_size_limit():
+        if auth_session.is_logged_in():
+            request.max_content_length = LOGGED_IN_MAX_REQUEST_BYTES
+        return None
 
     @server.before_request
     def _csrf_and_origin():

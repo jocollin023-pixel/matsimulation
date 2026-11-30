@@ -50,11 +50,44 @@ def test_users_and_audit_callbacks(app, fake_api):
     fake_api({("GET", "/admin/users/"): (200, users), ("GET", "/admin/audit-logs/"): (200, audit)}, cb)
     with app.server.test_request_context("/admin/users"):
         auth_session.login_session(token_pair(), ADMIN_USER)
-        out = _render(cb.load_users("quantum", None, None, 0))
+        out = _render(cb.load_users("quantum", None, None, 0, 0))
         assert "/admin/users/u2" in out and "disabled" in out
         body, actions, pages_ = cb.audit("user.", None, None, None, None, 1, 0)
         assert "user.disabled" in _render(body) and actions == [{"label": "user.disabled", "value": "user.disabled"}]
         assert pages_ == 1
+
+
+def _ctx(trigger, value=1):
+    return type("Ctx", (), {"triggered_id": trigger, "triggered": [{"value": value}]})()
+
+
+def test_status_in_the_users_list_switches_access(app, fake_api, monkeypatch):
+    users = {"results": [{"id": "u2", "username": "bob", "full_name": "Bob", "role": "user", "status": "active"},
+                         {"id": ADMIN_USER["id"], "username": "alice", "full_name": "Alice", "role": "admin",
+                          "status": "active"}], "count": 2}
+    http = fake_api({("GET", "/admin/users/"): (200, users),
+                     ("PATCH", "/admin/users/u2/"): (200, {"user": {**users["results"][0], "status": "disabled"}})}, cb)
+    with app.server.test_request_context("/admin/users"):
+        auth_session.login_session(token_pair(), ADMIN_USER)
+        out = _render(cb.load_users("", None, None, 0, 0))
+        assert '"type": "admin-status-toggle", "user": "u2"' in out and "Click to disable access" in out
+        assert f'"user": "{ADMIN_USER["id"]}"' not in out                   # own account: not a switch
+        # disabling asks first, and only the confirmation changes anything
+        monkeypatch.setattr(cb, "ctx", _ctx({"type": "admin-status-toggle", "user": "u2", "name": "bob",
+                                             "status": "active"}))
+        pending, shown, message, _alert, _version = cb.toggle_status([1], 3)
+        assert pending == {"id": "u2", "name": "bob"} and shown is True and "signed out" in message
+        assert not any(c[0] == "PATCH" for c in http.calls)
+        note, version, cleared = cb.confirm_disable(1, pending, 3)
+        assert http.calls[-1][2]["json"] == {"status": "disabled"} and version == 4 and cleared is None
+        assert "disabled and signed out" in _render(note)
+        assert cb.confirm_disable(None, pending, 4) == (cb.no_update, cb.no_update, cb.no_update)
+        # enabling applies at once
+        monkeypatch.setattr(cb, "ctx", _ctx({"type": "admin-status-toggle", "user": "u2", "name": "bob",
+                                             "status": "disabled"}))
+        pending, shown, _msg, note, version = cb.toggle_status([1], 4)
+        assert shown is False and version == 5 and http.calls[-1][2]["json"] == {"status": "active"}
+        assert "can log in again" in _render(note)
 
 
 def test_backend_403_is_shown(app, fake_api):
@@ -62,7 +95,7 @@ def test_backend_403_is_shown(app, fake_api):
                                                          "message": "Administrator role required."}})}, cb)
     with app.server.test_request_context("/admin/users"):
         auth_session.login_session(token_pair(), ADMIN_USER)
-        assert "Administrator role required" in _render(cb.load_users("", None, None, 0))
+        assert "Administrator role required" in _render(cb.load_users("", None, None, 0, 0))
 
 
 def test_catalog_editor_renders_program(app):

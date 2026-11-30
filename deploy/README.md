@@ -25,6 +25,10 @@ chmod 600 ~/.jfremote/mp_prod.yaml      # contains the MongoDB password
 .venv-backend/bin/python scripts/deploy/check_head_node.py --partition <partition>
 ```
 
+The service units are in [systemd/](systemd/): `mpplatform-backend` (REST API, gunicorn),
+`mpplatform-frontend`, `mpplatform-runner` and `mpplatform-ws` (the Python Lab's WebSockets, daphne on
+port 8001; the reverse proxy sends `/ws/` there, see the comments in the unit).
+
 Notes:
 - **No `~/.jobflow.yaml` is needed.** jobflow-remote takes the jobstore from the project file
   and ignores jobflow's own settings.
