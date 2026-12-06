@@ -551,3 +551,108 @@ def test_phase3_properties_plan(auth_client, catalog, gateway):
     assert resp.status_code == 201, resp.json()
     assert [j.name for j in gateway.submissions[0][0].jobs] == ["relax", "phonons", "qha", "thermal_conductivity",
                                                                 "optics", "dfpt"]
+
+
+# --- phase 4: defects, migration, surfaces, transport ------------------------------------------------
+
+DEF_SETTINGS = {**SETTINGS, "defect_min_length": 6.0, "defect_dopant": "Au", "defect_max_interstitials": 1,
+                "neb_images": 3, "neb_fmax": 0.1, "surface_miller": "1 1 1", "slab_thickness": 6.0,
+                "slab_vacuum": 10.0, "adsorbate": None, "transport_tau": 1e-14, "transport_t_max": 400.0}
+
+
+def test_defect_helpers():
+    from backend.engines.workflow.adapters.qe import defects
+    sc = defects.supercell(copper_fcc().as_dict(), 6.0)
+    assert len(sc) == 32
+    (site,) = defects.inequivalent_sites(sc)
+    assert site["species"] == "Cu" and site["multiplicity"] == 32
+    (frac,) = defects.interstitial_sites(sc, 1)
+    assert sc.lattice.get_all_distances([frac], sc.frac_coords).min() > 1.7      # octahedral hole: a/2 = 1.8 Å
+    (hop,) = defects.hops(sc)
+    assert sc.get_distance(*hop) == pytest.approx(3.61 / np.sqrt(2), abs=1e-3)
+
+
+def test_point_defect_formation_energies(pw):
+    from backend.engines.workflow.adapters.qe import defects
+    doc = defects.qe_defects.original(copper_fcc().as_dict(), DEF_SETTINGS)
+    out = normalize("defects", doc)
+    by = {d["label"]: d for d in out["defects"]}
+    assert set(by) == {"V_Cu", "Au_Cu", "Cu_i1", "Au_i1"}
+    assert 0.5 < by["V_Cu"]["formation_energy_ev"] < 2.0                       # EMT Cu vacancy ~1.2 eV
+    assert by["Cu_i1"]["formation_energy_ev"] > by["V_Cu"]["formation_energy_ev"]
+    assert by["V_Cu"]["n_atoms"] == 31 and by["Cu_i1"]["n_atoms"] == 33
+    assert {m["element"] for m in out["chemical_potentials"]} == {"Cu", "Au"}
+
+
+def test_vacancy_migration_barrier(pw):
+    from backend.engines.workflow.adapters.qe import defects
+    out = normalize("migration", defects.qe_migration.original(copper_fcc().as_dict(), DEF_SETTINGS))
+    (path,) = out["paths"]
+    assert path["species"] == "Cu" and 0.2 < path["barrier_ev"] < 1.5
+    assert len(path["energies_ev"]) == 5 and path["energies_ev"][0] == 0.0
+    assert path["reverse_barrier_ev"] == pytest.approx(path["barrier_ev"], abs=0.05)   # symmetric hop
+
+
+def test_surface_energy_and_adsorption(pw):
+    from backend.engines.workflow.adapters.qe import surfaces
+    with pytest.raises(ValueError):
+        surfaces.miller("0 0 0")
+    (pw.parent / "pseudo" / "SSSP_efficiency" / "O.pbe-n-kjpaw.UPF").write_text("fake")
+    doc = surfaces.qe_surface.original(copper_fcc().as_dict(), {**DEF_SETTINGS, "adsorbate": "O"})
+    out = normalize("surface", doc)
+    assert out["miller"] == [1, 1, 1] and out["symmetric"] and not out["polar"]
+    assert 0.3 < out["surface_energy_j_per_m2"] < 2.5
+    assert out["surface_energy_j_per_m2"] <= out["unrelaxed_surface_energy_j_per_m2"] + 1e-6
+    assert any("work function" in w for w in out["warnings"]) and "work_function_ev" not in out
+    ads = out["adsorption"]
+    assert ads["adsorbate"] == "O" and {s["site"] for s in ads["sites"]} <= {"ontop", "bridge", "hollow"}
+    assert ads["adsorption_energy_ev"] == min(s["adsorption_energy_ev"] for s in ads["sites"])
+
+
+def test_work_function_from_planar_potential(pw, monkeypatch):
+    from ase import Atoms
+    from ase.io.cube import write_cube
+
+    from backend.engines.workflow.adapters.qe import electronic, surfaces
+    data = np.zeros((4, 4, 40))
+    data[:, :, :10] = -1.0                                       # slab region: low potential (Ry)
+    data[:, :, 20:] = 0.5                                        # vacuum plateau 0.5 Ry = 6.80 eV
+
+    def fake_pp(field, plot_num):
+        assert plot_num == 11
+        with open(pw / "potential.cube", "w") as fd:
+            write_cube(fd, Atoms("Cu", cell=[3, 3, 30], pbc=True), data=data)
+        return pw / "potential.cube"
+
+    monkeypatch.setattr(electronic, "run_pp", fake_pp)
+    wf = surfaces.work_function(2.0, [])
+    assert wf["work_function_ev"] == pytest.approx(0.5 * 13.605693 - 2.0, abs=1e-3)
+
+
+def test_transport_needs_boltztrap2(pw):
+    from backend.engines.workflow.adapters.qe import tools, transport
+    try:
+        import BoltzTraP2  # noqa: F401
+        pytest.skip("BoltzTraP2 is installed")
+    except ImportError:
+        pass
+    with pytest.raises(tools.ToolMissing, match="BoltzTraP2"):
+        transport.qe_transport.original(copper().as_dict(), DEF_SETTINGS, str(pw), 5.0)
+
+
+def test_phase4_properties_plan(auth_client, catalog, gateway):
+    from shared.enums import UserRole
+    client, _ = auth_client("erin", role=UserRole.EXPERT)
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    props = ["point_defects", "migration_barrier", "surfaces", "transport"]
+    req = qe_req(mid, props, defect_dopant="P", adsorbate="H", surface_miller="1 0 0")
+    body = client.post("/api/v1/calculations/plan/", req, format="json").json()
+    assert body["valid"], body
+    assert {s["key"] for s in body["plan"]["stages"]} == {"relax", "static", "nscf_uniform", "transport",
+                                                          "defects", "migration", "surface"}
+    bad = {**req, "parameters": {**req["parameters"], "adsorbate": "Pt3"}}
+    assert not client.post("/api/v1/calculations/plan/", bad, format="json").json()["valid"]
+    resp = submit(client, req)
+    assert resp.status_code == 201, resp.json()
+    assert [j.name for j in gateway.submissions[0][0].jobs] == ["relax", "defects", "migration", "surface", "static",
+                                                                "nscf_uniform", "transport"]

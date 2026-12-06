@@ -101,6 +101,31 @@ PROPERTY_INFO = {
         expected_outputs=["gamma_modes", "ir_intensities", "raman_activities", "born_charges",
                           "dielectric_tensor"],
         visualization_types=["spectrum", "table"], base_credits=6.0, order=58),
+    "point_defects": dict(
+        name="Point defects", category="defects",
+        description="Formation energies of neutral vacancies, interstitials and substitutional dopants in a "
+                    "supercell, with relaxed positions.",
+        expected_outputs=["vacancy_formation_energy", "interstitial_formation_energy",
+                          "substitution_energy"],
+        visualization_types=["table"], base_credits=10.0, order=110),
+    "migration_barrier": dict(
+        name="Migration barriers", category="defects",
+        description="Vacancy-mediated migration barriers from climbing-image nudged elastic band calculations.",
+        expected_outputs=["migration_barrier", "energy_path"],
+        visualization_types=["line"], base_credits=12.0, order=115),
+    "surfaces": dict(
+        name="Surface energy, work function and adsorption", category="surfaces",
+        description="Surface energy of a facet, its work function and, optionally, adsorption energies of an "
+                    "adsorbate at the top, bridge and hollow sites.",
+        expected_outputs=["surface_energy", "work_function", "adsorption_energy"],
+        visualization_types=["table", "planar_average"], base_credits=8.0, order=120),
+    "transport": dict(
+        name="Electronic transport", category="transport",
+        description="Electrical conductivity, Seebeck coefficient, electronic thermal conductivity, power factor "
+                    "and mobility in the constant relaxation-time approximation (BoltzTraP2).",
+        expected_outputs=["electrical_conductivity", "seebeck_coefficient", "electronic_thermal_conductivity",
+                          "mobility"],
+        visualization_types=["line"], base_credits=4.0, order=105),
 }
 
 # (property, stages, relaxation rule) used by most programs
@@ -121,6 +146,10 @@ STANDARD_STAGES = {
     "thermal_conductivity": (["thermal_conductivity"], "always"),
     "optics": (["optics"], "optional"),
     "raman_ir": (["dfpt"], "always"),
+    "point_defects": (["defects"], "always"),
+    "migration_barrier": (["migration"], "always"),
+    "surfaces": (["surface"], "always"),
+    "transport": (["static", "nscf_uniform", "transport"], "optional"),
 }
 
 

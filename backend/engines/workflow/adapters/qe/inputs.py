@@ -86,6 +86,18 @@ def qe_settings(parameters: dict, method_settings: dict) -> dict:
         "optics_nbnd_factor": float(parameters.get("optics_nbnd_factor") or 3.0),
         "optics_broadening": float(parameters.get("optics_broadening") or 0.1),
         "optics_max_energy": float(parameters.get("optics_max_energy") or 20.0),
+        # defects, migration, surfaces, transport (qe/defects.py, surfaces.py, transport.py)
+        "defect_min_length": float(parameters.get("defect_min_length") or 8.0),
+        "defect_dopant": None if parameters.get("defect_dopant") in (None, "none") else parameters["defect_dopant"],
+        "defect_max_interstitials": int(parameters.get("defect_max_interstitials") or 1),
+        "neb_images": int(parameters.get("neb_images") or 5),
+        "neb_fmax": float(parameters.get("neb_fmax") or 0.05),
+        "surface_miller": parameters.get("surface_miller") or "1 1 1",
+        "slab_thickness": float(parameters.get("slab_thickness") or 10.0),
+        "slab_vacuum": float(parameters.get("slab_vacuum") or 15.0),
+        "adsorbate": None if parameters.get("adsorbate") in (None, "none") else parameters["adsorbate"],
+        "transport_tau": float(parameters.get("transport_tau_fs") or 10.0) * 1e-15,
+        "transport_t_max": float(parameters.get("transport_t_max") or 800.0),
     }
 
 

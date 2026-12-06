@@ -18,6 +18,10 @@
 | thermal_conductivity | ``qe_thermal_conductivity``: phono3py, relaxation-time approximation |
 | optics        | ``qe_optics``: SCF, dense non-SCF and epsilon.x (optics.py)                 |
 | dfpt          | ``qe_dfpt``: ph.x and dynmat.x at Γ, infrared and Raman (dfpt.py)           |
+| defects       | ``qe_defects``: vacancies, interstitials, substitutions (defects.py)         |
+| migration     | ``qe_migration``: vacancy hops by climbing-image NEB (defects.py)           |
+| surface       | ``qe_surface``: surface energy, work function, adsorption (surfaces.py)     |
+| transport     | ``qe_transport``: BoltzTraP2 on the dense-mesh bands (transport.py)         |
 
 The non-SCF jobs take the SCF job's directory (``dir_name``) and Fermi level as inputs, so
 jobflow orders them after it and passes the values at run time. Property engines start from the
@@ -29,7 +33,7 @@ from __future__ import annotations
 from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
 from backend.engines.workflow.adapters.qe.inputs import qe_settings
 
-SCF_CONSUMERS = {"nscf_line", "nscf_uniform", "energetics", "pdos", "charge"}
+SCF_CONSUMERS = {"nscf_line", "nscf_uniform", "energetics", "pdos", "charge", "transport"}
 
 
 def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure, name: str) -> BuiltWorkflow:
@@ -39,7 +43,10 @@ def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure,
     from backend.engines.workflow.adapters.qe.energetics import qe_energetics
     from backend.engines.workflow.adapters.qe.jobs import qe_nscf_bands, qe_nscf_dos, qe_relax, qe_scf
     from backend.engines.workflow.adapters.qe.magnetism import qe_magnetic, qe_magnetic_anisotropy
+    from backend.engines.workflow.adapters.qe.defects import qe_defects, qe_migration
     from backend.engines.workflow.adapters.qe.dfpt import qe_dfpt
+    from backend.engines.workflow.adapters.qe.surfaces import qe_surface
+    from backend.engines.workflow.adapters.qe.transport import qe_transport
     from backend.engines.workflow.adapters.qe.mechanics import qe_elastic, qe_eos
     from backend.engines.workflow.adapters.qe.optics import qe_optics
     from backend.engines.workflow.adapters.qe.phonons import qe_phonons, qe_qha, qe_thermal_conductivity
@@ -68,7 +75,8 @@ def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure,
     if "magnetic_anisotropy" in stages:
         add(qe_magnetic_anisotropy(relaxed, settings), "magnetic_anisotropy")
     for key, engine in (("phonons", qe_phonons), ("qha", qe_qha), ("thermal_conductivity", qe_thermal_conductivity),
-                        ("optics", qe_optics), ("dfpt", qe_dfpt)):
+                        ("optics", qe_optics), ("dfpt", qe_dfpt), ("defects", qe_defects),
+                        ("migration", qe_migration), ("surface", qe_surface)):
         if key in stages:
             add(engine(relaxed, settings), key)
     scf = None
@@ -78,11 +86,13 @@ def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure,
     if "nscf_line" in stages:
         add(qe_nscf_bands(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]), "nscf_line")
     dos = None
-    if "nscf_uniform" in stages or "pdos" in stages:
+    if stages & {"nscf_uniform", "pdos", "transport"}:
         dos = add(qe_nscf_dos(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]),
                   "nscf_uniform")
     if "pdos" in stages:
         add(qe_pdos(current, settings, dos.output["dir_name"], dos.output["output"]["efermi"]), "pdos")
+    if "transport" in stages:
+        add(qe_transport(current, settings, dos.output["dir_name"], dos.output["output"]["efermi"]), "transport")
     if "charge" in stages:
         add(qe_charge(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]), "charge")
     if "energetics" in stages:

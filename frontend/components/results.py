@@ -650,3 +650,106 @@ def spectra_view(v: dict) -> html.Div:
     parts.append(_rows(["Mode", "cm⁻¹", "THz", "IR", "Raman", "Depol.", "Activity"], rows))
     parts += [html.Div(n, className="small text-muted mt-2") for n in v.get("notes") or []]
     return html.Div(parts)
+
+
+# --- defects, surfaces and transport -------------------------------------------------------------
+
+DEFECT_TYPES = {"vacancy": "Vacancy", "interstitial": "Interstitial", "substitution": "Substitution"}
+
+
+def defects_view(d: dict) -> html.Div:
+    rows = [[r["label"], DEFECT_TYPES.get(r["type"], r["type"]), r.get("wyckoff") or (
+        "(" + ", ".join(f"{x:g}" for x in r["position_frac"]) + ")" if r.get("position_frac") else "—"),
+             f"{r['formation_energy_ev']:.3f}", f"{r['relaxation_energy_ev']:.3f}", r["n_atoms"]]
+            for r in sorted(d.get("defects") or [], key=lambda r: r["formation_energy_ev"])]
+    mu = _rows(["Element", "μ (eV/atom)", "Reference"],
+               [[m["element"], f"{m['mu_ev_per_atom']:.4f}", m.get("reference") or "—"]
+                for m in d.get("chemical_potentials") or []])
+    return html.Div([
+        html.Div(f"Supercell of {d.get('supercell_atoms')} atoms", className="small text-muted mb-1"),
+        _rows(["Defect", "Type", "Site", "Formation energy (eV)", "Relaxation (eV)", "Atoms"], rows, numeric_from=3),
+        html.Div("Chemical potentials", className="fw-semibold small mt-3 mb-1"), mu,
+        *[html.Div(n, className="small text-muted mt-2") for n in d.get("notes") or []]])
+
+
+def migration_view(m: dict) -> html.Div:
+    fig = go.Figure()
+    for i, p in enumerate(m.get("paths") or []):
+        fig.add_trace(go.Scatter(x=p["reaction_coordinate_angstrom"], y=p["energies_ev"], mode="lines+markers",
+                                 name=f"{p['species']}: {p['barrier_ev']:.2f} eV",
+                                 line={"color": PALETTE[i % len(PALETTE)], "width": 2}, marker={"size": 8}))
+    fig.update_xaxes(title_text="Reaction coordinate (Å)")
+    fig.update_yaxes(title_text="Energy relative to the initial state (eV)")
+    table = _rows(["Hop", "Distance (Å)", "Barrier (eV)", "Reverse barrier (eV)", "Converged"],
+                  [[p["hop"], f"{p['distance_angstrom']:.3f}", f"{p['barrier_ev']:.3f}",
+                    f"{p['reverse_barrier_ev']:.3f}", "yes" if p.get("converged") else "no"]
+                   for p in m.get("paths") or []])
+    return html.Div([_graph(fig, 340), table, html.Div(m.get("method") or "", className="small text-muted mt-2")])
+
+
+def surface_view(s: dict) -> html.Div:
+    hkl = "(" + "".join(str(x) for x in s.get("miller") or []) + ")"
+    ads = s.get("adsorption") or {}
+    tiles = dbc.Row([
+        _stat(f"Surface energy {hkl}", _fmt(s.get("surface_energy_j_per_m2"), 3, "J/m²"),
+              f"unrelaxed {s.get('unrelaxed_surface_energy_j_per_m2', 0):.3f} J/m²"),
+        _stat("Work function", _fmt(s.get("work_function_ev"), 3, "eV"),
+              f"vacuum level {s['vacuum_level_ev']:.2f} eV" if s.get("vacuum_level_ev") is not None else None),
+        _stat("Slab", f"{s.get('n_atoms')} atoms", f"{s.get('area_a2', 0):.2f} Å² · "
+                                                   f"{'symmetric' if s.get('symmetric') else 'asymmetric'}"),
+        *([_stat(f"Adsorption of {ads['adsorbate']}", _fmt(ads.get("adsorption_energy_ev"), 3, "eV"),
+                 f"{ads.get('preferred_site')} site")] if ads else []),
+    ], className="g-2 mb-2")
+    parts = [tiles]
+    profile = s.get("planar_potential")
+    if profile:
+        f = go.Figure(go.Scatter(x=profile["position_angstrom"], y=profile["value"], line={"color": UP, "width": 2},
+                                 name="Planar-averaged potential"))
+        if s.get("fermi_ev") is not None:
+            f.add_hline(y=s["fermi_ev"], line={"color": "#888", "dash": "dash"}, annotation_text="E_F")
+        f.update_xaxes(title_text="Position along the surface normal (Å)")
+        f.update_yaxes(title_text="Electrostatic potential (eV)")
+        parts.append(_graph(f, 300))
+    if ads:
+        parts.append(html.Div(f"Adsorption sites (reference: {ads.get('reference')})",
+                              className="fw-semibold small mt-2 mb-1"))
+        parts.append(_rows(["Site", "E_ads (eV)"], [[r["site"], f"{r['adsorption_energy_ev']:.3f}"]
+                                                    for r in ads.get("sites") or []]))
+    parts += [dbc.Alert(w, color="warning", className="py-1 small mt-2") for w in s.get("warnings") or []]
+    return html.Div(parts)
+
+
+TRANSPORT_SERIES = [("conductivity_s_per_m", "Conductivity σ (S/m)", "log"),
+                    ("seebeck_uv_per_k", "Seebeck coefficient S (μV/K)", "linear"),
+                    ("kappa_e_w_per_mk", "Electronic thermal conductivity κₑ (W/(m·K))", "linear"),
+                    ("power_factor_uw_per_cmk2", "Power factor S²σ (μW/(cm·K²))", "linear"),
+                    ("mobility_cm2_per_vs", "Mobility (cm²/(V·s))", "log")]
+
+
+def transport_view(t: dict) -> html.Div:
+    vt, vm = t.get("vs_temperature") or {}, t.get("vs_mu") or {}
+    temps = t["temperature_k"]
+    near = min(range(len(temps)), key=lambda i: abs(temps[i] - 300))
+    at = {k: (vt.get(k) or [None] * len(temps))[near] for k, _, _ in TRANSPORT_SERIES}
+    tiles = dbc.Row([
+        _stat(f"σ at {temps[near]:.0f} K", "—" if at["conductivity_s_per_m"] is None
+              else f"{at['conductivity_s_per_m']:.3g} S/m", f"τ = {t.get('tau_s', 0) * 1e15:g} fs"),
+        _stat("Seebeck", _fmt(at["seebeck_uv_per_k"], 1, "μV/K")),
+        _stat("κₑ", _fmt(at["kappa_e_w_per_mk"], 3, "W/(m·K)")),
+        _stat("Mobility", "—" if at["mobility_cm2_per_vs"] is None else f"{at['mobility_cm2_per_vs']:.3g} cm²/(V·s)"),
+    ], className="g-2 mb-2")
+    figs = []
+    for key, title, axis in TRANSPORT_SERIES:
+        if vm.get(key):
+            f = go.Figure(go.Scatter(x=t["mu_ev"], y=vm[key], line={"color": UP, "width": 2}))
+            f.add_vline(x=0, line={"color": "#888", "dash": "dash", "width": 1})
+            f.update_xaxes(title_text=f"μ − E_F (eV) at {t.get('reference_temperature_k', 300):.0f} K")
+            f.update_yaxes(title_text=title, type=axis)
+            figs.append(dbc.Col(_graph(f, 280), lg=6))
+    if vt.get("seebeck_uv_per_k"):
+        f = go.Figure(go.Scatter(x=temps, y=vt["seebeck_uv_per_k"], line={"color": DOWN, "width": 2}))
+        f.update_xaxes(title_text="Temperature (K), μ = E_F")
+        f.update_yaxes(title_text="Seebeck coefficient S (μV/K)")
+        figs.append(dbc.Col(_graph(f, 280), lg=6))
+    return html.Div([tiles, dbc.Row(figs, className="g-2"),
+                     *[html.Div(n, className="small text-muted mt-2") for n in t.get("notes") or []]])

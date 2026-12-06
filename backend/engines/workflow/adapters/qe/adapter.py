@@ -36,12 +36,17 @@ STAGE_LABELS = {
     "thermal_conductivity": "Third-order force constants (phono3py)",
     "optics": "Dielectric function (epsilon.x)",
     "dfpt": "Γ-point DFPT: infrared and Raman (ph.x)",
+    "defects": "Point defects in a supercell",
+    "migration": "Vacancy migration (nudged elastic band)",
+    "surface": "Slab: surface energy, work function, adsorption",
+    "transport": "Boltzmann transport (BoltzTraP2)",
 }
 STAGE_DEPENDENCIES = {
     "relax": [], "static": ["relax"], "nscf_line": ["static"], "nscf_uniform": ["static"],
     "eos": ["relax"], "elastic": ["relax"], "energetics": ["static"],
     "pdos": ["nscf_uniform"], "charge": ["static"], "magnetic": ["relax"], "magnetic_anisotropy": ["relax"],
     "phonons": ["relax"], "qha": ["relax"], "thermal_conductivity": ["relax"], "optics": ["relax"], "dfpt": ["relax"],
+    "defects": ["relax"], "migration": ["relax"], "surface": ["relax"], "transport": ["nscf_uniform"],
 }
 _ELEC = ("ecutwfc", "ecutrho", "kspacing", "smearing", "degauss", "conv_thr", "spin_polarized")
 STAGE_PARAMETERS = {
@@ -62,6 +67,12 @@ STAGE_PARAMETERS = {
     "thermal_conductivity": (*_ELEC, "phonon_displacement", "thermal_t_max", "kappa_min_length", "kappa_mesh"),
     "optics": (*_ELEC, "dos_kspacing", "optics_nbnd_factor", "optics_broadening", "optics_max_energy"),
     "dfpt": _ELEC,
+    "defects": (*_ELEC, "relax_fmax", "defect_min_length", "defect_dopant", "defect_max_interstitials",
+                "reference_box"),
+    "migration": (*_ELEC, "relax_fmax", "defect_min_length", "neb_images", "neb_fmax"),
+    "surface": (*_ELEC, "relax_fmax", "surface_miller", "slab_thickness", "slab_vacuum", "adsorbate",
+                "reference_box"),
+    "transport": (*_ELEC, "dos_kspacing", "transport_tau_fs", "transport_t_max"),
 }
 QE_RESULT_SOURCES = {
     "eos": (("eos",), None),
@@ -77,6 +88,10 @@ QE_RESULT_SOURCES = {
     "thermal_conductivity": (("thermal_conductivity",), None),
     "optics": (("optics",), None),
     "dfpt": (("vibrational_spectra", "dielectric"), None),
+    "defects": (("defects",), None),
+    "migration": (("migration",), None),
+    "surface": (("surface",), None),
+    "transport": (("transport",), None),
 }
 RELAX_STEPS_PER_POINT = 4          # typical ionic steps of a fixed-cell relaxation, for the estimate
 ELASTIC_DEFORMATIONS = 24          # 6 independent strains x 4 magnitudes
@@ -85,6 +100,8 @@ SOC_FACTOR = 6.0                   # non-collinear spin-orbit SCF relative to a 
 ANISOTROPY_DIRECTIONS = 4
 OPTICS_RUNS = 4                    # SCF + non-SCF with ~3x the bands on the dense mesh + epsilon.x
 FC3_DISPLACEMENTS_PER_ATOM = 60    # rough count of phono3py displaced supercells per atom of the cell
+NEB_ITERATIONS = 40                # typical climbing-image NEB optimizer steps
+SLAB_SIZE_FACTOR = 4               # slab atoms relative to the bulk cell (thickness + vacuum), for the estimate
 METALLIC_HINT = frozenset({"Li", "Na", "K", "Mg", "Al", "Cu", "Ag", "Au", "Fe", "Ni", "Co", "Pt", "Pd", "Zn"})
 MAGNETIC_HINT = frozenset({"Fe", "Co", "Ni", "Mn", "Cr"})
 
@@ -140,6 +157,19 @@ class QeAdapter(StagedAdapter):
             return OPTICS_RUNS
         if key == "dfpt":
             return (3 * n + 3) * 2            # one linear response per displacement and field direction
+        if key == "defects":
+            # vacancies + interstitials (+ substitutions) per inequivalent site, each a relaxation
+            per_site = 2 if params.get("defect_dopant") not in (None, "none") else 1
+            n_elements = len(set(request.structure.elements)) + (1 if per_site == 2 else 0)
+            interstitials = int(params.get("defect_max_interstitials") or 1) * n_elements
+            return (min(n, 6) * per_site + interstitials) * RELAX_STEPS_PER_POINT * 2 + 1
+        if key == "migration":
+            return 2 * (2 * RELAX_STEPS_PER_POINT + int(params.get("neb_images") or 5) * NEB_ITERATIONS)
+        if key == "surface":
+            extra = 3 * RELAX_STEPS_PER_POINT * 2 if params.get("adsorbate") not in (None, "none") else 0
+            return 1 + RELAX_STEPS_PER_POINT * 2 + 1 + extra
+        if key == "transport":
+            return 0.2                        # interpolation and Boltzmann integrals; no pw.x
         return 1
 
     def stage_cost(self, key: str, request: CalculationRequest) -> tuple[float, int]:
@@ -159,6 +189,11 @@ class QeAdapter(StagedAdapter):
         base_key = key if key in model["stage_core_hours"] else "static"
         spin = bool(params.get("spin_polarized")) or key == "magnetic"
         sites = None
+        if key in ("defects", "migration"):
+            multiple = supercell_multiple(facts.reciprocal_abc, float(params.get("defect_min_length") or 8))
+            sites, nk = facts.n_sites * multiple, max(1, round(nk / multiple))
+        if key == "surface":
+            sites = facts.n_sites * SLAB_SIZE_FACTOR
         if key in ("phonons", "qha", "thermal_conductivity"):
             # supercell calculations: more atoms, proportionally fewer k-points
             length = params.get("kappa_min_length" if key == "thermal_conductivity" else "phonon_min_length")

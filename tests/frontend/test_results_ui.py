@@ -294,3 +294,37 @@ def test_phase3_views():
         assert text in out, text
     for kind in ("thermal", "thermal_conductivity", "vibrational_spectra"):
         assert kind in cb.KIND_ORDER and kind in cb.KIND_TITLES
+
+
+def test_phase4_views():
+    d = {"defects": [{"type": "vacancy", "species": "Cu", "label": "V_Cu", "wyckoff": "4a", "formation_energy_ev": 1.2,
+                      "relaxation_energy_ev": 0.05, "n_atoms": 31},
+                     {"type": "interstitial", "species": "Cu", "label": "Cu_i1", "position_frac": [0.5, 0, 0],
+                      "formation_energy_ev": 3.1, "relaxation_energy_ev": 0.4, "n_atoms": 33}],
+         "supercell_atoms": 32, "chemical_potentials": [{"element": "Cu", "mu_ev_per_atom": -3.7, "reference": "fcc"}],
+         "notes": ["Neutral defects."]}
+    out = _render(rv.defects_view(d))
+    assert "V_Cu" in out and "1.200" in out and "(0.5, 0, 0)" in out and "Neutral defects." in out
+    m = {"paths": [{"species": "Cu", "hop": "Cu2 → vacancy at site 1", "distance_angstrom": 2.55, "barrier_ev": 0.7,
+                    "reverse_barrier_ev": 0.7, "reaction_coordinate_angstrom": [0, 1, 2], "energies_ev": [0, 0.7, 0],
+                    "converged": True}], "method": "CI-NEB"}
+    out = _render(rv.migration_view(m))
+    assert "Cu: 0.70 eV" in out and "Reaction coordinate" in out and "CI-NEB" in out
+    s = {"miller": [1, 1, 1], "n_atoms": 12, "area_a2": 5.6, "surface_energy_j_per_m2": 1.31,
+         "unrelaxed_surface_energy_j_per_m2": 1.35, "symmetric": True, "work_function_ev": 4.8,
+         "vacuum_level_ev": 9.8, "fermi_ev": 5.0, "planar_potential": {"position_angstrom": [0, 1], "value": [-5, 9.8]},
+         "adsorption": {"adsorbate": "O", "reference": "½ O2 molecule", "preferred_site": "hollow",
+                        "adsorption_energy_ev": -1.9, "sites": [{"site": "hollow", "adsorption_energy_ev": -1.9}]},
+         "warnings": ["polar"]}
+    out = _render(rv.surface_view(s))
+    for text in ("Surface energy (111)", "1.310 J/m²", "4.800 eV", "Adsorption of O", "hollow site", "½ O2"):
+        assert text in out, text
+    t = {"temperature_k": [100, 300], "mu_ev": [-0.1, 0, 0.1], "reference_temperature_k": 300, "tau_s": 1e-14,
+         "vs_temperature": {"conductivity_s_per_m": [1e5, 2e5], "seebeck_uv_per_k": [-20, -55.5],
+                            "kappa_e_w_per_mk": [1, 2], "power_factor_uw_per_cmk2": [1, 6],
+                            "mobility_cm2_per_vs": [None, 150.0]},
+         "vs_mu": {"conductivity_s_per_m": [1, 2, 3], "seebeck_uv_per_k": [100, 0, -100]}, "notes": ["τ constant"]}
+    out = _render(rv.transport_view(t))
+    assert "2e+05 S/m" in out and "-55.5 μV/K" in out and "150 cm²/(V·s)" in out and "τ = 10 fs" in out
+    for kind in ("transport", "defects", "migration", "surface"):
+        assert kind in cb.KIND_ORDER and kind in cb.KIND_TITLES

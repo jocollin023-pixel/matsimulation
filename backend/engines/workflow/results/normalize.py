@@ -464,6 +464,14 @@ def _qe_optics(data: dict) -> dict:
     return out
 
 
+def _section(doc: dict, key: str, required: str, what: str) -> dict:
+    """A property engine's own result section (QE engines), checked for its essential field."""
+    data = doc.get(key)
+    if not isinstance(data, dict) or data.get(required) in (None, [], {}):
+        raise NormalizationError(f"The task has no {what}.")
+    return data
+
+
 def thermal(doc: dict) -> dict:
     """Quasi-harmonic G(T), V(T), thermal expansion, B(T) and Cp(T) (QE phonon engine)."""
     data = doc.get("thermal")
@@ -583,6 +591,10 @@ NORMALIZERS = {
     "thermal": thermal,
     "thermal_conductivity": thermal_conductivity,
     "vibrational_spectra": vibrational_spectra,
+    "defects": lambda doc: _section(doc, "defects", "defects", "point-defect energies"),
+    "migration": lambda doc: _section(doc, "migration", "paths", "migration barriers"),
+    "surface": lambda doc: _section(doc, "surface", "surface_energy_j_per_m2", "surface energy"),
+    "transport": lambda doc: _section(doc, "transport", "temperature_k", "transport coefficients"),
 }
 
 
