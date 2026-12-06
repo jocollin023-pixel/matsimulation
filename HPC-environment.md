@@ -280,6 +280,8 @@ A file is used for an element when its name starts with the symbol followed by `
 jobs from it (`backend.engines.workflow` does not need Django). The administrator then sets
 the QE program's exec_config to `qe` on the Catalog admin page.
 
+**Property engines.** Projected DOS, charge density, optics, infrared/Raman and the work function also need QE's post-processing programs (projwfc.x, pp.x, epsilon.x, ph.x, dynmat.x) from the same QE build (`QE_BIN_DIR`). Some properties need optional pseudopotential families or Python packages (phono3py, BoltzTraP2). See [docs/qe-properties.md](docs/qe-properties.md).
+
 **Smoke test before enabling QE for users.** The QEpy calls are isolated in
 `adapters/qe/qepy_runner.py`. The platform's tests replace that module, so it must be checked
 here, on a compute node, inside an allocation:

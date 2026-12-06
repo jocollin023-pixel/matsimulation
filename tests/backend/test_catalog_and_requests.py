@@ -47,6 +47,30 @@ def test_seed_is_idempotent_and_keeps_admin_edits(catalog):
     assert collection(MODELING_PROGRAMS).find_one({"program_id": "vasp"})["pricing"]["credits_per_core_hour"] == 1.0
 
 
+
+def test_seed_refreshes_selected_fields_of_one_program(catalog):
+    from django.core.management.base import CommandError
+
+    from backend.engines.workflow.adapters.qe import catalog as qe_catalog
+    qe = {"program_id": "qe"}
+    collection(MODELING_PROGRAMS).update_one(qe, {"$set": {"execution.exec_config": "qe", "enabled": False,
+                                                           "parameter_schema": []}})
+    collection(MODELING_PROGRAMS).update_one({"program_id": "vasp"}, {"$set": {"parameter_schema": []}})
+    collection(PROPERTIES).delete_one({"program_id": "qe", "property_id": "surfaces"})
+    out = StringIO()
+    call_command("seed_catalog", "--program", "qe", "--fields", "parameter_schema,estimation_model", stdout=out)
+    doc = collection(MODELING_PROGRAMS).find_one(qe)
+    assert len(doc["parameter_schema"]) == len(qe_catalog.PROGRAM["parameter_schema"])
+    assert doc["execution"]["exec_config"] == "qe" and doc["enabled"] is False          # admin edits kept
+    assert collection(MODELING_PROGRAMS).find_one({"program_id": "vasp"})["parameter_schema"] == []   # other program
+    assert collection(PROPERTIES).find_one({"program_id": "qe", "property_id": "surfaces"})     # missing: inserted
+    assert "1 created" in out.getvalue() and "1 updated" in out.getvalue()
+    with pytest.raises(CommandError):
+        call_command("seed_catalog", "--program", "nope", stdout=StringIO())
+    with pytest.raises(CommandError):
+        call_command("seed_catalog", "--update", "--fields", "parameter_schema", stdout=StringIO())
+
+
 # --- catalog API ---------------------------------------------------------------------
 
 def test_program_and_property_listing(auth_client, catalog):

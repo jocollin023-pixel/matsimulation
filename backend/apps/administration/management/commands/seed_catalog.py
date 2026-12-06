@@ -2,6 +2,9 @@
 
     python backend/manage.py seed_catalog            # insert missing entries only
     python backend/manage.py seed_catalog --update   # also overwrite existing entries with code defaults
+    python backend/manage.py seed_catalog --program qe --fields parameter_schema,estimation_model
+        # refresh only these fields of the existing QE documents (new parameters and cost model); everything
+        # else an administrator edited (enabled, exec_config, pricing, validation status) is kept
 
 By default, existing documents are never modified, so administrator edits
 (pricing, enabling, validation status) are kept.
@@ -28,11 +31,22 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--update", action="store_true", help="Overwrite existing entries with code defaults.")
+        parser.add_argument("--program", help="Only this program's catalog (program id, e.g. qe).")
+        parser.add_argument("--fields", help="Comma-separated fields to refresh in existing documents "
+                                             "(e.g. parameter_schema,estimation_model); other fields are kept.")
 
-    def handle(self, *args, update: bool = False, **options):
+    def handle(self, *args, update: bool = False, program: str | None = None, fields: str | None = None,
+               **options):
         repo = CatalogRepository()
         counts: dict[str, int] = {}
-        for module in CATALOGS:
+        field_list = [f.strip() for f in (fields or "").split(",") if f.strip()] or None
+        if field_list and update:
+            raise CommandError("Use either --update (whole documents) or --fields (selected fields), not both.")
+        modules = [m for m in CATALOGS if program in (None, m.PROGRAM_ID)]
+        if not modules:
+            raise CommandError(f"Unknown program {program!r}; known: "
+                               + ", ".join(m.PROGRAM_ID for m in CATALOGS))
+        for module in modules:
             problems = validate_schema(module.PROGRAM["parameter_schema"])
             keys = {s["key"] for s in module.PROGRAM["parameter_schema"]}
             for profile in module.PROFILES:
@@ -46,9 +60,10 @@ class Command(BaseCommand):
             entries += [(METHODS, d) for d in module.METHODS]
             entries += [(PROFILES, d) for d in module.PROFILES]
             for name, doc in entries:
-                outcome = repo.upsert(name, doc, overwrite=update)
+                outcome = repo.upsert(name, doc, overwrite=update, fields=field_list)
                 counts[outcome] = counts.get(outcome, 0) + 1
 
-        AuditLog().record("catalog.seeded", actor_id=None, details={"update": update, **counts})
+        AuditLog().record("catalog.seeded", actor_id=None, details={"update": update, "program": program,
+                                                                       "fields": field_list, **counts})
         self.stdout.write(self.style.SUCCESS(
             "Catalog seeded: " + ", ".join(f"{v} {k}" for k, v in sorted(counts.items()))))

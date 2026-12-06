@@ -12,6 +12,8 @@ Only the jobflow-remote/atomate2 packages are needed (no Django, no .env). It ch
 - whether the Runner is running
 - SLURM (partition, `sbatch --test-only`)
 - the atomate2 and pymatgen settings the jobs use
+- Quantum ESPRESSO (when offered): QEpy, the pseudopotential root, the post-processing programs and the
+  optional packages of the property engines (docs/qe-properties.md)
 
 It changes nothing. `sbatch --test-only` validates a job request without submitting it, and a
 temporary empty file is created and removed in each work_dir.
@@ -269,6 +271,45 @@ def check_job_settings(project) -> None:
                 "pip install mace-torch chgnet matgl (only the models you offer)")
 
 
+QE_PROGRAMS = {"projwfc.x": "projected DOS, Löwdin charges", "pp.x": "charge density, potential, ELF, work function",
+               "epsilon.x": "optics", "ph.x": "infrared/Raman", "dynmat.x": "infrared/Raman"}
+QE_PACKAGES = {"phonopy": "phonons, quasi-harmonic thermodynamics", "phono3py": "lattice thermal conductivity",
+               "BoltzTraP2": "electronic transport"}
+
+
+def check_qe(project) -> None:
+    """QE property engines: read-only checks (imports, directories, executables on this node's PATH)."""
+    ec = project.exec_config if project else {}
+    if "qe" not in ec:
+        return
+    import importlib.util
+    section("Quantum ESPRESSO property engines")
+    export = ec["qe"].export or {}
+    found = importlib.util.find_spec("qepy") is not None
+    say("PASS" if found else "FAIL", "QEpy", "importable" if found else "not importable",
+        "Build QEpy in the worker environment (HPC-environment.md, Quantum ESPRESSO).")
+    root = export.get("QE_PSEUDO_DIR") or os.environ.get("QE_PSEUDO_DIR")
+    if not root or not Path(root).is_dir():
+        say("FAIL", "QE_PSEUDO_DIR", root or "(not exported by exec_config.qe)",
+            "export QE_PSEUDO_DIR=<root with one folder per pseudopotential family>")
+    else:
+        families = sorted(d.name for d in Path(root).iterdir() if d.is_dir())
+        say("PASS", "QE_PSEUDO_DIR", f"{root}: {', '.join(families) or 'no families'}")
+    bin_dir = export.get("QE_BIN_DIR") or os.environ.get("QE_BIN_DIR")
+    for program, used_for in QE_PROGRAMS.items():
+        path = (Path(bin_dir) / program) if bin_dir and (Path(bin_dir) / program).is_file() else shutil.which(program)
+        say("PASS" if path else "WARN", program, str(path) if path else f"not found (needed for {used_for})",
+            "Set QE_BIN_DIR in exec_config.qe to the bin directory of the QE build QEpy uses. This checks the "
+            "head node; compute nodes must see the same path.")
+    for package, used_for in QE_PACKAGES.items():
+        ok = importlib.util.find_spec(package) is not None
+        say("PASS" if ok else "WARN", package, "installed" if ok else f"missing (needed for {used_for})",
+            f"pip install {package.lower()} in the worker environment (only if the property is offered).")
+    say("PASS" if export.get("QE_MPI_COMMAND") else "WARN", "QE_MPI_COMMAND",
+        export.get("QE_MPI_COMMAND") or "not set: post-processing programs run serially",
+        "e.g. QE_MPI_COMMAND=srun in exec_config.qe")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--project", default=os.environ.get("JFREMOTE_PROJECT"), help="default: $JFREMOTE_PROJECT")
@@ -287,6 +328,7 @@ def main() -> int:
         check_runner(project)
     check_slurm(args.partition, args.account)
     check_job_settings(project)
+    check_qe(project)
 
     print(f"\nSummary: {COUNTS['PASS']} passed, {COUNTS['WARN']} warnings, {COUNTS['FAIL']} failed, "
           f"{COUNTS['SKIP']} skipped")
