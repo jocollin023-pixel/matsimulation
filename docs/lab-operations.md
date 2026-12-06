@@ -190,7 +190,8 @@ Prerequisites, from the assessment:
    * `/etc/mpp/jupyterhub_config.py` comes from `jupyter/config/jupyterhub_config.py.template` (fill every
      `CHANGE`).
    * `/etc/mpp/jupyterhub.env` (root, 0600) holds `MPP_HUB_SECRET` (= the platform's `LAB_HUB_SECRET`),
-     `JUPYTERHUB_CRYPT_KEY` and `CONFIGPROXY_AUTH_TOKEN`.
+     `JUPYTERHUB_CRYPT_KEY` and `CONFIGPROXY_AUTH_TOKEN`, plus `MPP_INDEX_URL` (the private PyPI's
+     `/simple/` URL, the same value as in the platform's `.env`; the spawner passes it to every session).
    * Create `/var/lib/jupyterhub`, owned by mpplatform with mode 0700.
 4. **sudo**: review `hpc/admin/sudoers-mpp-jupyterhub`, then
    `visudo -cf … && install -m 0440 … /etc/sudoers.d/mpp-jupyterhub`. It allows only `sbatch --parsable`,

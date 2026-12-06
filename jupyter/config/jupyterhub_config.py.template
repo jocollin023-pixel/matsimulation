@@ -6,7 +6,10 @@
 #     MPP_HUB_SECRET=<same value as LAB_HUB_SECRET on the platform>
 #     JUPYTERHUB_CRYPT_KEY=<openssl rand -hex 32>        # encrypts auth_state (the users' platform tokens)
 #     CONFIGPROXY_AUTH_TOKEN=<openssl rand -hex 32>
+#     MPP_INDEX_URL=http://<pypi-host>:<port>/simple/    # not secret; same value as in the platform's .env
 # The hub runs as the service account (mpplatform), never as root. See docs/lab-operations.md, section 5.
+
+import os
 
 import mpp_jupyterhub
 
@@ -48,7 +51,7 @@ c.MppSlurmSpawner.node_memory_gb = 32
 c.MppSlurmSpawner.memory_reserve_gb = 4
 c.MppSlurmSpawner.min_uid = 1000                                               # CHANGE: LAB_LDAP_UID_MIN
 c.MppSlurmSpawner.req_jupyter_env = "/SHARED/sw/jupyter/2026.12/venv"          # CHANGE (ST2)
-c.MppSlurmSpawner.index_url = "http://PYPI-HOST:PORT/simple/"                   # CHANGE (PY2)
+c.MppSlurmSpawner.index_url = os.environ.get("MPP_INDEX_URL", "http://PYPI-HOST:PORT/simple/")  # CHANGE (PY2)
 c.MppSlurmSpawner.shared_envs_root = "/SHARED/sw/envs"                          # CHANGE (ST2)
 c.MppSlurmSpawner.base_python = "/usr/bin/python3.12"                           # CHANGE (ST3): same on every node
 c.MppSlurmSpawner.projects_dir = "mpp/projects"

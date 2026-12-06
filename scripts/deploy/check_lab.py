@@ -225,7 +225,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--ldap", action="store_true", help="bind to LDAP and look up the lab group (read-only)")
     ap.add_argument("--hub", action="store_true", help="call the hub's public API over HTTPS")
-    ap.add_argument("--index-url", help="private index to check, e.g. http://pypi-host:8080/simple/")
+    ap.add_argument("--index-url", help="private index to check, e.g. http://pypi-host:8080/simple/ "
+                                        "(default: MPP_INDEX_URL from .env)")
     args = ap.parse_args(argv)
 
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "backend.config.settings")
@@ -246,8 +247,11 @@ def main(argv=None) -> int:
         check_ldap(settings)
     if args.hub:
         check_hub(settings)
-    if args.index_url:
-        check_index(args.index_url)
+    index_url = args.index_url or settings.LAB.get("INDEX_URL", "")
+    if index_url:
+        check_index(index_url)
+    else:
+        say("SKIP", "Private PyPI", "MPP_INDEX_URL is not set", "Set it in .env or pass --index-url.")
     print(f"\n{COUNTS['PASS']} passed, {COUNTS['WARN']} warnings, {COUNTS['FAIL']} failed, {COUNTS['SKIP']} skipped "
           f"({time.time() - started:.1f} s)")
     return 1 if COUNTS["FAIL"] else 0

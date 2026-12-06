@@ -144,7 +144,11 @@ python jupyter/pypi_index/mpp_simple_index.py --root requirements/virtual-pypi
 python -m pytest tests/jupyter
 ```
 
-Manual check (serve the index first: `python -m http.server 8765 --bind 127.0.0.1 --directory requirements/virtual-pypi`): `MPP_INDEX_URL=http://127.0.0.1:8765/simple/ jupyter lab`. Then confirm the following:
+Manual check. Serve the index first: `python -m http.server 8765 --bind 127.0.0.1 --directory requirements/virtual-pypi`.
+`MPP_INDEX_URL` in `.env` names it (`http://127.0.0.1:8765/simple/`, as in `.env.example`). Then start JupyterLab with
+`.venv-lab/Scripts/python scripts/dev/start_jupyterlab.py` (Linux: `.venv-lab/bin/python`). It reads `MPP_INDEX_URL`
+from the environment or `.env`, checks that the index answers, and uses `jupyter/config/jupyter_server_config.py`;
+`--projects` and `--port` change the defaults (`~/mpp/projects`, 8888). Then confirm the following:
 
 * The launcher shows the six "Materials Platform" cards and the sidebar is present.
 * In **Package Manager**, choosing a project and "Create environment" builds the env.

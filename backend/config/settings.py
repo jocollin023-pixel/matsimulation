@@ -252,6 +252,9 @@ LAB = {
     "TOKEN_TTL_HOURS": env_int("LAB_TOKEN_TTL_HOURS", 12),
     # Disabling a platform user also locks their Unix account (no SSH login, no new jobs).
     "LOCK_ON_DISABLE": env_bool("LAB_LOCK_ON_DISABLE", True),
+    # The private PyPI's simple index (the existing http.server + mpp_simple_index.py), e.g.
+    # http://pypi-host:8080/simple/. JupyterLab sessions install packages only from it.
+    "INDEX_URL": env_str("MPP_INDEX_URL", ""),
 }
 # Unix accounts are created by the platform in the site's LDAP directory (OpenLDAP / 389-DS), bound as the one
 # service account the administrators created. UIDs/GIDs come from LAB_LDAP_UID_MIN..MAX, a range reserved for
