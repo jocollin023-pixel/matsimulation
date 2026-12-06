@@ -146,8 +146,108 @@ def user_action(clicks, user, version):
         change = {"role": action.removeprefix("role-")}
     else:
         change = {"status": "disabled" if user["status"] == "active" else "active"}
-    _, err = _call(lambda c: c.admin_update_user(user["id"], **change))
-    return (err or alert("Saved.", "success")), (version or 0) + 1
+    result, err = _call(lambda c: c.admin_update_user(user["id"], **change))
+    if err:
+        return err, (version or 0) + 1
+    warnings = (result or {}).get("warnings") or []
+    return (alert("Saved. " + " ".join(warnings), "warning") if warnings else alert("Saved.", "success")), \
+        (version or 0) + 1
+
+
+# --- Unix account (LDAP) on the user page ---------------------------------------------------------------------
+
+HPC_STATE_COLORS = {"active": "success", "locked": "danger", "failed": "warning", "pending": "secondary"}
+
+
+@callback(
+    Output("admin-hpc-body", "children"),
+    Input("admin-user-id", "data"),
+    Input("admin-hpc-version", "data"),
+    Input("admin-user-version", "data"),
+)
+def hpc_account(user_id, _v, _uv):
+    if not user_id:
+        return no_update
+    data, err = _call(lambda c: c.admin_hpc_account(user_id))
+    if err:
+        return err
+    account = data.get("account")
+    if not data.get("configured"):
+        note = html.Div("LDAP is not configured on this platform (LAB_LDAP_* settings), so accounts cannot be "
+                        "created yet.", className="small text-muted")
+        if not account:
+            return note
+    if account and account["state"] in ("active", "locked"):
+        locked = account["state"] == "locked"
+        rows = [("Unix name", html.Code(account["unix_username"])), ("UID / GID", f"{account['uid']} / {account['gid']}"),
+                ("Home", html.Code(account.get("home") or "—")), ("Created", fmt_time(account.get("created_at"))),
+                ("JupyterLab tokens", data.get("active_tokens", 0))]
+        if locked and account.get("locked_reason"):
+            rows.append(("Locked because", account["locked_reason"]))
+        return html.Div([
+            dbc.Badge(account["state"], color=HPC_STATE_COLORS.get(account["state"], "secondary"), className="mb-2"),
+            dbc.Table(html.Tbody([html.Tr([html.Th(k, className="text-muted fw-normal"), html.Td(v)])
+                                  for k, v in rows]), size="sm", borderless=True),
+            dbc.Button("Unlock account" if locked else "Lock account", size="sm",
+                       color="success" if locked else "danger", outline=True, n_clicks=0,
+                       id={"type": "admin-hpc-action", "action": "unlock" if locked else "lock"}),
+        ])
+    failed = account and account["state"] in ("failed", "pending")
+    return html.Div([
+        dbc.Alert(f"The last attempt failed: {account.get('error') or account['state']}. Retry below; the same "
+                  f"name and UID ({account['unix_username']}, {account['uid']}) are kept.", color="warning",
+                  className="small py-2") if failed else None,
+        dbc.InputGroup([
+            dbc.InputGroupText("Unix name"),
+            dbc.Input(id={"type": "admin-hpc-name", "i": 0}, value=None, disabled=bool(failed),
+                      placeholder=(account or {}).get("unix_username") or data.get("suggested_name")
+                      or "choose a name (a-z, 0-9, _ -)"),
+            dbc.Button("Preview", color="secondary", outline=True, n_clicks=0,
+                       id={"type": "admin-hpc-action", "action": "preview"}),
+            dbc.Button("Retry" if failed else "Create account", color="primary", n_clicks=0,
+                       id={"type": "admin-hpc-action", "action": "create"}),
+        ], size="sm"),
+        html.Div("Leave the name empty to use the suggested one.", className="small text-muted mt-1"),
+    ])
+
+
+@callback(
+    Output("admin-hpc-alert", "children"),
+    Output("admin-hpc-version", "data"),
+    Input({"type": "admin-hpc-action", "action": ALL}, "n_clicks"),
+    State({"type": "admin-hpc-name", "i": ALL}, "value"),
+    State("admin-user-id", "data"),
+    State("admin-hpc-version", "data"),
+    prevent_initial_call=True,
+)
+def hpc_action(clicks, names, user_id, version):
+    if not ctx.triggered_id or not any(clicks or []) or not user_id:
+        return no_update, no_update
+    action = ctx.triggered_id["action"]
+    name = ((names or [None])[0] or "").strip() or None
+    bump = (version or 0) + 1
+    if action == "preview":
+        result, err = _call(lambda c: c.admin_create_hpc_account(user_id, name, dry_run=True))
+        if err:
+            return err, no_update
+        entries = html.Ul([html.Li([html.Code(e["op"]), " ", html.Code(e["dn"])], className="small")
+                           for e in result["entries"]])
+        return dbc.Alert([html.Div(f"Would create {result['unix_username']} with UID/GID {result['uid']}:"), entries],
+                         color="info", className="small py-2"), no_update
+    if action == "create":
+        result, err = _call(lambda c: c.admin_create_hpc_account(user_id, name))
+        if err:
+            return err, bump
+        acct = result["account"]
+        return alert(f"Created {acct['unix_username']} (UID {acct['uid']}). Ask the administrators to create the "
+                     f"home directory {acct['home']} with mpp-mkhome if it is not created automatically.",
+                     "success"), bump
+    result, err = _call(lambda c: c.admin_lock_hpc_account(user_id, action == "lock",
+                                                          "locked by an administrator" if action == "lock" else ""))
+    if err:
+        return err, bump
+    return alert("Account locked; JupyterLab tokens revoked." if action == "lock" else "Account unlocked.",
+                 "success"), bump
 
 
 @callback(

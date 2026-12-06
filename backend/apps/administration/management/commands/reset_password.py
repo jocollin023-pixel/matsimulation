@@ -31,6 +31,10 @@ class Command(BaseCommand):
         check_password_rules(password, user.username, user.full_name)
         users.set_password_hash(user.id, make_password(password))
         revoked = SessionRepository().revoke_all_for_user(user.id)
+        from backend.apps.labhub import tokens as lab_tokens
+
+        lab_revoked = lab_tokens.revoke_for_user(user.id, "password reset")
         AuditLog().record("user.password_reset", actor_id=None, target_type="user", target_id=user.id,
-                          details={"via": "reset_password command", "sessions_revoked": revoked})
+                          details={"via": "reset_password command", "sessions_revoked": revoked,
+                                   "lab_tokens_revoked": lab_revoked})
         self.stdout.write(self.style.SUCCESS(f"Password reset for {user.username}; {revoked} session(s) revoked."))

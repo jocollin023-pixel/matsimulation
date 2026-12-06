@@ -129,18 +129,34 @@ def update(user_id: str, *, actor: AppUser, role: str | None = None, status: str
     if loses_admin and _active_admin_ids() == {user.id}:
         raise AdminSafeguard("This is the last active administrator; promote another user first.")
 
+    from backend.apps.labhub import hpc_accounts, tokens as lab_tokens  # the lab service depends on this module
+
     audit = AuditLog()
+    warnings: list[str] = []
     if role is not None and role != str(user.role):
         repo.set_role(user.id, UserRole(role))
+        # JupyterLab is for experts and administrators: a demoted user's lab tokens stop working at once.
+        lab_revoked = lab_tokens.revoke_for_user(user.id, "role changed") if role == str(UserRole.USER) else 0
         audit.record("user.role_changed", actor_id=actor.id, target_type="user", target_id=user.id,
-                     details={"username": user.username, "from": str(user.role), "to": role}, ip=ip)
+                     details={"username": user.username, "from": str(user.role), "to": role,
+                              "lab_tokens_revoked": lab_revoked}, ip=ip)
     if status is not None and status != str(user.status):
         repo.set_status(user.id, AccountStatus(status))
-        revoked = SessionRepository().revoke_all_for_user(user.id) if status == str(AccountStatus.DISABLED) else 0
-        audit.record("user.disabled" if status == str(AccountStatus.DISABLED) else "user.enabled",
+        disabled = status == str(AccountStatus.DISABLED)
+        revoked = SessionRepository().revoke_all_for_user(user.id) if disabled else 0
+        lab_revoked = lab_tokens.revoke_for_user(user.id, "account disabled") if disabled else 0
+        audit.record("user.disabled" if disabled else "user.enabled",
                      actor_id=actor.id, target_type="user", target_id=user.id,
-                     details={"username": user.username, "sessions_revoked": revoked}, ip=ip)
-    return detail(user.id)
+                     details={"username": user.username, "sessions_revoked": revoked,
+                              "lab_tokens_revoked": lab_revoked}, ip=ip)
+        if disabled:
+            warning = hpc_accounts.lock_on_disable(user.id, actor, ip=ip)
+            if warning:
+                warnings.append(warning)
+    result = detail(user.id)
+    if warnings:
+        result["warnings"] = warnings
+    return result
 
 
 def reset_password(user_id: str, *, actor: AppUser, new_password: str, ip: str | None = None) -> dict:
@@ -148,8 +164,12 @@ def reset_password(user_id: str, *, actor: AppUser, new_password: str, ip: str |
     validate_new_password(new_password, username=user.username, full_name=user.full_name, field="new_password")
     UserRepository().set_password_hash(user.id, make_password(new_password))
     revoked = SessionRepository().revoke_all_for_user(user.id)
+    from backend.apps.labhub import tokens as lab_tokens
+
+    lab_revoked = lab_tokens.revoke_for_user(user.id, "password reset")
     AuditLog().record("user.password_reset", actor_id=actor.id, target_type="user", target_id=user.id,
-                      details={"username": user.username, "via": "admin interface", "sessions_revoked": revoked},
+                      details={"username": user.username, "via": "admin interface", "sessions_revoked": revoked,
+                               "lab_tokens_revoked": lab_revoked},
                       ip=ip)
     return {"sessions_revoked": revoked}
 

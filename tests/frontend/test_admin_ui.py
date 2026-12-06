@@ -165,3 +165,52 @@ def test_approvals_list_and_decisions(app, fake_api, monkeypatch):
                                                                          "action": "approve", "id": "calc-p1"}})())
         alert_, version = cb.decide_approval([1, 0], None, 1)
         assert "approved" in _render(alert_) and "queued" in _render(alert_) and version == 2
+
+
+def _ctx_for(action):
+    return type("Ctx", (), {"triggered_id": {"type": "admin-hpc-action", "action": action}})()
+
+
+def test_unix_account_card_create_preview_and_lock(app, fake_api, monkeypatch):
+    none = {"configured": True, "account": None, "suggested_name": "bob", "active_tokens": 0}
+    plan = {"dry_run": True, "unix_username": "bob", "uid": 5001, "gid": 5001,
+            "entries": [{"op": "add", "dn": "cn=bob,ou=groups,dc=x"}, {"op": "add", "dn": "uid=bob,ou=people,dc=x"},
+                        {"op": "modify", "dn": "cn=mpp-lab,ou=groups,dc=x"}]}
+    account = {"unix_username": "bob", "uid": 5001, "gid": 5001, "home": "/home/bob", "state": "active",
+               "created_at": None, "error": None}
+    http = fake_api({("GET", "/lab/admin/users/u9/hpc-account/"): (200, none),
+                     ("POST", "/lab/admin/users/u9/hpc-account/"): (201, {"dry_run": False, "account": account}),
+                     ("POST", "/lab/admin/users/u9/hpc-account/lock/"): (200, {"account": {**account,
+                                                                                         "state": "locked"}})}, cb)
+    with app.server.test_request_context("/admin/users/u9"):
+        auth_session.login_session(token_pair(), ADMIN_USER)
+        out = _render(cb.hpc_account("u9", 0, 0))
+        assert "Create account" in out and "Preview" in out and '"placeholder": "bob"' in out
+
+        http.routes[("POST", "/lab/admin/users/u9/hpc-account/")] = (200, plan)
+        monkeypatch.setattr(cb, "ctx", _ctx_for("preview"))
+        alert_, version = cb.hpc_action([1, 0], [None], "u9", 0)
+        assert "UID/GID 5001" in _render(alert_) and "uid=bob,ou=people" in _render(alert_)
+        assert http.calls[-1][2]["json"] == {"dry_run": True}
+
+        http.routes[("POST", "/lab/admin/users/u9/hpc-account/")] = (201, {"dry_run": False, "account": account})
+        monkeypatch.setattr(cb, "ctx", _ctx_for("create"))
+        alert_, version = cb.hpc_action([0, 1], ["bsmith"], "u9", 0)
+        assert "Created bob" in _render(alert_) and version == 1
+        assert http.calls[-1][2]["json"] == {"dry_run": False, "unix_username": "bsmith"}
+
+        http.routes[("GET", "/lab/admin/users/u9/hpc-account/")] = (200, {**none, "account": account,
+                                                                         "active_tokens": 2})
+        out = _render(cb.hpc_account("u9", 1, 0))
+        assert "Lock account" in out and "5001 / 5001" in out
+        monkeypatch.setattr(cb, "ctx", _ctx_for("lock"))
+        alert_, _ = cb.hpc_action([1], [], "u9", 1)
+        assert "locked" in _render(alert_) and http.calls[-1][2]["json"]["locked"] is True
+
+
+def test_unix_account_card_when_ldap_is_not_configured(app, fake_api):
+    fake_api({("GET", "/lab/admin/users/u9/hpc-account/"): (200, {"configured": False, "account": None,
+                                                                 "suggested_name": "bob"})}, cb)
+    with app.server.test_request_context("/admin/users/u9"):
+        auth_session.login_session(token_pair(), ADMIN_USER)
+        assert "not configured" in _render(cb.hpc_account("u9", 0, 0))

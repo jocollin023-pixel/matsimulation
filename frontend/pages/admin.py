@@ -115,6 +115,15 @@ def user_detail_layout(user_id: str | None = None, **_):
                  dcc.Store(id="admin-user-version", data=0),
                  html.Div(id="admin-user-alert"),
                  dcc.Loading(html.Div(id="admin-user-body")),
+                 dbc.Card([dbc.CardHeader("Unix account on the cluster"), dbc.CardBody([
+                     html.Div("The platform creates the user's personal Unix account in the site directory (LDAP); "
+                              "it has the same UID/GID on every node and is needed for JupyterLab on the cluster. "
+                              "Accounts are never deleted; locking stops logins and new sessions.",
+                              className="small text-muted mb-2"),
+                     dcc.Store(id="admin-hpc-version", data=0),
+                     html.Div(id="admin-hpc-alert"),
+                     dcc.Loading(html.Div(id="admin-hpc-body")),
+                 ])], className="shadow-sm mb-3"),
                  dbc.Card([dbc.CardHeader("Reset password"), dbc.CardBody([
                      html.Div("Sets a new password and signs the user out everywhere. Tell the user the new password "
                               "through a secure channel; they can change it on their Account page.",

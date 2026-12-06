@@ -467,6 +467,24 @@ class ApiClient:
     def admin_reset_password(self, user_id: str, new_password: str) -> dict:
         return self._request("POST", f"admin/users/{user_id}/reset-password/", json={"new_password": new_password})
 
+    # --- JupyterLab on the cluster: Unix accounts (backend/apps/labhub) --------------------------------
+    def admin_hpc_account(self, user_id: str) -> dict:
+        return self._request("GET", f"lab/admin/users/{user_id}/hpc-account/")
+
+    def admin_create_hpc_account(self, user_id: str, unix_username: str | None = None, dry_run: bool = False) -> dict:
+        body = {"dry_run": dry_run, **({"unix_username": unix_username} if unix_username else {})}
+        return self._request("POST", f"lab/admin/users/{user_id}/hpc-account/", json=body)
+
+    def admin_lock_hpc_account(self, user_id: str, locked: bool, reason: str = "") -> dict:
+        return self._request("POST", f"lab/admin/users/{user_id}/hpc-account/lock/",
+                             json={"locked": locked, "reason": reason})
+
+    def lab_status(self) -> dict:
+        return self._request("GET", "lab/status/")
+
+    def lab_launch(self) -> dict:
+        return self._request("POST", "lab/launch/", json={})
+
     def admin_catalog(self) -> dict:
         return self._request("GET", "admin/catalog/")
 
