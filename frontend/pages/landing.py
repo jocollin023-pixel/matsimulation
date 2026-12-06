@@ -155,15 +155,6 @@ def _ecosystem_item(name: str, role: str, url: str, logos: tuple[str, str] | Non
 
 def _workspace_preview() -> html.Div:
     """The example workspace under the hero: a finished Si band-structure calculation."""
-    sidebar = html.Div([
-        html.Div("m / m", className="msp-mock-logo"),
-        html.Div("Research", className="msp-eyebrow mt-4"),
-        *[html.Div(item, className="msp-mock-nav active" if item == "Calculations" else "msp-mock-nav")
-          for item in ("Overview", "Materials", "Calculations", "Results")],
-        html.Div([html.Div("Connected cluster", className="msp-eyebrow"),
-                  html.Div([html.Span(className="msp-dot"), "Research HPC"], className="small"),
-                  html.Div("SLURM · connected", className="small text-muted")], className="msp-mock-cluster"),
-    ], className="msp-mock-side")
     main = html.Div([
         html.Div([html.Span("Workspace / Silicon study / Si band structure", className="small text-muted"),
                   html.Span("Example workspace", className="msp-eyebrow mb-0")], className="msp-mock-top"),
@@ -192,7 +183,7 @@ def _workspace_preview() -> html.Div:
                  className="msp-mock-jobs"),
     ], className="msp-mock-main")
     return html.Div([
-        html.Div([sidebar, main], className="msp-mock"),
+        html.Div(main, className="msp-mock msp-mock-solo"),
         html.Div([html.Span("One platform. From input to insight.", className="msp-eyebrow mb-0"),
                   html.Span("Illustrative workspace · silicon electronic structure", className="small text-muted")],
                  className="d-flex justify-content-between flex-wrap gap-2 mt-3"),

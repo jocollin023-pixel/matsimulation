@@ -516,3 +516,6 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 [data-bs-theme="light"] .msp-eyebrow.on-ink { color: var(--msp-accent); }
 [data-bs-theme="light"] .badge.bg-dark, [data-bs-theme="light"] .badge.bg-primary {
   background: var(--msp-accent-soft) !important; color: var(--msp-accent) !important; }
+/* the example workspace on the landing page: the calculation only, no mock sidebar */
+.msp-mock.msp-mock-solo { grid-template-columns: 1fr; }
+.msp-mock-solo .msp-mock-main { padding: 0 1.75rem 1.5rem; }
