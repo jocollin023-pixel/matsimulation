@@ -111,7 +111,7 @@ def property_cards(properties: list[dict], selected: list[str] | None = None) ->
                               value=[p["property_id"] for p in props if p["property_id"] in selected],
                               className="msp-property-select"),
             ]),
-        ], className=f"msp-prop-card cat-{key} h-100"), lg=12, xl=6))      # horizontal: image left, list right
+        ], className=f"msp-prop-card cat-{key}"), width=12))      # one card per row: image left, list right
     return cards
 
 
