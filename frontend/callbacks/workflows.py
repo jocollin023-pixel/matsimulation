@@ -88,16 +88,21 @@ def structure_source(step: dict) -> str | None:
     return next((u["step"] for u in step.get("uses") or [] if u.get("output") == "structure"), None)
 
 
+IMPORTS = {"qe": ("pw.in", "ATOMIC_POSITIONS", "species, cell and atomic positions"),
+           "vasp": ("POSCAR", "POSCAR", "species, lattice and positions")}
+
+
 def structure_note(step: dict) -> html.Div:
-    """Where a QE step's structure comes from: an earlier step, the imported material, or not chosen yet."""
+    """Where a QE or VASP step's structure comes from: an earlier step, the imported material, or not chosen yet."""
+    file_name, placeholder, what = IMPORTS[step["program_id"]]
     source = structure_source(step)
-    text = (step.get("files") or {}).get("pw.in", "")
+    text = (step.get("files") or {}).get(file_name, "")
     if source:
         note = f"Structure: from step {source}, filled in on the compute node."
-    elif re.search(r"\{\{\s*ATOMIC_POSITIONS\s*\}\}", text):
-        note = "Structure: choose or upload a material to import its species and atomic positions."
+    elif not text.strip() or re.search(r"\{\{\s*" + placeholder + r"\s*\}\}", text):
+        note = f"Structure: choose or upload a material to import its {what}."
     else:
-        note = "Structure: imported from the material (species, cell and atomic positions are in pw.in below)."
+        note = f"Structure: imported from the material ({what} are in {file_name} below)."
     return html.Div(note, className="small text-muted mb-2")
 
 
@@ -123,7 +128,7 @@ def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc
                 _field(index, "walltime", "Walltime (h)", md=2, value=res.get("walltime_hours", 1), type="number",
                        min=0.1, step=0.1),
             ], className="g-2 mb-2"),
-            structure_note(step) if step["program_id"] == "qe" else None,
+            structure_note(step) if step["program_id"] in IMPORTS else None,
             dbc.Label("Uses from earlier steps", className="small mb-0"),
             dbc.Checklist(id={"type": "wf-uses", "index": index}, options=uses_options(steps, index, templates),
                           value=[f"{u['step']}:{u['output']}" for u in step.get("uses") or []], inline=True,
@@ -138,7 +143,7 @@ def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc
             ]) if generic else None,
             *[html.Div([dbc.Label(name, className="small mb-0 fw-semibold"),
                         dbc.Textarea(id={"type": "wf-file", "index": index, "file": name}, value=text,
-                                     className="font-monospace small", style={"minHeight": "320px" if step["program_id"] == "qe" else "180px"},
+                                     className="font-monospace small", style={"minHeight": "320px" if name in ("pw.in", "POSCAR") else "180px"},
                                      spellCheck=False)], className="mb-2")
               for name, text in files.items()],
             html.Div(["Filled in on the compute node: ", *[html.Code("{{" + p + "}}", className="me-1")
@@ -253,7 +258,7 @@ def add_or_remove(add_clicks, remove_clicks, steps, templates, material_id, *sta
         current.append({"key": f"step{n}", "label": f"Step {n}", "program_id": program, "method_id": None,
                         "files": dict(((templates or {}).get(program) or {}).get("files", {})), "uses": [],
                         "resources": {"nodes": 1, "walltime_hours": 1}})
-        if program == "qe" and material_id:
+        if program in IMPORTS and material_id:
             current[-1]["files"] = import_into(current[-1], material_id)[0] or current[-1]["files"]
     else:
         removed = current.pop(trigger["index"])
@@ -320,7 +325,7 @@ def choose_material(material_id, steps, *states):
     current = collect_steps(steps, *states)
     try:
         material = session_client().material(material_id)
-        targets = [i for i, s in enumerate(current) if s["program_id"] == "qe" and not structure_source(s)]
+        targets = [i for i, s in enumerate(current) if s["program_id"] in IMPORTS and not structure_source(s)]
         problems = []
         for i in targets:
             files, err = import_into(current[i], material_id)
@@ -336,9 +341,9 @@ def choose_material(material_id, steps, *states):
     info = html.Div([
         html.Div([html.Span(material.get("formula") or material.get("name"), className="fw-semibold"),
                   html.Span(f" · {material.get('n_sites')} atoms" + (f" · {sg}" if sg else ""), className="text-muted")]),
-        html.Div(f"Structure imported into {len(targets) - len(problems)} Quantum ESPRESSO "
+        html.Div(f"Structure imported into {len(targets) - len(problems)} "
                  f"step{'s' if len(targets) - len(problems) != 1 else ''}." if targets else
-                 "Quantum ESPRESSO steps you add get this structure written in.", className="text-muted mt-1"),
+                 "QE and VASP steps you add get this structure written in.", className="text-muted mt-1"),
         alert(html.Ul([html.Li(p) for p in problems], className="mb-0"), "warning") if problems else None,
     ])
     return (current if targets else no_update), info

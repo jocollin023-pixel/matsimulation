@@ -285,7 +285,7 @@ def test_import_structure_endpoint_and_run_check(expert, auth_client):
     assert resp.status_code == 200, resp.json()
     body = resp.json()
     assert body["material"]["species"] == [{"element": "Si", "count": 8}] and "Si 0.0000000000" in body["files"]["pw.in"]
-    assert client.post(f"{W}/import-structure/", {"program_id": "vasp", "material_id": mid, "files": {}},
+    assert client.post(f"{W}/import-structure/", {"program_id": "generic", "material_id": mid, "files": {}},
                        format="json").status_code == 400
     assert client.post(f"{W}/import-structure/", {"program_id": "qe", "material_id": "mat-nope", "files": {}},
                        format="json").status_code == 400
@@ -300,3 +300,26 @@ def test_import_structure_endpoint_and_run_check(expert, auth_client):
     bad = [qe_step("scf"), {**qe_step("bands", uses=[("scf", "structure")], calculation="bands"),
                             "files": body["files"]}]
     assert "placeholder" in str(create(client, bad).json())
+
+
+def test_vasp_structure_import_writes_poscar(expert):
+    vasp = runners.VaspRawRunner()
+    imported = vasp.import_structure(vasp.template(), st.rocksalt().as_dict())
+    assert imported["INCAR"] == vasp.template()["INCAR"] and "{{POSCAR}}" not in imported["POSCAR"]
+    lines = imported["POSCAR"].splitlines()
+    assert lines[5].split() == ["Na", "Cl"] and vasp.written_species(imported) == ["Na"] * 4 + ["Cl"] * 4
+    again = vasp.import_structure(imported, st.silicon().as_dict())
+    assert vasp.written_species(again) == ["Si"] * 8 and vasp.written_species(vasp.template()) is None
+    assert vasp.fill(again, st.silicon().as_dict())["POSCAR"] == again["POSCAR"]      # run as written
+    client, _, mid = expert
+    body = client.post(f"{W}/import-structure/", {"program_id": "vasp", "material_id": mid,
+                                                   "files": vasp.template()}, format="json").json()
+    step = {"key": "static", "label": "Static", "program_id": "vasp", "method_id": None, "files": body["files"],
+            "uses": [], "resources": {"nodes": 1, "walltime_hours": 1}}
+    wf = create(client, [step]).json()["workflow"]
+    assert run(client, wf["workflow_id"], mid).status_code == 201
+    salt = upload(client, "nacl.cif", st.cif(st.rocksalt())).json()["material"]["material_id"]
+    refused = run(client, wf["workflow_id"], salt)
+    assert refused.status_code == 400 and "POSCAR holds a different structure" in str(refused.json())
+    chained = [{**step, "key": "relax"}, {**step, "uses": [{"step": "relax", "output": "structure"}]}]
+    assert "POSCAR must keep" in str(create(client, chained).json())

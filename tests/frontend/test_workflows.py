@@ -171,6 +171,11 @@ def test_step_fields_have_their_own_labels(logged_in):
     assert "key · label · nodes" not in card and "Structure: imported" in card
     assert "choose or upload a material" in _render(cb.step_card(0, {**STEPS[0], "files": TEMPLATES["qe"]["files"]},
                                                                  STEPS, TEMPLATES))
+    vasp = {**STEPS[0], "program_id": "vasp", "files": TEMPLATES["vasp"]["files"]}
+    assert "import its species, lattice and positions" in _render(cb.step_card(0, vasp, [vasp], TEMPLATES))
+    written = "Si\n1.0\n5 0 0\n0 5 0\n0 0 5\nSi\n1\ndirect\n0 0 0\n"
+    poscar = {**vasp, "files": {**vasp["files"], "POSCAR": written}}
+    assert "are in POSCAR below" in _render(cb.step_card(0, poscar, [poscar], TEMPLATES))
     assert "from step scf" in _render(cb.step_card(1, {**STEPS[1], "uses": [{"step": "scf", "output": "structure"}]},
                                                    STEPS, TEMPLATES))
 
@@ -197,9 +202,11 @@ def test_choosing_a_material_imports_it_into_qe_steps(logged_in, fake_api, monke
                      ("POST", "/workflows/import-structure/"): (200, {"files": {"pw.in": IMPORTED}})}, cb)
     new_steps, info = cb.choose_material("mat-si", steps, *states(steps))
     imports = [c for c in http.calls if c[1].endswith("/import-structure/")]
-    assert len(imports) == 1 and imports[0][2]["json"]["material_id"] == "mat-si"    # only the scf step
+    # the QE scf step and the VASP step; not bands, which takes its structure from scf
+    assert [c[2]["json"]["program_id"] for c in imports] == ["qe", "vasp"]
+    assert imports[0][2]["json"]["material_id"] == "mat-si"
     assert new_steps[0]["files"]["pw.in"] == IMPORTED and new_steps[1]["files"]["pw.in"] == "bands input"
-    assert "into 1 Quantum ESPRESSO step." in _render(info) and "Fd-3m" in _render(info)
+    assert "into 2 steps." in _render(info) and "Fd-3m" in _render(info)
     monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "wf-add", "program": "qe"}})())
     added = cb.add_or_remove([1, 0], [0, 0], STEPS, TEMPLATES, "mat-si", *states(STEPS))
     assert added[-1]["files"]["pw.in"] == IMPORTED                                    # new QE steps too

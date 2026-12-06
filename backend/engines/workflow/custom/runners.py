@@ -215,6 +215,28 @@ class VaspRawRunner:
         poscar = Poscar(_structure(structure)).get_str()
         return {name: _fill(text, {"POSCAR": poscar.rstrip()}) for name, text in files.items()}
 
+    def import_structure(self, files: dict[str, str], structure: dict) -> dict[str, str]:
+        """Write ``structure`` as the step's POSCAR (species, lattice, positions), replacing the placeholder or a
+        previously imported structure. POTCAR is still generated from POSCAR's species on the compute node."""
+        from pymatgen.io.vasp import Poscar
+        return {**files, "POSCAR": Poscar(_structure(structure)).get_str()}
+
+    @staticmethod
+    def written_species(files: dict[str, str]) -> list[str] | None:
+        """Element of each atom of a written-out POSCAR (VASP 5 format, species line present); None while it is
+        the placeholder or the species cannot be read."""
+        text = files.get("POSCAR", "")
+        if not text.strip() or re.search(r"\{\{\s*POSCAR\s*\}\}", text):
+            return None
+        lines = text.splitlines()
+        if len(lines) < 7:
+            return None
+        symbols, counts = lines[5].split(), lines[6].split()
+        if not symbols or not all(s[:1].isalpha() for s in symbols) or not all(c.isdigit() for c in counts) \
+                or len(symbols) != len(counts):
+            return None
+        return [s.split("/")[0].split("_")[0] for s, n in zip(symbols, counts) for _ in range(int(n))]
+
     def run(self, files: dict[str, str], structure: dict, upstream: dict[str, str], workdir: Path,
             method_settings: dict) -> dict:
         from pymatgen.io.vasp import Poscar, Potcar, Vasprun

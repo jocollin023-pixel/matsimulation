@@ -194,10 +194,10 @@ def _material_structure(user, material_id) -> tuple[dict, dict]:
 
 def import_structure(user, program_id, material_id, files) -> dict:
     """POST import-structure/: write a material's species, cell and atomic positions into a step's input files
-    (Quantum ESPRESSO only; other programs take the structure from the run's material)."""
+    (Quantum ESPRESSO: pw.in cards; VASP: POSCAR. Generic steps use placeholders)."""
     runner = RUNNERS.get(program_id)
     if runner is None or not hasattr(runner, "import_structure"):
-        raise ValidationError({"program_id": ["Structure import is available for Quantum ESPRESSO steps."]})
+        raise ValidationError({"program_id": ["Structure import is available for Quantum ESPRESSO and VASP steps."]})
     if not isinstance(files, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in files.items()):
         raise ValidationError({"files": ["Give the step's files as {name: text}."]})
     material, structure = _material_structure(user, material_id)
@@ -212,6 +212,9 @@ def import_structure(user, program_id, material_id, files) -> dict:
                          "species": [{"element": el, "count": n} for el, n in sorted(counts.items())]}}
 
 
+STRUCTURE_FILE = {"qe": "pw.in", "vasp": "POSCAR"}
+
+
 def structure_mismatches(steps: list[dict], material_id: str, user) -> list[str]:
     """Steps whose written-out structure is not the run's material (same atoms, element by element)."""
     from collections import Counter
@@ -224,6 +227,7 @@ def structure_mismatches(steps: list[dict], material_id: str, user) -> list[str]
         return []
     _, structure = _material_structure(user, material_id)
     atoms = Counter(site.specie.symbol for site in _structure(structure))
-    return [f"Step {s['key']}: pw.in holds a different structure ({len(w)} atoms) than this material "
+    return [f"Step {s['key']}: {STRUCTURE_FILE[s['program_id']]} holds a different structure ({len(w)} atoms) "
+            f"than this material "
             f"({sum(atoms.values())} atoms). Import the material's structure into the step, or run it on the "
             "material it was imported from." for s, w in written if Counter(w) != atoms]
