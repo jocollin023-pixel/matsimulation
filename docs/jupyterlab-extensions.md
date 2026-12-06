@@ -57,6 +57,10 @@ All routes require JupyterLab's own authentication (the hub's token/cookie). Err
   and, when connected, sent to the platform (`lab/audit/`).
 * Each environment is registered as a kernel `mpp-<project>` ("Python 3 (<project>)").
 * `pip check` runs after every change; any problem is shown in the panel.
+* JupyterLab's own Extension Manager (the puzzle-piece icon) is set to **read-only**
+  (`c.LabApp.extension_manager = "readonly"` in `jupyter_server_config.py`). It still lists the installed
+  extensions, but it does not search or install from public pypi.org. New JupyterLab extensions are installed by an
+  administrator into the shared Jupyter environment.
 
 ## Platform credential
 

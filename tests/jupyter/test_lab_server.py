@@ -229,3 +229,13 @@ async def test_platform_client_refuses_unlisted_paths():
     with pytest.raises(PlatformError) as err:
         await client.request("GET", "auth/me/")
     assert err.value.status == 404
+
+
+def test_server_config_keeps_installs_on_the_private_index():
+    """JupyterLab's own Extension Manager must not search or install from public pypi.org."""
+    from traitlets.config import Config
+
+    c = Config()
+    source = (ROOT / "jupyter" / "config" / "jupyter_server_config.py").read_text(encoding="utf-8")
+    exec(compile(source, "jupyter_server_config.py", "exec"), {"get_config": lambda: c})
+    assert c.LabApp.extension_manager == "readonly"

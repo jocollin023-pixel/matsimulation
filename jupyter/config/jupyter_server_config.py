@@ -21,3 +21,8 @@ c.ServerApp.tornado_settings = {
 }
 c.ServerApp.allow_origin = ""
 c.ServerApp.terminals_enabled = True       # the standard JupyterLab terminal (runs as the user)
+
+# JupyterLab's own Extension Manager (puzzle icon) searches and installs from public pypi.org, which bypasses the
+# private index (and fails on networks without internet). Read-only: it lists the installed extensions only.
+# Packages for projects come from the private index through the MPP Package Manager.
+c.LabApp.extension_manager = "readonly"
