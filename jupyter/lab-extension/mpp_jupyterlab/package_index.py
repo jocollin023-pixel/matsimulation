@@ -32,6 +32,34 @@ def feed_url(index_url: str) -> str:
     return index_url.rstrip("/") + "/packages.json"
 
 
+# --- plain pip (terminal, %pip in notebooks, project environments) uses the private index too -----------------------
+PIP_SOURCE_VARS = ("PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL", "PIP_FIND_LINKS", "PIP_NO_INDEX", "PIP_TRUSTED_HOST")
+
+
+def pip_settings(index_url: str) -> Dict[str, str]:
+    """pip options that make the private index the only package source (``--trusted-host`` for plain http)."""
+    url = index_url.rstrip("/") + "/"
+    out = {"index-url": url}
+    if url.startswith("http://"):
+        out["trusted-host"] = url.split("/")[2].split(":")[0]
+    return out
+
+
+def pip_environment(index_url: str, environ: Dict[str, str]) -> Dict[str, str]:
+    """``environ`` with pip pointed at the private index only (other package sources removed)."""
+    env = {k: v for k, v in environ.items() if k not in PIP_SOURCE_VARS}
+    for key, value in pip_settings(index_url).items():
+        env["PIP_" + key.upper().replace("-", "_")] = value
+    return env
+
+
+def pip_config_text(index_url: str) -> str:
+    """Contents of a pip configuration file (``<venv>/pip.conf``, ``pip.ini`` on Windows)."""
+    lines = ["# Written by mpp-jupyterlab: packages come from the private index only.", "[global]"]
+    lines += [f"{key} = {value}" for key, value in pip_settings(index_url).items()]
+    return "\n".join(lines) + "\n"
+
+
 class PackageIndex:
     def __init__(self, index_url: str, ttl: float = 60.0, opener=urlopen):
         self.index_url = index_url.rstrip("/") + "/"

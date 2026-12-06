@@ -8,6 +8,8 @@ The package-manager test builds a real project environment from the virtual PyPI
 
 import http.server
 import json
+import os
+import subprocess
 import sys
 import threading
 from functools import partial
@@ -20,7 +22,8 @@ sys.path.insert(0, str(ROOT / "jupyter" / "lab-extension"))
 
 from mpp_jupyterlab import hpc, projects, results  # noqa: E402
 from mpp_jupyterlab.envs import EnvBusy, EnvError, ProjectEnv  # noqa: E402
-from mpp_jupyterlab.package_index import PackageIndex  # noqa: E402
+from mpp_jupyterlab import use_private_index  # noqa: E402
+from mpp_jupyterlab.package_index import PackageIndex, pip_config_text, pip_environment  # noqa: E402
 from mpp_jupyterlab.platform_client import PlatformClient, PlatformError, allowed, take_token  # noqa: E402
 
 pytest_plugins = ["pytest_jupyter.jupyter_server"]
@@ -152,6 +155,16 @@ def test_env_validation_and_lock(tmp_path):
     assert pip_env["PIP_CONFIG_FILE"] and "PIP_EXTRA_INDEX_URL" not in pip_env and "MPP_PLATFORM_TOKEN" not in pip_env
 
 
+def test_plain_pip_points_at_the_private_index():
+    environ = {"PATH": "x", "PIP_EXTRA_INDEX_URL": "https://pypi.org/simple", "PIP_FIND_LINKS": "/tmp/w",
+               "PIP_NO_INDEX": "1", "PIP_INDEX_URL": "https://pypi.org/simple"}
+    use_private_index("http://pypi.lab:8080/simple", environ)
+    assert environ == {"PATH": "x", "PIP_INDEX_URL": "http://pypi.lab:8080/simple/", "PIP_TRUSTED_HOST": "pypi.lab"}
+    assert pip_environment("https://pypi.lab/simple/", {}) == {"PIP_INDEX_URL": "https://pypi.lab/simple/"}
+    text = pip_config_text("http://pypi.lab:8080/simple/")
+    assert "[global]" in text and "index-url = http://pypi.lab:8080/simple/" in text and "trusted-host = pypi.lab" in text
+
+
 # --- a real environment from the virtual PyPI -----------------------------------------------------------------
 
 @pytest.fixture(scope="module")
@@ -179,6 +192,13 @@ def test_package_manager_end_to_end(virtual_index, tmp_path):
     assert not installed.get("message"), installed["log"][-2000:]   # pip check passed
     assert "--index-url" in installed["log"] and virtual_index in installed["log"]
     assert any(p["name"] == "six" and p["version"] == "1.17.0" for p in env.installed())
+    # plain pip in the environment (terminal, %pip with its kernel) uses the private index through <env>/pip.conf
+    assert env.pip_config.read_text(encoding="utf-8") == pip_config_text(virtual_index)
+    clean = {k: v for k, v in os.environ.items() if not k.startswith("PIP_")}
+    plain = subprocess.run([str(env.python), "-m", "pip", "download", "--no-deps", "six==1.17.0",
+                            "-d", str(tmp_path / "dl")], capture_output=True, text=True, env=clean, timeout=300)
+    assert plain.returncode == 0, plain.stdout + plain.stderr
+    assert f"Looking in indexes: {virtual_index}" in plain.stdout
     lock = (tmp_path / "env-test" / "requirements.lock").read_text()
     assert "six==1.17.0 --hash=sha256:" in lock
     assert "six==1.17.0" in (tmp_path / "env-test" / "requirements.in").read_text()

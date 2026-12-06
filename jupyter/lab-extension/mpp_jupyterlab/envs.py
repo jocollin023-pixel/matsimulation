@@ -10,6 +10,8 @@ pip always runs from an argument list (never a shell), against the private index
 private index, user/site pip configuration is ignored (``PIP_CONFIG_FILE`` = devnull) and ``PIP_INDEX_URL`` /
 ``PIP_EXTRA_INDEX_URL`` / ``PIP_FIND_LINKS`` are removed, so a package missing from the private index can never be
 fetched from public PyPI by name (dependency confusion). Names and versions must exist in the index feed.
+Each environment also gets ``pip.conf`` (``pip.ini`` on Windows) naming the private index, so ``pip install``
+or ``%pip install`` with the environment's kernel uses the same index.
 
 Operations run in the background (one at a time per environment: an ``mkdir`` lock, which works on NFS), log to
 ``envs/.mpp/ops/<id>.log`` and are polled by the UI.
@@ -28,7 +30,7 @@ import uuid
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
-from .package_index import PackageIndex, normalize
+from .package_index import PackageIndex, normalize, pip_config_text, pip_settings
 
 ENV_NAME = "default"
 OPS = ("create", "install", "remove", "sync", "check", "delete")
@@ -163,6 +165,7 @@ class ProjectEnv:
             with open(log_path, "a", encoding="utf-8") as log:
                 if op == "create":
                     self._step(log, [self.base_python, "-m", "venv", str(self.env)], use_pip_env=False)
+                    self._write_pip_config()
                     self._step(log, self._pip_args(["install", "ipykernel"]))
                     self._register_kernel(log)
                 elif op == "install":
@@ -183,6 +186,7 @@ class ProjectEnv:
                     shutil.rmtree(self.env)
                     log.write("environment deleted\n")
                 if op in ("create", "install", "remove", "sync"):
+                    self._write_pip_config()             # also for environments made before this file existed
                     self._write_lock()
                     check = self._pip(["check", "--disable-pip-version-check"], timeout=300)
                     log.write(check.stdout + check.stderr)
@@ -204,11 +208,19 @@ class ProjectEnv:
     def _pip_args(self, args: List[str]) -> List[str]:
         out = [str(self.python), "-m", "pip", *args[:1], "--disable-pip-version-check", "--no-input"]
         if args[0] in ("install", "download"):
-            out += ["--index-url", self.index.index_url]
-            if self.index.index_url.startswith("http://"):
-                host = self.index.index_url.split("/")[2].split(":")[0]
-                out += ["--trusted-host", host]
+            for key, value in pip_settings(self.index.index_url).items():
+                out += ["--" + key, value]
         return out + args[1:]
+
+    @property
+    def pip_config(self) -> Path:
+        """pip's site configuration file of the environment: plain ``pip install`` in it uses the private index."""
+        return self.env / ("pip.ini" if os.name == "nt" else "pip.conf")
+
+    def _write_pip_config(self) -> None:
+        text = pip_config_text(self.index.index_url)
+        if not self.pip_config.is_file() or self.pip_config.read_text(encoding="utf-8") != text:
+            self.pip_config.write_text(text, encoding="utf-8")
 
     def _pip_env(self) -> Dict[str, str]:
         env = {k: v for k, v in os.environ.items()

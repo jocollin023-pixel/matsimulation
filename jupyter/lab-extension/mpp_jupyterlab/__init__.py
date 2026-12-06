@@ -26,7 +26,7 @@ from traitlets import Integer, Unicode
 from traitlets.config import Configurable
 
 from .audit import AuditLog
-from .package_index import PackageIndex
+from .package_index import PIP_SOURCE_VARS, PackageIndex, pip_environment
 from .platform_client import PlatformClient, take_token
 
 __version__ = "0.1.0"
@@ -89,11 +89,21 @@ class MppState:
                 pass
 
 
+def use_private_index(index_url: str, environ=os.environ) -> None:
+    """Point pip at the private index for every process the server starts (terminals, kernels)."""
+    wanted = pip_environment(index_url, {})
+    for key in PIP_SOURCE_VARS:
+        environ.pop(key, None)
+    environ.update(wanted)
+
+
 def _load_jupyter_server_extension(server_app):
     from .handlers import setup_handlers
 
     cfg = MppLab(config=server_app.config)
     state = MppState(cfg, Path(server_app.root_dir))
+    if cfg.index_url:            # terminals and kernels inherit this: plain `pip install` / `%pip install` use it
+        use_private_index(cfg.index_url)
     setup_handlers(server_app.web_app, state)
     server_app.log.info("mpp-jupyterlab: projects in %s, index %s, platform %s", state.projects_root,
                         cfg.index_url or "(not configured)", "connected" if state.platform.configured else "off")

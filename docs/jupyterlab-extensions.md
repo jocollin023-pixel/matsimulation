@@ -57,6 +57,14 @@ All routes require JupyterLab's own authentication (the hub's token/cookie). Err
   and, when connected, sent to the platform (`lab/audit/`).
 * Each environment is registered as a kernel `mpp-<project>` ("Python 3 (<project>)").
 * `pip check` runs after every change; any problem is shown in the panel.
+* Plain `pip install` in a JupyterLab terminal, and `%pip install` in a notebook, also use the private index.
+  When `MppLab.index_url` is set, the server extension sets `PIP_INDEX_URL` (and `PIP_TRUSTED_HOST` for plain
+  http) and removes `PIP_EXTRA_INDEX_URL`, `PIP_FIND_LINKS` and `PIP_NO_INDEX` before any terminal or kernel
+  starts. Each project environment also gets `<env>/pip.conf` (`pip.ini` on Windows) with the same index, so
+  pip in that environment uses it from any shell. Packages installed this way are not added to
+  `requirements.in`; use the Package Manager to keep them in the project's lock file.
+  pip also reads the user's own `~/.config/pip/pip.conf`: an `extra-index-url` written there still applies.
+  On the cluster, compute nodes without internet access cannot reach public PyPI anyway.
 * JupyterLab's own Extension Manager (the puzzle-piece icon) is set to **read-only**
   (`c.LabApp.extension_manager = "readonly"` in `jupyter_server_config.py`). It still lists the installed
   extensions, but it does not search or install from public pypi.org. New JupyterLab extensions are installed by an
