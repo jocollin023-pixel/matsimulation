@@ -124,5 +124,6 @@ def layout(project: str | None = None, **_):
     header = page_header("Submit", icon="plus", eyebrow="Calculations / submit",
                          lead="Start with a material. Define the physics. Run on your cluster.")
     picker = project_picker(projects, project) if projects else dcc.Store(id="submit-project")
-    return html.Div([header, picker, step1, step2, step3, step4, step5, step6,
-                     step7])
+    # steps 4 and 5 side by side (stacked on narrow screens)
+    steps45 = dbc.Row([dbc.Col(step4, lg=6), dbc.Col(step5, lg=6)], className="g-3 msp-step-row")
+    return html.Div([header, picker, step1, step2, step3, steps45, step6, step7])
