@@ -10,7 +10,7 @@ They are the images supplied in `design/`, resized to at most 720 px and saved a
 | structural | structural.jpg |
 | electronic | electronic.png |
 | magnetic | magnetic.png |
-| optical | optical.jpg (cropped to 16:9 from y = 100 px, without its caption text) |
+| optical | optics.webp |
 | vibrational | vibrational.webp |
 | mechanical | mechanical.jpg |
 | transport | transport.jpg |
