@@ -6,8 +6,13 @@
 Writes ``requirements/wheels/<platform>/`` (not version-controlled; see requirements/wheels/README.md):
 
 * linux   - head node and HPC workers (x86_64, glibc >= 2.28: RHEL/Rocky 8+, Ubuntu 20.04+): backend.lock, frontend.lock,
-            worker.txt, dev.txt, plus gunicorn (the Linux WSGI server, not in the Windows-made locks)
-* windows - Windows backend/frontend (win_amd64): backend.lock, frontend.lock, dev.txt, plus waitress
+            worker.txt, dev.txt, jupyter-singleuser.txt, jupyter-hub.txt, plus gunicorn (the Linux WSGI server, not in
+            the Windows-made locks)
+* windows - Windows backend/frontend (win_amd64): backend.lock, frontend.lock, dev.txt, jupyter-singleuser.txt,
+            jupyter-hub.txt, plus waitress
+
+mpp-jupyterlab and mpp-jupyterhub are this repository's own packages: build their wheels into requirements/wheels/_built
+first (see docs/jupyterlab-extensions.md and jupyter/hub/README.md); pip picks them up from there.
 
 All for CPython 3.12 (the version of the environments and the cluster). Packages published only as
 source are built here once as wheels (pure-Python ones work on every platform) and offered to pip
@@ -37,8 +42,10 @@ PLATFORMS = {
     "linux": {"tags": ["manylinux_2_28_x86_64", "manylinux_2_27_x86_64", "manylinux_2_24_x86_64",
                        "manylinux_2_17_x86_64", "manylinux2014_x86_64", "manylinux2010_x86_64",
                        "manylinux1_x86_64", "linux_x86_64"],
-              "files": ["backend.lock", "frontend.lock", "worker.txt", "dev.txt"], "extra": ["gunicorn>=23"]},
-    "windows": {"tags": ["win_amd64"], "files": ["backend.lock", "frontend.lock", "dev.txt"], "extra": ["waitress>=3"]},
+              "files": ["backend.lock", "frontend.lock", "worker.txt", "dev.txt", "jupyter-singleuser.txt",
+                        "jupyter-hub.txt"], "extra": ["gunicorn>=23"]},
+    "windows": {"tags": ["win_amd64"], "files": ["backend.lock", "frontend.lock", "dev.txt", "jupyter-singleuser.txt",
+                                              "jupyter-hub.txt"], "extra": ["waitress>=3"]},
 }
 MISSING = re.compile(r"No matching distribution found for ([A-Za-z0-9_.\-\[\]]+==[^\s;]+)")
 

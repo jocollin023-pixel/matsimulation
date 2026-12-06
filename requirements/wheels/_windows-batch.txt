@@ -1,2 +1,1 @@
-iniconfig>=2
-pluggy<2,>=1.6
+h11>=0.16
