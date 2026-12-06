@@ -90,7 +90,7 @@ const themes: JupyterFrontEndPlugin<void> = {
   }
 };
 
-/** The platform logo and name in the top bar. */
+/** The platform logo in the top bar (no site name). */
 const branding: JupyterFrontEndPlugin<void> = {
   id: 'mpp-jupyterlab:branding',
   description: 'Materials platform logo in the top bar',
@@ -101,9 +101,6 @@ const branding: JupyterFrontEndPlugin<void> = {
     logo.id = 'mpp-logo';
     logo.addClass('mpp-logo');
     logoIcon.element({ container: logo.node, elementPosition: 'center', height: '24px', width: '24px' });
-    const name = document.createElement('span');
-    name.textContent = 'Materials Simulation Platform';
-    logo.node.appendChild(name);
     shell.add(logo, 'top', { rank: 0 });
     api<{ platform_url: string }>('config')
       .then(config => {

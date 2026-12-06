@@ -49,11 +49,7 @@ body[data-jp-theme-name='MPP Dark'] {
 .mpp-logo {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 0 12px 0 4px;
-  font: 600 13px var(--jp-ui-font-family);
-  color: var(--jp-ui-font-color1);
-  white-space: nowrap;
+  padding: 0 8px 0 4px;
 }
 
 .mpp-logo-link {
