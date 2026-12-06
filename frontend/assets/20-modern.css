@@ -566,7 +566,15 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-prop-card:hover { box-shadow: 0 .4rem 1.2rem rgba(16, 24, 40, .08); }
 .msp-prop-card:has(.form-check-input:checked) { border-color: var(--cat);
   box-shadow: 0 0 0 1px var(--cat), 0 .4rem 1.2rem rgba(16, 24, 40, .08); }
-.msp-prop-card-img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0b1220; }
+.msp-prop-card { flex-direction: row; }                        /* horizontal: image left, list right */
+.msp-prop-card-img { flex: 0 0 38%; width: 38%; min-height: 11rem; align-self: stretch; object-fit: cover;
+  background: #0b1220; border-radius: 0; }
+.msp-prop-card > .card-body { flex: 1 1 auto; min-width: 0; }
+.cat-magnetic .msp-prop-card-img { object-position: left center; }   /* keep the image's title text whole */
+@media (max-width: 575.98px) {                                  /* phones: image on top again */
+  .msp-prop-card { flex-direction: column; }
+  .msp-prop-card-img { width: 100%; flex-basis: auto; aspect-ratio: 16 / 9; min-height: 0; }
+}
 .msp-prop-card-title { font-size: .85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
   color: var(--cat); margin-bottom: .6rem; }
 .cat-structural { --cat: #0a63d1; }

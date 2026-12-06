@@ -93,15 +93,16 @@ def grouped_properties(properties: list[dict]) -> list[tuple[str, str, list[dict
 
 
 def property_cards(properties: list[dict], selected: list[str] | None = None) -> list[dbc.Col]:
-    """One card per property group (Structural, Electronic, ...): the group's image from
-    assets/figures/categories/<group>.jpg (supplied in design/), its title, and a checklist of its properties.
+    """One card per property group (Structural, Electronic, ...): horizontal, the group's image from
+    assets/figures/categories/<group>.jpg (supplied in design/) on the left, its title and a checklist of its
+    properties on the right.
     The checklists' ids are {"type": "property-group", "group": <key>}; their values are merged into the
     ``property-select`` store by a callback."""
     selected = set(selected or [])
     cards = []
     for key, title, props in grouped_properties(properties):
         cards.append(dbc.Col(dbc.Card([
-            dbc.CardImg(src=f"/assets/figures/categories/{key}.jpg", top=True, alt=title,
+            dbc.CardImg(src=f"/assets/figures/categories/{key}.jpg", alt=title,
                         className="msp-prop-card-img"),
             dbc.CardBody([
                 html.Div(title, className="msp-prop-card-title"),
@@ -110,7 +111,7 @@ def property_cards(properties: list[dict], selected: list[str] | None = None) ->
                               value=[p["property_id"] for p in props if p["property_id"] in selected],
                               className="msp-property-select"),
             ]),
-        ], className=f"msp-prop-card cat-{key} h-100"), md=6, xl=4))
+        ], className=f"msp-prop-card cat-{key} h-100"), lg=12, xl=6))      # horizontal: image left, list right
     return cards
 
 
