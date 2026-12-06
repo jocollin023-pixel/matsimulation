@@ -13,6 +13,11 @@
 | charge        | ``qe_charge``: pp.x fields, density difference, Löwdin charges              |
 | magnetic      | ``qe_magnetic``: non-magnetic, ferromagnetic and AFM orderings              |
 | magnetic_anisotropy | ``qe_magnetic_anisotropy``: spin-orbit runs along four directions     |
+| phonons       | ``qe_phonons``: finite displacements, phonopy (phonons.py)                  |
+| qha           | ``qe_qha``: phonons at several volumes, quasi-harmonic approximation        |
+| thermal_conductivity | ``qe_thermal_conductivity``: phono3py, relaxation-time approximation |
+| optics        | ``qe_optics``: SCF, dense non-SCF and epsilon.x (optics.py)                 |
+| dfpt          | ``qe_dfpt``: ph.x and dynmat.x at Γ, infrared and Raman (dfpt.py)           |
 
 The non-SCF jobs take the SCF job's directory (``dir_name``) and Fermi level as inputs, so
 jobflow orders them after it and passes the values at run time. Property engines start from the
@@ -34,7 +39,10 @@ def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure,
     from backend.engines.workflow.adapters.qe.energetics import qe_energetics
     from backend.engines.workflow.adapters.qe.jobs import qe_nscf_bands, qe_nscf_dos, qe_relax, qe_scf
     from backend.engines.workflow.adapters.qe.magnetism import qe_magnetic, qe_magnetic_anisotropy
+    from backend.engines.workflow.adapters.qe.dfpt import qe_dfpt
     from backend.engines.workflow.adapters.qe.mechanics import qe_elastic, qe_eos
+    from backend.engines.workflow.adapters.qe.optics import qe_optics
+    from backend.engines.workflow.adapters.qe.phonons import qe_phonons, qe_qha, qe_thermal_conductivity
 
     settings = qe_settings(request.parameters, request.method.get("program_settings") or {})
     stages = set(stage_keys)
@@ -59,6 +67,10 @@ def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure,
         add(qe_magnetic(relaxed, settings), "magnetic")
     if "magnetic_anisotropy" in stages:
         add(qe_magnetic_anisotropy(relaxed, settings), "magnetic_anisotropy")
+    for key, engine in (("phonons", qe_phonons), ("qha", qe_qha), ("thermal_conductivity", qe_thermal_conductivity),
+                        ("optics", qe_optics), ("dfpt", qe_dfpt)):
+        if key in stages:
+            add(engine(relaxed, settings), key)
     scf = None
     if "static" in stages or stages & SCF_CONSUMERS:
         scf = add(qe_scf(current, settings), "static")

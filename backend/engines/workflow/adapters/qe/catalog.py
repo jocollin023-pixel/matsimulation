@@ -7,7 +7,16 @@ cluster before users see it in production. The stage costs are uncalibrated star
 tune them from ``sacct`` accounting data.
 """
 
-from backend.engines.workflow.adapters.catalog_common import property_doc, relax_first_param, standard_profiles
+from backend.engines.workflow.adapters.catalog_common import (
+    phonon_params,
+    property_doc,
+    relax_first_param,
+    standard_profiles,
+)
+
+_PHONON_PARAMS = [{**p, "applies_to": ["phonons", "thermal_expansion", "thermal_conductivity"]
+                   if p["key"] == "phonon_displacement" else ["phonons", "thermal_expansion"]}
+                  for p in phonon_params(10)]
 
 PROGRAM_ID = "qe"
 
@@ -64,13 +73,13 @@ PROGRAM = {
          "unit": None, "min": 10, "max": 1000, "default": 100, "recommended": 150, "applies_to": ["*"],
          "advanced": True, "description": "Upper limit on ionic steps of a relaxation."},
         relax_first_param(["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density",
-                           "magnetism", "magnetic_anisotropy"]),
+                           "magnetism", "magnetic_anisotropy", "optics"]),
         {"key": "band_line_density", "label": "Band path density", "program_key": None, "type": "int",
          "unit": "k-points/Å⁻¹", "min": 5, "max": 100, "default": 20, "recommended": 20,
          "applies_to": ["band_structure"], "advanced": True,
          "description": "Number of k-points per reciprocal ångström along the high-symmetry path."},
         {"key": "dos_kspacing", "label": "DOS k-point spacing", "program_key": None, "type": "float", "unit": "Å⁻¹",
-         "min": 0.03, "max": 0.5, "default": 0.12, "recommended": 0.1, "applies_to": ["dos", "pdos"],
+         "min": 0.03, "max": 0.5, "default": 0.12, "recommended": 0.1, "applies_to": ["dos", "pdos", "optics"],
          "advanced": True,
          "description": "Denser uniform mesh used for the density of states."},
         {"key": "eos_points", "label": "Volumes", "program_key": None, "type": "int", "unit": None,
@@ -85,6 +94,33 @@ PROGRAM = {
         {"key": "reference_box", "label": "Box for atoms and molecules", "program_key": None, "type": "float",
          "unit": "Å", "min": 8, "max": 20, "default": 12, "recommended": 14, "applies_to": ["formation_energy"],
          "advanced": True, "description": "Edge of the vacuum box of isolated atoms and reference molecules."},
+        *_PHONON_PARAMS,
+        {"key": "thermal_t_max", "label": "Highest temperature", "program_key": None, "type": "float", "unit": "K",
+         "min": 100, "max": 3000, "default": 1000, "recommended": 1000,
+         "applies_to": ["phonons", "thermal_expansion", "thermal_conductivity"], "advanced": False,
+         "description": "Thermodynamic properties are reported from 0 K up to this temperature."},
+        {"key": "qha_points", "label": "Volumes", "program_key": None, "type": "int", "unit": None,
+         "min": 4, "max": 11, "default": 5, "recommended": 7, "applies_to": ["thermal_expansion"], "advanced": False,
+         "description": "Cell volumes at which phonons are computed for the quasi-harmonic approximation."},
+        {"key": "qha_strain", "label": "Volume range", "program_key": None, "type": "float", "unit": "±fraction",
+         "min": 0.01, "max": 0.08, "default": 0.03, "recommended": 0.03, "applies_to": ["thermal_expansion"],
+         "advanced": True, "description": "Volumes span ±this fraction of the relaxed volume."},
+        {"key": "kappa_min_length", "label": "Supercell minimum length (third order)", "program_key": None,
+         "type": "float", "unit": "Å", "min": 6, "max": 15, "default": 8, "recommended": 10,
+         "applies_to": ["thermal_conductivity"], "advanced": False,
+         "description": "Minimum supercell width for third-order force constants; the cost grows very fast."},
+        {"key": "kappa_mesh", "label": "q-point mesh", "program_key": None, "type": "int", "unit": None,
+         "min": 5, "max": 31, "default": 11, "recommended": 15, "applies_to": ["thermal_conductivity"],
+         "advanced": True, "description": "Uniform q-point mesh (n x n x n) for the Boltzmann equation."},
+        {"key": "optics_nbnd_factor", "label": "Bands (x occupied)", "program_key": None, "type": "float",
+         "unit": None, "min": 1.5, "max": 6, "default": 3, "recommended": 3, "applies_to": ["optics"],
+         "advanced": True, "description": "Empty bands for the transitions: this multiple of the occupied bands."},
+        {"key": "optics_broadening", "label": "Broadening", "program_key": None, "type": "float", "unit": "eV",
+         "min": 0.01, "max": 0.5, "default": 0.1, "recommended": 0.1, "applies_to": ["optics"], "advanced": True,
+         "description": "Gaussian broadening of the interband (and Drude) transitions."},
+        {"key": "optics_max_energy", "label": "Highest photon energy", "program_key": None, "type": "float",
+         "unit": "eV", "min": 5, "max": 60, "default": 20, "recommended": 20, "applies_to": ["optics"],
+         "advanced": True, "description": "The spectra are computed from 0 up to this photon energy."},
     ],
 }
 
@@ -109,6 +145,18 @@ PROPERTIES = [
     property_doc(PROGRAM_ID, "magnetism", workflow_implementation="qe.magnetism.orderings"),
     property_doc(PROGRAM_ID, "magnetic_anisotropy", workflow_implementation="qe.magnetism.anisotropy",
                  requires=["fully relativistic pseudopotentials (method setting fr_pseudo_family)"]),
+    property_doc(PROGRAM_ID, "phonons", stages=["phonons"], workflow_implementation="qe.phonons.harmonic",
+                 description="Phonon dispersion and DOS, frequencies and modes at Γ, dynamical stability, and the "
+                             "harmonic heat capacity, vibrational entropy and Helmholtz free energy (finite "
+                             "displacements, phonopy).",
+                 requires=["phonopy"]),
+    property_doc(PROGRAM_ID, "thermal_expansion", workflow_implementation="qe.phonons.qha", requires=["phonopy"]),
+    property_doc(PROGRAM_ID, "thermal_conductivity", workflow_implementation="qe.phonons.phono3py",
+                 requires=["phono3py"]),
+    property_doc(PROGRAM_ID, "optics", workflow_implementation="qe.optics.epsilon",
+                 requires=["epsilon.x", "norm-conserving pseudopotentials (method setting nc_pseudo_family)"]),
+    property_doc(PROGRAM_ID, "raman_ir", workflow_implementation="qe.dfpt.gamma",
+                 requires=["ph.x", "dynmat.x", "Raman: norm-conserving pseudopotentials (nc_pseudo_family)"]),
 ]
 
 METHODS = [

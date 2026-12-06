@@ -218,6 +218,18 @@ def phonon_view(ph: dict) -> html.Div:
         t.update_yaxes(title_text="F (kJ/mol)", secondary_y=True)
         parts.append(html.H6("Harmonic thermodynamics", className="mt-3"))
         parts.append(_graph(t, 340))
+    stability = ph.get("stability")
+    if stability:
+        parts.insert(0, html.Div(
+            f"{'Dynamically stable' if stability.get('dynamically_stable') else 'Dynamically unstable'} · lowest "
+            f"frequency {stability.get('min_frequency_thz', 0):.3f} THz (tolerance {stability.get('tolerance_thz')}"
+            f" THz){' · supercell ' + 'x'.join(str(r[i]) for i, r in enumerate(ph['supercell_matrix'])) if ph.get('supercell_matrix') else ''}",
+            className="small text-muted mb-1"))
+    if ph.get("gamma_modes"):
+        parts.append(html.H6("Modes at Γ", className="mt-3"))
+        parts.append(_rows(["Modes", "Degeneracy", "Frequency (THz)", "Frequency (cm⁻¹)", "Kind"],
+                           [[m["modes"], m["degeneracy"], f"{m['frequency_thz']:.3f}", f"{m['frequency_cm-1']:.1f}",
+                             m["kind"]] for m in ph["gamma_modes"]], numeric_from=1))
     return html.Div(parts)
 
 
@@ -354,6 +366,38 @@ def optics_view(o: dict) -> html.Div:
         a.update_xaxes(title_text="Photon energy (eV)")
         a.update_yaxes(title_text="Absorption coefficient (cm⁻¹)", type="log")
         parts.append(_graph(a, 320))
+    if o.get("refractive_index"):
+        nk = go.Figure()
+        nk.add_trace(go.Scatter(x=o["energy_ev"], y=o["refractive_index"], name="Refractive index n",
+                                line={"color": UP}))
+        nk.add_trace(go.Scatter(x=o["energy_ev"], y=o.get("extinction_coefficient"), name="Extinction coefficient k",
+                                line={"color": DOWN}))
+        nk.update_xaxes(title_text="Photon energy (eV)")
+        nk.update_yaxes(title_text="n, k")
+        parts.append(_graph(nk, 320))
+    if o.get("reflectivity"):
+        r = go.Figure(go.Scatter(x=o["energy_ev"], y=o["reflectivity"], line={"color": PALETTE[3]}))
+        r.update_xaxes(title_text="Photon energy (eV)")
+        r.update_yaxes(title_text="Reflectivity R (normal incidence)", range=[0, 1])
+        parts.append(_graph(r, 300))
+    if o.get("conductivity_s_per_cm"):
+        c = go.Figure(go.Scatter(x=o["energy_ev"], y=o["conductivity_s_per_cm"], line={"color": PALETTE[4]}))
+        c.update_xaxes(title_text="Photon energy (eV)")
+        c.update_yaxes(title_text="Optical conductivity σ₁ (S/cm)")
+        parts.append(_graph(c, 300))
+    tr = o.get("transitions") or {}
+    if o.get("eps_static") or tr:
+        eps = o.get("eps_static") or {}
+        parts.insert(0, dbc.Row([
+            _stat("ε∞ (average)", _fmt(eps.get("average"), 3), "xx {} · yy {} · zz {}".format(
+                *[_fmt(eps.get(k), 2) for k in ("xx", "yy", "zz")]) if eps else None),
+            _stat("Refractive index n(0)", _fmt(o.get("n_static"), 3)),
+            _stat("Absorption onset", _fmt(tr.get("onset_ev"), 2, "eV")),
+            _stat("Main transitions", ", ".join(f"{p['energy_ev']:.2f}" for p in tr.get("peaks") or []) or "—",
+                  "peaks of ε₂ (eV)"),
+        ], className="g-2 mb-2"))
+    if o.get("method"):
+        parts.append(html.Div(o["method"], className="small text-muted mt-2"))
     return html.Div(parts)
 
 
@@ -537,4 +581,72 @@ def magnetism_view(m: dict) -> html.Div:
                                [[f"{s.get('species') or ''}{s['site']}", _fmt(s.get("moment_mu_b"), 3)]
                                 for s in moments["sites"]]))
     parts += [html.Div(n, className="small text-muted mt-2") for n in m.get("notes") or []]
+    return html.Div(parts)
+
+
+# --- thermal and vibrational spectroscopy --------------------------------------------------------
+
+def thermal_view(t: dict) -> html.Div:
+    """Quasi-harmonic G(T), V(T), α(T), B(T) and Cp(T)."""
+    temps = t["temperature_k"]
+    alpha = t.get("linear_thermal_expansion_per_k") or []
+    at = {k: (t.get(k) or [None])[-1] for k in ("volume_a3", "bulk_modulus_gpa", "heat_capacity_p")}
+    tiles = dbc.Row([
+        _stat(f"α (linear) at {temps[-1]:.0f} K", f"{alpha[-1] * 1e6:.2f} ×10⁻⁶ K⁻¹" if alpha else "—"),
+        _stat(f"Volume at {temps[-1]:.0f} K", _fmt(at["volume_a3"], 3, "Å³"), f"{t.get('n_atoms')} atoms"),
+        _stat(f"B at {temps[-1]:.0f} K", _fmt(at["bulk_modulus_gpa"], 1, "GPa"), f"{t['bulk_modulus_gpa'][0]:.1f} GPa at 0 K"
+              if t.get("bulk_modulus_gpa") else None),
+        _stat(f"Cp at {temps[-1]:.0f} K", _fmt(at["heat_capacity_p"], 2, "J/(K·mol)")),
+    ], className="g-2 mb-2")
+    figs = []
+    for key, title, scale in (("gibbs_free_energy_ev", "Gibbs free energy G (eV/cell)", 1),
+                              ("linear_thermal_expansion_per_k", "Linear thermal expansion (10⁻⁶ K⁻¹)", 1e6),
+                              ("volume_a3", "Volume (Å³/cell)", 1), ("bulk_modulus_gpa", "Bulk modulus (GPa)", 1),
+                              ("heat_capacity_p", "Cp (J/(K·mol))", 1)):
+        if t.get(key):
+            f = go.Figure(go.Scatter(x=temps, y=[v * scale for v in t[key]], line={"color": UP, "width": 2}))
+            f.update_xaxes(title_text="Temperature (K)")
+            f.update_yaxes(title_text=title)
+            figs.append(dbc.Col(_graph(f, 280), lg=6))
+    return html.Div([tiles, dbc.Row(figs, className="g-2"),
+                     html.Div(t.get("method") or "", className="small text-muted mt-2")])
+
+
+def thermal_conductivity_view(k: dict) -> html.Div:
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=k["temperature_k"], y=k["kappa_average_w_per_mk"], name="κ average (xx, yy, zz)",
+                             line={"color": UP, "width": 2}))
+    for i, comp in enumerate((k.get("components") or [])[:3]):
+        fig.add_trace(go.Scatter(x=k["temperature_k"], y=[row[i] for row in k["kappa_w_per_mk"]], name=f"κ{comp}",
+                                 line={"color": PALETTE[(i + 1) % len(PALETTE)], "dash": "dot", "width": 1.5}))
+    fig.update_xaxes(title_text="Temperature (K)")
+    fig.update_yaxes(title_text="Lattice thermal conductivity (W/(m·K))", type="log")
+    near = min(range(len(k["temperature_k"])), key=lambda i: abs(k["temperature_k"][i] - 300))
+    return html.Div([
+        dbc.Row([_stat(f"κ at {k['temperature_k'][near]:.0f} K", _fmt(k["kappa_average_w_per_mk"][near], 2, "W/(m·K)")),
+                 _stat("q-point mesh", "x".join(map(str, k.get("q_mesh") or [])) or "—"),
+                 _stat("Displacements", str(k.get("n_displacements", "—")))], className="g-2 mb-2"),
+        _graph(fig, 360), html.Div(k.get("method") or "", className="small text-muted mt-2")])
+
+
+def spectra_view(v: dict) -> html.Div:
+    """Γ-point modes as infrared and Raman stick spectra plus the mode table."""
+    modes = [m for m in v.get("modes") or [] if not m.get("acoustic")]
+    parts = []
+    for key, title, unit in (("ir_intensity", "Infrared intensity", v.get("ir_units")),
+                             ("raman_activity", "Raman activity", v.get("raman_units"))):
+        if any(m.get(key) is not None for m in modes):
+            fig = go.Figure(go.Bar(x=[m["frequency_cm-1"] for m in modes], y=[m.get(key) or 0 for m in modes],
+                                   width=4, marker={"color": UP if key == "ir_intensity" else DOWN},
+                                   hovertemplate="%{x:.1f} cm⁻¹: %{y:.4g}<extra></extra>"))
+            fig.update_xaxes(title_text="Frequency (cm⁻¹)")
+            fig.update_yaxes(title_text=f"{title} ({unit})")
+            parts.append(html.Div(title, className="fw-semibold small mt-2"))
+            parts.append(_graph(fig, 280))
+    rows = [[m["mode"], f"{m['frequency_cm-1']:.2f}", f"{m['frequency_thz']:.3f}", _fmt(m.get("ir_intensity"), 4),
+             _fmt(m.get("raman_activity"), 4), _fmt(m.get("depolarization"), 3),
+             ", ".join(x for x, f in (("IR", "ir_active"), ("Raman", "raman_active")) if m.get(f)) or "silent"]
+            for m in modes]
+    parts.append(_rows(["Mode", "cm⁻¹", "THz", "IR", "Raman", "Depol.", "Activity"], rows))
+    parts += [html.Div(n, className="small text-muted mt-2") for n in v.get("notes") or []]
     return html.Div(parts)

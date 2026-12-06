@@ -317,6 +317,9 @@ def phonons(doc: dict) -> dict:
                                       "heat_capacity": "J/(K·mol)", "internal_energy": "J/mol"}}
     if "bands" not in result and "dos" not in result:
         raise NormalizationError("The phonon document has neither a band structure nor a DOS.")
+    for key in ("gamma_modes", "stability", "supercell_matrix", "n_displacements"):     # QE phonon engine
+        if doc.get(key) is not None:
+            result[key] = doc[key]
     return result
 
 
@@ -390,7 +393,11 @@ def eos(doc: dict) -> dict:
 
 
 def dielectric(doc: dict) -> dict:
-    """Static dielectric tensors, Born effective charges and piezoelectric tensor (VASP DFPT)."""
+    """Static dielectric tensors, Born effective charges and piezoelectric tensor (VASP or QE DFPT)."""
+    if isinstance(doc.get("dielectric"), dict):                                      # QE ph.x engine
+        return doc["dielectric"]
+    if doc.get("program") == "qe":
+        return None
     calc = _last_calc_output(doc)
     outcar = calc.get("outcar") or {}
     electronic = calc.get("epsilon_static") or outcar.get("dielectric_tensor")
@@ -416,7 +423,10 @@ def dielectric(doc: dict) -> dict:
 
 
 def optics(doc: dict) -> dict:
-    """Frequency-dependent dielectric function (LOPTICS), averaged over x, y, z, and absorption."""
+    """Frequency-dependent dielectric function (VASP LOPTICS or QE epsilon.x), averaged over x, y, z, with
+    absorption and (QE) the derived optical constants."""
+    if isinstance(doc.get("optics"), dict):
+        return _qe_optics(doc["optics"])
     calc = _last_calc_output(doc)
     fdd = calc.get("frequency_dependent_dielectric") or {}
     energies = fdd.get("energy") or fdd.get("energies")
@@ -436,6 +446,46 @@ def optics(doc: dict) -> dict:
     if absorption and len(absorption) == len(energies):
         result["absorption_cm-1"] = _round_list(np.asarray(absorption, dtype=float)[idx], 3)
     return result
+
+
+SPECTRUM_KEYS = ("energy_ev", "real", "imaginary", "absorption_cm-1", "refractive_index", "extinction_coefficient",
+                 "reflectivity", "conductivity_s_per_cm")
+
+
+def _qe_optics(data: dict) -> dict:
+    energies = data.get("energy_ev") or []
+    if not energies:
+        raise NormalizationError("The task has no frequency-dependent dielectric function.")
+    idx = _subsample(len(energies), MAX_SPECTRUM_POINTS)
+    out = {k: v for k, v in data.items() if k not in SPECTRUM_KEYS and k != "components"}
+    for key in SPECTRUM_KEYS:
+        if data.get(key) and len(data[key]) == len(energies):
+            out[key] = [data[key][i] for i in idx]
+    return out
+
+
+def thermal(doc: dict) -> dict:
+    """Quasi-harmonic G(T), V(T), thermal expansion, B(T) and Cp(T) (QE phonon engine)."""
+    data = doc.get("thermal")
+    if not isinstance(data, dict) or not data.get("temperature_k"):
+        raise NormalizationError("The task has no quasi-harmonic thermodynamics.")
+    return data
+
+
+def thermal_conductivity(doc: dict) -> dict:
+    """Lattice thermal conductivity κ(T) (phono3py)."""
+    data = doc.get("thermal_conductivity")
+    if not isinstance(data, dict) or not data.get("temperature_k"):
+        raise NormalizationError("The task has no lattice thermal conductivity.")
+    return data
+
+
+def vibrational_spectra(doc: dict) -> dict:
+    """Γ-point modes with infrared intensities and Raman activities (QE ph.x + dynmat.x)."""
+    data = doc.get("vibrational_spectra")
+    if not isinstance(data, dict) or not data.get("modes"):
+        raise NormalizationError("The task has no infrared or Raman data.")
+    return data
 
 
 # --- structure analysis and energetics ----------------------------------------------------------
@@ -530,6 +580,9 @@ NORMALIZERS = {
     "charges": charges,
     "charge_density": charge_density,
     "magnetism": magnetism,
+    "thermal": thermal,
+    "thermal_conductivity": thermal_conductivity,
+    "vibrational_spectra": vibrational_spectra,
 }
 
 

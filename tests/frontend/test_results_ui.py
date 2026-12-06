@@ -254,3 +254,43 @@ def test_results_views_register_phase2_kinds():
 
     out = _render(cb.results_views(Client(), "c1", {"available": ["dos", "magnetism"]}))
     assert "N(E_F) = 0.400 states/eV" in out and "Magnetic properties" in out
+
+
+def test_phase3_views():
+    ph = {"has_imaginary_modes": False, "unit": "THz", "dos": {"frequencies": [0, 5], "densities": [0, 1]},
+          "stability": {"dynamically_stable": True, "min_frequency_thz": -0.002, "tolerance_thz": 0.1},
+          "supercell_matrix": [[3, 0, 0], [0, 3, 0], [0, 0, 3]],
+          "gamma_modes": [{"modes": "1-3", "degeneracy": 3, "frequency_thz": 0.0, "frequency_cm-1": 0.0,
+                           "kind": "acoustic"}]}
+    out = _render(rv.phonon_view(ph))
+    assert "Dynamically stable" in out and "3x3x3" in out and "Modes at Γ" in out and "acoustic" in out
+    temps = [0, 100, 300]
+    th = {"temperature_k": temps, "gibbs_free_energy_ev": [-3.5, -3.51, -3.6], "volume_a3": [11.6, 11.61, 11.7],
+          "thermal_expansion_per_k": [0, 3e-5, 5e-5], "linear_thermal_expansion_per_k": [0, 1e-5, 1.67e-5],
+          "bulk_modulus_gpa": [140.0, 139.0, 135.0], "heat_capacity_p": [0, 16, 24.5], "n_atoms": 1,
+          "method": "QHA."}
+    out = _render(rv.thermal_view(th))
+    assert "16.70 ×10⁻⁶ K⁻¹" in out and "135.0 GPa" in out and "140.0 GPa at 0 K" in out and "Cp at 300 K" in out
+    k = {"temperature_k": [100, 300], "kappa_w_per_mk": [[300, 300, 300, 0, 0, 0], [100, 100, 100, 0, 0, 0]],
+         "kappa_average_w_per_mk": [300, 100], "components": ["xx", "yy", "zz", "yz", "xz", "xy"],
+         "q_mesh": [11, 11, 11], "n_displacements": 222}
+    out = _render(rv.thermal_conductivity_view(k))
+    assert "κ at 300 K" in out and "100.00 W/(m·K)" in out and "11x11x11" in out
+    sp = {"modes": [{"mode": 1, "frequency_cm-1": 0.0, "frequency_thz": 0.0, "acoustic": True},
+                    {"mode": 4, "frequency_cm-1": 508.24, "frequency_thz": 15.24, "ir_intensity": 0.0,
+                     "raman_activity": 34.4, "depolarization": 0.75, "acoustic": False, "ir_active": False,
+                     "raman_active": True}],
+          "raman": True, "ir_units": "(D/Å)²/amu", "raman_units": "Å⁴/amu", "notes": ["Γ-point"]}
+    out = _render(rv.spectra_view(sp))
+    assert "Raman activity" in out and "508.24" in out and '"Raman"' in out and "Γ-point" in out
+    e = [0, 1, 2]
+    op = {"energy_ev": e, "real": [4, 4.1, 4.3], "imaginary": [0, 0.1, 1], "refractive_index": [2, 2.0, 2.1],
+          "extinction_coefficient": [0, 0.02, 0.2], "reflectivity": [0.11, 0.11, 0.13],
+          "conductivity_s_per_cm": [0, 10, 200], "eps_static": {"xx": 4, "yy": 4, "zz": 4, "average": 4.0},
+          "n_static": 2.0, "transitions": {"onset_ev": 0.8, "peaks": [{"energy_ev": 2.0, "eps2": 1}]},
+          "method": "epsilon.x"}
+    out = _render(rv.optics_view(op))
+    for text in ("Refractive index n", "Reflectivity", "Optical conductivity", "0.80 eV", "2.00", "epsilon.x"):
+        assert text in out, text
+    for kind in ("thermal", "thermal_conductivity", "vibrational_spectra"):
+        assert kind in cb.KIND_ORDER and kind in cb.KIND_TITLES

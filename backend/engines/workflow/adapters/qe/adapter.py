@@ -31,11 +31,17 @@ STAGE_LABELS = {
     "charge": "Charge density, potential and ELF (pp.x)",
     "magnetic": "Magnetic orderings",
     "magnetic_anisotropy": "Spin-orbit runs along four directions",
+    "phonons": "Phonons (displaced supercells, phonopy)",
+    "qha": "Quasi-harmonic phonons at several volumes",
+    "thermal_conductivity": "Third-order force constants (phono3py)",
+    "optics": "Dielectric function (epsilon.x)",
+    "dfpt": "Γ-point DFPT: infrared and Raman (ph.x)",
 }
 STAGE_DEPENDENCIES = {
     "relax": [], "static": ["relax"], "nscf_line": ["static"], "nscf_uniform": ["static"],
     "eos": ["relax"], "elastic": ["relax"], "energetics": ["static"],
     "pdos": ["nscf_uniform"], "charge": ["static"], "magnetic": ["relax"], "magnetic_anisotropy": ["relax"],
+    "phonons": ["relax"], "qha": ["relax"], "thermal_conductivity": ["relax"], "optics": ["relax"], "dfpt": ["relax"],
 }
 _ELEC = ("ecutwfc", "ecutrho", "kspacing", "smearing", "degauss", "conv_thr", "spin_polarized")
 STAGE_PARAMETERS = {
@@ -50,6 +56,12 @@ STAGE_PARAMETERS = {
     "charge": _ELEC,
     "magnetic": _ELEC,
     "magnetic_anisotropy": _ELEC,
+    "phonons": (*_ELEC, "phonon_min_length", "phonon_displacement", "thermal_t_max"),
+    "qha": (*_ELEC, "relax_fmax", "phonon_min_length", "phonon_displacement", "thermal_t_max", "qha_points",
+            "qha_strain"),
+    "thermal_conductivity": (*_ELEC, "phonon_displacement", "thermal_t_max", "kappa_min_length", "kappa_mesh"),
+    "optics": (*_ELEC, "dos_kspacing", "optics_nbnd_factor", "optics_broadening", "optics_max_energy"),
+    "dfpt": _ELEC,
 }
 QE_RESULT_SOURCES = {
     "eos": (("eos",), None),
@@ -60,12 +72,19 @@ QE_RESULT_SOURCES = {
     "charge": (("charge_density", "charges"), None),
     "magnetic": (("magnetism",), None),
     "magnetic_anisotropy": (("magnetism",), None),
+    "phonons": (("phonons",), None),
+    "qha": (("thermal",), None),
+    "thermal_conductivity": (("thermal_conductivity",), None),
+    "optics": (("optics",), None),
+    "dfpt": (("vibrational_spectra", "dielectric"), None),
 }
 RELAX_STEPS_PER_POINT = 4          # typical ionic steps of a fixed-cell relaxation, for the estimate
 ELASTIC_DEFORMATIONS = 24          # 6 independent strains x 4 magnitudes
 MAGNETIC_RUNS = 6                  # non-magnetic, ferromagnetic and up to four orderings (some in doubled cells)
 SOC_FACTOR = 6.0                   # non-collinear spin-orbit SCF relative to a collinear one
 ANISOTROPY_DIRECTIONS = 4
+OPTICS_RUNS = 4                    # SCF + non-SCF with ~3x the bands on the dense mesh + epsilon.x
+FC3_DISPLACEMENTS_PER_ATOM = 60    # rough count of phono3py displaced supercells per atom of the cell
 METALLIC_HINT = frozenset({"Li", "Na", "K", "Mg", "Al", "Cu", "Ag", "Au", "Fe", "Ni", "Co", "Pt", "Pd", "Zn"})
 MAGNETIC_HINT = frozenset({"Fe", "Co", "Ni", "Mn", "Cr"})
 
@@ -110,6 +129,17 @@ class QeAdapter(StagedAdapter):
             return ANISOTROPY_DIRECTIONS * SOC_FACTOR
         if key in ("pdos", "charge"):
             return 0.5                        # post-processing of saved wavefunctions
+        n = request.structure.n_sites
+        if key == "phonons":
+            return 3 * n                      # displaced supercells (an upper bound; symmetry removes most)
+        if key == "qha":
+            return int(params.get("qha_points") or 5) * (3 * n + RELAX_STEPS_PER_POINT)
+        if key == "thermal_conductivity":
+            return FC3_DISPLACEMENTS_PER_ATOM * n
+        if key == "optics":
+            return OPTICS_RUNS
+        if key == "dfpt":
+            return (3 * n + 3) * 2            # one linear response per displacement and field direction
         return 1
 
     def stage_cost(self, key: str, request: CalculationRequest) -> tuple[float, int]:
@@ -128,5 +158,18 @@ class QeAdapter(StagedAdapter):
             return max(0.05, per_element * len(set(facts.elements)) * float(request.method.get("cost_factor", 1.0))), 1
         base_key = key if key in model["stage_core_hours"] else "static"
         spin = bool(params.get("spin_polarized")) or key == "magnetic"
-        cost = self.scaled_cost(model, base_key, request, kpoints=nk, basis_ratio=ratio, spin=spin)
+        sites = None
+        if key in ("phonons", "qha", "thermal_conductivity"):
+            # supercell calculations: more atoms, proportionally fewer k-points
+            length = params.get("kappa_min_length" if key == "thermal_conductivity" else "phonon_min_length")
+            multiple = supercell_multiple(facts.reciprocal_abc, float(length or (8 if key == "thermal_conductivity"
+                                                                               else 10)))
+            sites, nk = facts.n_sites * multiple, max(1, round(nk / multiple))
+        cost = self.scaled_cost(model, base_key, request, sites=sites, kpoints=nk, basis_ratio=ratio, spin=spin)
         return cost * self.calculations_per_stage(key, request), 1
+
+
+def supercell_multiple(reciprocal_abc, min_length: float) -> int:
+    """Cells in the diagonal supercell whose widths (2π/|b*ᵢ|) all reach ``min_length`` (qe/phonons.py)."""
+    import math
+    return math.prod(max(1, math.ceil(min_length * r / (2 * math.pi) - 1e-6)) for r in reciprocal_abc)

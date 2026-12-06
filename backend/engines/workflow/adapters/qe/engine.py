@@ -88,14 +88,22 @@ def pw_calculator(atoms, settings: dict, name: str, *, calculation: str = "scf",
 
     ``extra`` overrides namelist entries ({"system": {...}, "control": {...}}; a None value removes one).
     Without ``kpts``/``explicit_kpoints`` the SCF k-point spacing of the settings is used."""
+    path = write_input(atoms, settings, name, calculation=calculation, family=family, extra=extra,
+                       kspacing=kspacing, kpts=kpts, nbnd=nbnd, explicit_kpoints=explicit_kpoints)
+    return qepy_runner.calculator(path, log_path(name))
+
+
+def write_input(atoms, settings: dict, name: str, *, calculation: str = "scf", family: str | None = None,
+                extra: dict | None = None, kspacing: float | None = None, kpts=None, nbnd: int | None = None,
+                explicit_kpoints=None) -> Path:
+    """Write ``pw_<name>.in`` (see :func:`pw_calculator`) without starting pw.x; for non-SCF runs."""
     seed_magnetization(atoms, settings)
     directory, pseudos = pseudopotential_map(atoms, settings, family)
     data = _merge(inputs.input_data(settings, calculation, pseudo_directory=directory, nbnd=nbnd), extra)
     if kpts is None and explicit_kpoints is None:
         kspacing = kspacing or settings["kspacing"]
-    path = inputs.write_pw_input(Path.cwd() / f"pw_{name}.in", atoms, data, pseudos, kspacing=kspacing,
+    return inputs.write_pw_input(Path.cwd() / f"pw_{name}.in", atoms, data, pseudos, kspacing=kspacing,
                                  kpts=kpts, explicit_kpoints=explicit_kpoints)
-    return qepy_runner.calculator(path, log_path(name))
 
 
 def log_path(name: str) -> Path:

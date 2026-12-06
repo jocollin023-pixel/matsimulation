@@ -75,6 +75,17 @@ def qe_settings(parameters: dict, method_settings: dict) -> dict:
         "eos_strain": float(parameters.get("eos_strain") or 0.06),
         "elastic_strain": float(parameters.get("elastic_strain") or 0.01),
         "reference_box": float(parameters.get("reference_box") or 12.0),
+        # vibrational and thermal (qe/phonons.py), optics (qe/optics.py)
+        "phonon_min_length": float(parameters.get("phonon_min_length") or 10.0),
+        "phonon_displacement": float(parameters.get("phonon_displacement") or 0.01),
+        "thermal_t_max": float(parameters.get("thermal_t_max") or 1000.0),
+        "qha_points": int(parameters.get("qha_points") or 5),
+        "qha_strain": float(parameters.get("qha_strain") or 0.03),
+        "kappa_min_length": float(parameters.get("kappa_min_length") or 8.0),
+        "kappa_mesh": int(parameters.get("kappa_mesh") or 11),
+        "optics_nbnd_factor": float(parameters.get("optics_nbnd_factor") or 3.0),
+        "optics_broadening": float(parameters.get("optics_broadening") or 0.1),
+        "optics_max_energy": float(parameters.get("optics_max_energy") or 20.0),
     }
 
 

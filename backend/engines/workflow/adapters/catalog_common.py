@@ -75,6 +75,32 @@ PROPERTY_INFO = {
                     "[001], [100], [110] and [111]; easy and hard axes.",
         expected_outputs=["magnetic_anisotropy_energy", "easy_axis"],
         visualization_types=["table"], base_credits=6.0, order=95),
+    "thermal_expansion": dict(
+        name="Quasi-harmonic thermodynamics", category="vibrational",
+        description="Gibbs free energy, thermal expansion, temperature-dependent volume and bulk modulus and the "
+                    "constant-pressure heat capacity from phonons at several volumes (quasi-harmonic approximation).",
+        expected_outputs=["gibbs_free_energy", "thermal_expansion", "heat_capacity_p", "bulk_modulus_t"],
+        visualization_types=["line"], base_credits=10.0, order=55),
+    "thermal_conductivity": dict(
+        name="Lattice thermal conductivity", category="vibrational",
+        description="Lattice thermal conductivity κ(T) from third-order force constants (phono3py, "
+                    "relaxation-time approximation).",
+        expected_outputs=["lattice_thermal_conductivity"],
+        visualization_types=["line"], base_credits=20.0, order=57),
+    "optics": dict(
+        name="Optical properties", category="optical",
+        description="Dielectric function, absorption, reflectivity, refractive index, extinction coefficient, "
+                    "optical conductivity and interband transitions.",
+        expected_outputs=["dielectric_function", "absorption", "reflectivity", "refractive_index",
+                          "optical_conductivity"],
+        visualization_types=["spectrum"], base_credits=4.0, order=100),
+    "raman_ir": dict(
+        name="Infrared and Raman spectra", category="vibrational",
+        description="Γ-point phonon modes with infrared intensities and Raman activities, Born effective charges "
+                    "and the electronic dielectric tensor (density-functional perturbation theory).",
+        expected_outputs=["gamma_modes", "ir_intensities", "raman_activities", "born_charges",
+                          "dielectric_tensor"],
+        visualization_types=["spectrum", "table"], base_credits=6.0, order=58),
 }
 
 # (property, stages, relaxation rule) used by most programs
@@ -91,6 +117,10 @@ STANDARD_STAGES = {
     "charge_density": (["static", "charge"], "optional"),
     "magnetism": (["magnetic"], "optional"),
     "magnetic_anisotropy": (["magnetic_anisotropy"], "optional"),
+    "thermal_expansion": (["qha"], "always"),
+    "thermal_conductivity": (["thermal_conductivity"], "always"),
+    "optics": (["optics"], "optional"),
+    "raman_ir": (["dfpt"], "always"),
 }
 
 

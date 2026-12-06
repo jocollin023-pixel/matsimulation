@@ -15,14 +15,17 @@ from frontend.pages.calculation_detail import TABS
 HIDDEN = {"display": "none"}
 SHOWN: dict = {}
 KIND_ORDER = ("energetics", "structure_analysis", "convergence", "band_structure", "band_analysis", "dos",
-              "charges", "charge_density", "magnetism", "phonons", "elastic", "eos", "dielectric", "optics")
+              "charges", "charge_density", "magnetism", "phonons", "thermal", "thermal_conductivity",
+              "vibrational_spectra", "elastic", "eos", "dielectric", "optics")
 KIND_TITLES = {"convergence": "Geometry optimization convergence", "band_structure": "Electronic band structure",
                "dos": "Density of states", "phonons": "Phonons", "elastic": "Elastic properties",
                "eos": "Equation of state", "dielectric": "Dielectric and piezoelectric response",
                "optics": "Optical properties", "structure_analysis": "Crystal structure and geometry",
                "energetics": "Energetics", "band_analysis": "Band edges and effective masses",
                "charges": "Atomic charges and charge transfer", "charge_density": "Charge density and potential",
-               "magnetism": "Magnetic properties"}
+               "magnetism": "Magnetic properties", "thermal": "Quasi-harmonic thermodynamics",
+               "thermal_conductivity": "Lattice thermal conductivity",
+               "vibrational_spectra": "Infrared and Raman spectra"}
 
 
 @callback(
@@ -59,6 +62,9 @@ def results_views(client, calc_id: str, overview: dict) -> list:
         "charges": rv.charges_view,
         "charge_density": rv.charge_density_view,
         "magnetism": rv.magnetism_view,
+        "thermal": rv.thermal_view,
+        "thermal_conductivity": rv.thermal_conductivity_view,
+        "vibrational_spectra": rv.spectra_view,
     }
     for kind in KIND_ORDER:
         items = fetched.get(kind, [])
