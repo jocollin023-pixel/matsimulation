@@ -35,7 +35,10 @@ def test_administration_is_separate_from_the_workspace():
     assert navbar({**USER, "role": "user"}, FALLBACK_NAV).children[2] is None
     assert '"href": "/admin"' in _render(home_header(ADMIN_USER))      # landing header button
     assert '"href": "/admin"' not in _render(home_header({**USER, "role": "expert"}))
-    assert '"href": "/admin"' in _render(topbar(ADMIN_USER)) and "crumb-admin" in _render(topbar(ADMIN_USER))
+    top = _render(topbar(ADMIN_USER))
+    assert '"href": "/admin"' in top and "crumb-admin" in top
+    assert "msp-workspace-link" in top and '"href": "/dashboard"' in top          # back to the workspace
+    assert "msp-workspace-link" not in _render(topbar({**USER, "role": "expert"}))
 
 
 def test_admin_pages_blocked_for_regular_users(app):
@@ -49,9 +52,10 @@ def test_admin_pages_blocked_for_regular_users(app):
 def test_admin_pages_render_for_admins(app):
     with app.server.test_request_context("/admin"):
         auth_session.login_session(token_pair(), ADMIN_USER)
-        for _, path, _, layout in pages.ADMIN_PAGES:
+        for _, path, title, layout in pages.ADMIN_PAGES:
             out = _render(layout())
             assert "Administration" in out and "Administrator access" not in out, path
+            assert f'"children": "{title}"' in out, path                    # heading = sidebar name
 
 
 def test_users_and_audit_callbacks(app, fake_api):
@@ -252,7 +256,7 @@ def test_overview_is_platform_statistics(app, fake_api):
     with app.server.test_request_context("/admin"):
         auth_session.login_session(token_pair(), ADMIN_USER)
         page = _render(pages.overview_layout())
-        assert "Platform statistics" in page and "admin-stats-days" in page and "admin-stats-body" in page
+        assert '"children": "Statistics"' in page and "admin-stats-days" in page and "admin-stats-body" in page
         assert "Statistics" in _render(admin_nav())
         http = fake_api({("GET", "/admin/stats/"): (200, STATS)}, admin_stats)
         out = _render(admin_stats.load_stats(90, 0))

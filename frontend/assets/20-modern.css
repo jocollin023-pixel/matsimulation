@@ -525,5 +525,7 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-root.is-admin .msp-nav-admin { display: block; }
 .msp-root.is-admin .msp-nav-workspace, .msp-root.is-admin .crumb-workspace { display: none; }
 .msp-root.is-admin .crumb-admin { display: inline; }
-.msp-admin-link { color: var(--msp-muted); }
-.msp-root.is-admin .msp-admin-link { color: var(--msp-accent); border-color: var(--msp-accent); }
+.msp-workspace-link, .msp-root.is-admin .msp-admin-link { display: none; }
+.msp-root.is-admin .msp-workspace-link { display: inline-block; }
+.msp-admin-link .btn, .msp-workspace-link .btn { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.msp-admin-link .msp-ico, .msp-workspace-link .msp-ico { width: 15px; height: 15px; }

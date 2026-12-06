@@ -126,8 +126,12 @@ def topbar(user: dict) -> html.Header:
             dcc.Interval(id="nav-unread-poll", interval=30_000, n_intervals=0),
             dcc.Link(dbc.Badge(id="nav-unread-messages", color="danger", pill=True, title="Unread messages"),
                      href="/messages", className="text-decoration-none"),
-            dcc.Link(icon("shield"), href="/admin", title="Administration", className="msp-icon-btn msp-admin-link")
-            if user.get("role") == "admin" else None,
+            # admins switch areas from the header: "Administration" in the workspace, "Workspace" in admin pages
+            *([dcc.Link(dbc.Button([icon("shield"), "Administration"], color="outline-secondary", size="sm"),
+                        href="/admin", className="msp-admin-link"),
+               dcc.Link(dbc.Button([icon("overview"), "Workspace"], color="outline-primary", size="sm"),
+                        href="/dashboard", className="msp-workspace-link")]
+              if user.get("role") == "admin" else []),
             html.Div([name, html.Small(ROLE_LABELS.get(user.get("role"), user.get("role")))],
                      className="msp-user-name"),
             html.Button(icon("logout"), id="logout-button", n_clicks=0, title="Log out",
@@ -179,8 +183,6 @@ def page_title(path: str | None) -> str:
 @callback(Output("msp-crumb", "children"), Input("_pages_location", "pathname"))
 def crumb(pathname):
     title = page_title(pathname)
-    if title == "Administration":
-        return "Statistics"
     return "Overview" if title in ("Dashboard", "") else title
 
 

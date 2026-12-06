@@ -17,6 +17,14 @@ SECTIONS = [("approvals", "Approvals", "/admin/approvals"),
             ("workflows", "Workflows", "/admin/workflows"), ("calculations", "Calculations", "/admin/calculations"),
             ("policies", "Policies", "/admin/policies"), ("cluster", "Cluster", "/admin/cluster"),
             ("audit", "Audit log", "/admin/audit")]
+LEADS = {"approvals": "Calculations waiting for an administrator's decision.",
+         "users": "Accounts, roles and access.",
+         "catalog": "Modeling programs, methods and properties offered to users.",
+         "workflows": "Custom workflows available on the platform.",
+         "calculations": "Every calculation on the platform.",
+         "policies": "Limits and rules that apply to submissions.",
+         "cluster": "Nodes, partitions and jobs on the HPC cluster.",
+         "audit": "Who did what, and when."}
 STATUSES = ["pending_approval", "rejected", "queued", "submitted", "running", "completed", "partially_completed", "failed", "cancelled",
             "recovery_required", "pending", "submitting", "cancelling"]
 
@@ -36,8 +44,8 @@ def _guard():
 
 def admin_nav(active: str) -> html.Div:
     return html.Div([
-        page_header("Admin overview", eyebrow="Administration",
-                    lead="Keep your team, infrastructure, and research resources in balance."),
+        page_header(dict((key, label) for key, label, _ in SECTIONS).get(active, "Administration"),
+                    eyebrow="Administration", lead=LEADS.get(active)),
         dbc.Nav([dbc.NavItem(dbc.NavLink(label, href=href, active=key == active)) for key, label, href in SECTIONS],
                 pills=True, className="mb-3 flex-wrap"),
     ])
@@ -63,7 +71,7 @@ def overview_layout(**_):
     if blocked:
         return blocked
     return html.Div([
-        page_header("Platform statistics", eyebrow="Administration",
+        page_header("Statistics", eyebrow="Administration",
                     lead="Who uses the platform, what runs on it, and how it is going.",
                     actions=[dbc.RadioItems(id="admin-stats-days", value=30, inline=True,
                                             className="msp-seg-radio", input_class_name="btn-check",
@@ -228,13 +236,13 @@ def audit_layout(**_):
 
 
 ADMIN_PAGES = [
-    ("admin", "/admin", "Administration", overview_layout),
+    ("admin", "/admin", "Statistics", overview_layout),
     ("admin_approvals", "/admin/approvals", "Approvals", approvals_layout),
     ("admin_users", "/admin/users", "Users", users_layout),
     ("admin_catalog", "/admin/catalog", "Catalog", catalog_layout),
     ("admin_workflows", "/admin/workflows", "Workflows", workflows_layout),
-    ("admin_calculations", "/admin/calculations", "Calculations (admin)", calculations_layout),
+    ("admin_calculations", "/admin/calculations", "Calculations", calculations_layout),
     ("admin_policies", "/admin/policies", "Policies", policies_layout),
-    ("admin_cluster", "/admin/cluster", "Cluster (admin)", cluster_layout),
+    ("admin_cluster", "/admin/cluster", "Cluster", cluster_layout),
     ("admin_audit", "/admin/audit", "Audit log", audit_layout),
 ]
