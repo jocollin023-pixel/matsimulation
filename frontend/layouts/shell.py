@@ -43,9 +43,30 @@ def theme_toggle() -> html.Button:
                        className="msp-icon-btn msp-theme-toggle", **{"aria-label": "Switch light or dark theme"})
 
 
-def _nav_link(label: str, path: str) -> dbc.NavLink:
-    return dbc.NavLink([icon(ICONS.get(path, "overview")), html.Span(label)], href=path,
-                       active="exact" if path == "/dashboard" else "partial")
+# The administration area has its own sidebar menu (shown on /admin pages, see shell_mode).
+ADMIN_ICONS = {"/admin": "shield", "/admin/approvals": "bolt", "/admin/users": "user", "/admin/catalog": "layers",
+               "/admin/workflows": "flow", "/admin/calculations": "chart", "/admin/policies": "tools",
+               "/admin/cluster": "server", "/admin/audit": "chat"}
+
+
+def _nav_link(label: str, path: str, *, icon_name: str | None = None, exact: bool = False) -> dbc.NavLink:
+    return dbc.NavLink([icon(icon_name or ICONS.get(path, "overview")), html.Span(label)], href=path,
+                       active="exact" if exact or path == "/dashboard" else "partial")
+
+
+def admin_nav() -> html.Div:
+    """Sidebar menu of the administration area (administrators only)."""
+    from frontend.pages.admin import SECTIONS
+
+    links = [_nav_link("Overview", "/admin", icon_name=ADMIN_ICONS["/admin"], exact=True)]
+    links += [_nav_link(label, href, icon_name=ADMIN_ICONS.get(href, "shield")) for _key, label, href in SECTIONS]
+    return html.Div([
+        html.Div("Administration", className="msp-nav-label"),
+        dbc.Nav(links, vertical=True, pills=False),
+        html.Div("Workspace", className="msp-nav-label"),
+        dbc.Nav([_nav_link("Back to workspace", "/dashboard", icon_name="overview", exact=True)],
+                vertical=True, pills=False),
+    ], className="msp-nav-admin")
 
 
 def home_header(user: dict) -> html.Header:
@@ -56,6 +77,8 @@ def home_header(user: dict) -> html.Header:
     return html.Header([
         brand(),
         html.Div([dcc.Link(dbc.Button("Workspace ↗", color="primary", size="sm"), href="/dashboard"),
+                  dcc.Link(dbc.Button("Administration", color="outline-secondary", size="sm"), href="/admin")
+                  if user.get("role") == "admin" else None,
                   html.Span(user.get("full_name") or user.get("username"), className="small text-muted"),
                   toggle,
                   html.Button(icon("logout"), id="logout-button-home", n_clicks=0, title="Log out",
@@ -76,14 +99,16 @@ def navbar(user: dict | None, nav: list[dict] | None = None):
     entries = nav if nav is not None else services.nav_entries()
     links = [_nav_link(e["label"], e["path"]) for e in entries]
     personal = [_nav_link("Account", "/account")]
-    if user.get("role") == "admin":
-        personal.append(_nav_link("Administration", "/admin"))
-    return html.Aside([
-        brand(),
+    workspace = html.Div([
         html.Div("Workspace", className="msp-nav-label"),
         dbc.Nav(links, vertical=True, pills=False),
         html.Div("You", className="msp-nav-label"),
         dbc.Nav(personal, vertical=True, pills=False),
+    ], className="msp-nav-workspace")
+    return html.Aside([
+        brand(),
+        workspace,
+        admin_nav() if user.get("role") == "admin" else None,
         html.Div(f"{user.get('username')} · {ROLE_LABELS.get(user.get('role'), user.get('role'))}",
                  className="msp-sidebar-foot"),
     ], className="msp-sidebar")
@@ -92,7 +117,8 @@ def navbar(user: dict | None, nav: list[dict] | None = None):
 def topbar(user: dict) -> html.Header:
     name = user.get("full_name") or user.get("username")
     return html.Header([
-        html.Div([html.Span("Workspace"), html.Span("/", className="sep"),
+        html.Div([html.Span("Workspace", className="crumb-workspace"),
+                  html.Span("Administration", className="crumb-admin"), html.Span("/", className="sep"),
                   html.Span(id="msp-crumb", className="here")], className="msp-crumbs"),
         html.Div([
             theme_toggle(),
@@ -100,6 +126,8 @@ def topbar(user: dict) -> html.Header:
             dcc.Interval(id="nav-unread-poll", interval=30_000, n_intervals=0),
             dcc.Link(dbc.Badge(id="nav-unread-messages", color="danger", pill=True, title="Unread messages"),
                      href="/messages", className="text-decoration-none"),
+            dcc.Link(icon("shield"), href="/admin", title="Administration", className="msp-icon-btn msp-admin-link")
+            if user.get("role") == "admin" else None,
             html.Div([name, html.Small(ROLE_LABELS.get(user.get("role"), user.get("role")))],
                      className="msp-user-name"),
             html.Button(icon("logout"), id="logout-button", n_clicks=0, title="Log out",
@@ -151,12 +179,17 @@ def page_title(path: str | None) -> str:
 @callback(Output("msp-crumb", "children"), Input("_pages_location", "pathname"))
 def crumb(pathname):
     title = page_title(pathname)
-    return "Overview" if title in ("Dashboard", "") else title
+    return "Overview" if title in ("Dashboard", "Administration", "") else title
 
 
 # Landing page (``/``) inside a logged-in session: hide sidebar, top bar and footer, show the home header.
+# Administration (``/admin...``): the sidebar shows the administration menu instead of the workspace menu.
 clientside_callback(
-    """function (pathname) { return pathname === "/" ? "msp-root is-home" : "msp-root"; }""",
+    """function (pathname) {
+        if (pathname === "/") { return "msp-root is-home"; }
+        var path = pathname || "";
+        return path === "/admin" || path.indexOf("/admin/") === 0 ? "msp-root is-admin" : "msp-root";
+    }""",
     Output("msp-root", "className"),
     Input("_pages_location", "pathname"),
 )

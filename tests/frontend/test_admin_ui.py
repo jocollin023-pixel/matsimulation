@@ -6,7 +6,7 @@ import plotly
 
 from frontend import session as auth_session
 from frontend.callbacks import admin as cb
-from frontend.layouts.shell import navbar
+from frontend.layouts.shell import admin_nav, home_header, navbar, topbar
 from frontend.services import FALLBACK_NAV
 from frontend.pages import admin as pages
 
@@ -22,6 +22,20 @@ def _render(component) -> str:
 def test_admin_link_only_for_admins():
     assert "/admin" in _render(navbar(ADMIN_USER, FALLBACK_NAV))
     assert "/admin" not in _render(navbar({**USER, "role": "user"}, FALLBACK_NAV))
+
+
+def test_administration_is_separate_from_the_workspace():
+    side = navbar(ADMIN_USER, FALLBACK_NAV)
+    workspace, admin = side.children[1], side.children[2]
+    assert "/admin" not in _render(workspace)                         # not in the workspace menu
+    assert "msp-nav-workspace" in workspace.className and "msp-nav-admin" in admin.className
+    menu = _render(admin_nav())
+    for href in ("/admin", "/admin/approvals", "/admin/users", "/admin/audit", "/dashboard"):
+        assert f'"href": "{href}"' in menu, href
+    assert navbar({**USER, "role": "user"}, FALLBACK_NAV).children[2] is None
+    assert '"href": "/admin"' in _render(home_header(ADMIN_USER))      # landing header button
+    assert '"href": "/admin"' not in _render(home_header({**USER, "role": "expert"}))
+    assert '"href": "/admin"' in _render(topbar(ADMIN_USER)) and "crumb-admin" in _render(topbar(ADMIN_USER))
 
 
 def test_admin_pages_blocked_for_regular_users(app):
