@@ -63,13 +63,15 @@ PROGRAM = {
         {"key": "relax_steps", "label": "Maximum relaxation steps", "program_key": None, "type": "int",
          "unit": None, "min": 10, "max": 1000, "default": 100, "recommended": 150, "applies_to": ["*"],
          "advanced": True, "description": "Upper limit on ionic steps of a relaxation."},
-        relax_first_param(["static", "band_structure", "dos", "formation_energy"]),
+        relax_first_param(["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density",
+                           "magnetism", "magnetic_anisotropy"]),
         {"key": "band_line_density", "label": "Band path density", "program_key": None, "type": "int",
          "unit": "k-points/Å⁻¹", "min": 5, "max": 100, "default": 20, "recommended": 20,
          "applies_to": ["band_structure"], "advanced": True,
          "description": "Number of k-points per reciprocal ångström along the high-symmetry path."},
         {"key": "dos_kspacing", "label": "DOS k-point spacing", "program_key": None, "type": "float", "unit": "Å⁻¹",
-         "min": 0.03, "max": 0.5, "default": 0.12, "recommended": 0.1, "applies_to": ["dos"], "advanced": True,
+         "min": 0.03, "max": 0.5, "default": 0.12, "recommended": 0.1, "applies_to": ["dos", "pdos"],
+         "advanced": True,
          "description": "Denser uniform mesh used for the density of states."},
         {"key": "eos_points", "label": "Volumes", "program_key": None, "type": "int", "unit": None,
          "min": 5, "max": 15, "default": 7, "recommended": 9, "applies_to": ["eos"], "advanced": False,
@@ -89,7 +91,9 @@ PROGRAM = {
 PROPERTIES = [
     property_doc(PROGRAM_ID, "relaxation", description="Optimize atomic positions and cell parameters."),
     property_doc(PROGRAM_ID, "static"),
-    property_doc(PROGRAM_ID, "band_structure"),
+    property_doc(PROGRAM_ID, "band_structure",
+                 description="Electronic bands along the high-symmetry path; VBM, CBM, direct and indirect gaps, "
+                             "effective masses and band dispersion."),
     property_doc(PROGRAM_ID, "dos"),
     property_doc(PROGRAM_ID, "eos", stages=["eos"], workflow_implementation="qe.mechanics.eos",
                  description="Energy-volume curve with positions relaxed at each volume; equilibrium volume and "
@@ -98,6 +102,13 @@ PROPERTIES = [
                  description="Elastic constants Cij from stress-strain; bulk, shear and Young's moduli, Poisson's "
                              "ratio and the Born mechanical-stability test."),
     property_doc(PROGRAM_ID, "formation_energy", workflow_implementation="qe.energetics"),
+    property_doc(PROGRAM_ID, "pdos", workflow_implementation="qe.electronic.pdos",
+                 requires=["projwfc.x"]),
+    property_doc(PROGRAM_ID, "charge_density", workflow_implementation="qe.electronic.charge",
+                 requires=["pp.x", "projwfc.x"]),
+    property_doc(PROGRAM_ID, "magnetism", workflow_implementation="qe.magnetism.orderings"),
+    property_doc(PROGRAM_ID, "magnetic_anisotropy", workflow_implementation="qe.magnetism.anisotropy",
+                 requires=["fully relativistic pseudopotentials (method setting fr_pseudo_family)"]),
 ]
 
 METHODS = [

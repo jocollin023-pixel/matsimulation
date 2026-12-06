@@ -419,3 +419,122 @@ def energetics_view(e: dict) -> html.Div:
     return html.Div([tiles, *notes, html.Div("References", className="fw-semibold small mb-1"), refs,
                      html.Div([e.get("method") or "", " ", stability.get("note") or ""],
                               className="small text-muted mt-2")])
+
+
+# --- electronic structure analysis, charges and magnetism ----------------------------------------
+
+def _kpoint(edge: dict | None) -> str:
+    if not edge:
+        return "—"
+    frac = ", ".join(f"{v:g}" for v in edge.get("frac") or [])
+    return f"{edge['label']} ({frac})" if edge.get("label") else f"({frac})"
+
+
+def band_analysis_view(b: dict) -> html.Div:
+    """Band edges, direct/indirect gap, effective masses and band widths."""
+    if b.get("is_metal"):
+        return html.Div([dbc.Row([
+            _stat("Character", "metal"),
+            _stat("Fermi level", _fmt(b.get("efermi_ev"), 3, "eV")),
+            _stat("Bands crossing E_F", str(b.get("bands_crossing_fermi", "—"))),
+        ], className="g-2")])
+    vbm, cbm = b.get("vbm") or {}, b.get("cbm") or {}
+    tiles = dbc.Row([
+        _stat("Band gap", _fmt(b.get("band_gap_ev"), 3, "eV"), "direct" if b.get("direct") else "indirect"),
+        _stat("Direct gap", _fmt(b.get("direct_gap_ev"), 3, "eV"), _kpoint(b.get("direct_gap_kpoint"))),
+        _stat("VBM", _fmt(vbm.get("energy_ev"), 3, "eV"), _kpoint(vbm)),
+        _stat("CBM", _fmt(cbm.get("energy_ev"), 3, "eV"), _kpoint(cbm)),
+        *[_stat(k.replace("_band_width_ev", "").capitalize() + " band width", _fmt(v, 3, "eV"))
+          for k, v in (b.get("dispersion") or {}).items()],
+    ], className="g-2 mb-2")
+    rows = []
+    for carrier, label in (("electron", "Electron"), ("hole", "Hole")):
+        for m in (b.get("effective_masses") or {}).get(carrier) or []:
+            rows.append([label, m["direction"], m.get("spin", "up"), f"{m['mass']:.3f}",
+                         "non-parabolic" if m.get("nonparabolic") else ""])
+    masses = _rows(["Carrier", "Direction", "Spin", "m* (mₑ)", ""], rows, numeric_from=3) if rows else \
+        html.Div("No effective mass could be fitted near the band edges.", className="small text-muted")
+    return html.Div([tiles, html.Div("Effective masses", className="fw-semibold small mb-1"), masses,
+                     *[html.Div(n, className="small text-muted mt-2") for n in b.get("notes") or []]])
+
+
+def charges_view(c: dict) -> html.Div:
+    """Löwdin populations and charge transfer per atom."""
+    rows = [[f"{s['species']}{s['site']}", _fmt(s.get("valence"), 2), _fmt(s.get("charge"), 4),
+             _fmt(s.get("transfer"), 4),
+             ", ".join(f"{k} {v:.3f}" for k, v in (s.get("orbitals") or {}).items())]
+            for s in c.get("sites") or []]
+    spill = c.get("spilling")
+    return html.Div([
+        _rows(["Atom", "Valence", "Population", "Transfer (e)", "Orbital populations"], rows),
+        html.Div([c.get("method") or "", f" Spilling parameter {spill:.4f}." if spill is not None else ""],
+                 className="small text-muted mt-2"),
+    ])
+
+
+FIELD_TITLES = {"density": "Electron density", "density_difference": "Charge-density difference",
+                "potential": "Electrostatic potential", "elf": "Electron localization function",
+                "spin_density": "Spin density"}
+
+
+def charge_density_view(cd: dict) -> html.Div:
+    """Planar averages of the real-space fields along a, b and c, with their ranges."""
+    fields = cd.get("fields") or {}
+    parts = [_rows(["Field", "Unit", "Minimum", "Maximum", "File"],
+                   [[FIELD_TITLES.get(k, k), f.get("unit") or "—", f"{f['min']:.5g}", f"{f['max']:.5g}",
+                     f.get("cube") or "—"] for k, f in fields.items()], numeric_from=2)]
+    for key, f in fields.items():
+        fig = go.Figure()
+        for axis, profile in (f.get("planar") or {}).items():
+            fig.add_trace(go.Scatter(x=profile["position_angstrom"], y=profile["value"], mode="lines",
+                                     name=f"along {axis}", line={"width": 2}))
+        fig.update_xaxes(title_text="Position (Å)")
+        fig.update_yaxes(title_text=f"{FIELD_TITLES.get(key, key)}{' (' + f['unit'] + ')' if f.get('unit') else ''}")
+        parts.append(html.Div(f"{FIELD_TITLES.get(key, key)}, planar average", className="fw-semibold small mt-3"))
+        parts.append(_graph(fig, 300))
+    parts += [dbc.Alert(w, color="warning", className="py-1 small mt-2") for w in cd.get("warnings") or []]
+    parts.append(html.Div("The full 3D fields are in the job files as Gaussian cube files.",
+                          className="small text-muted mt-2"))
+    return html.Div(parts)
+
+
+def magnetism_view(m: dict) -> html.Div:
+    """Magnetic configurations, anisotropy and site moments."""
+    parts = []
+    configs = m.get("configurations") or []
+    if configs:
+        afm = m.get("afm_minus_fm_mev_per_magnetic_atom")
+        parts.append(dbc.Row([
+            _stat("Ground state", m.get("ground_state") or "—", "among the configurations tried"),
+            _stat("E(AFM) − E(FM)", _fmt(afm, 2, "meV"), "per magnetic atom, lowest AFM"),
+            _stat("Magnetic species", ", ".join(m.get("magnetic_species") or []) or "—"),
+        ], className="g-2 mb-2"))
+        parts.append(_rows(["Configuration", "Atoms", "ΔE (meV/magnetic atom)", "Total M (μB)", "|M| (μB)", "Note"],
+                           [[c["name"], c.get("n_atoms"), _fmt(c.get("relative_mev_per_magnetic_atom"), 2),
+                             _fmt(c.get("total_magnetization_mu_b"), 3), _fmt(c.get("absolute_magnetization_mu_b"), 3),
+                             c.get("note") or ""] for c in configs]))
+    mae = m.get("anisotropy")
+    if mae:
+        parts.append(html.Div("Magnetic anisotropy", className="fw-semibold small mt-3 mb-1"))
+        parts.append(dbc.Row([
+            _stat("Easy axis", mae.get("easy_axis") or "—"),
+            _stat("Hard axis", mae.get("hard_axis") or "—"),
+            _stat("MAE", _fmt(mae.get("mae_mev_per_magnetic_atom"), 3, "meV"), "per magnetic atom"),
+        ], className="g-2 mb-2"))
+        parts.append(_rows(["Direction", "θ (°)", "φ (°)", "ΔE (meV/magnetic atom)", "Total M (μB)"],
+                           [[r["direction"], _fmt(r.get("theta_deg"), 2), _fmt(r.get("phi_deg"), 2),
+                             _fmt(r.get("relative_mev_per_magnetic_atom"), 4),
+                             _fmt(r.get("total_magnetization_mu_b"), 3)] for r in mae.get("directions") or []]))
+        parts.append(html.Div(mae.get("method") or "", className="small text-muted mt-2"))
+    moments = m.get("moments")
+    if moments:
+        parts.append(dbc.Row([
+            _stat("Total magnetization", _fmt(moments.get("total_mu_b"), 3, "μB")),
+            _stat("Absolute magnetization", _fmt(moments.get("absolute_mu_b"), 3, "μB")),
+        ], className="g-2 mb-2"))
+        if moments.get("sites"):
+            parts.append(_rows(["Atom", "Moment (μB)"],
+                               [[f"{s.get('species') or ''}{s['site']}", _fmt(s.get("moment_mu_b"), 3)]
+                                for s in moments["sites"]]))
+    parts += [html.Div(n, className="small text-muted mt-2") for n in m.get("notes") or []]
+    return html.Div(parts)

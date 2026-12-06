@@ -5,6 +5,8 @@ forces and stresses for Cu, Au, Al, Ni, ... so the engines' numerics (fits, stre
 tested for real. The pw.x input files are still written with the real pseudopotential lookup.
 """
 
+import re
+
 import numpy as np
 import pytest
 
@@ -139,3 +141,189 @@ def test_new_properties_plan_and_build(auth_client, catalog, gateway):
     assert resp.status_code == 201, resp.json()
     flow, _ = gateway.submissions[0]
     assert [j.name for j in flow.jobs] == ["relax", "eos", "elastic", "static", "energetics"]
+
+
+# --- phase 2: band analysis (any program) -------------------------------------------------------
+
+def _parabolic_bands(m_hole=0.5, m_electron=0.25, gap=1.0):
+    """Si band structure with one parabolic valence and conduction band around Γ."""
+    from pymatgen.core import Structure
+    from backend.engines.workflow.adapters.qe import outputs
+    structure = st.silicon().as_dict()
+    kpts, labels = outputs.kpath(structure, 40)
+    recip = Structure.from_dict(structure).lattice.reciprocal_lattice.matrix
+    k2 = np.array([np.linalg.norm(np.asarray(k) @ recip) ** 2 for k in kpts])
+    vb = -3.80998 * k2 / m_hole
+    cb = gap + 3.80998 * k2 / m_electron
+    eigen = np.array([np.stack([vb - 5, vb, cb, cb + 5], axis=1)])
+    return outputs.band_structure(structure, kpts, labels, eigen, 0.5)
+
+
+def test_band_analysis_finds_edges_and_masses():
+    doc = {"qe_objects": {"bandstructure": _parabolic_bands()}}
+    out = normalize("band_analysis", doc)
+    assert out["band_gap_ev"] == pytest.approx(1.0, abs=1e-3) and out["direct"]
+    assert out["vbm"]["label"] == "Γ" and out["cbm"]["label"] == "Γ" and out["direct_gap_ev"] == pytest.approx(1.0)
+    electrons = [m["mass"] for m in out["effective_masses"]["electron"]]
+    holes = [m["mass"] for m in out["effective_masses"]["hole"]]
+    assert electrons and all(m == pytest.approx(0.25, rel=0.02) for m in electrons)
+    assert holes and all(m == pytest.approx(0.5, rel=0.02) for m in holes)
+    assert out["dispersion"]["valence_band_width_ev"] > 0
+
+
+def test_dos_reports_states_at_the_fermi_level():
+    from backend.engines.workflow.adapters.qe import outputs
+    eigen = np.array([[[-1.0, 0.0, 1.0]] * 4])
+    doc = {"qe_objects": {"dos": outputs.density_of_states(eigen, [1, 1, 1, 1], 0.0, sigma=0.1)}}
+    assert normalize("dos", doc)["at_fermi"]["total"] > 0
+
+
+# --- phase 2: projwfc.x, pp.x --------------------------------------------------------------------
+
+LOWDIN_LOG = """
+ Lowdin Charges:
+
+     Atom #   1: total charge =   3.6000, s =  1.2000, p =  2.4000,
+     Atom #   2: total charge =   4.2000, s =  1.4000, p =  2.8000,
+     Spilling Parameter:   0.0080
+
+     JOB DONE.
+"""
+
+
+def _upf(path, z=4.0):
+    r = np.linspace(0.0, 8.0, 200)
+    rho = 4 * np.pi * r ** 2 * np.exp(-r)                         # integrates to 8π ≈ a few electrons
+    path.write_text(f'<UPF version="2.0.1">\n<PP_HEADER z_valence="{z:.1f}" pseudo_type="NC"/>\n'
+                    f"<PP_MESH><PP_R>{' '.join(map(str, r))}</PP_R></PP_MESH>\n"
+                    f"<PP_RHOATOM>{' '.join(map(str, rho))}</PP_RHOATOM>\n</UPF>\n")
+
+
+def test_pdos_and_lowdin_from_projwfc(pw, monkeypatch):
+    from backend.engines.workflow.adapters.qe import electronic, tools
+    _upf(pw.parent / "pseudo" / "SSSP_efficiency" / "Si.pbe-n.UPF")
+    nscf = pw.parent / "nscf"
+    (nscf / "out" / "mp.save").mkdir(parents=True)
+    e = np.linspace(-5, 5, 11)
+
+    def fake_run(name, text, stem, cwd=None):
+        assert name == "projwfc.x" and "filpdos = 'mp'" in text
+        np.savetxt(pw / "mp.pdos_tot", np.c_[e, np.ones(11) * 2, np.ones(11) * 2])
+        for atom in (1, 2):
+            np.savetxt(pw / f"mp.pdos_atm#{atom}(Si)_wfc#1(s)", np.c_[e, np.ones(11) * 0.4, np.ones(11) * 0.4])
+            np.savetxt(pw / f"mp.pdos_atm#{atom}(Si)_wfc#2(p)", np.c_[e, np.ones(11) * 0.6, *[np.ones(11) * 0.2] * 3])
+        (pw / f"{stem}.out").write_text(LOWDIN_LOG)
+        return pw / f"{stem}.out"
+
+    monkeypatch.setattr(tools, "run", fake_run)
+    si2 = st.silicon().get_primitive_structure().as_dict()
+    doc = electronic.qe_pdos.original(si2, SETTINGS, str(nscf), 0.0)
+    dos = normalize("dos", doc)
+    assert set(dos["elements"]) == {"Si"} and set(dos["orbitals"]) == {"s", "p"}
+    assert dos["orbitals"]["p"]["up"][0] == pytest.approx(2 * 0.6, rel=1e-3)          # 2 atoms x (pz+px+py)
+    charges = normalize("charges", doc)
+    assert [c["transfer"] for c in charges["sites"]] == [0.4, -0.2] and charges["spilling"] == 0.008
+
+
+def test_charge_fields_difference_and_transfer(pw, monkeypatch):
+    from ase.io.cube import write_cube
+    from backend.engines.workflow.adapters.qe import electronic, tools
+    _upf(pw.parent / "pseudo" / "SSSP_efficiency" / "Si.pbe-n.UPF")
+    scf = pw.parent / "scf"
+    (scf / "out" / "mp.save").mkdir(parents=True)
+    si2 = st.silicon().get_primitive_structure().as_dict()
+    atoms = engine.atoms_of(si2)
+    grid = np.random.default_rng(0).random((12, 12, 12))
+
+    def fake_run(name, text, stem, cwd=None):
+        if name == "pp.x":
+            if "plot_num = 8" in text:
+                raise RuntimeError("pp.x failed (exit code 1). ELF not implemented with USPP")
+            cube = re.search(r"fileout = '([^']+)'", text).group(1)
+            with open(pw / cube, "w") as fd:
+                write_cube(fd, atoms, data=grid)
+        else:
+            (pw / f"{stem}.out").write_text(LOWDIN_LOG)
+        return pw / f"{stem}.out"
+
+    monkeypatch.setattr(tools, "run", fake_run)
+    doc = electronic.qe_charge.original(si2, SETTINGS, str(scf), 6.2)
+    out = normalize("charge_density", doc)
+    assert set(out["fields"]) == {"density", "potential", "density_difference"}
+    assert "elf" in out["warnings"][0] and (pw / "density_difference.cube").exists()
+    assert len(out["fields"]["density"]["planar"]["c"]["value"]) == 12
+    assert out["fields"]["potential"]["max"] == pytest.approx(grid.max() * electronic.RY_TO_EV, rel=1e-4)
+    assert normalize("charges", doc)["sites"][0]["valence"] == 4.0
+
+
+def test_missing_qe_program_is_named(monkeypatch, tmp_path):
+    from backend.engines.workflow.adapters.qe import tools
+    monkeypatch.setenv(tools.BIN_ENV, str(tmp_path))
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(tools.ToolMissing, match="projwfc.x was not found"):
+        tools.executable("projwfc.x")
+    assert tools.namelist("X", {"a": "mp", "b": True, "c": 0.5, "d": None}) == "&X\n  a = 'mp'\n  b = .true.\n  c = 0.5\n/\n"
+
+
+# --- phase 2: magnetism -----------------------------------------------------------------------
+
+def nickel():
+    from pymatgen.core import Lattice, Structure
+    return Structure(Lattice.cubic(3.52), ["Ni"] * 4, [[0, 0, 0], [0.5, 0.5, 0], [0.5, 0, 0.5], [0, 0.5, 0.5]])
+
+
+def test_magnetic_orderings(pw):
+    from backend.engines.workflow.adapters.qe import magnetism
+    (pw.parent / "pseudo" / "SSSP_efficiency" / "Ni_pbe_v1.4.uspp.F.UPF").write_text("fake")
+    cands = magnetism.orderings(nickel())
+    assert [c["name"] for c in cands] == ["AFM, alternating planes along a", "AFM, alternating planes along b",
+                                          "AFM, alternating planes along c"]
+    assert all(sum(c["signs"]) == 0 for c in cands)
+    doc = magnetism.qe_magnetic.original(nickel().as_dict(), SETTINGS)
+    out = normalize("magnetism", doc)
+    assert [c["name"] for c in out["configurations"]][:2] == ["Non-magnetic", "Ferromagnetic"]
+    assert out["configurations"][1]["relative_mev_per_magnetic_atom"] == 0.0
+    afm_input = (pw / "pw_mag_afm1.in").read_text()
+    assert re.search(r"starting_magnetization\(1\)\s*=\s*0\.6", afm_input)
+    assert re.search(r"starting_magnetization\(2\)\s*=\s*-0\.6", afm_input)
+    with pytest.raises(ValueError, match="no magnetic elements"):
+        magnetism.qe_magnetic.original(st.silicon().as_dict(), SETTINGS)
+
+
+def test_magnetic_anisotropy_needs_relativistic_pseudopotentials(pw):
+    from backend.engines.workflow.adapters.qe import magnetism
+    lib = pw.parent / "pseudo" / "FR"
+    lib.mkdir()
+    (lib / "Ni.rel-pbe.UPF").write_text("fake")
+    with pytest.raises(ValueError, match="fr_pseudo_family"):
+        magnetism.qe_magnetic_anisotropy.original(nickel().as_dict(), SETTINGS)
+    doc = magnetism.qe_magnetic_anisotropy.original(nickel().as_dict(), {**SETTINGS, "fr_pseudo_family": "FR"})
+    out = normalize("magnetism", doc)["anisotropy"]
+    assert [d["direction"] for d in out["directions"]] == ["[001]", "[100]", "[110]", "[111]"]
+    text = (pw / "pw_mae_111.in").read_text()
+    assert "noncolin" in text and "lspinorb" in text and "nspin" not in text
+    assert re.search(r"angle1\(1\)\s*=\s*54\.7356", text) and "atomic direction" in text
+
+
+def test_spin_polarized_static_reports_moments():
+    doc = {"output": {"structure": nickel().as_dict(),
+                      "magnetization": {"total_mu_b": 2.4, "absolute_mu_b": 2.5,
+                                        "site_moments_mu_b": [0.6, 0.6, 0.6, 0.6]}}}
+    out = normalize("magnetism", doc)
+    assert out["moments"]["total_mu_b"] == 2.4 and out["moments"]["sites"][0]["species"] == "Ni"
+    assert normalize("magnetism", {"output": {"structure": nickel().as_dict()}}) is None
+
+
+def test_phase2_properties_plan(auth_client, catalog, gateway):
+    from shared.enums import UserRole
+    client, _ = auth_client("erin", role=UserRole.EXPERT)
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    props = ["pdos", "charge_density", "magnetism", "magnetic_anisotropy"]
+    body = client.post("/api/v1/calculations/plan/", qe_req(mid, props), format="json").json()
+    assert body["valid"], body
+    assert [s["key"] for s in body["plan"]["stages"]] == ["relax", "static", "magnetic", "magnetic_anisotropy",
+                                                          "nscf_uniform", "charge", "pdos"]
+    resp = submit(client, qe_req(mid, props))
+    assert resp.status_code == 201, resp.json()
+    assert [j.name for j in gateway.submissions[0][0].jobs] == ["relax", "magnetic", "magnetic_anisotropy", "static",
+                                                                "nscf_uniform", "pdos", "charge"]

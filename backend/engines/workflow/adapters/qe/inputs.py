@@ -53,6 +53,10 @@ def qe_settings(parameters: dict, method_settings: dict) -> dict:
     """The stage-independent settings every QE job receives (JSON-serializable)."""
     return {
         "pseudo_family": method_settings.get("pseudo_family", "SSSP_efficiency"),
+        # optional libraries an administrator configures per method (never guessed): fully relativistic
+        # (magnetic anisotropy) and norm-conserving (epsilon.x optics, Raman) pseudopotentials
+        "fr_pseudo_family": method_settings.get("fr_pseudo_family"),
+        "nc_pseudo_family": method_settings.get("nc_pseudo_family"),
         "input_dft": method_settings.get("input_dft"),
         "ecutwfc": float(parameters["ecutwfc"]),
         "ecutrho": float(parameters.get("ecutrho") or 8 * float(parameters["ecutwfc"])),

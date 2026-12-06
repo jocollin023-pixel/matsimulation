@@ -74,6 +74,13 @@ def electrons(log: Path) -> float | None:
     return float(m.group(1)) if m else None
 
 
+def _magnetization(settings: dict) -> dict | None:
+    if not settings.get("spin_polarized"):
+        return None
+    from backend.engines.workflow.adapters.qe.engine import magnetization
+    return magnetization(Path.cwd() / SCF_LOG)
+
+
 def _scf_results(atoms):
     return (float(atoms.get_potential_energy()), atoms.get_forces().tolist(),
             # ASE stress: eV/Å³ Voigt; reported like VASP in kbar (1 eV/Å³ = 1602.1766 kbar)
@@ -101,7 +108,8 @@ def qe_relax(structure: dict, settings: dict) -> dict:
                            f"reached (fmax {settings['relax_fmax']} eV/Å).")
     energy, forces, stress = _scf_results(atoms)
     return outputs.task_document(structure=_structure(atoms), energy=energy, forces=forces, stress=stress,
-                                 efermi=_efermi(Path.cwd() / SCF_LOG), ionic_steps=steps, dir_name=str(Path.cwd()))
+                                 efermi=_efermi(Path.cwd() / SCF_LOG), ionic_steps=steps, dir_name=str(Path.cwd()),
+                                 magnetization=_magnetization(settings))
 
 
 @job
@@ -111,7 +119,8 @@ def qe_scf(structure: dict, settings: dict) -> dict:
     atoms.calc = qepy_runner.calculator(input_path, Path.cwd() / SCF_LOG)
     energy, forces, stress = _scf_results(atoms)
     return outputs.task_document(structure=_structure(atoms), energy=energy, forces=forces, stress=stress,
-                                 efermi=_efermi(Path.cwd() / SCF_LOG), dir_name=str(Path.cwd()))
+                                 efermi=_efermi(Path.cwd() / SCF_LOG), dir_name=str(Path.cwd()),
+                                 magnetization=_magnetization(settings))
 
 
 def _copy_save(scf_dir: str) -> None:

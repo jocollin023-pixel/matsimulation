@@ -9,6 +9,10 @@
 | eos           | ``qe_eos``: fixed-volume relaxations and EOS fits (mechanics.py)            |
 | elastic       | ``qe_elastic``: strained cells, stress-strain fit (mechanics.py)            |
 | energetics    | ``qe_energetics``: isolated atoms and elemental references (energetics.py)  |
+| pdos          | ``qe_pdos``: projwfc.x on the dense-mesh non-SCF run (electronic.py)        |
+| charge        | ``qe_charge``: pp.x fields, density difference, Löwdin charges              |
+| magnetic      | ``qe_magnetic``: non-magnetic, ferromagnetic and AFM orderings              |
+| magnetic_anisotropy | ``qe_magnetic_anisotropy``: spin-orbit runs along four directions     |
 
 The non-SCF jobs take the SCF job's directory (``dir_name``) and Fermi level as inputs, so
 jobflow orders them after it and passes the values at run time. Property engines start from the
@@ -20,14 +24,16 @@ from __future__ import annotations
 from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
 from backend.engines.workflow.adapters.qe.inputs import qe_settings
 
-SCF_CONSUMERS = {"nscf_line", "nscf_uniform", "energetics"}
+SCF_CONSUMERS = {"nscf_line", "nscf_uniform", "energetics", "pdos", "charge"}
 
 
 def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure, name: str) -> BuiltWorkflow:
     from jobflow import Flow
 
+    from backend.engines.workflow.adapters.qe.electronic import qe_charge, qe_pdos
     from backend.engines.workflow.adapters.qe.energetics import qe_energetics
     from backend.engines.workflow.adapters.qe.jobs import qe_nscf_bands, qe_nscf_dos, qe_relax, qe_scf
+    from backend.engines.workflow.adapters.qe.magnetism import qe_magnetic, qe_magnetic_anisotropy
     from backend.engines.workflow.adapters.qe.mechanics import qe_elastic, qe_eos
 
     settings = qe_settings(request.parameters, request.method.get("program_settings") or {})
@@ -49,14 +55,24 @@ def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure,
         add(qe_eos(relaxed, settings), "eos")
     if "elastic" in stages:
         add(qe_elastic(relaxed, settings), "elastic")
+    if "magnetic" in stages:
+        add(qe_magnetic(relaxed, settings), "magnetic")
+    if "magnetic_anisotropy" in stages:
+        add(qe_magnetic_anisotropy(relaxed, settings), "magnetic_anisotropy")
     scf = None
     if "static" in stages or stages & SCF_CONSUMERS:
         scf = add(qe_scf(current, settings), "static")
         current = scf.output["output"]["structure"]
     if "nscf_line" in stages:
         add(qe_nscf_bands(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]), "nscf_line")
-    if "nscf_uniform" in stages:
-        add(qe_nscf_dos(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]), "nscf_uniform")
+    dos = None
+    if "nscf_uniform" in stages or "pdos" in stages:
+        dos = add(qe_nscf_dos(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]),
+                  "nscf_uniform")
+    if "pdos" in stages:
+        add(qe_pdos(current, settings, dos.output["dir_name"], dos.output["output"]["efermi"]), "pdos")
+    if "charge" in stages:
+        add(qe_charge(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]), "charge")
     if "energetics" in stages:
         add(qe_energetics(current, scf.output["output"]["energy"], scf.output["output"]["stress"], settings),
             "energetics")

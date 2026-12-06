@@ -233,7 +233,7 @@ def test_workflow_overview(admin):
     body = client.get(f"{ADMIN}/workflows/").json()
     vasp = next(w for w in body["workflows"] if w["implementation"] == "vasp")
     stages = {s["key"]: s for s in vasp["stages"]}
-    assert stages["nscf_line"]["depends_on"] == ["static"] and stages["nscf_line"]["results"] == ["band_structure"]
+    assert stages["nscf_line"]["depends_on"] == ["static"] and stages["nscf_line"]["results"] == ["band_structure", "band_analysis"]
     assert vasp["workflow_version"].startswith("vasp-atomate2") and vasp["programs"][0]["program_id"] == "vasp"
     assert any(p["property_id"] == "phonons" for p in vasp["properties"])
 

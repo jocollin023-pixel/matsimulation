@@ -27,10 +27,15 @@ STAGE_LABELS = {
     "eos": "Energy-volume curve (fixed-volume relaxations)",
     "elastic": "Strained cells (stress-strain fit)",
     "energetics": "Isolated atoms and elemental references",
+    "pdos": "Projected DOS (projwfc.x)",
+    "charge": "Charge density, potential and ELF (pp.x)",
+    "magnetic": "Magnetic orderings",
+    "magnetic_anisotropy": "Spin-orbit runs along four directions",
 }
 STAGE_DEPENDENCIES = {
     "relax": [], "static": ["relax"], "nscf_line": ["static"], "nscf_uniform": ["static"],
     "eos": ["relax"], "elastic": ["relax"], "energetics": ["static"],
+    "pdos": ["nscf_uniform"], "charge": ["static"], "magnetic": ["relax"], "magnetic_anisotropy": ["relax"],
 }
 _ELEC = ("ecutwfc", "ecutrho", "kspacing", "smearing", "degauss", "conv_thr", "spin_polarized")
 STAGE_PARAMETERS = {
@@ -41,14 +46,26 @@ STAGE_PARAMETERS = {
     "eos": (*_ELEC, "relax_fmax", "eos_points", "eos_strain"),
     "elastic": (*_ELEC, "relax_fmax", "elastic_strain"),
     "energetics": (*_ELEC, "relax_fmax", "reference_box"),
+    "pdos": (*_ELEC, "dos_kspacing"),
+    "charge": _ELEC,
+    "magnetic": _ELEC,
+    "magnetic_anisotropy": _ELEC,
 }
 QE_RESULT_SOURCES = {
     "eos": (("eos",), None),
     "elastic": (("elastic",), None),
     "energetics": (("energetics",), None),
+    "static": (("summary", "structure_analysis", "magnetism"), None),
+    "pdos": (("dos", "charges"), None),
+    "charge": (("charge_density", "charges"), None),
+    "magnetic": (("magnetism",), None),
+    "magnetic_anisotropy": (("magnetism",), None),
 }
 RELAX_STEPS_PER_POINT = 4          # typical ionic steps of a fixed-cell relaxation, for the estimate
 ELASTIC_DEFORMATIONS = 24          # 6 independent strains x 4 magnitudes
+MAGNETIC_RUNS = 6                  # non-magnetic, ferromagnetic and up to four orderings (some in doubled cells)
+SOC_FACTOR = 6.0                   # non-collinear spin-orbit SCF relative to a collinear one
+ANISOTROPY_DIRECTIONS = 4
 METALLIC_HINT = frozenset({"Li", "Na", "K", "Mg", "Al", "Cu", "Ag", "Au", "Fe", "Ni", "Co", "Pt", "Pd", "Zn"})
 MAGNETIC_HINT = frozenset({"Fe", "Co", "Ni", "Mn", "Cr"})
 
@@ -87,12 +104,18 @@ class QeAdapter(StagedAdapter):
             return (int(params.get("eos_points") or 7) + 1) * RELAX_STEPS_PER_POINT
         if key == "elastic":
             return (ELASTIC_DEFORMATIONS + 1) * RELAX_STEPS_PER_POINT
+        if key == "magnetic":
+            return MAGNETIC_RUNS * 2          # doubled cells cost about twice
+        if key == "magnetic_anisotropy":
+            return ANISOTROPY_DIRECTIONS * SOC_FACTOR
+        if key in ("pdos", "charge"):
+            return 0.5                        # post-processing of saved wavefunctions
         return 1
 
     def stage_cost(self, key: str, request: CalculationRequest) -> tuple[float, int]:
         model = request.program["estimation_model"]
         params, facts = request.parameters, request.structure
-        if key == "nscf_uniform":
+        if key in ("nscf_uniform", "pdos"):
             nk = kpoint_count(facts.reciprocal_abc, params["dos_kspacing"])
         elif key == "nscf_line":
             nk = max(1, round(params["band_line_density"] * sum(facts.reciprocal_abc) / 6.2832 * 1.5))
@@ -104,6 +127,6 @@ class QeAdapter(StagedAdapter):
             per_element = model["stage_core_hours"]["energetics"] * ratio ** model.get("basis_exponent", 1.0)
             return max(0.05, per_element * len(set(facts.elements)) * float(request.method.get("cost_factor", 1.0))), 1
         base_key = key if key in model["stage_core_hours"] else "static"
-        cost = self.scaled_cost(model, base_key, request, kpoints=nk, basis_ratio=ratio,
-                                spin=bool(params.get("spin_polarized")))
+        spin = bool(params.get("spin_polarized")) or key == "magnetic"
+        cost = self.scaled_cost(model, base_key, request, kpoints=nk, basis_ratio=ratio, spin=spin)
         return cost * self.calculations_per_stage(key, request), 1

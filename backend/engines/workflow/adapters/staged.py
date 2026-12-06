@@ -68,8 +68,8 @@ ANALYSIS_STAGES = frozenset({"phonon_analysis", "elastic_analysis", "eos_analysi
 RESULT_SOURCES: dict[str, tuple[tuple[str, ...], str | None]] = {
     "relax": (("summary", "convergence", "structure_analysis"), None),
     "static": (("summary", "structure_analysis"), None),
-    "bands": (("summary", "band_structure"), None),
-    "nscf_line": (("band_structure",), None),
+    "bands": (("summary", "band_structure", "band_analysis"), None),
+    "nscf_line": (("band_structure", "band_analysis"), None),
     "nscf_uniform": (("dos",), None),
     "nscf_optics": (("optics",), None),
     "dielectric": (("dielectric",), None),

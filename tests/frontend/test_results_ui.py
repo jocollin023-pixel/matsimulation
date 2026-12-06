@@ -191,3 +191,66 @@ def test_eos_and_elastic_extras():
     el = {"voigt_gpa": [[170, 120, 120, 0, 0, 0]] * 6, "derived": {"k_vrh": 140},
           "mechanical_stability": {"stable": False, "eigenvalues_gpa": [-3.0, 50.0], "criterion": "Born."}}
     assert "Mechanically unstable" in _render(rv.elastic_view(el)) and "-3.0 GPa" in _render(rv.elastic_view(el))
+
+
+def test_band_analysis_view():
+    semi = {"is_metal": False, "band_gap_ev": 0.61, "direct": False, "transition": "Γ-X", "direct_gap_ev": 2.55,
+            "direct_gap_kpoint": {"label": "Γ", "frac": [0, 0, 0]},
+            "vbm": {"energy_ev": 6.2, "label": "Γ", "frac": [0, 0, 0]},
+            "cbm": {"energy_ev": 6.81, "label": None, "frac": [0.42, 0, 0.42]},
+            "effective_masses": {"electron": [{"direction": "Δ→X", "mass": 0.92, "spin": "up"}],
+                                 "hole": [{"direction": "Γ→X", "mass": -0.27, "spin": "up", "nonparabolic": False}]},
+            "dispersion": {"valence_band_width_ev": 3.1}, "notes": ["parabolic fits"]}
+    out = _render(rv.band_analysis_view(semi))
+    for text in ("0.610 eV", "indirect", "2.550 eV", "Γ (0, 0, 0)", "(0.42, 0, 0.42)", "Δ→X", "0.920", "-0.270",
+                 "Valence band width", "parabolic fits"):
+        assert text in out, text
+    metal = _render(rv.band_analysis_view({"is_metal": True, "efermi_ev": 7.1, "bands_crossing_fermi": 2}))
+    assert "metal" in metal and "7.100 eV" in metal
+
+
+def test_charges_charge_density_and_magnetism_views():
+    ch = {"sites": [{"site": 1, "species": "Na", "valence": 9.0, "charge": 8.2, "transfer": 0.8,
+                     "orbitals": {"s": 2.1, "p": 6.1}}], "spilling": 0.0123, "method": "Löwdin."}
+    out = _render(rv.charges_view(ch))
+    assert "Na1" in out and "0.8000" in out and "s 2.100" in out and "0.0123" in out
+    profile = {"position_angstrom": [0, 1, 2], "value": [0.1, 0.3, 0.1]}
+    cd = {"fields": {"density": {"unit": "e/bohr³", "min": 0.001, "max": 0.31, "cube": "density.cube",
+                                 "planar": {"a": profile, "b": profile, "c": profile}},
+                     "elf": {"unit": "", "min": 0.0, "max": 0.95, "cube": "elf.cube", "planar": {"c": profile}}},
+          "warnings": ["Löwdin charges: projwfc.x not found"]}
+    out = _render(rv.charge_density_view(cd))
+    for text in ("Electron density", "Electron localization function", "density.cube", "along a",
+                 "projwfc.x not found"):
+        assert text in out, text
+    mag = {"configurations": [
+        {"name": "Non-magnetic", "n_atoms": 2, "relative_mev_per_magnetic_atom": 250.0},
+        {"name": "Ferromagnetic", "n_atoms": 2, "relative_mev_per_magnetic_atom": 0.0, "total_magnetization_mu_b": 4.4,
+         "absolute_magnetization_mu_b": 4.6},
+        {"name": "AFM, alternating planes along c", "n_atoms": 2, "relative_mev_per_magnetic_atom": 120.5,
+         "note": "converged to a ferrimagnetic or ferromagnetic state"}],
+        "ground_state": "Ferromagnetic", "afm_minus_fm_mev_per_magnetic_atom": 120.5, "magnetic_species": ["Fe"],
+        "anisotropy": {"directions": [{"direction": "[001]", "theta_deg": 0, "phi_deg": 0,
+                                       "relative_mev_per_magnetic_atom": 0.0},
+                                      {"direction": "[111]", "theta_deg": 54.7356, "phi_deg": 45,
+                                       "relative_mev_per_magnetic_atom": 0.0412}],
+                       "easy_axis": "[001]", "hard_axis": "[111]", "mae_mev_per_magnetic_atom": 0.0412},
+        "moments": {"total_mu_b": 2.2, "absolute_mu_b": 2.3, "sites": [{"site": 1, "species": "Fe", "moment_mu_b": 2.2}]}}
+    out = _render(rv.magnetism_view(mag))
+    for text in ("Ferromagnetic", "120.50 meV", "AFM, alternating planes along c", "ferrimagnetic", "Easy axis",
+                 "[111]", "0.041 meV", "Fe1", "2.200"):
+        assert text in out, text
+
+
+def test_results_views_register_phase2_kinds():
+    for kind in ("band_analysis", "charges", "charge_density", "magnetism"):
+        assert kind in cb.KIND_ORDER and kind in cb.KIND_TITLES
+
+    class Client:
+        def calculation_result(self, calc_id, kind):
+            data = {"dos": {**DOS, "at_fermi": {"up": 0.4, "total": 0.4}},
+                    "magnetism": {"moments": {"total_mu_b": 1.0, "absolute_mu_b": 1.1, "sites": []}}}[kind]
+            return [{"data": data, "stage_label": "Static"}]
+
+    out = _render(cb.results_views(Client(), "c1", {"available": ["dos", "magnetism"]}))
+    assert "N(E_F) = 0.400 states/eV" in out and "Magnetic properties" in out

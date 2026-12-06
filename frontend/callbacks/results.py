@@ -14,13 +14,15 @@ from frontend.pages.calculation_detail import TABS
 
 HIDDEN = {"display": "none"}
 SHOWN: dict = {}
-KIND_ORDER = ("energetics", "structure_analysis", "convergence", "band_structure", "dos", "phonons", "elastic",
-              "eos", "dielectric", "optics")
+KIND_ORDER = ("energetics", "structure_analysis", "convergence", "band_structure", "band_analysis", "dos",
+              "charges", "charge_density", "magnetism", "phonons", "elastic", "eos", "dielectric", "optics")
 KIND_TITLES = {"convergence": "Geometry optimization convergence", "band_structure": "Electronic band structure",
                "dos": "Density of states", "phonons": "Phonons", "elastic": "Elastic properties",
                "eos": "Equation of state", "dielectric": "Dielectric and piezoelectric response",
                "optics": "Optical properties", "structure_analysis": "Crystal structure and geometry",
-               "energetics": "Energetics"}
+               "energetics": "Energetics", "band_analysis": "Band edges and effective masses",
+               "charges": "Atomic charges and charge transfer", "charge_density": "Charge density and potential",
+               "magnetism": "Magnetic properties"}
 
 
 @callback(
@@ -53,17 +55,26 @@ def results_views(client, calc_id: str, overview: dict) -> list:
         "optics": rv.optics_view,
         "structure_analysis": rv.structure_analysis_view,
         "energetics": rv.energetics_view,
+        "band_analysis": rv.band_analysis_view,
+        "charges": rv.charges_view,
+        "charge_density": rv.charge_density_view,
+        "magnetism": rv.magnetism_view,
     }
     for kind in KIND_ORDER:
         items = fetched.get(kind, [])
-        if kind == "structure_analysis":
-            items = [i for i in items if i.get("data")][-1:]     # the final structure only (static after relax)
+        if kind in ("structure_analysis", "charges"):
+            items = [i for i in items if i.get("data")][-1:]     # the final structure / one set of charges
         for item in items:
             if not item.get("data"):
                 continue
             subtitle = item.get("stage_label") if kind in ("convergence", "structure_analysis") else None
             if kind == "dos" and bands:
                 subtitle = "element- and orbital-projected (click legend entries to show or hide)"
+            if kind == "dos" and (item["data"].get("at_fermi") or {}).get("total") is not None:
+                at_fermi = f"N(E_F) = {item['data']['at_fermi']['total']:.3f} states/eV"
+                subtitle = f"{subtitle} · {at_fermi}" if subtitle else at_fermi
+            if kind == "magnetism":
+                subtitle = item.get("stage_label")
             cards.append(rv.card(KIND_TITLES[kind], builders[kind](item["data"]), subtitle=subtitle))
     return cards
 

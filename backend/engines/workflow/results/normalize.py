@@ -264,6 +264,10 @@ def dos(doc: dict) -> dict:
 
     result = {"efermi_ev": efermi, "zero_energy_ev": efermi, "energy_reference": "Fermi level",
               "energies_ev": _round_list(energies[idx], 4), "total": spins(obj), "elements": {}, "orbitals": {}}
+    # electronic states at the Fermi level (states/eV/cell, both spins)
+    at_fermi = {"up" if sp == Spin.up else "down": float(np.interp(0.0, energies, np.asarray(d, dtype=float)))
+                for sp, d in obj.densities.items()}
+    result["at_fermi"] = {**{k: round(v, 5) for k, v in at_fermi.items()}, "total": round(sum(at_fermi.values()), 5)}
     if isinstance(obj, CompleteDos):
         try:
             result["elements"] = {str(el): spins(d) for el, d in obj.get_element_dos().items()}
@@ -463,6 +467,53 @@ def energetics(doc: dict) -> dict:
     return clean(data)
 
 
+def _band_structure_object(doc: dict):
+    raw = find_object(doc, "bandstructure", "band_structure")
+    if raw is None:
+        raise NormalizationError("The task has no band structure object.")
+    from pymatgen.electronic_structure.bandstructure import BandStructureSymmLine
+    bs = _decode(raw)
+    return BandStructureSymmLine.from_dict(bs) if isinstance(bs, dict) else bs
+
+
+def band_analysis(doc: dict) -> dict:
+    """VBM, CBM, direct/indirect gaps, effective masses and band widths (results/electronic.py)."""
+    from backend.engines.workflow.results.electronic import band_analysis as analyse
+    return analyse(_band_structure_object(doc))
+
+
+def charges(doc: dict) -> dict | None:
+    """Löwdin populations and charge transfer per atom (QE projwfc.x)."""
+    data = doc.get("charges")
+    if not isinstance(data, dict) or not data.get("sites"):
+        return None
+    return data
+
+
+def charge_density(doc: dict) -> dict:
+    """Planar averages and ranges of the real-space fields (density, difference, potential, ELF, spin)."""
+    data = doc.get("charge_density")
+    if not isinstance(data, dict) or not data.get("fields"):
+        raise NormalizationError("The task has no charge-density fields.")
+    return data
+
+
+def magnetism(doc: dict) -> dict | None:
+    """Magnetic orderings / anisotropy (QE magnetism engine), or the moments of a spin-polarized run."""
+    data = doc.get("magnetism")
+    if isinstance(data, dict):
+        return data
+    mag = (doc.get("output") or {}).get("magnetization")
+    if not isinstance(mag, dict) or mag.get("total_mu_b") is None:
+        return None                                   # not spin-polarized: nothing to show
+    structure = as_dict((doc.get("output") or {}).get("structure"))
+    species = [site["species"][0]["element"] for site in (structure or {}).get("sites", [])]
+    moments = mag.get("site_moments_mu_b") or []
+    return {"moments": {"total_mu_b": mag["total_mu_b"], "absolute_mu_b": mag.get("absolute_mu_b"),
+                        "sites": [{"site": i + 1, "species": species[i] if i < len(species) else None,
+                                   "moment_mu_b": m} for i, m in enumerate(moments)]}}
+
+
 NORMALIZERS = {
     "summary": task_summary,
     "convergence": convergence,
@@ -475,6 +526,10 @@ NORMALIZERS = {
     "optics": optics,
     "structure_analysis": structure_analysis,
     "energetics": energetics,
+    "band_analysis": band_analysis,
+    "charges": charges,
+    "charge_density": charge_density,
+    "magnetism": magnetism,
 }
 
 

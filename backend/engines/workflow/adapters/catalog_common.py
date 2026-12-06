@@ -50,6 +50,31 @@ PROPERTY_INFO = {
                     "phases computed at the same settings; stability against the elements.",
         expected_outputs=["total_energy", "cohesive_energy", "formation_energy", "pressure"],
         visualization_types=["table"], base_credits=3.0, order=80),
+    "pdos": dict(
+        name="Projected DOS and charges", category="electronic",
+        description="Density of states projected on atoms and orbitals (s, p, d, f), Löwdin charges and charge "
+                    "transfer.",
+        expected_outputs=["pdos", "orbital_contributions", "atomic_contributions", "lowdin_charges"],
+        visualization_types=["dos", "table"], base_credits=2.5, order=45),
+    "charge_density": dict(
+        name="Charge density and potential", category="electronic",
+        description="Electron density, charge-density difference, electrostatic potential, electron localization "
+                    "function and spin density (cube files and planar averages), Löwdin charge transfer.",
+        expected_outputs=["electron_density", "density_difference", "electrostatic_potential", "elf",
+                          "charge_transfer"],
+        visualization_types=["planar_average", "table"], base_credits=2.0, order=48),
+    "magnetism": dict(
+        name="Magnetic ordering", category="magnetic",
+        description="Magnetic moments and energies of the non-magnetic, ferromagnetic and antiferromagnetic "
+                    "states; FM/AFM energy differences and the magnetic ground state.",
+        expected_outputs=["magnetic_moments", "magnetic_ordering", "fm_afm_energy_difference"],
+        visualization_types=["table"], base_credits=4.0, order=90),
+    "magnetic_anisotropy": dict(
+        name="Magnetic anisotropy", category="magnetic",
+        description="Magnetic anisotropy energy from spin-orbit-coupled calculations with the moments along "
+                    "[001], [100], [110] and [111]; easy and hard axes.",
+        expected_outputs=["magnetic_anisotropy_energy", "easy_axis"],
+        visualization_types=["table"], base_credits=6.0, order=95),
 }
 
 # (property, stages, relaxation rule) used by most programs
@@ -62,6 +87,10 @@ STANDARD_STAGES = {
     "elastic": (["elastic_deformation", "elastic_analysis"], "always"),
     "eos": (["eos_deformation", "eos_analysis"], "always"),
     "formation_energy": (["static", "energetics"], "optional"),
+    "pdos": (["static", "nscf_uniform", "pdos"], "optional"),
+    "charge_density": (["static", "charge"], "optional"),
+    "magnetism": (["magnetic"], "optional"),
+    "magnetic_anisotropy": (["magnetic_anisotropy"], "optional"),
 }
 
 
