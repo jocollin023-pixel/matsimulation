@@ -72,7 +72,7 @@ function Panel({ title, eyebrow, children, actions }: {
 
 function ProjectPicker() {
   const [slug, setSlug] = useProject();
-  const [data] = useAsync(() => api<{ projects: IProject[] }>('projects'), []);
+  const [data] = useAsync(() => api<{ projects: IProject[] }>('projects'), [slug]);
   const projects = data?.projects ?? [];
   return (
     <label className="mpp-field">
@@ -301,6 +301,7 @@ function PackageCatalog({ installed, canInstall, blockedReason, busy, install }:
                   </button>
                   {(!have || outdated) && (
                     <button className="mpp-btn mpp-btn-primary mpp-btn-small" disabled={!canInstall || busy}
+                      title={blockedReason || `Install the newest version of ${p.name} that suits this environment`}
                       onClick={() => quickInstall(p.name)}>{have ? 'Update' : 'Install'}</button>
                   )}
                 </div>
@@ -320,6 +321,7 @@ function PackageCatalog({ installed, canInstall, blockedReason, busy, install }:
                       </select>
                       <button className="mpp-btn mpp-btn-primary mpp-btn-small"
                         disabled={!canInstall || busy || !chosen[p.name] || chosen[p.name] === have}
+                        title={blockedReason || (chosen[p.name] === have ? 'This version is installed' : '')}
                         onClick={() => install(p.name, chosen[p.name])}>
                         {chosen[p.name] === have ? 'Installed' : `Install ${chosen[p.name] ?? ''}`}
                       </button>
@@ -346,6 +348,26 @@ function PackageCatalog({ installed, canInstall, blockedReason, busy, install }:
 
 export function PackageManager() {
   const [slug] = useProject();
+  const [projectList, projectsError, reloadProjects] = useAsync(
+    () => api<{ projects: IProject[] }>('projects'), []);
+  const [newName, setNewName] = useState('');
+  useEffect(() => {          // no project chosen in this browser (or it was deleted): use the first one
+    const list = projectList?.projects;
+    if (list && list.length && !list.some(p => p.slug === slug)) {
+      currentProject.set(list[0].slug);
+    }
+  }, [projectList, slug]);
+  const createProject = async () => {
+    try {
+      const result = await api<{ project: IProject }>('projects', { method: 'POST', body: { name: newName, template: 'blank' } });
+      setNewName('');
+      reloadProjects();
+      currentProject.set(result.project.slug);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const noProjects = !!projectList && projectList.projects.length === 0;
   const [status, statusError, reloadStatus] = useAsync(
     () => (slug ? api<IEnvStatus>(`projects/${slug}/env`) : Promise.resolve(null)), [slug]);
   const [installed, , reloadInstalled] = useAsync(
@@ -388,15 +410,26 @@ export function PackageManager() {
   };
   const busy = op?.state === 'running' || !!status?.busy;
   const installedMap = new Map((installed?.packages ?? []).map(p => [normalizeName(p.name), p.version]));
-  const blockedReason = !slug ? 'Choose a project (top right) to install packages into its environment.'
+  const blockedReason = noProjects ? 'Create a project first (above); packages go into its environment.'
+    : !slug ? 'Choose a project (top right) to install packages into its environment.'
     : !status?.exists ? 'Create the project environment first (above); then packages can be installed into it.'
       : busy ? 'An operation is running; wait for it to finish.' : '';
 
   return (
     <Panel title="Package Manager" eyebrow="Project environments · private package index"
       actions={<ProjectPicker />}>
-      {!slug && <Alert kind="info" text="Choose or create a project first." />}
-      <Alert text={statusError || error} />
+      {noProjects && (
+        <div className="mpp-card">
+          <h3>Create a project</h3>
+          <p className="mpp-muted">Packages are installed into a project's own environment. Start with a project:</p>
+          <div className="mpp-row">
+            <input placeholder="Project name, e.g. Silicon study" value={newName} onChange={e => setNewName(e.target.value)}
+              onKeyDown={e => e.key === 'Enter' && newName.trim() && createProject()} />
+            <button className="mpp-btn mpp-btn-primary" disabled={!newName.trim()} onClick={createProject}>Create project</button>
+          </div>
+        </div>
+      )}
+      <Alert text={projectsError || statusError || error} />
       {slug && status && !status.exists && (
         <div className="mpp-card">
           <h3>No environment yet</h3>
