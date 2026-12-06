@@ -137,12 +137,35 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .btn { border-radius: 10px; font-weight: 600; letter-spacing: -.005em; transition: transform .12s, box-shadow .15s,
        background-color .15s, border-color .15s; }
 .btn:active { transform: translateY(1px); }
-.btn-primary { background-image: var(--msp-gradient); border-color: transparent;
-               box-shadow: 0 1px 2px rgba(10, 99, 209, .25), 0 6px 16px -6px rgba(0, 169, 224, .45); }
-.btn-primary:hover { background-image: var(--msp-gradient); filter: brightness(1.05);
-                     box-shadow: 0 2px 4px rgba(10, 99, 209, .3), 0 10px 22px -8px rgba(0, 169, 224, .55); }
-.btn-success { --bs-btn-hover-bg: #0b7a6b; --bs-btn-hover-border-color: #0b7a6b; }
-.btn-outline-secondary, .btn-outline-dark, .btn-light, .btn-outline-primary { box-shadow: var(--msp-shadow); }
+/* Buttons are outlines: no fill, the colour is in the border and the text; a faint tint on hover and press */
+.btn { --msp-btn: var(--msp-accent); --msp-btn-hover: var(--msp-accent-hover); --msp-btn-rgb: var(--bs-primary-rgb);
+       border-width: 1.5px; }
+.btn-primary   { --msp-btn: var(--msp-accent); --msp-btn-hover: var(--msp-accent-hover); --msp-btn-rgb: var(--bs-primary-rgb); }
+.btn-success   { --msp-btn: var(--msp-green); --msp-btn-hover: var(--msp-green); --msp-btn-rgb: var(--bs-success-rgb); }
+.btn-danger    { --msp-btn: var(--msp-red); --msp-btn-hover: var(--msp-red); --msp-btn-rgb: 217, 45, 32; }
+.btn-warning   { --msp-btn: var(--msp-amber); --msp-btn-hover: var(--msp-amber); --msp-btn-rgb: 180, 105, 14; }
+.btn-outline-primary { --msp-btn: var(--msp-accent); --msp-btn-hover: var(--msp-accent-hover); --msp-btn-rgb: var(--bs-primary-rgb); }
+.btn-outline-success { --msp-btn: var(--msp-green); --msp-btn-hover: var(--msp-green); --msp-btn-rgb: var(--bs-success-rgb); }
+.btn-outline-danger { --msp-btn: var(--msp-red); --msp-btn-hover: var(--msp-red); --msp-btn-rgb: 217, 45, 32; }
+.btn-outline-info { --msp-btn: var(--msp-accent-2); --msp-btn-hover: var(--msp-accent-2); --msp-btn-rgb: 0, 169, 224; }
+.btn-info      { --msp-btn: var(--msp-accent-2); --msp-btn-hover: var(--msp-accent-2); --msp-btn-rgb: 0, 169, 224; }
+.btn-secondary, .btn-dark, .btn-light {
+                 --msp-btn: var(--msp-text); --msp-btn-hover: var(--msp-text); --msp-btn-rgb: 120, 124, 135; }
+[data-bs-theme="dark"] .btn-danger { --msp-btn-rgb: 249, 112, 102; }
+[data-bs-theme="dark"] .btn-warning { --msp-btn-rgb: 251, 191, 36; }
+[data-bs-theme="dark"] .btn-info { --msp-btn-rgb: 34, 199, 238; }
+.btn-primary, .btn-success, .btn-danger, .btn-danger:not(.btn-outline-danger), .btn-warning, .btn-info,
+.btn-secondary, .btn-dark, .btn-light,
+.btn-outline-primary, .btn-outline-danger, .btn-outline-success, .btn-outline-info {
+  --bs-btn-color: var(--msp-btn); --bs-btn-bg: transparent; --bs-btn-border-color: var(--msp-btn);
+  --bs-btn-hover-color: var(--msp-btn-hover); --bs-btn-hover-bg: rgba(var(--msp-btn-rgb), .08);
+  --bs-btn-hover-border-color: var(--msp-btn-hover);
+  --bs-btn-active-color: var(--msp-btn-hover); --bs-btn-active-bg: rgba(var(--msp-btn-rgb), .14);
+  --bs-btn-active-border-color: var(--msp-btn-hover);
+  --bs-btn-disabled-color: var(--msp-btn); --bs-btn-disabled-bg: transparent; --bs-btn-disabled-border-color: var(--msp-btn);
+  --bs-btn-focus-shadow-rgb: var(--msp-btn-rgb);
+  background-image: none !important; box-shadow: none !important; filter: none !important; }
+.btn-outline-secondary, .btn-outline-dark { --bs-btn-bg: transparent; box-shadow: none !important; }
 .btn-sm { border-radius: 8px; }
 
 /* --- forms ------------------------------------------------------------------------- */
@@ -196,9 +219,9 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-hero h1 em { font-style: normal; color: #8ae6ff; }
 .msp-hero .tag { font-size: 1.2rem; font-weight: 600; letter-spacing: -.02em; color: #fff; }
 .msp-hero .text-muted, .msp-hero .small { color: rgba(255, 255, 255, .82) !important; }
-.msp-hero .btn-primary { background: #fff; color: #0a4fb8; border-color: #fff;
-                         box-shadow: 0 8px 24px -8px rgba(2, 20, 70, .55); }
-.msp-hero .btn-primary:hover { background: #eaf6ff; color: #083f93; filter: none; }
+/* on the blue banner and the call-to-action band, buttons are white outlines */
+.msp-hero .btn-primary, .msp-band-accent .btn-light { --msp-btn: #fff; --msp-btn-hover: #fff; --msp-btn-rgb: 255, 255, 255;
+                                                      border-width: 2px; }
 .msp-hero .btn-outline-secondary { color: #fff; border-color: rgba(255, 255, 255, .65); background: rgba(255, 255, 255, .06);
                                    box-shadow: none; }
 .msp-hero .btn-outline-secondary:hover { background: rgba(255, 255, 255, .16); color: #fff; border-color: #fff; }
