@@ -295,3 +295,17 @@ def test_import_material_shows_per_id_error(app, fake_api):
         auth_session.login_session(token_pair(), USER)
         alert_, options, value = cb.import_material(1, "mp-404")
         assert "Not found" in _render(alert_) and value is cb.no_update
+
+
+def test_property_groups_have_figures_and_descriptions_show_when_ticked():
+    from frontend.components.submission import property_options
+    props = [{"property_id": "relaxation", "name": "Geometry optimization", "category": "structural",
+              "validated": True, "description": "Relax the cell."},
+             {"property_id": "magnetism", "name": "Magnetic ordering", "category": "magnetic", "validated": True,
+              "description": "FM and AFM."}]
+    options = property_options(props)
+    heading = _render(options[0]["label"])
+    assert "ico-cat-structural" in heading and "Structural properties" in heading and options[0]["disabled"]
+    assert "ico-cat-magnetic" in _render(options[2]["label"])
+    item = _render(options[1]["label"])
+    assert "msp-prop-desc" in item and "Relax the cell." in item

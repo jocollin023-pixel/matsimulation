@@ -74,8 +74,8 @@ def property_group(p: dict) -> str:
 
 
 def property_options(properties: list[dict]) -> list[dict]:
-    """Checklist options grouped under headings (Structural, Electronic, ...); a heading is a disabled option
-    whose checkbox is hidden by CSS, so the checklist's value only ever holds property ids."""
+    """Checklist options grouped under headings with the group's figure (Structural, Electronic, ...); a heading
+    is a disabled option whose checkbox is hidden by CSS, so the checklist's value only ever holds property ids."""
     groups: dict[str, list[dict]] = {}
     for p in properties:
         groups.setdefault(property_group(p), []).append(p)
@@ -83,13 +83,17 @@ def property_options(properties: list[dict]) -> list[dict]:
     for key, title in PROPERTY_GROUPS:
         if key not in groups:
             continue
-        options.append({"label": html.Span(title, className="msp-prop-group"), "value": GROUP_PREFIX + key,
-                        "disabled": True})
+        heading = html.Span([html.Span(html.Span(className=f"msp-ico ico-cat-{key}"),
+                                       className=f"msp-cat-chip cat-{key}", **{"aria-hidden": "true"}),
+                             html.Span(title)], className=f"msp-prop-group cat-{key}")
+        options.append({"label": heading, "value": GROUP_PREFIX + key, "disabled": True})
         for p in groups[key]:
             badge = [] if p.get("validated") else [dbc.Badge("not validated", color="warning", text_color="dark",
                                                              className="ms-2")]
+            # the description shows once the property is ticked (CSS); the tooltip shows it before
             label = html.Span([html.Span(p["name"], className="fw-semibold"), *badge,
-                               html.Div(p.get("description", ""), className="small text-muted")])
+                               html.Div(p.get("description", ""), className="msp-prop-desc small text-muted")],
+                              title=p.get("description") or None)
             options.append({"label": label, "value": p["property_id"]})
     return options
 
