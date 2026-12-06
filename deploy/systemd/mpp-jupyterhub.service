@@ -1,0 +1,26 @@
+# /etc/systemd/system/mpp-jupyterhub.service -- TEMPLATE (runs on the hub host, not the platform host) (docs/lab-operations.md, section 5)
+[Unit]
+Description=JupyterHub of the Materials Simulation Platform
+After=network-online.target sssd.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=mpplatform
+Group=mpplatform
+WorkingDirectory=/var/lib/jupyterhub
+# MPP_HUB_SECRET, JUPYTERHUB_CRYPT_KEY, CONFIGPROXY_AUTH_TOKEN (root-owned, mode 0600)
+EnvironmentFile=/etc/mpp/jupyterhub.env
+Environment=PATH=/SHARED/sw/jupyterhub/venv/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/SHARED/sw/jupyterhub/venv/bin/jupyterhub -f /etc/mpp/jupyterhub_config.py
+Restart=on-failure
+RestartSec=5
+# sudo (BatchSpawner) needs setuid, so NoNewPrivileges must stay off.
+NoNewPrivileges=false
+PrivateTmp=true
+ProtectSystem=full
+ReadWritePaths=/var/lib/jupyterhub
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

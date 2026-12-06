@@ -302,3 +302,18 @@ def test_allow_list_matches_the_jupyterlab_extension():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     assert module.ALLOWED == tokens.SCOPES["lab"]
+
+
+def test_hub_and_platform_sign_identically():
+    path = ROOT / "jupyter" / "hub" / "mpp_jupyterhub" / "signing.py"
+    spec = importlib.util.spec_from_file_location("mpp_hub_signing", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    v = module.TEST_VECTOR
+    args = (v["secret"], v["ts"], v["nonce"], v["method"], v["path"], v["body"])
+    assert module.signature(*args) == hub_auth.signature(*args)
+    # and a request signed by the hub's helper is accepted by the platform
+    headers = module.signed_headers(SECRET, "GET", "/api/v1/lab/hub/policy/")
+    resp = APIClient().get("/api/v1/lab/hub/policy/", **{"HTTP_" + k.upper().replace("-", "_"): val
+                                                          for k, val in headers.items()})
+    assert resp.status_code == 200 and "max_cores" in resp.json()["policy"]

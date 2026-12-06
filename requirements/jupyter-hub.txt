@@ -1,0 +1,7 @@
+# JupyterHub host (runs as the service account; docs/lab-operations.md section 5).
+# The proxy (configurable-http-proxy) is a Node.js program: install it from npm (or the site's mirror) on the hub host.
+jupyterhub==5.5.5
+batchspawner==1.3.0
+jupyterhub-idle-culler==2.0.0
+# mpp-jupyterhub (jupyter/hub): build with `python -m build --wheel jupyter/hub` and publish to the private PyPI
+mpp-jupyterhub==0.1.0

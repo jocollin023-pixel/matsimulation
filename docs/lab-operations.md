@@ -129,3 +129,116 @@ Lab audit: package operations, submissions and imports done in JupyterLab arrive
 | Project environment size | 4096 MB | per-project Python environment limit in the Package Manager |
 
 The hub reads these values when it spawns a session (section 5).
+
+## 4. Shared storage layout
+
+All paths are on the shared filesystem, mounted at the **same path on every node and on the hub host**.
+`/SHARED` below stands for the site's path (ST1/ST2).
+
+| Path | Owner / mode | Holds |
+|---|---|---|
+| `<home>/<user>/` (from LDAP `homeDirectory`) | user, 0700 | personal files; JupyterLab starts here |
+| `<home>/<user>/mpp/projects/<project>/` | user, 0700 | `project.json`, `notebooks/`, `data/`, `results/`, `envs/default/` (the project's own venv), `envs/.mpp/ops/` (Package Manager logs) |
+| `<home>/<user>/.local/share/jupyter/kernels/mpp-<project>/` | user | kernels of the project environments |
+| `/SHARED/groups/<group>/` | root:`<group>`, 2770 (setgid) | **shared files** of a research group (group-writable; new files inherit the group) |
+| `/SHARED/datasets/` | root, 0755 | read-only reference data |
+| `/SHARED/sw/jupyter/<release>/venv/` | root, 0755 | the shared Jupyter environment (`requirements/jupyter-singleuser.txt`); `current` → the active release |
+| `/SHARED/sw/envs/<name>/` | root, 0755 | **shared environments** curated by administrators; listed read-only in the Package Manager |
+| `/SHARED/sw/jupyterhub/venv/` | root, 0755 | the hub (`requirements/jupyter-hub.txt`), on the hub host or shared |
+
+Users can use the shared environments and group folders, and can build their own per-project environments.
+Group folders use ordinary Unix groups (posixGroup in LDAP). The administrators add members, either with their
+LDAP tools or with `AccountDirectory.add_to_group` from a Django shell.
+
+### A shared environment (administrators)
+
+```bash
+python3.12 -m venv /SHARED/sw/envs/materials-2026.12
+/SHARED/sw/envs/materials-2026.12/bin/pip install --index-url http://<PY2>/simple/ ipykernel pymatgen ase phonopy
+/SHARED/sw/envs/materials-2026.12/bin/python -m ipykernel install --prefix /SHARED/sw/jupyter/current/venv \
+    --name shared-materials-2026.12 --display-name "Materials 2026.12 (shared)"
+```
+
+## 5. The hub (administrators, on the hub host)
+
+Prerequisites, from the assessment:
+* The hub host resolves LDAP users (`getent passwd <user>`).
+* It can run `sbatch`, `squeue` and `scancel`.
+* It reaches the platform API over HTTPS.
+* The compute nodes reach the hub's API port (JH7).
+* Node is available for configurable-http-proxy (JH4).
+
+1. **Service account**: the hub runs as `mpplatform`, the same admin-created account, **never as root**.
+2. **Software**:
+
+   ```bash
+   python3.12 -m venv /SHARED/sw/jupyterhub/venv
+   /SHARED/sw/jupyterhub/venv/bin/pip install --index-url http://<PY2>/simple/ -r requirements/jupyter-hub.txt
+   npm install -g configurable-http-proxy          # or from the site's npm mirror
+   python3.12 -m venv /SHARED/sw/jupyter/2026.12/venv
+   /SHARED/sw/jupyter/2026.12/venv/bin/pip install --index-url http://<PY2>/simple/ -r requirements/jupyter-singleuser.txt
+   ln -sfn /SHARED/sw/jupyter/2026.12 /SHARED/sw/jupyter/current
+   # JupyterLab defaults and server settings into the shared environment:
+   cp jupyter/config/overrides.json   /SHARED/sw/jupyter/current/venv/share/jupyter/lab/settings/
+   cp jupyter/config/page_config.json /SHARED/sw/jupyter/current/venv/etc/jupyter/labconfig/
+   cp jupyter/config/jupyter_server_config.py /SHARED/sw/jupyter/current/venv/etc/jupyter/
+   ```
+
+   Build `mpp-jupyterhub` (`jupyter/hub`) and `mpp-jupyterlab` (`jupyter/lab-extension`), then publish both to the
+   private PyPI with `scripts/deploy/publish_to_private_pypi.py --apply` (approval).
+3. **Configuration**:
+   * `/etc/mpp/jupyterhub_config.py` comes from `jupyter/config/jupyterhub_config.py.template` (fill every
+     `CHANGE`).
+   * `/etc/mpp/jupyterhub.env` (root, 0600) holds `MPP_HUB_SECRET` (= the platform's `LAB_HUB_SECRET`),
+     `JUPYTERHUB_CRYPT_KEY` and `CONFIGPROXY_AUTH_TOKEN`.
+   * Create `/var/lib/jupyterhub`, owned by mpplatform with mode 0700.
+4. **sudo**: review `hpc/admin/sudoers-mpp-jupyterhub`, then
+   `visudo -cf … && install -m 0440 … /etc/sudoers.d/mpp-jupyterhub`. It allows only `sbatch --parsable`,
+   `squeue -h -j <id> -o '%T %B'` and `scancel <id>`, only as members of the lab group, plus `mpp-mkhome`.
+5. **Homes**: `install -m 0755 hpc/admin/mpp-mkhome /usr/local/sbin/`, plus `/etc/mpp/mkhome.conf`
+   (UID range, home prefix).
+6. **Slurm**: the QOS and partition from `hpc/admin/slurm-qos.md`.
+7. **HTTPS**: `hpc/admin/nginx-jupyterhub.conf` on the lab's **own origin** (JH2), using the site's certificate
+   (JH3). Query strings are not logged.
+8. **Service**: install `deploy/systemd/mpp-jupyterhub.service` as `/etc/systemd/system/`, then
+   `systemctl daemon-reload && systemctl enable --now mpp-jupyterhub`.
+9. **Platform**: set `LAB_HUB_URL=https://<JH2>` and `LAB_HUB_SECRET` in the backend `.env`, then restart the
+   backend. The Lab page then offers **Open JupyterLab** (section 2).
+10. **Canary**: enable one administrator first.
+    1. Create their Unix account (section 1) and run `mpp-mkhome <name>`.
+    2. Open JupyterLab, check `id` in a terminal, create a project environment, then stop the server.
+    3. Check `squeue` and the hub log.
+
+    Only then enable the experts.
+
+What happens on **Start**:
+1. The hub checks with the platform that the user is still allowed, renews the token and reads the policy.
+2. The form offers only the session sizes the policy allows.
+3. The spawner checks that the UID matches the platform's record, then runs
+   `sudo -E -u <user> sbatch --parsable` with values it has validated.
+4. The job (`jhub-<user>`) starts JupyterLab from the shared environment, as the user, on one node.
+5. The idle culler stops servers that have been unused for 1 h.
+6. Stopping a server revokes its platform token.
+
+## 6. Calculations from JupyterLab
+
+JupyterLab sessions are for analysis and preparation, not for production runs. Multi-node calculations (VASP, QE,
+…) are submitted from the **Simulation Center** panel through the platform (`calculations/plan/`, `submit/` with an
+`Idempotency-Key`). They therefore go through the same validation, approval, quotas and workers as submissions
+from the web interface, and appear in the user's calculation list. Users can also run their own `sbatch` jobs
+from the JupyterLab terminal, as their own account under the site's normal Slurm limits.
+
+## 7. Quotas and limits
+
+| Resource | Enforced by | Where to set |
+|---|---|---|
+| Session cores / memory / hours | the hub (form + validation), Slurm QOS, cgroups | Admin → Policies (`lab_*`); `hpc/admin/slurm-qos.md` |
+| Sessions per user | JupyterHub (one server per user), QOS `MaxJobsPerUser=1` | hub config; QOS |
+| Lab share of the cluster | QOS `GrpTRES` | `hpc/admin/slurm-qos.md` |
+| Project environment size | Package Manager (`max_env_mb`), filesystem quota | Admin → Policies; filesystem |
+| Disk space per user | filesystem quotas (e.g. XFS project quotas, ST4) | storage administrators |
+| Package operation time | Package Manager (`op_timeout`, 20 min) | `jupyter_server_config.py` |
+| Calculations | the platform's existing policies | Admin → Policies |
+
+Disk quota example (XFS user quotas on the home filesystem; adapt to the site):
+`xfs_quota -x -c 'limit bsoft=45g bhard=50g <user>' /SHARED`.

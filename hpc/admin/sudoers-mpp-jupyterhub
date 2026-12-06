@@ -1,0 +1,18 @@
+# /etc/sudoers.d/mpp-jupyterhub  -- TEMPLATE, review before installing.
+#
+# Lets the hub's service account submit, query and cancel Slurm jobs *as* members of the lab group (BatchSpawner
+# runs "sudo -E -u <user> sbatch ..."), and create home directories with mpp-mkhome. Nothing else.
+# Replace mpplatform / mpp-lab / paths with the site's values, then:
+#     visudo -cf sudoers-mpp-jupyterhub && install -o root -g root -m 0440 sudoers-mpp-jupyterhub /etc/sudoers.d/mpp-jupyterhub
+#
+# Members of mpp-lab are the people the platform created (and only them); root and system accounts are never members.
+
+Cmnd_Alias MPP_SLURM = /usr/bin/sbatch --parsable, \
+                       /usr/bin/squeue -h -j * -o %T %B, \
+                       /usr/bin/scancel [0-9]*
+Cmnd_Alias MPP_MKHOME = /usr/local/sbin/mpp-mkhome [a-z_]*
+
+# -E (keep environment) is needed so the job gets the session's JUPYTERHUB_* / MPP_* variables.
+Defaults:mpplatform !requiretty
+mpplatform ALL = (%mpp-lab) SETENV: NOPASSWD: MPP_SLURM
+mpplatform ALL = (root) NOPASSWD: MPP_MKHOME

@@ -1,0 +1,77 @@
+# JupyterHub configuration of the Materials Simulation Platform (template).
+#
+# Install as /etc/mpp/jupyterhub_config.py (owner root, group mpplatform, mode 0640) after replacing every CHANGE
+# value with the answers from the infrastructure assessment (docs/deployment-variables.md, section 7).
+# Secrets are NOT in this file: they come from /etc/mpp/jupyterhub.env (mode 0600, loaded by the systemd unit):
+#     MPP_HUB_SECRET=<same value as LAB_HUB_SECRET on the platform>
+#     JUPYTERHUB_CRYPT_KEY=<openssl rand -hex 32>        # encrypts auth_state (the users' platform tokens)
+#     CONFIGPROXY_AUTH_TOKEN=<openssl rand -hex 32>
+# The hub runs as the service account (mpplatform), never as root. See docs/lab-operations.md, section 5.
+
+import mpp_jupyterhub
+
+c = get_config()  # noqa: F821
+
+# --- network -------------------------------------------------------------------------------------------------
+# nginx (hpc/admin/nginx-jupyterhub.conf) terminates TLS for the lab origin and proxies to the public proxy port.
+# Do not use 8000: the platform backend listens there.
+c.JupyterHub.bind_url = "http://127.0.0.1:8010/"
+c.ConfigurableHTTPProxy.api_url = "http://127.0.0.1:8011"
+# The hub API must be reachable from the compute nodes (single-user servers call home): the hub host's address on
+# the cluster network.
+c.JupyterHub.hub_bind_url = "http://0.0.0.0:8081"
+c.JupyterHub.hub_connect_url = "http://HUB-HOST-CLUSTER-IP:8081"                # CHANGE (JH1, JH7)
+c.JupyterHub.trust_user_provided_tokens = False
+
+# --- state -----------------------------------------------------------------------------------------------------
+c.JupyterHub.db_url = "sqlite:////var/lib/jupyterhub/jupyterhub.sqlite"
+c.JupyterHub.cookie_secret_file = "/var/lib/jupyterhub/jupyterhub_cookie_secret"
+c.JupyterHub.cookie_max_age_days = 1
+
+# --- sign-in through the platform --------------------------------------------------------------------------------
+c.JupyterHub.authenticator_class = "mpp_jupyterhub.auth.MppAuthenticator"
+c.MppAuthenticator.platform_api_url = "https://PLATFORM-HOST/api/v1"           # CHANGE (platform URL)
+c.MppAuthenticator.platform_lab_url = "https://PLATFORM-HOST/lab"              # CHANGE
+c.MppAuthenticator.platform_origin = "https://PLATFORM-HOST"                   # CHANGE
+# c.MppAuthenticator.platform_ca_file = "/etc/ssl/certs/site-ca.pem"
+c.Authenticator.enable_auth_state = True
+c.Authenticator.auth_refresh_age = 300
+c.JupyterHub.template_paths = [mpp_jupyterhub.TEMPLATES]
+
+# --- sessions on Slurm ---------------------------------------------------------------------------------------------
+c.JupyterHub.spawner_class = "mpp_jupyterhub.spawner.MppSlurmSpawner"
+c.MppSlurmSpawner.partitions = ["PARTITION"]                                   # CHANGE (JH5): allowed partitions
+c.MppSlurmSpawner.req_qos = "lab-interactive"                                  # see hpc/admin/slurm-qos.md
+c.MppSlurmSpawner.slurm_bin = "/usr/bin"                                       # CHANGE (H13)
+c.MppSlurmSpawner.node_cores = 16
+c.MppSlurmSpawner.node_memory_gb = 32
+c.MppSlurmSpawner.memory_reserve_gb = 4
+c.MppSlurmSpawner.min_uid = 1000                                               # CHANGE: LAB_LDAP_UID_MIN
+c.MppSlurmSpawner.req_jupyter_env = "/SHARED/sw/jupyter/2026.12/venv"          # CHANGE (ST2)
+c.MppSlurmSpawner.index_url = "http://PYPI-HOST:PORT/simple/"                   # CHANGE (PY2)
+c.MppSlurmSpawner.shared_envs_root = "/SHARED/sw/envs"                          # CHANGE (ST2)
+c.MppSlurmSpawner.base_python = "/usr/bin/python3.12"                           # CHANGE (ST3): same on every node
+c.MppSlurmSpawner.projects_dir = "mpp/projects"
+c.Spawner.default_url = "/lab"
+c.Spawner.start_timeout = 600          # includes the time the job waits in the queue
+c.Spawner.http_timeout = 300
+c.JupyterHub.allow_named_servers = False
+c.JupyterHub.shutdown_on_logout = False
+
+# --- idle sessions -------------------------------------------------------------------------------------------------
+c.JupyterHub.load_roles = [{
+    "name": "idle-culler",
+    "scopes": ["list:users", "read:users:activity", "read:servers", "delete:servers"],
+    "services": ["idle-culler"],
+}]
+c.JupyterHub.services = [{
+    "name": "idle-culler",
+    "command": ["python3", "-m", "jupyterhub_idle_culler", "--timeout=3600", "--cull-every=300"],
+}]
+
+# --- headers -------------------------------------------------------------------------------------------------------
+# (JupyterLab's own headers come from jupyter/config/jupyter_server_config.py in the shared Jupyter environment.)
+c.JupyterHub.tornado_settings = {
+    "headers": {"Content-Security-Policy": "frame-ancestors 'self'", "Referrer-Policy": "same-origin"},
+    "cookie_options": {"SameSite": "Lax", "Secure": True},
+}

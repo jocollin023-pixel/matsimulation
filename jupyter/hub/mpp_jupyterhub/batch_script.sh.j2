@@ -1,0 +1,31 @@
+#!/bin/bash
+# JupyterLab session of {{username}} (rendered by mpp_jupyterhub.spawner.MppSlurmSpawner; every value is validated
+# by the spawner before it gets here). Runs as {{username}} on one compute node.
+#SBATCH --job-name=jhub-{{username}}
+#SBATCH --output={{homedir}}/.mpp-jupyterlab-%j.log
+#SBATCH --chdir={{homedir}}
+#SBATCH --export={{keepvars}}
+#SBATCH --nodes=1
+#SBATCH --ntasks=1
+#SBATCH --cpus-per-task={{nprocs}}
+#SBATCH --mem={{memory}}
+#SBATCH --time={{runtime}}
+{% if partition %}#SBATCH --partition={{partition}}
+{% endif %}{% if qos %}#SBATCH --qos={{qos}}
+{% endif %}{% if account %}#SBATCH --account={{account}}
+{% endif %}{% if reservation %}#SBATCH --reservation={{reservation}}
+{% endif %}
+set -euo pipefail
+umask 077
+
+# The shared Jupyter environment: JupyterLab 4, the platform extension, jupyterhub-singleuser, batchspawner.
+source "{{jupyter_env}}/bin/activate"
+mkdir -p "${MPP_PROJECTS_ROOT:-$HOME/mpp/projects}"
+# Kernels of project environments live in the user's own Jupyter data directory.
+export JUPYTER_DATA_DIR="$HOME/.local/share/jupyter"
+
+trap 'echo SIGTERM received' TERM
+{{prologue}}
+{% if srun %}{{srun}} {% endif %}{{cmd}}
+echo "jupyterhub-singleuser ended gracefully"
+{{epilogue}}
