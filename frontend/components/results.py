@@ -247,10 +247,19 @@ def elastic_view(el: dict) -> dbc.Row:
         if value is not None:
             rows.append(html.Tr([html.Th(label, className="fw-normal text-muted"), html.Td(_fmt(value, 3, unit))]))
     warnings = [dbc.Alert(w, color="warning", className="py-1 small") for w in el.get("warnings") or []]
+    stability = el.get("mechanical_stability")
+    verdict = None
+    if stability:
+        lowest = min(stability.get("eigenvalues_gpa") or [0])
+        verdict = html.Div([
+            html.Span("Mechanically stable" if stability["stable"] else "Mechanically unstable",
+                      className="fw-semibold " + ("text-success" if stability["stable"] else "text-danger")),
+            html.Div(f"{stability.get('criterion', '')} Lowest eigenvalue {lowest:.1f} GPa.",
+                     className="small text-muted")], className="mb-2")
     return dbc.Row([
         dbc.Col([html.Div("Elastic tensor C (Voigt notation, GPa)", className="small text-muted"), _graph(fig, 380)],
                 lg=7),
-        dbc.Col([*warnings, dbc.Table(html.Tbody(rows), size="sm", className="mb-0")], lg=5),
+        dbc.Col([*warnings, verdict, dbc.Table(html.Tbody(rows), size="sm", className="mb-0")], lg=5),
     ])
 
 
@@ -276,6 +285,32 @@ def eos_view(eos: dict) -> html.Div:
         parts.append(dbc.Row([dbc.Col(_graph(fig, 380), lg=7), dbc.Col(table, lg=5)]))
         if len(eos["datasets"]) > 1:
             parts.insert(-1, html.H6(job_type.capitalize()))
+    parts.extend(dbc.Alert(w, color="warning", className="py-1 small") for w in eos.get("warnings") or [])
+    side = []
+    eq = eos.get("equilibrium")
+    if eq and eq.get("lattice"):
+        lat = eq["lattice"]
+        side.append(html.Div([
+            html.Div("Equilibrium structure (positions relaxed at V₀)", className="small text-muted"),
+            dbc.Table(html.Tbody([html.Tr([html.Th(label, className="fw-normal text-muted"), html.Td(value)])
+                                  for label, value in (
+                                      ("a, b, c (Å)", f"{lat['a']:.4f}, {lat['b']:.4f}, {lat['c']:.4f}"),
+                                      ("α, β, γ (°)", f"{lat['alpha']:.2f}, {lat['beta']:.2f}, {lat['gamma']:.2f}"),
+                                      ("Volume (Å³)", _fmt(eq.get("volume"), 3)),
+                                      ("Energy (eV)", _fmt(eq.get("energy_ev"), 4)),
+                                      ("Residual pressure (GPa)", _fmt(eq.get("pressure_gpa"), 2)))]),
+                      size="sm", className="mb-0")]))
+    pressure = eos.get("pressure")
+    if pressure:
+        pv = go.Figure(go.Scatter(x=pressure["volume"], y=pressure["pressure_gpa"], mode="lines+markers",
+                                  line={"color": ACCENT, "width": 2}, marker={"size": 8},
+                                  hovertemplate="V = %{x:.2f} Å³<br>P = %{y:.2f} GPa<extra></extra>"))
+        pv.add_hline(y=0, line={"color": "#999", "width": 1, "dash": "dot"})
+        pv.update_xaxes(title_text="Volume (Å³)")
+        pv.update_yaxes(title_text="Pressure (GPa)")
+        parts.append(dbc.Row([dbc.Col(_graph(pv, 320), lg=7), dbc.Col(side, lg=5)]))
+    elif side:
+        parts.append(html.Div(side))
     return html.Div(parts)
 
 
@@ -320,3 +355,67 @@ def optics_view(o: dict) -> html.Div:
         a.update_yaxes(title_text="Absorption coefficient (cm⁻¹)", type="log")
         parts.append(_graph(a, 320))
     return html.Div(parts)
+
+
+# --- structure analysis and energetics -------------------------------------------------------------
+
+def _rows(header: list[str], rows: list[list], *, numeric_from: int = 1) -> dbc.Table:
+    return dbc.Table([
+        html.Thead(html.Tr([html.Th(h, className="text-end" if i >= numeric_from else None)
+                            for i, h in enumerate(header)])),
+        html.Tbody([html.Tr([html.Td(v, className="text-end" if i >= numeric_from else None)
+                             for i, v in enumerate(row)]) for row in rows]),
+    ], size="sm", hover=True, className="mb-0")
+
+
+def structure_analysis_view(a: dict) -> html.Div:
+    """Bond lengths, bond angles, coordination and atomic positions of a calculated structure."""
+    sg = a.get("spacegroup") or {}
+    head = html.Div(f"{a['formula']} · {sg.get('symbol', '—')} (No. {sg.get('number', '—')}"
+                    f"{', ' + sg['crystal_system'] if sg.get('crystal_system') else ''}) · {a['n_sites']} atoms · "
+                    f"{a['lattice']['volume_per_atom']:.3f} Å³/atom", className="small text-muted mb-2")
+    bonds = _rows(["Bond", "Bonds per cell", "Shortest (Å)", "Mean (Å)", "Longest (Å)"],
+                  [[b["pair"], b["count"], f"{b['min']:.4f}", f"{b['mean']:.4f}", f"{b['max']:.4f}"]
+                   for b in a.get("bonds") or []])
+    angles = _rows(["Angle", "Values (°)"],
+                   [[t["triplet"], ", ".join(f"{v:.1f}" for v in t["values"]) + (f" (+{t['more']} more)"
+                                                                                 if t.get("more") else "")]
+                    for t in a.get("angles") or []])
+    coordination = _rows(["Site", "Wyckoff", "Multiplicity", "Coordination", "Nearest neighbours"],
+                         [[f"{c['species']}{c['site']}", c.get("wyckoff") or "—", c["multiplicity"], c["cn"],
+                           c["neighbors"]] for c in a.get("coordination") or []], numeric_from=2)
+    positions = _rows(["Atom", "x (frac)", "y (frac)", "z (frac)", "x (Å)", "y (Å)", "z (Å)"],
+                      [[f"{p['species']}{p['index']}", *[f"{v:.5f}" for v in p["frac"]],
+                        *[f"{v:.4f}" for v in p["cart"]]] for p in a.get("sites") or []])
+    return html.Div([
+        head,
+        dbc.Row([dbc.Col([html.Div("Bond lengths", className="fw-semibold small mb-1"), bonds], lg=6),
+                 dbc.Col([html.Div("Coordination", className="fw-semibold small mb-1"), coordination], lg=6)],
+                className="g-3 mb-3"),
+        html.Div("Bond angles (first coordination shell)", className="fw-semibold small mb-1"), angles,
+        html.Details([html.Summary(f"Atomic positions ({len(a.get('sites') or [])} of {a['n_sites']} atoms)",
+                                   className="small mt-3"), positions]),
+    ])
+
+
+def energetics_view(e: dict) -> html.Div:
+    """Total, cohesive and formation energy, pressure, and the reference energies they were computed from."""
+    formation = e.get("formation_energy_ev_per_atom")
+    stability = e.get("stability") or {}
+    tiles = dbc.Row([
+        _stat("Total energy", _fmt(e.get("total_energy_ev"), 4, "eV"), f"{e.get('n_atoms')} atoms"),
+        _stat("Energy per atom", _fmt(e.get("energy_per_atom_ev"), 4, "eV")),
+        _stat("Cohesive energy", _fmt(e.get("cohesive_energy_ev_per_atom"), 3, "eV/atom"), "vs isolated atoms"),
+        _stat("Formation energy", _fmt(formation, 3, "eV/atom"), "vs elemental phases"),
+        _stat("Pressure", _fmt(e.get("pressure_gpa"), 2, "GPa"), "from the static stress"),
+        _stat("Stability", "—" if not stability else ("stable" if stability.get("stable_vs_elements")
+                                                      else "unstable"),
+              "against the elements" if stability else None),
+    ], className="g-2 mb-2")
+    refs = _rows(["Element", "Atoms", "Isolated atom (eV)", "Reference phase", "μ (eV/atom)"],
+                 [[r["element"], r["count"], _fmt(r.get("atom_energy_ev"), 4), r.get("reference") or "—",
+                   _fmt(r.get("mu_ev_per_atom"), 4)] for r in e.get("references") or []])
+    notes = [dbc.Alert(w, color="warning", className="py-1 small") for w in e.get("warnings") or []]
+    return html.Div([tiles, *notes, html.Div("References", className="fw-semibold small mb-1"), refs,
+                     html.Div([e.get("method") or "", " ", stability.get("note") or ""],
+                              className="small text-muted mt-2")])

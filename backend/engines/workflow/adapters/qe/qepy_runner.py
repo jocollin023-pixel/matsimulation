@@ -39,6 +39,16 @@ def calculator(input_path: Path, log_path: Path):
     return QEpyCalculator(inputfile=str(input_path), comm=_comm(), logfile=str(log_path))
 
 
+def release(calc) -> None:
+    """Stop the pw.x instance behind ``calc`` so that the next structure can start a new one (QEpy keeps a
+    single instance per process). Calculators without a ``stop`` (test stand-ins) are left alone."""
+    for target in (calc, getattr(calc, "driver", None), getattr(calc, "qepy", None)):
+        stop = getattr(target, "stop", None)
+        if callable(stop):
+            stop()
+            return
+
+
 def run_nscf(input_path: Path, log_path: Path) -> None:
     """Non-SCF diagonalization on the k-points of ``input_path`` from the saved SCF density."""
     from qepy.driver import Driver

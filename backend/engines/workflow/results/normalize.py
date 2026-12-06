@@ -327,9 +327,16 @@ def elastic(doc: dict) -> dict:
         from pymatgen.analysis.elasticity import ElasticTensor
         arr = ElasticTensor(arr).voigt
     derived = {k: _num(v) for k, v in (doc.get("derived_properties") or {}).items() if _num(v) is not None}
-    return {"voigt_gpa": [_round_list(row, 3) for row in arr.tolist()], "derived": derived,
-            "fitting_method": doc.get("fitting_method"), "order": doc.get("order"),
-            "warnings": doc.get("warnings") or []}
+    out = {"voigt_gpa": [_round_list(row, 3) for row in arr.tolist()], "derived": derived,
+           "fitting_method": doc.get("fitting_method"), "order": doc.get("order"),
+           "warnings": doc.get("warnings") or []}
+    stability = doc.get("mechanical_stability")
+    if stability is None:
+        eig = np.linalg.eigvalsh(0.5 * (arr + arr.T))
+        stability = {"stable": bool(np.all(eig > 0)), "eigenvalues_gpa": eig.tolist(),
+                     "criterion": "Born: every eigenvalue of the 6x6 stiffness matrix is positive."}
+    out["mechanical_stability"] = {**stability, "eigenvalues_gpa": _round_list(stability["eigenvalues_gpa"], 3)}
+    return out
 
 
 def eos(doc: dict) -> dict:
@@ -360,6 +367,21 @@ def eos(doc: dict) -> dict:
                                         "energy_ev": _round_list(energies[order], 6), "fits": fits}
     if not result["datasets"]:
         raise NormalizationError("The EOS output has no energy-volume data.")
+    pressures = doc.get("pressure_gpa")
+    relax = doc.get("relax") or {}
+    if pressures and len(pressures) == len(relax.get("volume") or []):
+        order = np.argsort(np.asarray(relax["volume"], dtype=float))
+        result["pressure"] = {"volume": _round_list(np.asarray(relax["volume"], dtype=float)[order], 4),
+                              "pressure_gpa": [None if pressures[i] is None else round(float(pressures[i]), 3)
+                                               for i in order]}
+    eq = doc.get("equilibrium")
+    if isinstance(eq, dict) and eq.get("structure"):
+        result["equilibrium"] = {"volume": _num(eq.get("volume")), "energy_ev": _num(eq.get("energy")),
+                                 "pressure_gpa": _num(eq.get("pressure_gpa")),
+                                 "lattice": lattice_summary(as_dict(eq["structure"]))}
+    if doc.get("n_atoms"):
+        result["n_atoms"] = int(doc["n_atoms"])
+    result["warnings"] = list(doc.get("warnings") or [])
     return result
 
 
@@ -412,6 +434,35 @@ def optics(doc: dict) -> dict:
     return result
 
 
+# --- structure analysis and energetics ----------------------------------------------------------
+
+def structure_analysis(doc: dict) -> dict:
+    """Lattice, positions, bond lengths, bond angles and coordination of the task's final structure."""
+    from backend.engines.workflow.results.geometry import analyze
+    output = doc.get("output") or {}
+    structure = as_dict(output.get("structure") or output.get("mol_or_struct") or doc.get("structure"))
+    if not isinstance(structure, dict) or not structure.get("sites"):
+        raise NormalizationError("The task has no periodic structure to analyse.")
+    return analyze(structure)
+
+
+def energetics(doc: dict) -> dict:
+    """Total, cohesive and formation energies with their references (QE energetics engine)."""
+    data = doc.get("energetics")
+    if not isinstance(data, dict) or data.get("total_energy_ev") is None:
+        raise NormalizationError("The task has no energetics document.")
+
+    def clean(value):
+        if isinstance(value, float):
+            return round(value, 6)
+        if isinstance(value, dict):
+            return {k: clean(v) for k, v in value.items()}
+        if isinstance(value, list):
+            return [clean(v) for v in value]
+        return value
+    return clean(data)
+
+
 NORMALIZERS = {
     "summary": task_summary,
     "convergence": convergence,
@@ -422,6 +473,8 @@ NORMALIZERS = {
     "eos": eos,
     "dielectric": dielectric,
     "optics": optics,
+    "structure_analysis": structure_analysis,
+    "energetics": energetics,
 }
 
 

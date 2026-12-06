@@ -45,6 +45,8 @@ def _structure(atoms) -> dict:
 
 
 def _prepare(atoms, settings: dict, calculation: str, input_name: str, **kpoints) -> Path:
+    from backend.engines.workflow.adapters.qe.engine import seed_magnetization
+    seed_magnetization(atoms, settings)          # spin-polarized runs need non-zero starting moments
     directory = inputs.pseudo_dir(settings["pseudo_family"])
     pseudos = inputs.pseudopotentials(sorted(set(atoms.get_chemical_symbols())), directory)
     data = inputs.input_data(settings, calculation, pseudo_directory=directory, nbnd=kpoints.pop("nbnd", None))

@@ -153,3 +153,41 @@ def test_download_proxy_maps_backend_errors(client, monkeypatch):
     monkeypatch.setattr(dl, "session_client", lambda: Client())
     _login(client)
     assert client.get("/downloads/calculations/calc-1/files/" + "a" * 32).status_code == 404
+
+
+GEOMETRY = {"formula": "Si", "spacegroup": {"symbol": "Fd-3m", "number": 227, "crystal_system": "cubic"},
+            "lattice": {"a": 5.43, "b": 5.43, "c": 5.43, "alpha": 90, "beta": 90, "gamma": 90, "volume": 160.1,
+                        "volume_per_atom": 20.01, "density": 2.33},
+            "sites": [{"index": 1, "species": "Si", "wyckoff": "8a", "frac": [0, 0, 0], "cart": [0, 0, 0]}],
+            "n_sites": 8, "sites_truncated": False,
+            "bonds": [{"pair": "Si–Si", "count": 16, "min": 2.3512, "mean": 2.3512, "max": 2.3512}],
+            "angles": [{"triplet": "Si–Si–Si", "count": 48, "values": [109.5], "more": 0}],
+            "coordination": [{"site": 1, "species": "Si", "multiplicity": 8, "wyckoff": "8a", "cn": 4,
+                              "neighbors": "4 Si"}]}
+ENERGETICS = {"total_energy_ev": -14.0, "energy_per_atom_ev": -3.5, "n_atoms": 4, "formula": "Cu3Au",
+              "pressure_gpa": 0.12, "cohesive_energy_ev_per_atom": 3.9, "formation_energy_ev_per_atom": -0.07,
+              "stability": {"stable_vs_elements": True, "note": "Compared with the elemental phases only."},
+              "references": [{"element": "Au", "count": 1, "atom_energy_ev": 0.0, "mu_ev_per_atom": -3.8,
+                              "reference": "fcc crystal"}], "warnings": [], "method": "Same settings."}
+
+
+def test_structure_analysis_and_energetics_views():
+    geo = _render(rv.structure_analysis_view(GEOMETRY))
+    assert "Si–Si" in geo and "2.3512" in geo and "109.5" in geo and "4 Si" in geo and "Fd-3m" in geo
+    en = _render(rv.energetics_view(ENERGETICS))
+    for text in ("Cohesive energy", "3.900 eV/atom", "-0.070 eV/atom", "stable", "fcc crystal", "0.12 GPa"):
+        assert text in en, text
+
+
+def test_eos_and_elastic_extras():
+    eos = {"datasets": {"relax": {"volume": [10, 11, 12], "energy_ev": [-3.4, -3.5, -3.45],
+                                  "fits": {"birch_murnaghan": {"b0_gpa": 140, "v0": 11.1, "e0": -3.5, "b1": 4.8}}}},
+           "pressure": {"volume": [10, 11, 12], "pressure_gpa": [12.0, 0.5, -8.0]},
+           "equilibrium": {"volume": 11.1, "energy_ev": -3.5, "pressure_gpa": 0.01,
+                           "lattice": {"a": 3.6, "b": 3.6, "c": 3.6, "alpha": 90, "beta": 90, "gamma": 90}},
+           "warnings": ["outside the sampled range"]}
+    out = _render(rv.eos_view(eos))
+    assert "Pressure (GPa)" in out and "Equilibrium structure" in out and "outside the sampled range" in out
+    el = {"voigt_gpa": [[170, 120, 120, 0, 0, 0]] * 6, "derived": {"k_vrh": 140},
+          "mechanical_stability": {"stable": False, "eigenvalues_gpa": [-3.0, 50.0], "criterion": "Born."}}
+    assert "Mechanically unstable" in _render(rv.elastic_view(el)) and "-3.0 GPa" in _render(rv.elastic_view(el))

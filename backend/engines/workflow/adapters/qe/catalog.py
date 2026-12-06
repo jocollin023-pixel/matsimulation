@@ -32,7 +32,8 @@ PROGRAM = {
         "reference_kpoints": 64,
         "spin_polarized_factor": 1.8,
         "walltime_safety_factor": 1.5,
-        "stage_core_hours": {"relax": 4.0, "static": 0.8, "nscf_line": 1.0, "nscf_uniform": 1.5},
+        "stage_core_hours": {"relax": 4.0, "static": 0.8, "nscf_line": 1.0, "nscf_uniform": 1.5,
+                             "energetics": 0.5},
     },
     "parameter_schema": [
         {"key": "ecutwfc", "label": "Wavefunction cutoff", "program_key": "ecutwfc", "type": "float", "unit": "Ry",
@@ -62,7 +63,7 @@ PROGRAM = {
         {"key": "relax_steps", "label": "Maximum relaxation steps", "program_key": None, "type": "int",
          "unit": None, "min": 10, "max": 1000, "default": 100, "recommended": 150, "applies_to": ["*"],
          "advanced": True, "description": "Upper limit on ionic steps of a relaxation."},
-        relax_first_param(["static", "band_structure", "dos"]),
+        relax_first_param(["static", "band_structure", "dos", "formation_energy"]),
         {"key": "band_line_density", "label": "Band path density", "program_key": None, "type": "int",
          "unit": "k-points/Å⁻¹", "min": 5, "max": 100, "default": 20, "recommended": 20,
          "applies_to": ["band_structure"], "advanced": True,
@@ -70,6 +71,18 @@ PROGRAM = {
         {"key": "dos_kspacing", "label": "DOS k-point spacing", "program_key": None, "type": "float", "unit": "Å⁻¹",
          "min": 0.03, "max": 0.5, "default": 0.12, "recommended": 0.1, "applies_to": ["dos"], "advanced": True,
          "description": "Denser uniform mesh used for the density of states."},
+        {"key": "eos_points", "label": "Volumes", "program_key": None, "type": "int", "unit": None,
+         "min": 5, "max": 15, "default": 7, "recommended": 9, "applies_to": ["eos"], "advanced": False,
+         "description": "Number of cell volumes on the energy-volume curve."},
+        {"key": "eos_strain", "label": "Volume range", "program_key": None, "type": "float", "unit": "±fraction",
+         "min": 0.02, "max": 0.15, "default": 0.06, "recommended": 0.06, "applies_to": ["eos"], "advanced": True,
+         "description": "Volumes span ±this fraction of the relaxed volume."},
+        {"key": "elastic_strain", "label": "Largest normal strain", "program_key": None, "type": "float",
+         "unit": None, "min": 0.003, "max": 0.02, "default": 0.01, "recommended": 0.01, "applies_to": ["elastic"],
+         "advanced": True, "description": "Normal strains of ±this value and half of it (shear strains 6x)."},
+        {"key": "reference_box", "label": "Box for atoms and molecules", "program_key": None, "type": "float",
+         "unit": "Å", "min": 8, "max": 20, "default": 12, "recommended": 14, "applies_to": ["formation_energy"],
+         "advanced": True, "description": "Edge of the vacuum box of isolated atoms and reference molecules."},
     ],
 }
 
@@ -78,6 +91,13 @@ PROPERTIES = [
     property_doc(PROGRAM_ID, "static"),
     property_doc(PROGRAM_ID, "band_structure"),
     property_doc(PROGRAM_ID, "dos"),
+    property_doc(PROGRAM_ID, "eos", stages=["eos"], workflow_implementation="qe.mechanics.eos",
+                 description="Energy-volume curve with positions relaxed at each volume; equilibrium volume and "
+                             "structure, bulk modulus B₀ and B₀′, and the pressure at every volume."),
+    property_doc(PROGRAM_ID, "elastic", stages=["elastic"], workflow_implementation="qe.mechanics.elastic",
+                 description="Elastic constants Cij from stress-strain; bulk, shear and Young's moduli, Poisson's "
+                             "ratio and the Born mechanical-stability test."),
+    property_doc(PROGRAM_ID, "formation_energy", workflow_implementation="qe.energetics"),
 ]
 
 METHODS = [

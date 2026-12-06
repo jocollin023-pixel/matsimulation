@@ -66,6 +66,11 @@ def qe_settings(parameters: dict, method_settings: dict) -> dict:
         "relax_fmax": float(parameters.get("relax_fmax") or 0.02),
         "relax_steps": int(parameters.get("relax_steps") or 100),
         "nbnd_factor": float(parameters.get("nbnd_factor") or 1.5),
+        # property engines (qe/mechanics.py, qe/energetics.py, ...)
+        "eos_points": int(parameters.get("eos_points") or 7),
+        "eos_strain": float(parameters.get("eos_strain") or 0.06),
+        "elastic_strain": float(parameters.get("elastic_strain") or 0.01),
+        "reference_box": float(parameters.get("reference_box") or 12.0),
     }
 
 

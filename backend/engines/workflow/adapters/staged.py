@@ -66,8 +66,8 @@ ANALYSIS_STAGES = frozenset({"phonon_analysis", "elastic_analysis", "eos_analysi
 # Which normalized results a completed stage provides (webapp.md 4.4, 4.5), and how to pick the
 # job whose output holds them: a name fragment (analysis jobs), or None for the stage's own job.
 RESULT_SOURCES: dict[str, tuple[tuple[str, ...], str | None]] = {
-    "relax": (("summary", "convergence"), None),
-    "static": (("summary",), None),
+    "relax": (("summary", "convergence", "structure_analysis"), None),
+    "static": (("summary", "structure_analysis"), None),
     "bands": (("summary", "band_structure"), None),
     "nscf_line": (("band_structure",), None),
     "nscf_uniform": (("dos",), None),

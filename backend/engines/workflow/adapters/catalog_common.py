@@ -44,6 +44,12 @@ PROPERTY_INFO = {
         description="Energy-volume curve from six fixed-volume calculations; equilibrium volume and bulk modulus.",
         expected_outputs=["energy_volume_curve", "equilibrium_volume", "bulk_modulus"],
         visualization_types=["eos_curve"], base_credits=3.0, order=70),
+    "formation_energy": dict(
+        name="Formation and cohesive energy", category="structural",
+        description="Total, cohesive and formation energy per atom with isolated atoms and elemental reference "
+                    "phases computed at the same settings; stability against the elements.",
+        expected_outputs=["total_energy", "cohesive_energy", "formation_energy", "pressure"],
+        visualization_types=["table"], base_credits=3.0, order=80),
 }
 
 # (property, stages, relaxation rule) used by most programs
@@ -55,6 +61,7 @@ STANDARD_STAGES = {
     "phonons": (["phonon_displacement", "phonon_analysis"], "always"),
     "elastic": (["elastic_deformation", "elastic_analysis"], "always"),
     "eos": (["eos_deformation", "eos_analysis"], "always"),
+    "formation_energy": (["static", "energetics"], "optional"),
 }
 
 

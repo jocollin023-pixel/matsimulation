@@ -1,14 +1,18 @@
 """Build the Quantum ESPRESSO flow from planned stages (next.md C5).
 
-| stage         | job                                                             |
-|---------------|-----------------------------------------------------------------|
-| relax         | ``qe_relax`` (positions and cell)                               |
-| static        | ``qe_scf`` on the relaxed (or input) structure                  |
-| nscf_line     | ``qe_nscf_bands`` from the static stage's saved charge density  |
-| nscf_uniform  | ``qe_nscf_dos`` from the static stage's saved charge density    |
+| stage         | job                                                                         |
+|---------------|-----------------------------------------------------------------------------|
+| relax         | ``qe_relax`` (positions and cell)                                           |
+| static        | ``qe_scf`` on the relaxed (or input) structure                              |
+| nscf_line     | ``qe_nscf_bands`` from the static stage's saved charge density              |
+| nscf_uniform  | ``qe_nscf_dos`` from the static stage's saved charge density                |
+| eos           | ``qe_eos``: fixed-volume relaxations and EOS fits (mechanics.py)            |
+| elastic       | ``qe_elastic``: strained cells, stress-strain fit (mechanics.py)            |
+| energetics    | ``qe_energetics``: isolated atoms and elemental references (energetics.py)  |
 
 The non-SCF jobs take the SCF job's directory (``dir_name``) and Fermi level as inputs, so
-jobflow orders them after it and passes the values at run time.
+jobflow orders them after it and passes the values at run time. Property engines start from the
+relaxed structure (or the static one when they need its energy).
 """
 
 from __future__ import annotations
@@ -16,11 +20,15 @@ from __future__ import annotations
 from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
 from backend.engines.workflow.adapters.qe.inputs import qe_settings
 
+SCF_CONSUMERS = {"nscf_line", "nscf_uniform", "energetics"}
+
 
 def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure, name: str) -> BuiltWorkflow:
     from jobflow import Flow
 
+    from backend.engines.workflow.adapters.qe.energetics import qe_energetics
     from backend.engines.workflow.adapters.qe.jobs import qe_nscf_bands, qe_nscf_dos, qe_relax, qe_scf
+    from backend.engines.workflow.adapters.qe.mechanics import qe_elastic, qe_eos
 
     settings = qe_settings(request.parameters, request.method.get("program_settings") or {})
     stages = set(stage_keys)
@@ -36,13 +44,21 @@ def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure,
     current = structure.as_dict()
     if "relax" in stages:
         current = add(qe_relax(current, settings), "relax").output["output"]["structure"]
+    relaxed = current
+    if "eos" in stages:
+        add(qe_eos(relaxed, settings), "eos")
+    if "elastic" in stages:
+        add(qe_elastic(relaxed, settings), "elastic")
     scf = None
-    if "static" in stages or stages & {"nscf_line", "nscf_uniform"}:
+    if "static" in stages or stages & SCF_CONSUMERS:
         scf = add(qe_scf(current, settings), "static")
         current = scf.output["output"]["structure"]
     if "nscf_line" in stages:
         add(qe_nscf_bands(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]), "nscf_line")
     if "nscf_uniform" in stages:
         add(qe_nscf_dos(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]), "nscf_uniform")
+    if "energetics" in stages:
+        add(qe_energetics(current, scf.output["output"]["energy"], scf.output["output"]["stress"], settings),
+            "energetics")
     return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
                          dynamic_filters={})

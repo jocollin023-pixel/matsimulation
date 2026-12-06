@@ -18,12 +18,11 @@ from backend.common.db import collection
 from backend.common.timeutils import utc_now
 from backend.integrations.mongodb.collections import CALCULATIONS, MATERIALS, RESULTS
 from backend.engines.workflow.adapters.registry import get_adapter
-from backend.engines.workflow.results.normalize import NormalizationError, normalize
+from backend.engines.workflow.results.normalize import NORMALIZERS, NormalizationError, normalize
 
 logger = logging.getLogger(__name__)
 
-RESULT_KINDS = ("summary", "convergence", "band_structure", "dos", "phonons", "elastic", "eos", "dielectric",
-                "optics")
+RESULT_KINDS = tuple(NORMALIZERS)   # every kind the normalizers produce
 # Preferred stage for the headline values (energy, band gap, final structure), most specific first.
 SUMMARY_PRIORITY = ("static", "bands", "relax")
 

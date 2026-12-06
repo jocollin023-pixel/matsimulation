@@ -32,15 +32,16 @@ def fields(body, kind="errors"):
 # --- catalog seeding ---------------------------------------------------------------
 
 def test_seed_is_idempotent_and_keeps_admin_edits(catalog):
-    # VASP 9 + QE 4 + CP2K 4 + ABINIT 4 + FHI-aims 6 + force fields 5 properties
+    from backend.apps.administration.management.commands.seed_catalog import CATALOGS
     assert collection(MODELING_PROGRAMS).count_documents({}) == 6
-    assert collection(PROPERTIES).count_documents({}) == 32
+    assert collection(PROPERTIES).count_documents({}) == sum(len(m.PROPERTIES) for m in CATALOGS)
     assert collection(METHODS).count_documents({}) == 15
     assert collection(PROFILES).count_documents({}) == 30
     collection(MODELING_PROGRAMS).update_one({"program_id": "vasp"}, {"$set": {"pricing.credits_per_core_hour": 3}})
     out = StringIO()
     call_command("seed_catalog", stdout=out)
-    assert "83 unchanged" in out.getvalue()
+    total = sum(len(m.PROPERTIES) + len(m.METHODS) + len(m.PROFILES) + 1 for m in CATALOGS)
+    assert f"{total} unchanged" in out.getvalue()
     assert collection(MODELING_PROGRAMS).find_one({"program_id": "vasp"})["pricing"]["credits_per_core_hour"] == 3
     call_command("seed_catalog", "--update", stdout=StringIO())
     assert collection(MODELING_PROGRAMS).find_one({"program_id": "vasp"})["pricing"]["credits_per_core_hour"] == 1.0
