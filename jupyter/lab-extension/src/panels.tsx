@@ -167,8 +167,44 @@ interface IOp {
   id: string;
   op: string;
   state: 'running' | 'done' | 'failed';
+  packages?: string[];
   message?: string;
   log: string;
+  progress?: { percent: number; phase: string };
+}
+
+const OP_TITLES: Record<string, string> = {
+  create: 'Creating the environment', install: 'Installing', remove: 'Removing', sync: 'Syncing from requirements.lock',
+  check: 'Checking the environment', delete: 'Deleting the environment'
+};
+
+/** Progress of the current environment operation: phase, percentage bar, and the pip log on demand. */
+function OpProgress({ op, onClose }: { op: IOp; onClose: () => void }) {
+  const percent = op.state === 'running' ? Math.min(op.progress?.percent ?? 1, 99) : 100;
+  const title = `${OP_TITLES[op.op] ?? op.op}${op.packages?.length ? ' ' + op.packages.join(', ') : ''}`;
+  const status = op.state === 'running' ? (op.progress?.phase ?? 'Starting…')
+    : op.state === 'done' ? (op.message ? 'Finished with warnings' : 'Finished') : 'Failed';
+  return (
+    <div className={`mpp-card mpp-op mpp-op-${op.state}`}>
+      <div className="mpp-row mpp-between mpp-nowrap">
+        <h3>{title}</h3>
+        <div className="mpp-row mpp-nowrap">
+          <strong className="mpp-mono">{percent}%</strong>
+          {op.state !== 'running' && <button className="mpp-link" onClick={onClose}>Close</button>}
+        </div>
+      </div>
+      <div className="mpp-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}
+        aria-label={title}>
+        <div className="mpp-progress-fill" style={{ width: `${percent}%` }} />
+      </div>
+      <div className="mpp-muted mpp-op-phase">{status}</div>
+      <Alert kind={op.state === 'failed' ? 'error' : 'info'} text={op.message ?? ''} />
+      <details open={op.state === 'failed'}>
+        <summary className="mpp-muted">Show the pip log</summary>
+        <pre className="mpp-log">{op.log}</pre>
+      </details>
+    </div>
+  );
 }
 
 interface IIndexPackage {
@@ -195,8 +231,9 @@ function normalizeName(name: string): string {
  * Browse the private package index: every package A-Z, filtered as you type, a page at a time. Each package can be
  * installed (newest version that suits the environment's Python) or opened to choose another version.
  */
-function PackageCatalog({ installed, canInstall, blockedReason, busy, install }: {
+function PackageCatalog({ installed, installing, canInstall, blockedReason, busy, install }: {
   installed: Map<string, string>;
+  installing: Set<string>;
   canInstall: boolean;
   blockedReason: string;
   busy: boolean;
@@ -299,7 +336,8 @@ function PackageCatalog({ installed, canInstall, blockedReason, busy, install }:
                   <button className="mpp-link" onClick={() => toggle(p.name)}>
                     {open === p.name ? 'Hide' : `Versions (${p.versions})`}
                   </button>
-                  {(!have || outdated) && (
+                  {installing.has(p.normalized) && <span className="mpp-badge mpp-badge-busy">installing…</span>}
+                  {(!have || outdated) && !installing.has(p.normalized) && (
                     <button className="mpp-btn mpp-btn-primary mpp-btn-small" disabled={!canInstall || busy}
                       title={blockedReason || `Install the newest version of ${p.name} that suits this environment`}
                       onClick={() => quickInstall(p.name)}>{have ? 'Update' : 'Install'}</button>
@@ -384,7 +422,12 @@ export function PackageManager() {
     timer.current = window.setInterval(async () => {
       try {
         const state = await api<IOp>(`projects/${slug}/env/ops/${opId}`);
-        setOp(state);
+        setOp(prev => {          // the estimate can dip when pip finds more dependencies: never move backwards
+          const before = prev && prev.id === state.id ? prev.progress?.percent ?? 0 : 0;
+          return state.progress && state.state === 'running'
+            ? { ...state, progress: { ...state.progress, percent: Math.max(before, state.progress.percent) } }
+            : state;
+        });
         if (state.state !== 'running') {
           window.clearInterval(timer.current);
           reloadStatus();
@@ -394,7 +437,7 @@ export function PackageManager() {
         window.clearInterval(timer.current);
         setError((err as Error).message);
       }
-    }, 1500);
+    }, 700);
   }, [slug]);
   useEffect(() => () => window.clearInterval(timer.current), []);
 
@@ -402,7 +445,8 @@ export function PackageManager() {
     setError('');
     try {
       const { op_id } = await api<{ op_id: string }>(`projects/${slug}/env`, { method: 'POST', body: { op: name, packages } });
-      setOp({ id: op_id, op: name, state: 'running', log: '' });
+      setOp({ id: op_id, op: name, state: 'running', log: '', packages: packages.map(p => p.version ? `${p.name}==${p.version}` : p.name),
+        progress: { percent: 1, phase: 'Starting…' } });
       poll(op_id);
     } catch (err) {
       setError((err as Error).message);
@@ -460,8 +504,10 @@ export function PackageManager() {
           </div>
         </>
       )}
+      {op && <OpProgress op={op} onClose={() => setOp(null)} />}
       <div className="mpp-columns mpp-columns-wide">
-        <PackageCatalog installed={installedMap} canInstall={!!slug && !!status?.exists} busy={busy}
+        <PackageCatalog installed={installedMap} installing={op?.state === 'running' && op.op === 'install'
+          ? new Set((op.packages ?? []).map(r => normalizeName(r.split('==')[0]))) : new Set<string>()} canInstall={!!slug && !!status?.exists} busy={busy}
           blockedReason={blockedReason} install={(name, version) => run('install', [{ name, version }])} />
         {slug && status?.exists && (
           <div className="mpp-card">
@@ -483,13 +529,6 @@ export function PackageManager() {
           </div>
         )}
       </div>
-      {op && (
-        <div className="mpp-card">
-          <h3>{op.op}: {op.state}</h3>
-          <Alert kind={op.state === 'failed' ? 'error' : 'info'} text={op.message ?? ''} />
-          <pre className="mpp-log">{op.log}</pre>
-        </div>
-      )}
       <div className="mpp-card">
         <h3>Shared environments</h3>
         <p className="mpp-muted">Maintained by the administrators; use them as notebook kernels (read-only).</p>

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -35,6 +36,72 @@ from .package_index import PackageIndex, normalize, pip_config_text, pip_setting
 ENV_NAME = "default"
 OPS = ("create", "install", "remove", "sync", "check", "delete")
 STALE_LOCK_SECONDS = 2 * 3600
+
+
+PROGRESS_LINE = re.compile(r"^Progress (\d+) of (\d+)\s*$")     # pip --progress-bar raw
+LOCK_MARK = "--- writing requirements.lock"
+CHECK_MARK = "--- pip check"
+
+
+def _mb(n: int) -> str:
+    return f"{n / 1e6:.1f} MB"
+
+
+def _pip_fraction(lines: List[str], live: Optional[Dict]) -> tuple:
+    """(fraction 0..1, phase text) of the latest ``pip install`` in a log."""
+    start = max((i for i, line in enumerate(lines) if line.startswith("$ ") and " pip install" in line), default=-1)
+    lines = [line.strip() for line in lines[start + 1:]]
+    collected = [line[len("Collecting "):] for line in lines if line.startswith("Collecting ")]
+    fetched = [line for line in lines if line.startswith(("Downloading ", "Using cached ", "File was already downloaded"))]
+    if any(line.startswith("Successfully installed") for line in lines):
+        return 1.0, "Installed"
+    installing = next((line for line in reversed(lines) if line.startswith("Installing collected packages:")), None)
+    if installing:
+        count = len(installing.split(":", 1)[1].split(","))
+        return 0.9, f"Installing {count} package{'s' if count != 1 else ''}"
+    if not collected:
+        return 0.02, "Looking up packages on the private index"
+    current = 0.0
+    detail = ""
+    if fetched and live and live.get("total"):
+        current = min(live["done"] / live["total"], 1.0)
+        detail = f", {_mb(live['done'])} of {_mb(live['total'])}"
+    done_files = max(len(fetched) - 1, 0) + current if fetched else 0.0
+    fraction = 0.05 + 0.8 * min(done_files / len(collected), 1.0)
+    if fetched:
+        name = fetched[-1].split(" ", 1)[1].split(" (")[0].rsplit("/", 1)[-1]
+        return fraction, f"Downloading {name} (file {len(fetched)} of {len(collected)} so far{detail})"
+    return fraction, f"Resolving dependencies ({len(collected)} found so far)"
+
+
+def estimate_progress(op: str, log: str, state: str, live: Optional[Dict] = None) -> Dict:
+    """Percent (0-100) and phase of an operation, read from its log and pip's raw download progress."""
+    if state == "done":
+        return {"percent": 100, "phase": "Finished"}
+    if state == "failed":
+        return {"percent": 100, "phase": "Failed"}
+    lines = log.splitlines()
+    if CHECK_MARK in log:
+        return {"percent": 96, "phase": "Checking dependencies (pip check)"}
+    if LOCK_MARK in log:
+        return {"percent": 92, "phase": "Writing requirements.lock"}
+    if op == "delete":
+        return {"percent": 50, "phase": "Deleting the environment"}
+    if op == "check":
+        return {"percent": 50, "phase": "Running pip check"}
+    if op == "remove":
+        if any(line.strip().startswith("Successfully uninstalled") for line in lines):
+            return {"percent": 85, "phase": "Uninstalled"}
+        return {"percent": 30, "phase": "Uninstalling"}
+    if op == "create":
+        if any(" -m ipykernel install" in line for line in lines):
+            return {"percent": 88, "phase": "Registering the Jupyter kernel"}
+        if not any(line.startswith("$ ") and " pip install" in line for line in lines):
+            return {"percent": 5, "phase": "Creating the virtual environment"}
+        fraction, phase = _pip_fraction(lines, live)
+        return {"percent": int(15 + 70 * fraction), "phase": phase + " (ipykernel)"}
+    fraction, phase = _pip_fraction(lines, live)                    # install, sync
+    return {"percent": int(2 + 86 * fraction), "phase": phase}
 
 
 class EnvError(RuntimeError):
@@ -129,7 +196,16 @@ class ProjectEnv:
             raise EnvError("Unknown operation.")
         data = json.loads(path.read_text(encoding="utf-8"))
         log = self.state / "ops" / f"{op_id}.log"
-        data["log"] = log.read_text(encoding="utf-8", errors="replace")[-20000:] if log.is_file() else ""
+        text = log.read_text(encoding="utf-8", errors="replace") if log.is_file() else ""
+        live = None
+        live_path = self.state / "ops" / f"{op_id}.progress"
+        if data.get("state") == "running" and live_path.is_file():
+            try:
+                live = json.loads(live_path.read_text(encoding="utf-8"))
+            except ValueError:                       # being rewritten right now
+                live = None
+        data["progress"] = estimate_progress(data.get("op", ""), text, data.get("state", ""), live)
+        data["log"] = text[-20000:]
         return data
 
     def _validate(self, op: str, packages: List[Dict]) -> List[str]:
@@ -159,6 +235,7 @@ class ProjectEnv:
 
     def _run(self, op_id: str, op: str, reqs: List[str]) -> None:
         log_path = self.state / "ops" / f"{op_id}.log"
+        self._live_path = self.state / "ops" / f"{op_id}.progress"
         state = "done"
         message = ""
         try:
@@ -187,7 +264,11 @@ class ProjectEnv:
                     log.write("environment deleted\n")
                 if op in ("create", "install", "remove", "sync"):
                     self._write_pip_config()             # also for environments made before this file existed
+                    log.write(LOCK_MARK + "\n")
+                    log.flush()
                     self._write_lock()
+                    log.write(CHECK_MARK + "\n")
+                    log.flush()
                     check = self._pip(["check", "--disable-pip-version-check"], timeout=300)
                     log.write(check.stdout + check.stderr)
                     if check.returncode != 0:
@@ -199,6 +280,10 @@ class ProjectEnv:
         except Exception as exc:  # noqa: BLE001 - reported to the user, never crashes the server
             state, message = "failed", f"{type(exc).__name__}: {exc}"
         finally:
+            try:
+                self._live_path.unlink()
+            except OSError:
+                pass
             data = json.loads((self.state / "ops" / f"{op_id}.json").read_text(encoding="utf-8"))
             data.update({"state": state, "message": message, "finished": time.time()})
             self._write_op(op_id, data)
@@ -210,7 +295,21 @@ class ProjectEnv:
         if args[0] in ("install", "download"):
             for key, value in pip_settings(self.index.index_url).items():
                 out += ["--" + key, value]
+            if self._pip_has_raw_progress():
+                out += ["--progress-bar", "raw"]         # "Progress <done> of <total>" lines for the UI
         return out + args[1:]
+
+    def _pip_has_raw_progress(self) -> bool:
+        """pip >= 24.1 prints raw download progress (older pips reject ``--progress-bar raw``)."""
+        if getattr(self, "_raw_progress", None) is None:
+            try:
+                res = subprocess.run([str(self.python), "-m", "pip", "--version"], capture_output=True, text=True,
+                                     timeout=60, env=self._pip_env())
+                major, minor = (int(x) for x in res.stdout.split()[1].split(".")[:2])
+                self._raw_progress = (major, minor) >= (24, 1)
+            except (OSError, ValueError, IndexError, subprocess.TimeoutExpired):
+                self._raw_progress = False
+        return self._raw_progress
 
     @property
     def pip_config(self) -> Path:
@@ -230,13 +329,48 @@ class ProjectEnv:
         return env
 
     def _step(self, log, argv: List[str], use_pip_env: bool = True) -> None:
+        """Run one command; its output goes to the log, except pip's raw download progress, which goes to
+        ``ops/<id>.progress`` for the progress bar."""
         log.write(f"$ {' '.join(argv)}\n")
         log.flush()
-        res = subprocess.run(argv, stdout=log, stderr=subprocess.STDOUT, timeout=self.timeout,
-                             env=self._pip_env() if use_pip_env else {**os.environ, "PYTHONNOUSERSITE": "1"},
-                             cwd=str(self.project))
-        if res.returncode != 0:
-            raise EnvError(f"`{' '.join(argv[2:4])}` failed (exit {res.returncode}); see the log.")
+        proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                                encoding="utf-8", errors="replace",
+                                env=self._pip_env() if use_pip_env else {**os.environ, "PYTHONNOUSERSITE": "1"},
+                                cwd=str(self.project))
+        timed_out = threading.Event()
+
+        def stop() -> None:
+            timed_out.set()
+            proc.kill()
+
+        timer = threading.Timer(self.timeout, stop)
+        timer.daemon = True
+        timer.start()
+        live_path = getattr(self, "_live_path", None)
+        last_write = 0.0
+        try:
+            for line in proc.stdout:
+                match = PROGRESS_LINE.match(line)
+                if not match:
+                    log.write(line)
+                    log.flush()
+                    continue
+                done, total = int(match.group(1)), int(match.group(2))
+                now = time.monotonic()
+                if live_path is not None and (now - last_write > 0.3 or done >= total):
+                    tmp = live_path.with_suffix(".tmp")
+                    tmp.write_text(json.dumps({"done": done, "total": total}), encoding="utf-8")
+                    os.replace(tmp, live_path)
+                    last_write = now
+            returncode = proc.wait()
+        finally:
+            timer.cancel()
+            if proc.poll() is None:
+                proc.kill()
+        if timed_out.is_set():
+            raise subprocess.TimeoutExpired(argv, self.timeout)
+        if returncode != 0:
+            raise EnvError(f"`{' '.join(argv[2:4])}` failed (exit {returncode}); see the log.")
 
     def _pip(self, args: List[str], timeout: int = 600) -> subprocess.CompletedProcess:
         return subprocess.run([str(self.python), "-m", "pip", *args], capture_output=True, text=True,

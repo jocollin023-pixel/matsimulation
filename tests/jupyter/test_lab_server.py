@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "jupyter" / "lab-extension"))
 
 from mpp_jupyterlab import hpc, projects, results  # noqa: E402
-from mpp_jupyterlab.envs import EnvBusy, EnvError, ProjectEnv  # noqa: E402
+from mpp_jupyterlab.envs import EnvBusy, EnvError, ProjectEnv, estimate_progress  # noqa: E402
 from mpp_jupyterlab import use_private_index  # noqa: E402
 from mpp_jupyterlab.package_index import PackageIndex, pip_config_text, pip_environment  # noqa: E402
 from mpp_jupyterlab.platform_client import PlatformClient, PlatformError, allowed, take_token  # noqa: E402
@@ -171,6 +171,31 @@ def test_plain_pip_points_at_the_private_index():
     assert "[global]" in text and "index-url = http://pypi.lab:8080/simple/" in text and "trusted-host = pypi.lab" in text
 
 
+def test_install_progress_estimate():
+    head = ("$ python -m pip install --index-url http://pypi/simple/ numpy==2.5.5\n"
+            "Looking in indexes: http://pypi/simple/\n")
+    start = estimate_progress("install", head, "running")
+    assert start["percent"] < 5 and "Looking up" in start["phase"]
+    collecting = (head + "Collecting numpy==2.5.5\n"
+                  "  Downloading http://pypi/numpy/numpy-2.5.5-cp312-cp312-win_amd64.whl (12.6 MB)\n")
+    half = estimate_progress("install", collecting, "running", {"done": 6_300_000, "total": 12_600_000})
+    assert 40 <= half["percent"] <= 50
+    assert "numpy-2.5.5-cp312-cp312-win_amd64.whl" in half["phase"] and "6.3 MB of 12.6 MB" in half["phase"]
+    full = estimate_progress("install", collecting, "running", {"done": 12_600_000, "total": 12_600_000})
+    assert full["percent"] > half["percent"]
+    installing = collecting + "Installing collected packages: numpy\n"
+    assert estimate_progress("install", installing, "running")["phase"] == "Installing 1 package"
+    after = installing + "Successfully installed numpy-2.5.5\n--- writing requirements.lock\n"
+    assert estimate_progress("install", after, "running")["percent"] == 92
+    assert estimate_progress("install", after + "--- pip check\n", "running")["percent"] == 96
+    assert estimate_progress("install", after, "done") == {"percent": 100, "phase": "Finished"}
+    assert estimate_progress("install", head, "failed")["phase"] == "Failed"
+    assert estimate_progress("create", "$ python -m venv x\n", "running")["percent"] == 5
+    create = "$ py -m venv x\n$ py -m pip install ipykernel\n$ py -m ipykernel install\n"
+    assert estimate_progress("create", create, "running")["phase"].startswith("Registering")
+    assert estimate_progress("remove", "$ pip uninstall -y six\n", "running")["phase"] == "Uninstalling"
+
+
 # --- a real environment from the virtual PyPI -----------------------------------------------------------------
 
 @pytest.fixture(scope="module")
@@ -194,6 +219,9 @@ def test_package_manager_end_to_end(virtual_index, tmp_path):
     assert created["state"] == "done", created["log"][-2000:]
     assert (tmp_path / "kernels" / "share" / "jupyter" / "kernels" / "mpp-env-test" / "kernel.json").is_file()
     installed = env.run_sync("install", [{"name": "six", "version": "1.17.0"}])
+    assert installed["progress"] == {"percent": 100, "phase": "Finished"}
+    assert "Progress " not in installed["log"] and "--progress-bar raw" in installed["log"]   # raw lines kept out
+    assert not list((tmp_path / "env-test" / "envs" / ".mpp" / "ops").glob("*.progress"))
     assert installed["state"] == "done", installed["log"][-2000:]
     assert not installed.get("message"), installed["log"][-2000:]   # pip check passed
     assert "--index-url" in installed["log"] and virtual_index in installed["log"]

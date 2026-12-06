@@ -476,3 +476,73 @@ body[data-jp-theme-name='MPP Dark'] {
   padding: 3px 10px;
   font-size: 12px;
 }
+
+/* Package Manager: progress of an environment operation */
+.mpp-op h3 {
+  margin: 0;
+}
+
+.mpp-progress {
+  height: 10px;
+  margin: 10px 0 6px;
+  border-radius: 999px;
+  background: var(--jp-layout-color3);
+  overflow: hidden;
+}
+
+.mpp-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--jp-brand-color1);
+  transition: width 0.6s ease;
+}
+
+.mpp-op-running .mpp-progress-fill {
+  background-image: linear-gradient(45deg, rgba(255, 255, 255, 0.22) 25%, transparent 25%, transparent 50%,
+    rgba(255, 255, 255, 0.22) 50%, rgba(255, 255, 255, 0.22) 75%, transparent 75%, transparent);
+  background-size: 16px 16px;
+  animation: mpp-progress-stripes 0.8s linear infinite;
+}
+
+.mpp-op-done .mpp-progress-fill {
+  background: var(--jp-success-color1);
+}
+
+.mpp-op-failed .mpp-progress-fill {
+  background: var(--jp-error-color1);
+}
+
+.mpp-op-phase {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mpp-op details {
+  margin-top: 6px;
+}
+
+.mpp-op summary {
+  cursor: pointer;
+}
+
+.mpp-badge-busy {
+  background: var(--jp-brand-color3);
+  color: var(--jp-brand-color0);
+}
+
+@keyframes mpp-progress-stripes {
+  from {
+    background-position: 16px 0;
+  }
+
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mpp-op-running .mpp-progress-fill {
+    animation: none;
+  }
+}

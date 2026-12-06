@@ -17,7 +17,7 @@ Each frontend plugin can be switched off on its own, without rebuilding:
 | Panel | Purpose | Backed by |
 |-------|---------|-----------|
 | Projects | create and open projects (`project.json`, `notebooks/`, `data/`, `results/`, `envs/`) from templates | `projects.py` |
-| Package Manager | browse every package on the private index (A–Z, 25 per page, filter by name or description), see which are installed or outdated, install the newest compatible version in one click or choose a version; per-project virtual environment: upgrade, remove, sync from lock, `pip check`, delete; read-only list of shared environments | `envs.py`, `package_index.py` |
+| Package Manager | browse every package on the private index (A–Z, 25 per page, filter by name or description), see which are installed or outdated, install the newest compatible version in one click or choose a version, with a progress bar (phase, current file, MB downloaded; pip log on demand); per-project virtual environment: upgrade, remove, sync from lock, `pip check`, delete; read-only list of shared environments | `envs.py`, `package_index.py` |
 | Materials Studio | browse platform materials; insert a loading snippet into the active notebook | platform proxy |
 | HPC Monitor | cluster summary from the platform + the user's own Slurm jobs (`squeue -u $USER`) | `hpc.py`, platform proxy |
 | Simulation Center | plan and submit multi-node calculations **through the platform** (all platform policies apply; `Idempotency-Key`) | platform proxy |
@@ -51,6 +51,10 @@ All routes require JupyterLab's own authentication (the hub's token/cookie). Err
   filtered by `requires-python` and wheel tags for the environment's interpreter.
 * Each environment keeps `requirements.in` (what the user asked for) and `requirements.lock` (exact pins with
   sha256 hashes). "Sync from lock" reinstalls with `--require-hashes`.
+* Progress: pip runs with `--progress-bar raw` when the environment's pip is 24.1 or newer. Its `Progress <done> of
+  <total>` lines go to `envs/.mpp/ops/<id>.progress` instead of the log, and the operation status adds
+  `progress: {percent, phase}`, estimated from the log (collecting, downloading N of M, installing, lock,
+  pip check). With an older pip the bar still follows those phases.
 * One operation per environment at a time, using an `mkdir` lock that is safe on NFS. Operations run in the
   background; their logs and state live in `<project>/envs/.mpp/ops/`.
 * There is a size quota (`max_env_mb`) and a timeout (`op_timeout`). Every operation is audited to `~/.mpp/audit.log`
