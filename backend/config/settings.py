@@ -53,6 +53,7 @@ INSTALLED_APPS = [
     "backend.apps.administration",
     "backend.apps.messaging",
     "backend.apps.workflows_custom",
+    "backend.apps.labhub",          # management command migrate_pylab
 ]
 
 MIDDLEWARE = [

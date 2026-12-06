@@ -11,7 +11,7 @@ from __future__ import annotations
 import re
 
 import dash_bootstrap_components as dbc
-from dash import ALL, Input, Output, State, callback, ctx, dcc, html, no_update
+from dash import ALL, Input, Output, State, callback, clientside_callback, ctx, dcc, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
@@ -326,3 +326,86 @@ def delete_notebook(confirmed, notebook_id):
         return no_update, no_update
     _, err = _call(lambda c: c.delete_lab_notebook(notebook_id))
     return (no_update, err) if err else ("/lab", None)
+
+
+# --- JupyterLab on the cluster (hand-off to the hub) --------------------------------------------------------------
+
+HUB_WINDOW = "mpp-jupyterlab"
+
+
+@callback(
+    Output("lab-hub-card", "style"),
+    Output("lab-hub-text", "children"),
+    Output("lab-hub-state", "children"),
+    Output("lab-hub-open", "disabled"),
+    Input("lab-hub-init", "data"),
+)
+def hub_status(_init):
+    data, err = _call(lambda c: c.lab_status())
+    if err or not data or not data.get("configured"):
+        return {"display": "none"}, no_update, no_update, True
+    account = data.get("account") or {}
+    policy = data.get("policy") or {}
+    text = (f"Full JupyterLab on a compute node, as your Unix account {account['unix_username']}: up to "
+            f"{policy.get('max_cores')} cores, {policy.get('max_memory_gb'):g} GB, {policy.get('max_hours'):g} h "
+            "per session." if account.get("unix_username") and policy else "Full JupyterLab on a compute node.")
+    state = None if data.get("can_launch") else dbc.Badge(data.get("reason") or "Not available", color="light",
+                                                          text_color="secondary", className="text-wrap")
+    return {}, text, state, not data.get("can_launch")
+
+
+@callback(
+    Output("lab-hub-launch", "data"),
+    Output("lab-hub-alert", "children"),
+    Input("lab-hub-open", "n_clicks"),
+    prevent_initial_call=True,
+)
+def hub_launch(clicks):
+    if not clicks:
+        return no_update, no_update
+    data, err = _call(lambda c: c.lab_launch())
+    if err:
+        return {"error": True}, err
+    return {"action": data["action"], "ticket": data["ticket"]}, None
+
+
+# The tab is opened during the click (popup blockers allow that); the ticket is posted into it once it arrives,
+# in a form, so it never appears in a URL, a log or the browser history.
+clientside_callback(
+    f"""function(n) {{
+        if (n) {{ window.open("about:blank", "{HUB_WINDOW}"); }}
+        return window.dash_clientside.no_update;
+    }}""",
+    Output("lab-hub-open", "title"),
+    Input("lab-hub-open", "n_clicks"),
+    prevent_initial_call=True,
+)
+
+clientside_callback(
+    f"""function(launch) {{
+        if (!launch || !launch.ticket || !launch.action) {{
+            if (launch && launch.error) {{ const w = window.open("", "{HUB_WINDOW}"); if (w) {{ w.close(); }} }}
+            return window.dash_clientside.no_update;
+        }}
+        const url = String(launch.action);
+        const local = url.startsWith("http://localhost:") || url.startsWith("http://127.0.0.1:");
+        if (!url.startsWith("https://") && !local) {{
+            return window.dash_clientside.no_update;
+        }}
+        const form = document.createElement("form");
+        form.method = "POST";
+        form.action = launch.action;
+        form.target = "{HUB_WINDOW}";
+        form.style.display = "none";
+        const input = document.createElement("input");
+        input.type = "hidden"; input.name = "ticket"; input.value = launch.ticket;
+        form.appendChild(input);
+        document.body.appendChild(form);
+        form.submit();
+        form.remove();
+        return null;
+    }}""",
+    Output("lab-hub-launch", "data", allow_duplicate=True),
+    Input("lab-hub-launch", "data"),
+    prevent_initial_call=True,
+)

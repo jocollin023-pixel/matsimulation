@@ -228,6 +228,22 @@ JupyterLab sessions are for analysis and preparation, not for production runs. M
 from the web interface, and appear in the user's calculation list. Users can also run their own `sbatch` jobs
 from the JupyterLab terminal, as their own account under the site's normal Slurm limits.
 
+An own job from a project (save it as `jobs/run.sbatch` and submit it with `sbatch jobs/run.sbatch` in the
+terminal). The HPC Monitor panel lists it next to the JupyterLab session:
+
+```bash
+#!/bin/bash
+#SBATCH --job-name=si-phonons
+#SBATCH --nodes=2
+#SBATCH --ntasks-per-node=16
+#SBATCH --mem=28G
+#SBATCH --time=04:00:00
+#SBATCH --output=%x-%j.log
+source ~/mpp/projects/silicon-study/envs/default/bin/activate      # the project's environment
+srun python analyse.py
+```
+
+
 ## 7. Quotas and limits
 
 | Resource | Enforced by | Where to set |
@@ -242,3 +258,30 @@ from the JupyterLab terminal, as their own account under the site's normal Slurm
 
 Disk quota example (XFS user quotas on the home filesystem; adapt to the site):
 `xfs_quota -x -c 'limit bsoft=45g bhard=50g <user>' /SHARED`.
+
+## 8. Migrating notebooks from the old Python Lab
+
+The old Python Lab (Monaco notebooks inside the platform) stays available until its removal is approved. Its
+notebooks move to JupyterLab as follows:
+
+1. **Dry run**, on the platform host: `python backend/manage.py migrate_pylab` (optionally `--user alice`, which
+   can be repeated). It lists each user's projects, notebooks and data files, and reports problems such as missing
+   files. Nothing is written.
+2. **Export**: `python backend/manage.py migrate_pylab --export /SHARED/migration/pylab-2026-12`.
+   * The command writes one bundle per user. Each bundle has `manifest.json` with SHA-256 hashes, the projects in
+     the JupyterLab format, notebooks at the project root (so `data/...` paths keep working), and the data files.
+   * Notebooks of the very first Python Lab (cells in MongoDB) are converted to `.ipynb`.
+   * Sources are only read, an existing bundle folder is never overwritten, and the export is audited
+     (`pylab.exported`).
+   * Give each user's folder to that user: `chown -R alice: …/alice && chmod -R go-rwx …/alice`.
+3. **Import, as the user**, from a JupyterLab terminal:
+   `python3 /SHARED/sw/mpp/import_pylab_bundle.py /SHARED/migration/pylab-2026-12/alice` (a dry run), then add
+   `--apply`.
+   * Every file is checked against the manifest. Nothing is overwritten: an existing project gets a `-migrated`
+     suffix.
+   * The script refuses to run as root, and refuses a bundle that belongs to someone else.
+4. **Verification**: the user opens the migrated notebooks, chooses a kernel (for example the project's
+   environment) and confirms.
+5. **Removal** of the old Python Lab code is a separate, approved change, made after all users have confirmed. It
+   covers `backend/apps/pylab`, `backend/engines/jupyter`, the Channels/daphne WebSocket service and the Monaco
+   assets. Keep the export folder as the archive.

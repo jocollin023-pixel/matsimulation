@@ -25,6 +25,26 @@ def _card(title, body, *, extra=None, class_name="") -> dbc.Card:
     return dbc.Card(dbc.CardBody([head, *body]), className=f"mb-3 {class_name}".strip())
 
 
+def jupyterlab_card() -> dbc.Card:
+    """JupyterLab on the cluster (backend/apps/labhub). Hidden until the hub is configured on the platform.
+
+    "Open JupyterLab" opens a named tab during the click, asks the backend for a single-use ticket (a Dash
+    callback, so the session's CSRF token and origin check apply) and posts it to the hub in that tab.
+    """
+    return dbc.Card(dbc.CardBody([
+        dcc.Store(id="lab-hub-init", data=0),
+        dcc.Store(id="lab-hub-launch"),
+        html.Div([
+            html.Div([html.Div("JupyterLab on the cluster", className="fw-semibold"),
+                      html.Div(id="lab-hub-text", className="small text-muted")]),
+            html.Div([html.Span(id="lab-hub-state", className="me-2"),
+                      dbc.Button("Open JupyterLab ↗", id="lab-hub-open", color="primary", size="sm", n_clicks=0,
+                                 disabled=True, title="Opens in a new tab")], className="d-flex align-items-center"),
+        ], className="d-flex justify-content-between align-items-center gap-3 flex-wrap"),
+        html.Div(id="lab-hub-alert", className="mt-2"),
+    ]), id="lab-hub-card", className="mb-3", style={"display": "none"})
+
+
 def new_notebook_modal() -> dbc.Modal:
     return dbc.Modal([
         dbc.ModalHeader(dbc.ModalTitle("New notebook")),
@@ -105,6 +125,7 @@ def layout(notebook_id: str | None = None, **_):
                                           className="msp-lab-switch"),
                              dbc.Button("Export notebook ↓", id="lab-export", color="outline-secondary", n_clicks=0,
                                         title="Download the notebook as last saved (.ipynb)")]),
+        jupyterlab_card(),
         html.Div(id="lab-empty"),
         dbc.Row([dbc.Col(notebook, lg=8, className="mb-3"), dbc.Col(side, lg=4)], id="lab-main"),
     ])

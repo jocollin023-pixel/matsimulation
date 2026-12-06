@@ -152,3 +152,39 @@ def test_switch_and_delete_notebooks(expert, fake_api, monkeypatch):
     http = fake_api({("DELETE", "/pylab/notebooks/nb-1/"): (204, None)}, cb)
     assert cb.delete_notebook(1, "nb-1") == ("/lab", None) and http.calls[-1][0] == "DELETE"
     assert cb.delete_notebook(None, "nb-1") == (cb.no_update, cb.no_update)
+
+
+# --- JupyterLab on the cluster ------------------------------------------------------------------------------------
+def test_jupyterlab_card_hidden_until_the_hub_is_configured(app, fake_api):
+    from frontend.callbacks import lab as lab_cb
+    fake_api({("GET", "/lab/status/"): (200, {"configured": False, "can_launch": False, "account": None})}, lab_cb)
+    with app.server.test_request_context("/lab"):
+        auth_session.login_session(token_pair(), {**USER, "role": "expert"})
+        style, _text, _state, disabled = lab_cb.hub_status(0)
+    assert style == {"display": "none"} and disabled
+
+
+def test_jupyterlab_card_states_and_launch(app, fake_api):
+    from frontend.callbacks import lab as lab_cb
+    status = {"configured": True, "can_launch": True, "reason": "",
+              "account": {"unix_username": "eve", "uid": 5001},
+              "policy": {"max_cores": 4, "max_memory_gb": 16.0, "max_hours": 8.0}}
+    http = fake_api({("GET", "/lab/status/"): (200, status),
+                     ("POST", "/lab/launch/"): (201, {"action": "https://lab.example.org/hub/mpp-login",
+                                                      "ticket": "tkt", "expires_at": "soon"})}, lab_cb)
+    with app.server.test_request_context("/lab"):
+        auth_session.login_session(token_pair(), {**USER, "role": "expert"})
+        style, text, state, disabled = lab_cb.hub_status(0)
+        assert style == {} and not disabled and state is None and "eve" in text and "4 cores" in text
+        launch, alert_ = lab_cb.hub_launch(1)
+        assert launch == {"action": "https://lab.example.org/hub/mpp-login", "ticket": "tkt"} and alert_ is None
+        assert http.calls[-1][0] == "POST"
+
+        http.routes[("GET", "/lab/status/")] = (200, {**status, "can_launch": False,
+                                                      "reason": "Your Unix account is locked."})
+        _style, _text, state, disabled = lab_cb.hub_status(0)
+        assert disabled and "locked" in json.dumps(state, cls=plotly.utils.PlotlyJSONEncoder)
+        http.routes[("POST", "/lab/launch/")] = (403, {"error": {"code": "permission_denied",
+                                                                 "message": "Your Unix account is locked."}})
+        launch, alert_ = lab_cb.hub_launch(1)
+        assert launch == {"error": True} and "locked" in json.dumps(alert_, cls=plotly.utils.PlotlyJSONEncoder)
