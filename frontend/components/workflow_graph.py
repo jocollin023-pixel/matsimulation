@@ -6,7 +6,7 @@ import plotly.graph_objects as go
 
 # Design palette (frontend/theme.py).
 STATE_COLORS = {
-    "completed": "#0f8f7e", "running": "#f0531c", "queued": "#d08a1c", "pending": "#a7ab9f",
+    "completed": "#0f8f7e", "running": "#0a63d1", "queued": "#d08a1c", "pending": "#a7ab9f",
     "failed": "#b3261e", "stopped": "#4b5a4d",
 }
 PREVIEW_COLORS = {"shared": "#5fb3a6", "single": "#0f8f7e", "reusable": "#d08a1c"}

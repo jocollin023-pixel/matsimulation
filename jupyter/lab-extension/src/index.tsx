@@ -31,7 +31,7 @@ import {
 } from './panels';
 
 const LOGO_SVG =
-  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#f0531c"/>' +
+  '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#0a63d1"/>' +
   '<path d="M12 5.5 18 9v6l-6 3.5L6 15V9z" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/>' +
   '<path d="M6 9l6 3.5L18 9M12 12.5V18.5" fill="none" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>';
 const SIDEBAR_SVG =

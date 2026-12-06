@@ -10,7 +10,7 @@ CATEGORY_LABELS = {"structural": "Structural", "electronic": "Electronic", "vibr
 
 
 def step_card(number: int, title: str, body, card_id: str | None = None) -> dbc.Card:
-    # Design: "01  Material & project" (orange mono number, then the title).
+    # Design: "01  Material & project" (accent mono number, then the title).
     header = html.Div([html.Span(f"{number:02d}", className="msp-step-num"), title], className="msp-step-title")
     kwargs = {"id": card_id} if card_id else {}
     return dbc.Card([dbc.CardHeader(header), dbc.CardBody(body)], className="shadow-sm mb-3", **kwargs)

@@ -180,7 +180,7 @@ def _workspace_preview() -> html.Div:
             ], className="msp-fig-panel h-100"), md=5, className="mb-3"),
             dbc.Col(html.Div([
                 html.Div("Electronic band structure", className="fw-medium"),
-                html.Div("Indirect gap · valence (green) and conduction (orange) bands",
+                html.Div("Indirect gap · valence (green) and conduction (blue) bands",
                          className="small text-muted"),
                 fig.graph(fig.band_figure(height=250), interactive=True),
             ], className="msp-fig-panel msp-fig-panel-plain h-100"), md=7, className="mb-3"),

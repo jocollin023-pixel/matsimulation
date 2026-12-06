@@ -1,14 +1,14 @@
 /* mpp-jupyterlab styles.
    Themes "MPP Light"/"MPP Dark" load JupyterLab's stock light/dark theme; the rules below only add the platform's
-   palette (orange accent, teal secondary; frontend/assets/20-modern.css) and type on top, scoped by theme name, so
+   palette (blue accent, cyan partner, teal secondary; frontend/assets/20-modern.css) and type on top, scoped by theme name, so
    all of JupyterLab keeps its tested styles. The panels use JupyterLab's CSS variables and follow any theme. */
 
 body[data-jp-theme-name='MPP Light'] {
-  --jp-brand-color0: #c2400f;
-  --jp-brand-color1: #f0531c;
-  --jp-brand-color2: #f58a62;
-  --jp-brand-color3: #fbc6b1;
-  --jp-brand-color4: #ffe9df;
+  --jp-brand-color0: #0852ad;
+  --jp-brand-color1: #0a63d1;
+  --jp-brand-color2: #4d93e3;
+  --jp-brand-color3: #a9cbf3;
+  --jp-brand-color4: #e3effd;
   --jp-accent-color0: #0b6f62;
   --jp-accent-color1: #0f8f7e;
   --jp-accent-color2: #5fb3a6;
@@ -25,11 +25,11 @@ body[data-jp-theme-name='MPP Light'] {
 }
 
 body[data-jp-theme-name='MPP Dark'] {
-  --jp-brand-color0: #ff8455;
-  --jp-brand-color1: #ff6a33;
-  --jp-brand-color2: #c2400f;
-  --jp-brand-color3: #5a2410;
-  --jp-brand-color4: #3a1a0f;
+  --jp-brand-color0: #63b0ff;
+  --jp-brand-color1: #3d9bff;
+  --jp-brand-color2: #0a63d1;
+  --jp-brand-color3: #123a6b;
+  --jp-brand-color4: #0f2440;
   --jp-accent-color0: #5eead4;
   --jp-accent-color1: #2dd4bf;
   --jp-accent-color2: #0f8f7e;

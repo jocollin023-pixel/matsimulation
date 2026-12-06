@@ -3,7 +3,7 @@ the dark page background, because Plotly figures are rendered once and do not fo
 
 * transparent paper/plot backgrounds (the card colour shows through),
 * neutral mid-grey text and translucent grid lines,
-* the colourway of the modern theme (assets/20-modern.css): teal, orange, light teal, then quieter tones.
+* the colourway of the modern theme (assets/20-modern.css): teal, blue, light teal, then quieter tones.
 """
 
 from __future__ import annotations
@@ -12,7 +12,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 
 GREEN = "#0f8f7e"
-ACCENT = "#f0531c"
+ACCENT = "#0a63d1"
 SAGE = "#5fb3a6"
 AMBER = "#d08a1c"
 INK = "#4b5a4d"

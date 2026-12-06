@@ -49,7 +49,7 @@ def cluster_view(data: dict) -> html.Div:
     parts = data["partitions"]
     cpu_fig = go.Figure([
         go.Bar(name="allocated", x=[p["partition"] for p in parts], y=[p["cpus_allocated"] for p in parts],
-               marker_color="#f0531c"),
+               marker_color="#0a63d1"),
         go.Bar(name="idle", x=[p["partition"] for p in parts], y=[p["cpus_idle"] for p in parts],
                marker_color="#5fb3a6"),
     ])

@@ -1,7 +1,7 @@
 /* =====================================================================================
    Modern theme: loaded after 10-app.css and overrides its tokens and key components.
-   Sans-serif display type (Inter, tight tracking), neutral surfaces, vivid orange accent
-   with a teal secondary, rounder corners, layered shadows, a frosted top bar and gradient
+   Sans-serif display type (Inter, tight tracking), neutral surfaces, royal-blue accent
+   with a cyan gradient partner, rounder corners, layered shadows, a frosted top bar and gradient
    accents on the landing page. Delete this file to return to the classic design.
    ===================================================================================== */
 
@@ -11,16 +11,16 @@
   --msp-surface: #ffffff;
   --msp-sidebar: #ffffff;
   --msp-subtle: #f1f1f3;
-  --msp-soft-green: #fff1ea;        /* active nav / quiet panels: a warm accent tint */
+  --msp-soft-green: #e8f1fd;        /* active nav / quiet panels: a light blue tint */
   --msp-border: #e7e7ea;
   --msp-border-strong: #d6d6db;
   --msp-text: #0f1012;
   --msp-muted: #5d5f66;
   --msp-faint: #8e9098;
-  --msp-accent: #f0531c;
-  --msp-accent-hover: #d9440f;
-  --msp-accent-2: #e8336b;          /* gradient partner of the accent */
-  --msp-accent-soft: #ffe9df;
+  --msp-accent: #0a63d1;
+  --msp-accent-hover: #0852ad;
+  --msp-accent-2: #00a9e0;          /* gradient partner of the accent: cyan */
+  --msp-accent-soft: #e3effd;
   --msp-green: #0f8f7e;             /* teal: links, completed */
   --msp-green-soft: #dcf5f0;
   --msp-sage: #5fb3a6;
@@ -35,10 +35,10 @@
   --msp-shadow: 0 1px 2px rgba(16, 18, 24, .04), 0 2px 8px rgba(16, 18, 24, .04);
   --msp-shadow-lg: 0 2px 4px rgba(16, 18, 24, .04), 0 12px 32px rgba(16, 18, 24, .08);
   --msp-glass: rgba(255, 255, 255, .72);
-  --bs-link-color-rgb: 15, 143, 126;
-  --bs-link-hover-color: #0b6f62;
-  --bs-link-hover-color-rgb: 11, 111, 98;
-  --bs-primary-rgb: 240, 83, 28;
+  --bs-link-color-rgb: 10, 99, 209;
+  --bs-link-hover-color: #0852ad;
+  --bs-link-hover-color-rgb: 8, 82, 173;
+  --bs-primary-rgb: 10, 99, 209;
   --bs-success-rgb: 15, 143, 126;
 }
 
@@ -47,16 +47,16 @@
   --msp-surface: #121215;
   --msp-sidebar: #0d0d10;
   --msp-subtle: #1a1a1f;
-  --msp-soft-green: #2a1710;
+  --msp-soft-green: #0f1f36;
   --msp-border: #232329;
   --msp-border-strong: #2f2f37;
   --msp-text: #f4f4f6;
   --msp-muted: #a1a1aa;
   --msp-faint: #71717a;
-  --msp-accent: #ff6a33;
-  --msp-accent-hover: #ff8455;
-  --msp-accent-2: #ff4d86;
-  --msp-accent-soft: #3a1a0f;
+  --msp-accent: #3d9bff;
+  --msp-accent-hover: #63b0ff;
+  --msp-accent-2: #22c7ee;
+  --msp-accent-soft: #0f2440;
   --msp-green: #2dd4bf;
   --msp-green-soft: #0d2e2a;
   --msp-sage: #5eead4;
@@ -71,10 +71,10 @@
   --msp-shadow: 0 1px 2px rgba(0, 0, 0, .4);
   --msp-shadow-lg: 0 12px 40px rgba(0, 0, 0, .5);
   --msp-glass: rgba(9, 9, 11, .72);
-  --bs-link-color-rgb: 45, 212, 191;
-  --bs-link-hover-color: #5eead4;
-  --bs-link-hover-color-rgb: 94, 234, 212;
-  --bs-primary-rgb: 255, 106, 51;
+  --bs-link-color-rgb: 90, 174, 255;
+  --bs-link-hover-color: #8cc6ff;
+  --bs-link-hover-color-rgb: 140, 198, 255;
+  --bs-primary-rgb: 61, 155, 255;
   --bs-success-rgb: 45, 212, 191;
 }
 
@@ -127,7 +127,7 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .card { border-radius: var(--msp-radius); border-color: var(--msp-border); }
 .card-header { font-weight: 600; font-size: 1rem; letter-spacing: -.01em; }
 .msp-ink { border-radius: var(--msp-radius); position: relative; overflow: hidden;
-           background: radial-gradient(120% 80% at 100% 0%, rgba(240, 83, 28, .22), transparent 55%),
+           background: radial-gradient(120% 80% at 100% 0%, rgba(10, 99, 209, .22), transparent 55%),
                        var(--msp-ink) !important; }
 .msp-quiet { border-radius: var(--msp-radius); }
 .msp-stat-value { font-weight: 650; letter-spacing: -.03em; font-feature-settings: "tnum"; }
@@ -138,9 +138,9 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
        background-color .15s, border-color .15s; }
 .btn:active { transform: translateY(1px); }
 .btn-primary { background-image: var(--msp-gradient); border-color: transparent;
-               box-shadow: 0 1px 2px rgba(240, 83, 28, .25), 0 6px 16px -6px rgba(232, 51, 107, .45); }
+               box-shadow: 0 1px 2px rgba(10, 99, 209, .25), 0 6px 16px -6px rgba(0, 169, 224, .45); }
 .btn-primary:hover { background-image: var(--msp-gradient); filter: brightness(1.05);
-                     box-shadow: 0 2px 4px rgba(240, 83, 28, .3), 0 10px 22px -8px rgba(232, 51, 107, .55); }
+                     box-shadow: 0 2px 4px rgba(10, 99, 209, .3), 0 10px 22px -8px rgba(0, 169, 224, .55); }
 .btn-success { --bs-btn-hover-bg: #0b7a6b; --bs-btn-hover-border-color: #0b7a6b; }
 .btn-outline-secondary, .btn-outline-dark, .btn-light, .btn-outline-primary { box-shadow: var(--msp-shadow); }
 .btn-sm { border-radius: 8px; }
@@ -179,18 +179,29 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
                    border-bottom: 1px solid color-mix(in srgb, var(--msp-border) 70%, transparent); }
 .msp-landing-nav .msp-brand { padding: 0; }      /* the sidebar's bottom padding misaligned the header */
 .msp-landing-nav > div { align-items: center; }
-.msp-hero { position: relative; padding: 5.5rem 0 3.5rem; grid-template-columns: 2.1fr 1fr; }
-@media (max-width: 991px) { .msp-hero { grid-template-columns: 1fr; } }
-.msp-hero::before { content: ""; position: absolute; z-index: -1; inset: -12rem -50vw auto; height: 820px;
-                    background:
-                      radial-gradient(40% 55% at 22% 30%, rgba(240, 83, 28, .16), transparent 70%),
-                      radial-gradient(35% 50% at 70% 20%, rgba(232, 51, 107, .12), transparent 70%),
-                      radial-gradient(30% 45% at 55% 75%, rgba(15, 143, 126, .10), transparent 70%);
-                    pointer-events: none; }
-.msp-hero h1 { font-size: clamp(2.6rem, 5.2vw, 4.5rem); font-weight: 700; letter-spacing: -.05em; line-height: .98; }
-.msp-hero h1 em { font-style: normal; background: var(--msp-gradient); -webkit-background-clip: text;
-                  background-clip: text; color: transparent; }
-.msp-hero .tag { font-size: 1.2rem; font-weight: 600; letter-spacing: -.02em; }
+/* hero: a full-width blue banner (assets/hero-wave.svg, drawn by scripts/design/hero_art.py) with a slanted
+   bottom edge; white type on the left, a short note on the right */
+.msp-hero { position: relative; width: 100vw; margin-left: calc(50% - 50vw); margin-top: 0; color: #fff;
+            grid-template-columns: 2.1fr 1fr; align-items: center; gap: 3rem;
+            padding: clamp(5rem, 9vw, 8.5rem) max(calc((100vw - 1180px) / 2 + 1.5rem), 1.5rem) clamp(7.5rem, 11vw, 10rem);
+            background: #0a3fa6 url("hero-wave.svg") center / cover no-repeat;
+            clip-path: polygon(0 0, 100% 0, 100% 84%, 0 100%); }
+@media (max-width: 991px) { .msp-hero { grid-template-columns: 1fr; clip-path: polygon(0 0, 100% 0, 100% 92%, 0 100%); } }
+.msp-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;     /* keeps the type readable */
+                   background: linear-gradient(90deg, rgba(6, 34, 110, .55) 0%, rgba(6, 34, 110, .15) 55%, transparent 80%); }
+.msp-hero > * { position: relative; z-index: 1; }
+.msp-hero .msp-eyebrow { color: #9fe8ff; }
+.msp-hero h1 { color: #fff; font-size: clamp(2.6rem, 5.2vw, 4.4rem); font-weight: 700; letter-spacing: -.04em;
+               line-height: 1.05; text-shadow: 0 2px 18px rgba(4, 24, 80, .35); }
+.msp-hero h1 em { font-style: normal; color: #8ae6ff; }
+.msp-hero .tag { font-size: 1.2rem; font-weight: 600; letter-spacing: -.02em; color: #fff; }
+.msp-hero .text-muted, .msp-hero .small { color: rgba(255, 255, 255, .82) !important; }
+.msp-hero .btn-primary { background: #fff; color: #0a4fb8; border-color: #fff;
+                         box-shadow: 0 8px 24px -8px rgba(2, 20, 70, .55); }
+.msp-hero .btn-primary:hover { background: #eaf6ff; color: #083f93; filter: none; }
+.msp-hero .btn-outline-secondary { color: #fff; border-color: rgba(255, 255, 255, .65); background: rgba(255, 255, 255, .06);
+                                   box-shadow: none; }
+.msp-hero .btn-outline-secondary:hover { background: rgba(255, 255, 255, .16); color: #fff; border-color: #fff; }
 .msp-section { border-top: 0; padding: 4.5rem 0; }
 .msp-section h2, .msp-results h2 { font-size: clamp(2rem, 3.8vw, 3rem); letter-spacing: -.04em; }
 
@@ -215,7 +226,7 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-landing .card:hover, .msp-step:hover { transform: translateY(-3px); box-shadow: var(--msp-shadow-lg) !important; }
 .msp-states span { border-radius: 999px; text-align: center; font-family: var(--msp-sans); font-weight: 600; }
 .msp-results { border-radius: 24px !important; padding: 4rem 3.5rem;
-               background: radial-gradient(60% 70% at 90% 10%, rgba(240, 83, 28, .25), transparent 60%),
+               background: radial-gradient(60% 70% at 90% 10%, rgba(10, 99, 209, .25), transparent 60%),
                            radial-gradient(50% 60% at 0% 100%, rgba(15, 143, 126, .18), transparent 60%),
                            var(--msp-ink) !important; }
 .msp-results-card { border-radius: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
