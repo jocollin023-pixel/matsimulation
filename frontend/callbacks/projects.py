@@ -10,7 +10,7 @@ from dash import Input, Output, State, callback, ctx, dcc, html, no_update
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
 from frontend.components.calculation_table import calculation_table
-from frontend.components.common import alert, fmt_time, login_required_notice
+from frontend.components.common import alert, fmt_time, login_required_notice, page_header
 from frontend.pages.projects import PAGE_SIZE
 
 STATS = (("total", "Calculations", ""), ("running", "Running", "info"), ("queued", "Queued", "secondary"),
@@ -127,12 +127,8 @@ def load_project(project_id, _version, _n):
         actions.append(dbc.Button("Delete", id="project-delete", color="outline-danger", n_clicks=0))
     else:
         actions.append(html.Span(id="project-delete"))       # keeps the callback's input present
-    header = html.Div([
-        html.Div([html.Div("Project" + (" · default" if project.get("is_default") else ""), className="msp-eyebrow"),
-                  html.H2(project["name"]),
-                  html.P(project.get("description") or "", className="lead")]),
-        html.Div(actions, className="d-flex gap-2 flex-wrap"),
-    ], className="msp-page-head")
+    header = page_header(project["name"], eyebrow="Project" + (" · default" if project.get("is_default") else ""),
+                         lead=project.get("description") or "", actions=actions, icon="folder")
     jobs = project.get("jobs") or {}
     stats = html.Div([html.Div([html.Div(str(jobs.get(key, 0)), className=f"msp-proj-stat-value text-{color}"),
                                 html.Div(label, className="msp-proj-stat-label")], className="msp-proj-stat")

@@ -34,7 +34,7 @@ def layout(project: str | None = None, **_):
         return login_required_notice()
     projects = _project_options()
     return html.Div([
-        page_header("Calculations", eyebrow="Your computational workspace",
+        page_header("Calculations", icon="bolt", eyebrow="Your computational workspace",
                     lead="Track every workflow, from the first submission to the final result.",
                     actions=[dcc.Link(dbc.Button("+ New calculation", color="primary"), href="/submit")]),
         dcc.Interval(id="jobs-refresh", interval=REFRESH_MS, n_intervals=0),

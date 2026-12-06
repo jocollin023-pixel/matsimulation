@@ -36,7 +36,7 @@ def list_layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     return html.Div([
-        page_header("Projects", eyebrow="Organize your calculations",
+        page_header("Projects", icon="folder", eyebrow="Organize your calculations",
                     lead="Group related calculations and batches, follow them together, and keep your work tidy.",
                     actions=[dbc.Button("+ New project", id="projects-new", color="primary", n_clicks=0)]),
         dcc.Interval(id="projects-refresh", interval=REFRESH_MS, n_intervals=0),

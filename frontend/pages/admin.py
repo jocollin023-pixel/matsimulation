@@ -17,6 +17,9 @@ SECTIONS = [("approvals", "Approvals", "/admin/approvals"),
             ("workflows", "Workflows", "/admin/workflows"), ("calculations", "Calculations", "/admin/calculations"),
             ("policies", "Policies", "/admin/policies"), ("cluster", "Cluster", "/admin/cluster"),
             ("audit", "Audit log", "/admin/audit")]
+# the icons of the administration sidebar (layouts/shell.py ADMIN_ICONS), by section
+SECTION_ICONS = {"approvals": "bolt", "users": "user", "catalog": "layers", "workflows": "flow",
+                 "calculations": "chart", "policies": "tools", "cluster": "server", "audit": "chat"}
 LEADS = {"approvals": "Calculations waiting for an administrator's decision.",
          "users": "Accounts, roles and access.",
          "catalog": "Modeling programs, methods and properties offered to users.",
@@ -45,7 +48,8 @@ def _guard():
 def admin_nav(active: str) -> html.Div:
     return html.Div([
         page_header(dict((key, label) for key, label, _ in SECTIONS).get(active, "Administration"),
-                    eyebrow="Administration", lead=LEADS.get(active)),
+                    eyebrow="Administration", lead=LEADS.get(active),
+                    icon=SECTION_ICONS.get(active, "shield")),
         dbc.Nav([dbc.NavItem(dbc.NavLink(label, href=href, active=key == active)) for key, label, href in SECTIONS],
                 pills=True, className="mb-3 flex-wrap"),
     ])
@@ -71,7 +75,7 @@ def overview_layout(**_):
     if blocked:
         return blocked
     return html.Div([
-        page_header("Statistics", eyebrow="Administration",
+        page_header("Statistics", icon="shield", eyebrow="Administration",
                     lead="Who uses the platform, what runs on it, and how it is going.",
                     actions=[dbc.RadioItems(id="admin-stats-days", value=30, inline=True,
                                             className="msp-seg-radio", input_class_name="btn-check",

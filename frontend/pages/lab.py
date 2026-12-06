@@ -179,7 +179,7 @@ def layout(notebook_id: str | None = None, **_):
                                   "requirements.in and requirements.lock stay, so it can be rebuilt."),
         new_notebook_modal(),
         packages_modal(),
-        page_header("Python Lab", eyebrow="Analyze / Explore / Reproduce",
+        page_header("Python Lab", icon="terminal", eyebrow="Analyze / Explore / Reproduce",
                     lead="Take your results further, in a notebook connected to your research.",
                     actions=[dcc.Dropdown(id="lab-switch", placeholder="Open a notebook…", clearable=False,
                                           className="msp-lab-switch"),

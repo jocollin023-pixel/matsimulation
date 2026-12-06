@@ -66,6 +66,6 @@ def layout(**_):
     ], className="shadow-sm mb-3")
 
     return html.Div([
-        page_header("Account", eyebrow="You", lead="Your profile, password and sessions."),
+        page_header("Account", icon="user", eyebrow="You", lead="Your profile, password and sessions."),
         dbc.Row([dbc.Col([info, credits], md=5), dbc.Col([profile, password], md=7)]),
     ])

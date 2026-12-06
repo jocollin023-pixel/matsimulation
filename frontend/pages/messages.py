@@ -36,7 +36,7 @@ def inbox_layout(calculation: str | None = None, **_):
         ]),
     ], className="shadow-sm mb-3")
     return html.Div([
-        page_header("Messages", eyebrow="Ask / discuss / decide",
+        page_header("Messages", icon="chat", eyebrow="Ask / discuss / decide",
                     lead="Talk to experts and administrators about your calculations."),
         dcc.Interval(id="msg-inbox-refresh", interval=INBOX_REFRESH_MS, n_intervals=0),
         dbc.Row([

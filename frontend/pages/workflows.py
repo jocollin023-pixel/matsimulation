@@ -27,7 +27,7 @@ def list_layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     return html.Div([
-        page_header("Custom workflows", eyebrow="Build / reuse / reproduce",
+        page_header("Custom workflows", icon="flow", eyebrow="Build / reuse / reproduce",
                     lead="Hand-edited Quantum ESPRESSO and VASP inputs, wired into workflows you can save, share "
                          "and run on any of your materials.",
                     actions=[dcc.Link(dbc.Button("+ New workflow", color="primary"), href="/workflows/new")]),

@@ -36,7 +36,7 @@ def layout(**_):
 
     return html.Div([
         dcc.Interval(id="dashboard-refresh", interval=REFRESH_MS, n_intervals=0),
-        page_header("Workspace overview", eyebrow="Your research, at a glance",
+        page_header("Workspace overview", icon="overview", eyebrow="Your research, at a glance",
                     lead="Follow your calculations, explore results, and keep discovery moving.",
                     actions=[dcc.Link(dbc.Button("+ New calculation", color="primary"), href="/submit")]),
         html.Div(id="dashboard-alert"),

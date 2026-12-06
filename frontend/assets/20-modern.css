@@ -567,3 +567,9 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-prop-group { display: block; font-size: .78rem; font-weight: 700; text-transform: uppercase;
   letter-spacing: .06em; color: var(--msp-accent); border-bottom: 1px solid var(--msp-border); padding-bottom: .2rem;
   margin-bottom: .1rem; }
+
+/* page title icon (the page's sidebar icon) */
+.msp-page-head h2 { display: flex; align-items: center; gap: .65rem; }
+.msp-page-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 1.45em; height: 1.45em; border-radius: .35em; background: var(--msp-accent-soft); color: var(--msp-accent); }
+.msp-page-icon .msp-ico { width: .8em; height: .8em; flex-basis: .8em; }

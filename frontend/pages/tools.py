@@ -95,7 +95,7 @@ def layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     return html.Div([
-        page_header("Tools", eyebrow="Edit / plot / export",
+        page_header("Tools", icon="tools", eyebrow="Edit / plot / export",
                     lead="Shape a structure before you calculate it, and plot band structures, DOS and phonons."),
         dcc.Store(id="tools-original"),          # the loaded structure
         dcc.Store(id="tools-ops", data=[]),      # queued operations

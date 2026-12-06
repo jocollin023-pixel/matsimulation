@@ -60,11 +60,15 @@ def stat_card(label: str, value_id: str, color: str = "primary", note: str | Non
     )
 
 
-def page_header(title: str, *, eyebrow: str | None = None, lead: str | None = None, actions=None) -> html.Div:
-    """Page title block of the design: mono eyebrow, serif title, lead text, actions on the right."""
+def page_header(title: str, *, eyebrow: str | None = None, lead: str | None = None, actions=None,
+                icon: str | None = None) -> html.Div:
+    """Page title block of the design: mono eyebrow, serif title (after the page's sidebar icon), lead text,
+    actions on the right."""
+    heading = html.H2([html.Span(html.Span(className=f"msp-ico ico-{icon}"), className="msp-page-icon",
+                                 **{"aria-hidden": "true"}), html.Span(title)]) if icon else html.H2(title)
     return html.Div([
         html.Div([html.Div(eyebrow, className="msp-eyebrow") if eyebrow else None,
-                  html.H2(title), html.P(lead, className="lead") if lead else None]),
+                  heading, html.P(lead, className="lead") if lead else None]),
         html.Div(actions, className="d-flex gap-2 flex-wrap") if actions else None,
     ], className="msp-page-head")
 

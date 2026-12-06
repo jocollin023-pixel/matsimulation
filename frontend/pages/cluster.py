@@ -18,7 +18,7 @@ def layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     return html.Div([
-        page_header("Cluster", eyebrow="Connected compute",
+        page_header("Cluster", icon="server", eyebrow="Connected compute",
                     lead="Nodes, cores and the queue of your HPC cluster (read-only, aggregated)."),
         dcc.Interval(id="cluster-refresh", interval=REFRESH_MS, n_intervals=0),
         dcc.Loading(html.Div(id="cluster-body"), delay_show=600),
