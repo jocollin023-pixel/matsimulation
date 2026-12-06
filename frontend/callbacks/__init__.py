@@ -3,6 +3,7 @@
 from frontend.callbacks import (  # noqa: F401
     account,
     admin,
+    admin_stats,
     auth,
     batches,
     calculation,

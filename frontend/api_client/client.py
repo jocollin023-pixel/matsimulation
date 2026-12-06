@@ -553,6 +553,9 @@ class ApiClient:
     def admin_reconcile(self) -> dict:
         return self._request("POST", "admin/calculations/reconcile/", timeout=self.RESULTS_TIMEOUT)
 
+    def admin_stats(self, days: int = 30) -> dict:
+        return self._request("GET", "admin/stats/", params={"days": days})
+
     def admin_usage(self, **params) -> dict:
         return self._request("GET", "admin/usage/", params={k: v for k, v in params.items() if v},
                              timeout=self.RESULTS_TIMEOUT)

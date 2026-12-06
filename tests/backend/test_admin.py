@@ -19,6 +19,41 @@ from . import structures as st
 ADMIN = "/api/v1/admin"
 
 
+
+def test_platform_statistics(admin, auth_client, gateway):  # noqa: F811
+    from datetime import timedelta
+
+    from backend.common.timeutils import utc_now
+
+    admin_client, _ = admin
+    erin, _ = auth_client("erin", role=UserRole.EXPERT)
+    gina, _ = auth_client("gina")
+    mid = upload(erin, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    done = submitted(erin, req(mid, ["static"]))
+    submitted(erin, req(mid))
+    gmid = upload(gina, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    submitted(gina, req(gmid, ["static"]))                                   # a plain user's: awaiting approval
+    now = utc_now()
+    collection(CALCULATIONS).update_one({"calculation_id": done["calculation_id"]}, {"$set": {
+        "status": "completed", "started_at": now - timedelta(minutes=30), "completed_at": now}})
+    collection(CALCULATIONS).insert_one({"calculation_id": "calc-old", "owner_id": "x", "status": "failed",
+                                         "submitted_at": now - timedelta(days=60), "properties": ["static"]})
+
+    body = admin_client.get(f"{ADMIN}/stats/", {"days": 30}).json()
+    calcs = body["calculations"]
+    assert calcs["submitted"] == 3 and calcs["by_group"]["completed"] == 1 and calcs["by_group"]["pending"] == 1
+    assert calcs["success_rate"] == 100.0 and calcs["avg_runtime_minutes"] == 30.0
+    assert calcs["by_program"] == [{"name": "vasp", "count": 3}]
+    assert {"name": "static", "count": 2} in calcs["by_property"]
+    assert len(calcs["daily"]) == 30 and calcs["daily"][-1]["submitted"] == 3 and calcs["daily"][-1]["completed"] == 1
+    assert [u["username"] for u in calcs["top_users"]] == ["erin", "gina"] and calcs["top_users"][0]["completed"] == 1
+    assert body["users"]["total"] == 3 and body["users"]["submitting"] == 2 and body["users"]["by_role"]["expert"] == 1
+    assert body["now"]["pending_approvals"] == 1 and body["totals"]["calculations"] == 4
+    assert body["totals"]["materials"] == 2
+    assert admin_client.get(f"{ADMIN}/stats/", {"days": 365}).json()["calculations"]["submitted"] == 4
+    assert admin_client.get(f"{ADMIN}/stats/", {"days": 12}).status_code == 400
+
+
 @pytest.fixture
 def admin(auth_client, catalog):
     client, user = auth_client("root", role=UserRole.ADMIN)
@@ -31,7 +66,7 @@ def actions():
 
 # --- access ---------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("path", ["users/", "catalog/", "workflows/", "calculations/", "policies/", "usage/",
+@pytest.mark.parametrize("path", ["users/", "catalog/", "workflows/", "calculations/", "policies/", "usage/", "stats/",
                                   "cluster/queue/", "cluster/health/", "audit-logs/"])
 def test_admin_endpoints_require_admin_role(auth_client, catalog, path):
     client, _ = auth_client()

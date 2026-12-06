@@ -58,7 +58,7 @@ def admin_nav() -> html.Div:
     """Sidebar menu of the administration area (administrators only)."""
     from frontend.pages.admin import SECTIONS
 
-    links = [_nav_link("Overview", "/admin", icon_name=ADMIN_ICONS["/admin"], exact=True)]
+    links = [_nav_link("Statistics", "/admin", icon_name=ADMIN_ICONS["/admin"], exact=True)]
     links += [_nav_link(label, href, icon_name=ADMIN_ICONS.get(href, "shield")) for _key, label, href in SECTIONS]
     return html.Div([
         html.Div("Administration", className="msp-nav-label"),
@@ -179,7 +179,9 @@ def page_title(path: str | None) -> str:
 @callback(Output("msp-crumb", "children"), Input("_pages_location", "pathname"))
 def crumb(pathname):
     title = page_title(pathname)
-    return "Overview" if title in ("Dashboard", "Administration", "") else title
+    if title == "Administration":
+        return "Statistics"
+    return "Overview" if title in ("Dashboard", "") else title
 
 
 # Landing page (``/``) inside a logged-in session: hide sidebar, top bar and footer, show the home header.

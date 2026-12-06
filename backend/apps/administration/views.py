@@ -5,7 +5,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import BaseThrottle
 from rest_framework.views import APIView
 
-from backend.apps.administration import catalog_admin, operations, policies, users_admin
+from backend.apps.administration import catalog_admin, operations, policies, stats, users_admin
 from backend.apps.administration.audit import AuditLog
 from backend.apps.calculations import approval_service, submission_service
 from backend.apps.cluster.monitor import get_monitor
@@ -112,6 +112,17 @@ class AdminWorkflowsView(AdminView):
 class AdminCalculationsView(AdminView):
     def get(self, request):
         return Response(operations.list_calculations(request.query_params))
+
+
+class AdminStatsView(AdminView):
+    """GET /api/v1/admin/stats/?days=7|30|90|365 - platform statistics from the application's database."""
+
+    def get(self, request):
+        try:
+            days = int(request.query_params.get("days", 30))
+        except ValueError:
+            raise ValidationError({"days": ["Must be a number of days."]}) from None
+        return Response(stats.platform_stats(days))
 
 
 class AdminUsageReportView(AdminView):

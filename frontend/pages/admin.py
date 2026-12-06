@@ -54,22 +54,25 @@ def _refresh(id_: str, label: str = "Refresh") -> dbc.Button:
 
 # --- pages -----------------------------------------------------------------------------------------------
 
+STAT_PERIODS = [(7, "7 days"), (30, "30 days"), (90, "90 days"), (365, "12 months")]
+
+
 def overview_layout(**_):
+    """Administration overview: platform statistics (callbacks/admin_stats.py)."""
     blocked = _guard()
     if blocked:
         return blocked
-    cards = [dbc.Col(dbc.Card(dbc.CardBody([html.H5(dcc.Link(label, href=href)), html.Div(text, className="small")]),
-                              className="shadow-sm h-100"), md=6, lg=4, className="mb-3")
-             for (key, label, href), text in zip(SECTIONS, [
-                 "Users' calculations waiting for approval before they are queued.",
-                 "Search accounts, change roles, enable or disable accounts, reset passwords.",
-                 "Programs, properties, methods, profiles, parameters, prices and estimation coefficients.",
-                 "Workflow implementations, stages and dependencies, execution history and failures.",
-                 "All calculations with filters; reconcile, cancel and retry.",
-                 "Resource limits and per-user submission limits.",
-                 "Nodes, the full queue, platform resource usage, utilization and monitoring health.",
-                 "Every administrative and security-relevant action."])]
-    return html.Div([admin_nav(""), dbc.Row(cards)])
+    return html.Div([
+        page_header("Platform statistics", eyebrow="Administration",
+                    lead="Who uses the platform, what runs on it, and how it is going.",
+                    actions=[dbc.RadioItems(id="admin-stats-days", value=30, inline=True,
+                                            className="msp-seg-radio", input_class_name="btn-check",
+                                            label_class_name="btn btn-sm btn-outline-secondary",
+                                            label_checked_class_name="active",
+                                            options=[{"label": label, "value": d} for d, label in STAT_PERIODS])]),
+        dcc.Interval(id="admin-stats-refresh", interval=60_000, n_intervals=0),
+        dcc.Loading(html.Div(id="admin-stats-body"), delay_show=400),
+    ])
 
 
 def approvals_layout(**_):
