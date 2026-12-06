@@ -102,31 +102,35 @@ def test_show_material_hides_viewer_on_error(logged_in, fake_api):
 def test_program_change_clears_incompatible_properties(logged_in, fake_api):
     fake_api({("GET", "/modeling-programs/vasp/properties/"): (200, {"results": PROPS}),
               ("GET", "/modeling-programs/vasp/profiles/"): (200, {"results": PROFILES})}, cb)
-    options, value, hint, profile_opts, profile = cb.load_program("vasp", ["dos", "phonons_from_other_program"],
-                                                                  None)
+    cards, value, hint, profile_opts, profile = cb.load_program("vasp", ["dos", "phonons_from_other_program"], None)
     assert value == ["dos"] and profile == "standard"
-    assert [o["value"] for o in options] == ["__group__electronic", "band_structure", "dos"]
-    assert options[0]["disabled"] and "Electronic properties" in _render(options[0]["label"])
-    assert "not validated" in _render(options[1]["label"]) and "not validated" not in _render(options[2]["label"])
+    assert len(cards) == 1
+    checklist = cards[0].children.children[1].children[1]
+    assert checklist.id == {"type": "property-group", "group": "electronic"}
+    assert [o["value"] for o in checklist.options] == ["band_structure", "dos"] and checklist.value == ["dos"]
+    assert "Electronic properties" in _render(cards[0])
+    assert "not validated" in _render(checklist.options[0]["label"])
+    assert "not validated" not in _render(checklist.options[1]["label"])
     assert cb.load_program(None, ["dos"], "custom") == ([], [], "Select a program first.", [], None)
 
 
 def test_properties_are_grouped_by_category():
-    from frontend.components.submission import property_options
+    from frontend.components.submission import grouped_properties
     props = [{"property_id": pid, "name": pid, "category": cat, "validated": True} for pid, cat in [
         ("phonons", "vibrational"), ("relaxation", "structural"), ("elastic", "structural"), ("optics", "advanced"),
         ("band_structure", "electronic"), ("static", "electronic"), ("magnetism", "magnetic"),
         ("surfaces", "surfaces"), ("point_defects", "defects"), ("transport", "transport"), ("odd", "new")]]
-    values = [o["value"] for o in property_options(props)]
-    assert values == ["__group__structural", "relaxation", "static",
-                      "__group__electronic", "band_structure",
-                      "__group__magnetic", "magnetism",
-                      "__group__optical", "optics",
-                      "__group__vibrational", "phonons",
-                      "__group__mechanical", "elastic",
-                      "__group__transport", "transport",
-                      "__group__defects", "surfaces", "point_defects",
-                      "__group__other", "odd"]
+    groups = [(key, [p["property_id"] for p in ps]) for key, _, ps in grouped_properties(props)]
+    assert groups == [("structural", ["relaxation", "static"]), ("electronic", ["band_structure"]),
+                      ("magnetic", ["magnetism"]), ("optical", ["optics"]), ("vibrational", ["phonons"]),
+                      ("mechanical", ["elastic"]), ("transport", ["transport"]),
+                      ("defects", ["surfaces", "point_defects"]), ("other", ["odd"])]
+
+
+def test_group_ticks_are_merged_in_card_order():
+    ids = [{"type": "property-group", "group": g} for g in ("vibrational", "structural", "electronic")]
+    assert cb.select_properties([["phonons"], ["relaxation", "eos"], None], ids) == ["relaxation", "eos", "phonons"]
+    assert cb.select_properties([], []) == []
 
 
 def test_program_options_show_logos(tmp_path, monkeypatch):
@@ -297,15 +301,18 @@ def test_import_material_shows_per_id_error(app, fake_api):
         assert "Not found" in _render(alert_) and value is cb.no_update
 
 
-def test_property_groups_have_figures_and_descriptions_show_when_ticked():
-    from frontend.components.submission import property_options
+def test_property_groups_are_cards_with_images_and_descriptions_show_when_ticked():
+    from frontend.components.submission import FIGURE_DIR, PROPERTY_GROUPS, property_cards
     props = [{"property_id": "relaxation", "name": "Geometry optimization", "category": "structural",
               "validated": True, "description": "Relax the cell."},
              {"property_id": "magnetism", "name": "Magnetic ordering", "category": "magnetic", "validated": True,
               "description": "FM and AFM."}]
-    options = property_options(props)
-    heading = _render(options[0]["label"])
-    assert "figures/categories/structural.svg" in heading and "Structural properties" in heading and options[0]["disabled"]
-    assert "figures/categories/magnetic.svg" in _render(options[2]["label"])
-    item = _render(options[1]["label"])
-    assert "msp-prop-desc" in item and "Relax the cell." in item
+    cards = property_cards(props, ["magnetism"])
+    first, second = _render(cards[0]), _render(cards[1])
+    assert "figures/categories/structural.jpg" in first and "Structural properties" in first
+    assert "figures/categories/magnetic.jpg" in second and "cat-magnetic" in second
+    assert "msp-prop-desc" in first and "Relax the cell." in first
+    assert cards[0].children.children[1].children[1].value == []
+    assert cards[1].children.children[1].children[1].value == ["magnetism"]
+    for key, _ in PROPERTY_GROUPS:            # every group has its image in the assets
+        assert (FIGURE_DIR / f"{key}.jpg").is_file(), key

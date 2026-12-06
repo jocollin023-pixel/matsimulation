@@ -23,8 +23,9 @@ from frontend.components.submission import (
     method_options,
     parameter_form,
     plan_view,
+    merge_property_values,
     profile_options,
-    property_options,
+    property_cards,
 )
 
 DEFAULT_PROFILE = "standard"
@@ -115,14 +116,15 @@ def show_material(material_id):
 # --- steps 2-5: catalog selections ------------------------------------------------
 
 @callback(
-    Output("property-select", "options"),
-    Output("property-select", "value"),
+    Output("property-cards", "children"),
+    Output("property-select", "data", allow_duplicate=True),
     Output("property-hint", "children"),
     Output("profile-select", "options"),
     Output("profile-select", "value"),
     Input("program-select", "value"),
-    State("property-select", "value"),
+    State("property-select", "data"),
     State("profile-select", "value"),
+    prevent_initial_call="initial_duplicate",
 )
 def load_program(program_id, selected_properties, selected_profile):
     if not program_id:
@@ -142,14 +144,25 @@ def load_program(program_id, selected_properties, selected_profile):
         DEFAULT_PROFILE if DEFAULT_PROFILE in profile_ids else (profile_ids[0] if profile_ids else None))
     hint = "Select one or more properties. Shared stages run once." if properties else \
         "This program has no available properties."
-    return property_options(properties), kept, hint, profile_options(profiles), profile
+    return property_cards(properties, kept), kept, hint, profile_options(profiles), profile
+
+
+@callback(
+    Output("property-select", "data"),
+    Input({"type": "property-group", "group": ALL}, "value"),
+    State({"type": "property-group", "group": ALL}, "id"),
+    prevent_initial_call=True,
+)
+def select_properties(values, ids):
+    """The group cards' ticks, merged into one list (load_program sets it when the cards are rebuilt)."""
+    return merge_property_values(ids or [], values or [])
 
 
 @callback(
     Output("method-select", "options"),
     Output("method-select", "value"),
     Input("program-select", "value"),
-    Input("property-select", "value"),
+    Input("property-select", "data"),
     State("method-select", "value"),
 )
 def load_methods(program_id, properties, selected):
@@ -172,7 +185,7 @@ def load_methods(program_id, properties, selected):
     Output("parameter-form", "children"),
     Output("param-schema", "data"),
     Input("program-select", "value"),
-    Input("property-select", "value"),
+    Input("property-select", "data"),
     Input("profile-select", "value"),
 )
 def load_parameters(program_id, properties, profile_id):
@@ -229,7 +242,7 @@ def _review_summary(payload: dict, body: dict) -> list[str]:
     Input("estimate-button", "n_clicks"),
     State("material-select", "value"),
     State("program-select", "value"),
-    State("property-select", "value"),
+    State("property-select", "data"),
     State("method-select", "value"),
     State("profile-select", "value"),
     State("param-schema", "data"),

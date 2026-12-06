@@ -27,11 +27,12 @@ CATEGORY_GROUP = {"structural": "structural", "electronic": "electronic", "magne
                   "optical": "optical", "vibrational": "vibrational", "mechanical": "mechanical",
                   "transport": "transport", "defects": "defects", "surfaces": "defects"}
 PROPERTY_GROUP = {"static": "structural", "elastic": "mechanical", "optics": "optical", "dielectric": "optical"}
-GROUP_PREFIX = "__group__"          # value of the (disabled) heading options; never selectable
 
 # Program tiles: the program's logo from assets/logos/programs/<id>.svg|.png (see the README there for
 # their sources), otherwise a monogram.
 LOGO_DIR = Path(__file__).resolve().parents[1] / "assets" / "logos" / "programs"
+# Property-group card images (copied and resized from design/, see the README there).
+FIGURE_DIR = Path(__file__).resolve().parents[1] / "assets" / "figures" / "categories"
 PROGRAM_MONOGRAMS = {"vasp": ("VASP", "#1f4e9c"), "qe": ("QE", "#c0392b"), "cp2k": ("CP2K", "#2e7d32"),
                      "abinit": ("Abi", "#6a1b9a"), "aims": ("aims", "#e67e22"), "forcefields": ("ML", "#00838f")}
 
@@ -73,29 +74,51 @@ def property_group(p: dict) -> str:
     return PROPERTY_GROUP.get(p["property_id"]) or CATEGORY_GROUP.get(p.get("category"), "other")
 
 
-def property_options(properties: list[dict]) -> list[dict]:
-    """Checklist options grouped under headings with the group's figure (assets/figures/categories, drawn by scripts/dev/make_category_figures.py) (Structural, Electronic, ...); a heading
-    is a disabled option whose checkbox is hidden by CSS, so the checklist's value only ever holds property ids."""
+def property_option(p: dict) -> dict:
+    badge = [] if p.get("validated") else [dbc.Badge("not validated", color="warning", text_color="dark",
+                                                     className="ms-2")]
+    # the description shows once the property is ticked (CSS); the tooltip shows it before
+    label = html.Span([html.Span(p["name"], className="fw-semibold"), *badge,
+                       html.Div(p.get("description", ""), className="msp-prop-desc small text-muted")],
+                      title=p.get("description") or None)
+    return {"label": label, "value": p["property_id"]}
+
+
+def grouped_properties(properties: list[dict]) -> list[tuple[str, str, list[dict]]]:
+    """(group key, title, properties) in display order, empty groups left out."""
     groups: dict[str, list[dict]] = {}
     for p in properties:
         groups.setdefault(property_group(p), []).append(p)
-    options = []
-    for key, title in PROPERTY_GROUPS:
-        if key not in groups:
-            continue
-        heading = html.Span([html.Img(src=f"/assets/figures/categories/{key}.svg", alt="",
-                                      className="msp-prop-figure"),
-                             html.Span(title)], className=f"msp-prop-group cat-{key}")
-        options.append({"label": heading, "value": GROUP_PREFIX + key, "disabled": True})
-        for p in groups[key]:
-            badge = [] if p.get("validated") else [dbc.Badge("not validated", color="warning", text_color="dark",
-                                                             className="ms-2")]
-            # the description shows once the property is ticked (CSS); the tooltip shows it before
-            label = html.Span([html.Span(p["name"], className="fw-semibold"), *badge,
-                               html.Div(p.get("description", ""), className="msp-prop-desc small text-muted")],
-                              title=p.get("description") or None)
-            options.append({"label": label, "value": p["property_id"]})
-    return options
+    return [(key, title, groups[key]) for key, title in PROPERTY_GROUPS if key in groups]
+
+
+def property_cards(properties: list[dict], selected: list[str] | None = None) -> list[dbc.Col]:
+    """One card per property group (Structural, Electronic, ...): the group's image from
+    assets/figures/categories/<group>.jpg (supplied in design/), its title, and a checklist of its properties.
+    The checklists' ids are {"type": "property-group", "group": <key>}; their values are merged into the
+    ``property-select`` store by a callback."""
+    selected = set(selected or [])
+    cards = []
+    for key, title, props in grouped_properties(properties):
+        cards.append(dbc.Col(dbc.Card([
+            dbc.CardImg(src=f"/assets/figures/categories/{key}.jpg", top=True, alt=title,
+                        className="msp-prop-card-img"),
+            dbc.CardBody([
+                html.Div(title, className="msp-prop-card-title"),
+                dbc.Checklist(id={"type": "property-group", "group": key},
+                              options=[property_option(p) for p in props],
+                              value=[p["property_id"] for p in props if p["property_id"] in selected],
+                              className="msp-property-select"),
+            ]),
+        ], className=f"msp-prop-card cat-{key} h-100"), md=6, xl=4))
+    return cards
+
+
+def merge_property_values(group_ids: list[dict], values: list[list[str] | None]) -> list[str]:
+    """Selected property ids of all group checklists, in the cards' display order."""
+    order = {key: i for i, (key, _) in enumerate(PROPERTY_GROUPS)}
+    pairs = sorted(zip(group_ids, values), key=lambda iv: order.get(iv[0].get("group"), len(order)))
+    return [pid for _, vals in pairs for pid in (vals or [])]
 
 
 def program_logo(program_id: str, name: str) -> html.Span:

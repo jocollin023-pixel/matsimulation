@@ -93,7 +93,8 @@ def layout(project: str | None = None, **_):
     ])
     step3 = step_card(3, "Select properties", [
         html.Div("Select a program first.", id="property-hint", className="small text-muted mb-2"),
-        dbc.Checklist(id="property-select", options=[], value=[], className="msp-property-select"),
+        dcc.Store(id="property-select", data=[]),          # selected property ids of all group cards
+        dbc.Row(id="property-cards", className="g-3"),
     ])
     step4 = step_card(4, "Select a calculation method", [dbc.RadioItems(id="method-select", options=[], value=None)])
     step5 = step_card(5, "Select a calculation profile", [dbc.RadioItems(id="profile-select", options=[], value=None)])

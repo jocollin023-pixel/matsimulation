@@ -560,17 +560,15 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
   letter-spacing: .02em; font-family: var(--bs-font-monospace, monospace); }
 .msp-program-logo.has-image { background: transparent; border: 0; padding: 0; }
 .msp-program-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
-.msp-property-select .form-check:has(.msp-prop-group) { padding-left: 0; margin-top: .9rem; }
-.msp-property-select .form-check:first-child:has(.msp-prop-group) { margin-top: 0; }
-.msp-property-select .form-check:has(.msp-prop-group) .form-check-input { display: none; }
-.msp-property-select .form-check:has(.msp-prop-group) .form-check-label { display: block; width: 100%; opacity: 1;
-  cursor: default; }
-.msp-prop-group { display: flex; align-items: center; gap: .9rem; font-size: .85rem; font-weight: 700;
-  text-transform: uppercase; letter-spacing: .06em; color: var(--cat, var(--msp-accent));
-  border-bottom: 1px solid var(--msp-border); padding-bottom: .35rem; margin-bottom: .15rem; }
-/* property-group figures (assets/figures/categories) and the group colours */
-.msp-prop-figure { width: 8rem; height: 4.5rem; flex: 0 0 8rem; object-fit: contain; border-radius: .5rem;
-  background: color-mix(in srgb, var(--cat) 6%, var(--msp-surface)); border: 1px solid color-mix(in srgb, var(--cat) 18%, transparent); }
+/* property groups of the submit page: one card each, image from assets/figures/categories (design/) */
+.msp-prop-card { overflow: hidden; border: 1px solid var(--msp-border); border-top: 3px solid var(--cat);
+  transition: box-shadow .15s ease, border-color .15s ease; }
+.msp-prop-card:hover { box-shadow: 0 .4rem 1.2rem rgba(16, 24, 40, .08); }
+.msp-prop-card:has(.form-check-input:checked) { border-color: var(--cat);
+  box-shadow: 0 0 0 1px var(--cat), 0 .4rem 1.2rem rgba(16, 24, 40, .08); }
+.msp-prop-card-img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0b1220; }
+.msp-prop-card-title { font-size: .85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--cat); margin-bottom: .6rem; }
 .cat-structural { --cat: #0a63d1; }
 .cat-electronic { --cat: #7b3fe4; }
 .cat-magnetic { --cat: #c2185b; }
@@ -583,7 +581,8 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 /* a property's description shows once it is ticked */
 .msp-property-select .msp-prop-desc { display: none; margin-top: .15rem; }
 .msp-property-select .form-check:has(.form-check-input:checked) .msp-prop-desc { display: block; }
-.msp-property-select .form-check:not(:has(.msp-prop-group)) { margin-bottom: .35rem; }
+.msp-property-select .form-check { margin-bottom: .35rem; }
+.msp-property-select .form-check:last-child { margin-bottom: 0; }
 
 /* page title icon (the page's sidebar icon) */
 .msp-page-head h2 { display: flex; align-items: center; gap: .65rem; }
