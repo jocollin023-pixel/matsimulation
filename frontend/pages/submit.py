@@ -65,6 +65,7 @@ def layout(project: str | None = None, **_):
 
     step1 = step_card(1, "Select a material", [
         dbc.Row([
+            dbc.Col(viewer_layout(), lg=7),
             dbc.Col([
                 dbc.Label("Upload a structure (CIF, POSCAR or CONTCAR)"),
                 dcc.Upload(id="material-upload", max_size=MAX_UPLOAD_BYTES, multiple=False,
@@ -81,7 +82,6 @@ def layout(project: str | None = None, **_):
                              placeholder="Select a material", className="mb-3"),
                 html.Div(id="material-summary"),
             ], lg=5),
-            dbc.Col(viewer_layout(), lg=7),
         ]),
     ])
 
