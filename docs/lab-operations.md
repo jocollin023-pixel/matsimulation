@@ -287,6 +287,30 @@ notebooks move to JupyterLab as follows:
    covers `backend/apps/pylab`, `backend/engines/jupyter`, the Channels/daphne WebSocket service and the Monaco
    assets. Keep the export folder as the archive.
 
+### Package Manager of the old Python Lab
+
+Until the old Python Lab is removed, its `/lab` page has its own Package Manager: a **Packages** card and a
+**Package manager** window. In the window you can browse and search the private index, view versions, install,
+update and remove packages, and follow the progress.
+
+* **One environment per project.** Each project gets a venv in `<PYLAB_ROOT>/envs/<owner>/<project>/default`.
+  * It sits outside the project folder, so the Files card, the project size limit and the export do not include it.
+  * It is built from `PYLAB_BASE_PYTHON`. The default is the backend's Python.
+  * `requirements.in` and a hashed `requirements.lock` are kept in the project folder.
+* **Packages come only from `MPP_INDEX_URL`.**
+  * pip runs from an argument list, with `--index-url` and with configuration files ignored.
+  * pip runs without the backend's environment variables (secrets).
+  * Size limit: `PYLAB_MAX_ENV_MB`. Time limit: `PYLAB_PACKAGE_TIMEOUT_SECONDS`.
+  * Only one operation runs at a time per environment.
+  * Every operation is audited as `pylab.package.<op>`.
+* **Kernels.**
+  * When the environment exists, the project's notebooks run on a kernelspec `pylab-<hash>`. It uses the same
+    `launcher.py` limits as the default kernel.
+  * Open notebooks reconnect by themselves when the environment is created or deleted.
+  * The default kernel sets `PIP_NO_INDEX=1`, so `%pip install` cannot change the backend's Python.
+* **Code.** The environment logic is the JupyterLab Package Manager's (`mpp_jupyterlab/envs.py`).
+  `backend/apps/pylab/packages.py` adapts it.
+
 ## 9. Checks, monitoring and maintenance
 
 ### Health check

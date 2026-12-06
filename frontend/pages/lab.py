@@ -45,6 +45,54 @@ def jupyterlab_card() -> dbc.Card:
     ]), id="lab-hub-card", className="mb-3", style={"display": "none"})
 
 
+def packages_card() -> dbc.Card:
+    """The project's environment (Package Manager): status, progress of the running operation, and the buttons.
+    Packages come only from the private package index; see callbacks/lab_packages.py."""
+    return _card("Packages", [
+        html.Div(id="lab-pkg-summary"),
+        html.Div(id="lab-pkg-progress"),
+        html.Div([dbc.Button("Create environment", id="lab-pkg-create", color="primary", size="sm", n_clicks=0,
+                             style={"display": "none"}),
+                  dbc.Button("Package manager", id="lab-pkg-open", color="outline-secondary", size="sm", n_clicks=0)],
+                 className="d-flex gap-2 mt-2"),
+        html.Div(id="lab-pkg-alert", className="mt-2"),
+    ], extra=html.Span(id="lab-pkg-state"), class_name="msp-lab-side")
+
+
+def packages_modal() -> dbc.Modal:
+    return dbc.Modal([
+        dbc.ModalHeader(dbc.ModalTitle(id="lab-pkg-title", children="Package manager")),
+        dbc.ModalBody([
+            html.Div(id="lab-pkg-env-line", className="d-flex justify-content-between align-items-center "
+                                                          "flex-wrap gap-2 mb-2"),
+            html.Div(id="lab-pkg-modal-progress"),
+            html.Div(id="lab-pkg-modal-alert"),
+            dbc.Row([
+                dbc.Col([
+                    html.Div([html.Span("Browse packages", className="fw-semibold"),
+                              html.Span(id="lab-pkg-count", className="small text-muted")],
+                             className="d-flex justify-content-between align-items-baseline mb-2"),
+                    dbc.Input(id="lab-pkg-search", type="search", placeholder="Filter by name or description",
+                              debounce=0.3, className="mb-2"),
+                    html.Div(id="lab-pkg-hint"),
+                    html.Div(id="lab-pkg-results", className="msp-pkg-list"),
+                    html.Div(id="lab-pkg-detail"),
+                    html.Div([dbc.Button("← Previous", id="lab-pkg-prev", color="outline-secondary", size="sm",
+                                         n_clicks=0),
+                              html.Span(id="lab-pkg-pageinfo", className="small text-muted"),
+                              dbc.Button("Next →", id="lab-pkg-next", color="outline-secondary", size="sm",
+                                         n_clicks=0)],
+                             className="d-flex justify-content-between align-items-center mt-2"),
+                ], lg=7, className="mb-3"),
+                dbc.Col([html.Div(id="lab-pkg-installed-title", className="fw-semibold mb-2"),
+                         html.Div(id="lab-pkg-installed", className="msp-pkg-installed")], lg=5),
+            ]),
+        ]),
+        dbc.ModalFooter(html.Span("Packages come only from the private package index. Notebooks of the project "
+                                  "run on its environment.", className="small text-muted me-auto")),
+    ], id="lab-pkg-modal", size="xl", is_open=False, scrollable=True)
+
+
 def new_notebook_modal() -> dbc.Modal:
     return dbc.Modal([
         dbc.ModalHeader(dbc.ModalTitle("New notebook")),
@@ -105,6 +153,7 @@ def layout(notebook_id: str | None = None, **_):
                      className="d-flex justify-content-between align-items-center mt-2 pt-2 border-top"),
             html.Div(id="lab-files-alert", className="mt-2"),
         ], class_name="msp-lab-side"),
+        packages_card(),
         _card("Environment", [html.Div(id="lab-env")], extra=html.Span(id="lab-env-state"),
               class_name="msp-lab-side"),
         html.Div([html.Div("Keep insight connected.", className="msp-display"),
@@ -118,7 +167,18 @@ def layout(notebook_id: str | None = None, **_):
         dcc.Location(id="lab-redirect", refresh="callback-nav"),
         dcc.Download(id="lab-download"),
         dcc.ConfirmDialog(id="lab-delete-confirm"),
+        dcc.Store(id="lab-pkg-data", data=None),          # environment status + installed packages
+        dcc.Store(id="lab-pkg-op", data=None),            # the running/last operation: id, state, progress
+        dcc.Store(id="lab-pkg-page", data=0),             # catalog offset
+        dcc.Store(id="lab-pkg-selected", data=None),      # package whose versions are shown
+        dcc.Store(id="lab-pkg-total", data=0),            # matches of the current filter
+        dcc.Store(id="lab-pkg-busy", data=False),         # an operation is running (changes only on transitions)
+        dcc.Interval(id="lab-pkg-poll", interval=800, disabled=True),
+        dcc.ConfirmDialog(id="lab-pkg-delete-confirm",
+                          message="Delete this project's environment? Its notebooks go back to the default kernel; "
+                                  "requirements.in and requirements.lock stay, so it can be rebuilt."),
         new_notebook_modal(),
+        packages_modal(),
         page_header("Python Lab", eyebrow="Analyze / Explore / Reproduce",
                     lead="Take your results further, in a notebook connected to your research.",
                     actions=[dcc.Dropdown(id="lab-switch", placeholder="Open a notebook…", clearable=False,

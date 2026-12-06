@@ -238,6 +238,11 @@ PYLAB = {
     "CPUS": int(env_str("PYLAB_CPUS", "2")),
     "MAX_UPLOAD_MB": int(env_str("PYLAB_MAX_UPLOAD_MB", "20")),
     "MAX_PROJECT_MB": int(env_str("PYLAB_MAX_PROJECT_MB", "500")),
+    # Package Manager: one environment per project under <ROOT>/envs, packages only from MPP_INDEX_URL.
+    # BASE_PYTHON: the interpreter the environments are made from (default: the backend's own Python 3.12).
+    "BASE_PYTHON": env_str("PYLAB_BASE_PYTHON", ""),
+    "MAX_ENV_MB": int(env_str("PYLAB_MAX_ENV_MB", "3072")),
+    "PACKAGE_TIMEOUT_SECONDS": int(env_str("PYLAB_PACKAGE_TIMEOUT_SECONDS", "1200")),
 }
 # --- JupyterLab on the cluster (backend/apps/labhub, jupyter/hub; docs/lab-operations.md) ----------
 # The hub (JupyterHub + BatchSpawner) signs its calls to the platform with LAB_HUB_SECRET (HMAC-SHA256, at least

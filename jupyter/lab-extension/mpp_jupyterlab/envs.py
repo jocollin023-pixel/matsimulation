@@ -119,16 +119,22 @@ def _bin(env: Path, name: str) -> Path:
 class ProjectEnv:
     def __init__(self, project: Path, index: PackageIndex, *, base_python: str = sys.executable,
                  max_env_mb: int = 4096, timeout: int = 1200, kernel_dir: Optional[Path] = None,
-                 audit: Optional[Callable[[str, dict], None]] = None):
+                 audit: Optional[Callable[[str, dict], None]] = None, env_dir: Optional[Path] = None,
+                 environ: Optional[Dict[str, str]] = None):
+        """``env_dir``: where the venv, its operation logs and lock live (default ``<project>/envs``; the
+        platform's Python Lab keeps them outside the project folder). ``environ``: the environment pip and
+        venv start from (default: this process's; the platform passes a stripped one without its secrets)."""
         self.project = project
-        self.env = project / "envs" / ENV_NAME
+        self.envs_dir = env_dir or project / "envs"
+        self.environ = environ
+        self.env = self.envs_dir / ENV_NAME
         self.index = index
         self.base_python = base_python
         self.max_env_mb = max_env_mb
         self.timeout = timeout
         self.kernel_dir = kernel_dir                  # None: ipykernel's default (~/.local/share/jupyter/kernels)
         self.audit = audit or (lambda action, details: None)
-        self.state = project / "envs" / ".mpp"        # operation logs survive deleting the environment
+        self.state = self.envs_dir / ".mpp"           # operation logs survive deleting the environment
         self.kernel_name = "mpp-" + project.name
 
     # --- status ---------------------------------------------------------------------------------------
@@ -322,7 +328,8 @@ class ProjectEnv:
             self.pip_config.write_text(text, encoding="utf-8")
 
     def _pip_env(self) -> Dict[str, str]:
-        env = {k: v for k, v in os.environ.items()
+        base = self.environ if self.environ is not None else os.environ
+        env = {k: v for k, v in base.items()
                if k not in ("PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL", "PIP_FIND_LINKS", "PIP_NO_INDEX",
                             "MPP_PLATFORM_TOKEN", "PYTHONPATH")}
         env.update({"PIP_CONFIG_FILE": os.devnull, "PIP_REQUIRE_VIRTUALENV": "1", "PYTHONNOUSERSITE": "1"})
@@ -335,7 +342,8 @@ class ProjectEnv:
         log.flush()
         proc = subprocess.Popen(argv, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                 encoding="utf-8", errors="replace",
-                                env=self._pip_env() if use_pip_env else {**os.environ, "PYTHONNOUSERSITE": "1"},
+                                env=self._pip_env() if use_pip_env else {**(self.environ if self.environ is not None
+                                                                         else os.environ), "PYTHONNOUSERSITE": "1"},
                                 cwd=str(self.project))
         timed_out = threading.Event()
 
@@ -417,7 +425,7 @@ class ProjectEnv:
 
     # --- lock and bookkeeping ----------------------------------------------------------------------------------
     def _lock_dir(self) -> Path:
-        return self.project / "envs" / f".{ENV_NAME}.lock"
+        return self.envs_dir / f".{ENV_NAME}.lock"
 
     def _lock_info(self) -> Optional[Dict]:
         info = self._lock_dir() / "owner.json"

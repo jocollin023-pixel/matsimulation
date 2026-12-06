@@ -35,6 +35,7 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.core import signing
 
 from backend.apps.pylab import notebook_service as svc
+from backend.apps.pylab import packages
 from backend.apps.users.repository import UserRepository
 from backend.engines.jupyter import ENGINE_ID, JupyterError
 from backend.engines.registry import get_engine
@@ -83,7 +84,8 @@ class NotebookConsumer(AsyncJsonWebsocketConsumer):
             await self.close(code=4503)
 
     async def _open_kernel(self) -> None:
-        session = await sync_to_async(self.engine.session_for)(self.doc["path"])
+        kernel = await sync_to_async(packages.kernel_for)(self.doc)          # the project's environment, if any
+        session = await sync_to_async(self.engine.session_for)(self.doc["path"], kernel)
         self.kernel_id, self.session_id = session["kernel"]["id"], session["id"]
         url, headers = self.engine.channels(self.kernel_id, self.session_id)
         self.kernel_ws = await websockets.connect(url, additional_headers=headers, max_size=None,
@@ -162,6 +164,9 @@ class NotebookConsumer(AsyncJsonWebsocketConsumer):
             logger.info("Python Lab kernel channel closed: %s", exc)
         with contextlib.suppress(Exception):
             await self.send_json({"type": "kernel", "state": "dead"})
+            # The kernel was stopped (idle, restarted elsewhere, or the project's environment changed): close so
+            # the browser reconnects and gets the notebook's current kernel. Unsaved edits stay in the browser.
+            await self.close(code=4000)
 
     async def _relay(self, msg: dict) -> None:
         kind = msg.get("msg_type") or msg.get("header", {}).get("msg_type")

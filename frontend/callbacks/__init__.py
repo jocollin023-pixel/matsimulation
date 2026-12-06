@@ -10,6 +10,7 @@ from frontend.callbacks import (  # noqa: F401
     dashboard,
     jobs,
     lab,
+    lab_packages,
     messages,
     results,
     results_browser,

@@ -418,6 +418,23 @@ class ApiClient:
     def lab_environment(self) -> dict:
         return self._request("GET", "pylab/environment/")["environment"]
 
+    # Package Manager: the notebook's project environment, packages from the private index
+    def lab_packages(self, notebook_id: str) -> dict:
+        return self._request("GET", f"pylab/notebooks/{notebook_id}/packages/")
+
+    def lab_package_start(self, notebook_id: str, op: str, packages: list[dict] | None = None) -> str:
+        return self._request("POST", f"pylab/notebooks/{notebook_id}/packages/",
+                             json={"op": op, "packages": packages or []})["op_id"]
+
+    def lab_package_op(self, notebook_id: str, op_id: str) -> dict:
+        return self._request("GET", f"pylab/notebooks/{notebook_id}/packages/ops/{op_id}/")
+
+    def lab_package_index(self, query: str = "", offset: int = 0, limit: int = 25) -> dict:
+        return self._request("GET", "pylab/packages/", params={"q": query, "offset": offset, "limit": limit})
+
+    def lab_package_versions(self, name: str) -> dict:
+        return self._request("GET", f"pylab/packages/{name}/")
+
     def custom_workflow_runs(self, workflow_id: str) -> list[dict]:
         return self._request("GET", f"workflows/{workflow_id}/runs/")["results"]
 
