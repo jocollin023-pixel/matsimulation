@@ -11,3 +11,5 @@ when its licence or the project's permission allows it, and record the source an
 | `cp2k.png` | `design/CP2K_logo.png` (provided by the platform owner), trimmed, height 120 px | CP2K project |
 | `abinit.png` | `design/abinit.png` (provided by the platform owner), trimmed, height 120 px | ABINIT project |
 | `aims.svg` | `design/fhi.svg` (provided by the platform owner), unchanged | FHI-aims project |
+
+The PNG copies have their white backgrounds made transparent so they sit on any card colour.
