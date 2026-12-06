@@ -29,8 +29,8 @@ CATEGORY_GROUP = {"structural": "structural", "electronic": "electronic", "magne
 PROPERTY_GROUP = {"static": "structural", "elastic": "mechanical", "optics": "optical", "dielectric": "optical"}
 GROUP_PREFIX = "__group__"          # value of the (disabled) heading options; never selectable
 
-# Program tiles: an official logo when an administrator puts one in assets/logos/programs/<id>.svg|.png,
-# otherwise a monogram (vendor logos are trademarks and are not shipped with the platform).
+# Program tiles: the program's logo from assets/logos/programs/<id>.svg|.png (see the README there for
+# their sources), otherwise a monogram.
 LOGO_DIR = Path(__file__).resolve().parents[1] / "assets" / "logos" / "programs"
 PROGRAM_MONOGRAMS = {"vasp": ("VASP", "#1f4e9c"), "qe": ("QE", "#c0392b"), "cp2k": ("CP2K", "#2e7d32"),
                      "abinit": ("Abi", "#6a1b9a"), "aims": ("aims", "#e67e22"), "forcefields": ("ML", "#00838f")}

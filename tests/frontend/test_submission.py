@@ -133,9 +133,13 @@ def test_program_options_show_logos(tmp_path, monkeypatch):
     from frontend.components import submission as sub
     programs = [{"program_id": "qe", "name": "Quantum ESPRESSO", "description": "pw.x"},
                 {"program_id": "newcode", "name": "Newcode", "description": ""}]
-    out = _render(sub.program_options(programs))
-    assert "msp-program-logo" in out and '"QE"' in out and '"New"' in out and "Quantum ESPRESSO" in out
+    out = _render(sub.program_options(programs))                    # shipped logo for QE, monogram otherwise
+    assert "/assets/logos/programs/qe.png" in out and '"New"' in out
+    for pid in ("vasp", "qe", "cp2k", "abinit", "aims"):
+        assert any((sub.LOGO_DIR / f"{pid}.{ext}").is_file() for ext in ("svg", "png")), pid
     monkeypatch.setattr(sub, "LOGO_DIR", tmp_path)
+    out = _render(sub.program_options(programs))
+    assert '"QE"' in out and "/assets/logos/programs/qe" not in out
     (tmp_path / "qe.svg").write_text("<svg/>")
     out = _render(sub.program_options(programs))
     assert "/assets/logos/programs/qe.svg" in out and "Quantum ESPRESSO logo" in out

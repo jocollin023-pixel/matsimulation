@@ -545,9 +545,9 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
   background: var(--msp-accent-soft); }
 .msp-program-option { display: flex; align-items: center; gap: .75rem; }
 .msp-program-logo { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
-  width: 2.75rem; height: 2.75rem; border-radius: .5rem; color: #fff; font-weight: 700; font-size: .78rem;
+  width: 6rem; height: 3rem; border-radius: .5rem; color: #fff; font-weight: 700; font-size: .85rem;
   letter-spacing: .02em; font-family: var(--bs-font-monospace, monospace); }
-.msp-program-logo.has-image { background: #fff; border: 1px solid var(--msp-border); padding: .25rem; }
+.msp-program-logo.has-image { background: #fff; border: 1px solid var(--msp-border); padding: .3rem .45rem; }
 .msp-program-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
 .msp-property-select .form-check:has(.msp-prop-group) { padding-left: 0; margin-top: .9rem; }
 .msp-property-select .form-check:first-child:has(.msp-prop-group) { margin-top: 0; }

@@ -6,3 +6,8 @@ when its licence or the project's permission allows it, and record the source an
 
 | File | Source | Licence |
 |---|---|---|
+| `vasp.png` | `design/vasp.gif` (provided by the platform owner), converted to PNG, height 120 px | trademark of VASP Software GmbH |
+| `qe.png` | `design/Quantum_ESPRESSO_logo.jpg` (provided by the platform owner), converted to PNG | trademark of the Quantum ESPRESSO Foundation |
+| `cp2k.png` | `design/CP2K_logo.png` (provided by the platform owner), trimmed, height 120 px | CP2K project |
+| `abinit.png` | `design/abinit.png` (provided by the platform owner), trimmed, height 120 px | ABINIT project |
+| `aims.svg` | `design/fhi.svg` (provided by the platform owner), unchanged | FHI-aims project |
