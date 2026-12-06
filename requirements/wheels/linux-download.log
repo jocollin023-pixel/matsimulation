@@ -1,4 +1,4 @@
-Looking in links: c:\Users\root\Desktop\matsimulation\requirements\wheels\_built
+Looking in links: c:\Users\root\Desktop\matsimulation\requirements\wheels\_built, c:\Users\root\Desktop\matsimulation\requirements\wheels\linux
 Collecting abipy==1.0.0 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 1))
   File was already downloaded c:\users\root\desktop\matsimulation\requirements\wheels\linux\abipy-1.0.0-py2.py3-none-any.whl
 Collecting aioitertools==0.13.0 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 2))
@@ -466,96 +466,17 @@ Collecting pytest==9.2.0 (from -r C:\Users\root\Desktop\matsimulation\requiremen
 Collecting mongomock>=4.3 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 459))
   File was already downloaded c:\users\root\desktop\matsimulation\requirements\wheels\linux\mongomock-4.3.0-py2.py3-none-any.whl
 Collecting jupyterlab==4.6.7 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 460))
-  Using cached jupyterlab-4.6.7-py3-none-any.whl.metadata (16 kB)
+  File was already downloaded c:\users\root\desktop\matsimulation\requirements\wheels\linux\jupyterlab-4.6.7-py3-none-any.whl
 Collecting jupyterhub==5.5.5 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 462))
-  Using cached jupyterhub-5.5.5-py3-none-any.whl.metadata (14 kB)
+  File was already downloaded c:\users\root\desktop\matsimulation\requirements\wheels\linux\jupyterhub-5.5.5-py3-none-any.whl
 Collecting batchspawner==1.3.0 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 463))
-  Using cached batchspawner-1.3.0-py3-none-any.whl.metadata (12 kB)
-Processing c:\users\root\desktop\matsimulation\requirements\wheels\_built\mpp_jupyterlab-0.1.0-py3-none-any.whl (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 465))
+  File was already downloaded c:\users\root\desktop\matsimulation\requirements\wheels\linux\batchspawner-1.3.0-py3-none-any.whl
+Processing c:\users\root\desktop\matsimulation\requirements\wheels\linux\mpp_jupyterlab-0.1.0-py3-none-any.whl (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 465))
+  File was already downloaded c:\users\root\desktop\matsimulation\requirements\wheels\linux\mpp_jupyterlab-0.1.0-py3-none-any.whl
 Collecting jupyterhub-idle-culler==2.0.0 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 468))
-  Using cached jupyterhub_idle_culler-2.0.0-py3-none-any.whl.metadata (19 kB)
-Processing c:\users\root\desktop\matsimulation\requirements\wheels\_built\mpp_jupyterhub-0.1.0-py3-none-any.whl (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 469))
+  File was already downloaded c:\users\root\desktop\matsimulation\requirements\wheels\linux\jupyterhub_idle_culler-2.0.0-py3-none-any.whl
+Processing c:\users\root\desktop\matsimulation\requirements\wheels\linux\mpp_jupyterhub-0.1.0-py3-none-any.whl (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 469))
+  File was already downloaded c:\users\root\desktop\matsimulation\requirements\wheels\linux\mpp_jupyterhub-0.1.0-py3-none-any.whl
 Collecting gunicorn>=23 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 470))
   File was already downloaded c:\users\root\desktop\matsimulation\requirements\wheels\linux\gunicorn-27.0.1-py3-none-any.whl
-Using cached jupyterlab-4.6.7-py3-none-any.whl (17.3 MB)
-Using cached jupyterhub-5.5.5-py3-none-any.whl (14.2 MB)
-Using cached batchspawner-1.3.0-py3-none-any.whl (17 kB)
-Using cached jupyterhub_idle_culler-2.0.0-py3-none-any.whl (16 kB)
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\jupyterlab-4.6.7-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\jupyterhub-5.5.5-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\batchspawner-1.3.0-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\mpp_jupyterlab-0.1.0-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\jupyterhub_idle_culler-2.0.0-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\mpp_jupyterhub-0.1.0-py3-none-any.whl
 Successfully downloaded abipy aioitertools annotated-doc annotated-types anyio APScheduler argon2-cffi argon2-cffi-bindings arrow ase asgiref asttokens atomate2 atpublic attrs autobahn Automat bcrypt beautifulsoup4 bibtexparser blake3 bleach boto3 botocore cbor2 certifi cffi cftime channels charset-normalizer chart-studio click cloudpickle colorama comm constantly contourpy cryptography custodian cycler daphne debugpy decorator defusedxml Deprecated Django djangorestframework dnspython emmet-core executing fabric fastjsonschema flufl.lock fonttools fqdn h5py hyperlink idna Incremental inflect invoke ipykernel ipython ipython_pygments_lexers isoduration jaraco.functools jedi Jinja2 jmespath jobflow jobflow-remote joblib jsonlines jsonpointer jsonschema jsonschema-specifications jupyter_client jupyter_core jupyter-events jupyter_server jupyter_server_terminals jupyterlab_pygments kiwisolver lark latexcodec ldap3 lxml maggma markdown-it-py MarkupSafe matplotlib matplotlib-inline mdurl mistune mongomock-ng monty more-itertools mpmath msgpack narwhals nbclient nbconvert nbformat nest-asyncio2 netCDF4 networkx numpy orjson packaging palettable pandas pandocfilters paramiko parso phonopy phonors pillow platformdirs plotly prometheus_client prompt_toolkit psutil PubChemPy pure_eval pyasn1 pybtex pycparser pydantic pydantic_core pydantic-settings pydash PyDispatcher pyfhiaims Pygments PyJWT pymatgen pymatgen-core pymatgen-io-aims pymatgen-io-validation pymongo PyNaCl pyOpenSSL pyparsing python-dateutil python-dotenv python-json-logger pytz PyYAML pyzmq qtoolkit referencing requests retrying rfc3339-validator rfc3986-validator rfc3987-syntax rich rpds-py ruamel.yaml s3transfer schedule scipy seaborn seekpath Send2Trash sentinels service-identity shellingham six soupsieve spglib sqlparse stack-data supervisor symfc sympy tabulate terminado tinycss2 tomlkit tornado tqdm traitlets Twisted txaio typeguard typer typing_extensions typing-inspection tzdata tzlocal ujson uncertainties uri-template urllib3 wcwidth webcolors webencodings websocket-client websockets wrapt zope.interface arro3-core blinker cachelib crystal_toolkit dash dash-bootstrap-components dash_mp_components deltalake Flask Flask-Caching frozendict ImageIO importlib_metadata itsdangerous lazy-importer lazy-loader mp-api nest-asyncio pyarrow scikit-image scikit-learn setuptools shapely threadpoolctl tifffile Werkzeug zipp iniconfig pluggy pytest jupyterlab jupyterhub batchspawner mpp-jupyterlab jupyterhub-idle-culler mpp-jupyterhub mongomock gunicorn
-Looking in links: c:\Users\root\Desktop\matsimulation\requirements\wheels\_built
-Collecting SQLAlchemy>=1.4.1 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 1))
-  Downloading sqlalchemy-2.1.10-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (9.7 kB)
-Collecting alembic>=1.4 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 2))
-  Using cached alembic-1.20.1-py3-none-any.whl.metadata (7.3 kB)
-Collecting async-lru>=1.0.0 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 3))
-  Using cached async_lru-2.4.0-py3-none-any.whl.metadata (10 kB)
-Collecting certipy>=0.1.2 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 4))
-  Using cached certipy-0.2.3-py3-none-any.whl.metadata (5.6 kB)
-Collecting httpx<1,>=0.25.0 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 5))
-  Using cached httpx-0.29.0-py3-none-any.whl.metadata (7.1 kB)
-Collecting jupyter-builder>=1.0.2 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 6))
-  Using cached jupyter_builder-1.3.1-py3-none-any.whl.metadata (8.5 kB)
-Collecting jupyter-lsp>=2.0.0 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 7))
-  Using cached jupyter_lsp-2.3.1-py3-none-any.whl.metadata (1.8 kB)
-Collecting jupyterlab-server<3,>=2.28.0 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 8))
-  Using cached jupyterlab_server-2.28.1-py3-none-any.whl.metadata (5.8 kB)
-Collecting notebook-shim>=0.2 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 9))
-  Using cached notebook_shim-0.2.4-py3-none-any.whl.metadata (4.0 kB)
-Collecting oauthlib>=3.0 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 10))
-  Using cached oauthlib-4.0.1-py3-none-any.whl.metadata (8.6 kB)
-Collecting pamela>=1.1.0 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 11))
-  Downloading pamela-1.2.0-py2.py3-none-any.whl.metadata (1.5 kB)
-Downloading sqlalchemy-2.1.10-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl (4.8 MB)
-   ---------------------------------------- 4.8/4.8 MB 57.6 MB/s eta 0:00:00
-Using cached alembic-1.20.1-py3-none-any.whl (270 kB)
-Using cached async_lru-2.4.0-py3-none-any.whl (10 kB)
-Using cached certipy-0.2.3-py3-none-any.whl (19 kB)
-Using cached httpx-0.29.0-py3-none-any.whl (73 kB)
-Using cached jupyter_builder-1.3.1-py3-none-any.whl (950 kB)
-Using cached jupyter_lsp-2.3.1-py3-none-any.whl (77 kB)
-Using cached jupyterlab_server-2.28.1-py3-none-any.whl (60 kB)
-Using cached notebook_shim-0.2.4-py3-none-any.whl (13 kB)
-Using cached oauthlib-4.0.1-py3-none-any.whl (161 kB)
-Downloading pamela-1.2.0-py2.py3-none-any.whl (6.9 kB)
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\sqlalchemy-2.1.10-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\alembic-1.20.1-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\async_lru-2.4.0-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\certipy-0.2.3-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\httpx-0.29.0-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\jupyter_builder-1.3.1-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\jupyter_lsp-2.3.1-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\jupyterlab_server-2.28.1-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\notebook_shim-0.2.4-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\oauthlib-4.0.1-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\pamela-1.2.0-py2.py3-none-any.whl
-Successfully downloaded SQLAlchemy alembic async-lru certipy httpx jupyter-builder jupyter-lsp jupyterlab-server notebook-shim oauthlib pamela
-Looking in links: c:\Users\root\Desktop\matsimulation\requirements\wheels\_built
-Collecting Mako (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 1))
-  Using cached mako-1.4.3-py3-none-any.whl.metadata (2.9 kB)
-Collecting babel>=2.10 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 2))
-  Using cached babel-2.19.0-py3-none-any.whl.metadata (2.6 kB)
-Collecting httpcore==1.* (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 3))
-  Using cached httpcore-1.0.9-py3-none-any.whl.metadata (21 kB)
-Collecting json5>=0.9.0 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 4))
-  Using cached json5-0.17.3-py3-none-any.whl.metadata (27 kB)
-Using cached httpcore-1.0.9-py3-none-any.whl (78 kB)
-Using cached mako-1.4.3-py3-none-any.whl (80 kB)
-Using cached babel-2.19.0-py3-none-any.whl (11.0 MB)
-Using cached json5-0.17.3-py3-none-any.whl (34 kB)
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\httpcore-1.0.9-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\mako-1.4.3-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\babel-2.19.0-py3-none-any.whl
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\json5-0.17.3-py3-none-any.whl
-Successfully downloaded httpcore Mako babel json5
-Looking in links: c:\Users\root\Desktop\matsimulation\requirements\wheels\_built
-Collecting h11>=0.16 (from -r C:\Users\root\Desktop\matsimulation\requirements\wheels\_linux-batch.txt (line 1))
-  Using cached h11-0.16.0-py3-none-any.whl.metadata (8.3 kB)
-Using cached h11-0.16.0-py3-none-any.whl (37 kB)
-Saved c:\users\root\desktop\matsimulation\requirements\wheels\linux\h11-0.16.0-py3-none-any.whl
-Successfully downloaded h11

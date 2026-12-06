@@ -3,7 +3,9 @@
     python scripts/deploy/download_wheels.py            # both platforms
     python scripts/deploy/download_wheels.py linux      # one platform
 
-Writes ``requirements/wheels/<platform>/`` (not version-controlled; see requirements/wheels/README.md):
+Writes both platforms into one folder, ``requirements/wheels/linux/`` (see requirements/wheels/README.md): pure-Python
+wheels are shared, and each compiled package has its manylinux and its win_amd64 wheel side by side, so pip picks
+the right one on each machine. Contents per platform:
 
 * linux   - head node and HPC workers (x86_64, glibc >= 2.28: RHEL/Rocky 8+, Ubuntu 20.04+): backend.lock, frontend.lock,
             worker.txt, dev.txt, jupyter-singleuser.txt, jupyter-hub.txt, plus gunicorn (the Linux WSGI server, not in
@@ -11,8 +13,8 @@ Writes ``requirements/wheels/<platform>/`` (not version-controlled; see requirem
 * windows - Windows backend/frontend (win_amd64): backend.lock, frontend.lock, dev.txt, jupyter-singleuser.txt,
             jupyter-hub.txt, plus waitress
 
-mpp-jupyterlab and mpp-jupyterhub are this repository's own packages: build their wheels into requirements/wheels/_built
-first (see docs/jupyterlab-extensions.md and jupyter/hub/README.md); pip picks them up from there.
+mpp-jupyterlab and mpp-jupyterhub are this repository's own packages: pip takes them from the bundle folder (the
+committed copies) or from requirements/wheels/_built after a rebuild (docs/jupyterlab-extensions.md, jupyter/hub/README.md).
 
 All for CPython 3.12 (the version of the environments and the cluster). Packages published only as
 source are built here once as wheels (pure-Python ones work on every platform) and offered to pip
@@ -31,6 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 REQ = ROOT / "requirements"
 OUT = REQ / "wheels"
+BUNDLE = OUT / "linux"                      # one folder for both platforms (the name predates the merge)
 BUILT = OUT / "_built"                      # wheels built here from source-only packages
 PYTHON = ("--python-version", "3.12", "--implementation", "cp", "--abi", "cp312")
 MARKER_ENV = {    # pip download judges markers by the machine it runs on; evaluate them for the target
@@ -65,7 +68,7 @@ def _build(requirement: str) -> Path:
     wheel = max((w for w in BUILT.glob("*.whl") if w.name.lower().startswith(name)), key=lambda w: w.stat().st_mtime)
     if not wheel.name.endswith("-none-any.whl"):
         raise SystemExit(f"{requirement} has no wheel on PyPI and contains compiled code ({wheel.name}); build it on "
-                         "the target platform and put the wheel into requirements/wheels/<platform>/.")
+                         "the target platform and put the wheel into requirements/wheels/linux/.")
     return wheel
 
 
@@ -93,7 +96,8 @@ def requirements_for(platform: str) -> Path:
 
 def _fetch(platform: str, requirements: list[str], dest: Path) -> None:
     """pip download without dependencies (see download()); source-only packages are built first."""
-    args = ["download", "--no-deps", "--only-binary=:all:", *PYTHON, "--find-links", str(BUILT), "-d", str(dest)]
+    args = ["download", "--no-deps", "--only-binary=:all:", *PYTHON, "--find-links", str(BUILT), "--find-links",
+            str(dest), "-d", str(dest)]
     for tag in PLATFORMS[platform]["tags"] + ["any"]:
         args += ["--platform", tag]
     listing = OUT / f"_{platform}-batch.txt"
@@ -119,6 +123,12 @@ def _norm(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
+def wheel_fits(filename: str, platform: str) -> bool:
+    """Whether a wheel (by its file name tags) installs on the platform: pure-Python or built for it."""
+    tags = filename[:-len(".whl")].split("-")[-1].split(".")
+    return any(t == "any" or t in PLATFORMS[platform]["tags"] for t in tags)
+
+
 def _wheel_requirements(wheel: Path) -> tuple[str, list[str]]:
     """(distribution name, its Requires-Dist lines) from a wheel's METADATA."""
     import zipfile
@@ -141,7 +151,7 @@ def download(platform: str) -> None:
     from packaging.markers import Marker  # noqa: F401  (imported for clarity: used via Requirement)
     from packaging.requirements import Requirement
 
-    dest = OUT / platform
+    dest = BUNDLE
     dest.mkdir(parents=True, exist_ok=True)
     (OUT / f"{platform}-download.log").write_text("", encoding="utf-8")
     pins = [line for line in requirements_for(platform).read_text(encoding="utf-8").splitlines() if line]
@@ -155,6 +165,8 @@ def download(platform: str) -> None:
     for _round in range(20):
         present, missing = {}, {}
         for wheel in dest.glob("*.whl"):
+            if not wheel_fits(wheel.name, platform):     # the other platform's build does not count
+                continue
             name, requires = _wheel_requirements(wheel)
             present[_norm(name)] = requires
         for name, requires in present.items():
@@ -174,9 +186,9 @@ def download(platform: str) -> None:
         _fetch(platform, sorted(missing.values()), dest)
     else:
         raise SystemExit("The dependency closure did not settle.")
-    wheels = sorted(dest.glob("*.whl"))
+    wheels = sorted(w for w in dest.glob("*.whl") if wheel_fits(w.name, platform))
     size = sum(w.stat().st_size for w in wheels) / 1024 / 1024
-    print(f"[{platform}] {len(wheels)} wheels, {size:.0f} MB in {dest.relative_to(ROOT)}")
+    print(f"[{platform}] {len(wheels)} wheels ({size:.0f} MB) for {platform} in {dest.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

@@ -3,7 +3,7 @@
 
 The real server keeps one directory per package (several ``.whl``/``.tar.gz`` versions each) and is served
 with ``python -m http.server``. This builds the same shape in ``requirements/virtual-pypi/`` from
-``requirements/wheels/{linux,windows,_built}`` (scripts/deploy/download_wheels.py), so the PEP 503 index
+``requirements/wheels/{linux,_built}`` (scripts/deploy/download_wheels.py), so the PEP 503 index
 generator (jupyter/pypi_index/mpp_simple_index.py) and pip can be tested end to end without the cluster.
 
     python hpc/dev/build_virtual_pypi.py                 # build (hard links: no extra disk space)
@@ -82,7 +82,7 @@ def download_extras() -> None:
 
 
 def build(out: Path, *, extra: bool, clean: bool) -> dict:
-    sources = [BUNDLES / name for name in ("linux", "windows", "_built")]
+    sources = [BUNDLES / name for name in ("linux", "windows", "_built")]   # windows: older two-folder layout
     if extra:
         download_extras()
         sources.append(EXTRA_DIR)
