@@ -122,7 +122,7 @@ def layout(project: str | None = None, **_):
         dcc.Loading(html.Div(id="estimate-result", className="mt-3")),
     ])
 
-    header = page_header("New calculation", eyebrow="Calculations / create",
+    header = page_header("Submit", eyebrow="Calculations / submit",
                          lead="Start with a material. Define the physics. Run on your cluster.")
     picker = project_picker(projects, project) if projects else dcc.Store(id="submit-project")
     return html.Div([header, picker, step1, step2, step3, step4, step5, step6,

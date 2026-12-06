@@ -54,7 +54,7 @@ PAGES = [
     ("login", "/login", "Log in", auth_pages.login_layout),
     ("register", "/register", "Register", auth_pages.register_layout),
     ("projects", "/projects", "Projects", projects.list_layout),
-    ("submit", "/submit", "Submit calculation", submit.layout),
+    ("submit", "/submit", "Submit", submit.layout),
     ("jobs", "/jobs", "My jobs", jobs.layout),
     ("batches", "/batches", "Batches", batches.list_layout),
     ("results_browser", "/results", "Results", results_browser.layout),
