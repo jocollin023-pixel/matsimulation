@@ -1,0 +1,125 @@
+"""The private PyPI's package feed (``<index>/packages.json`` written by jupyter/pypi_index/mpp_simple_index.py).
+
+Used for searching and for choosing versions: only names and versions that exist in the feed can be installed
+(no free-text requirement strings), versions are filtered by ``Requires-Python`` and by the wheel tags the
+environment's interpreter supports, and every file's sha256 goes into the project's hashed lock file.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import time
+from typing import Dict, Iterable, List, Optional
+from urllib.request import Request, urlopen
+
+from packaging.specifiers import InvalidSpecifier, SpecifierSet
+from packaging.tags import Tag, parse_tag
+from packaging.version import InvalidVersion, Version
+
+NAME_RE = re.compile(r"^[A-Za-z0-9]([A-Za-z0-9._-]*[A-Za-z0-9])?$")
+
+
+class IndexError_(RuntimeError):
+    """The package index could not be read."""
+
+
+def normalize(name: str) -> str:
+    return re.sub(r"[-_.]+", "-", name).lower()
+
+
+def feed_url(index_url: str) -> str:
+    return index_url.rstrip("/") + "/packages.json"
+
+
+class PackageIndex:
+    def __init__(self, index_url: str, ttl: float = 60.0, opener=urlopen):
+        self.index_url = index_url.rstrip("/") + "/"
+        self.ttl = ttl
+        self._opener = opener
+        self._cached: Optional[dict] = None
+        self._fetched = 0.0
+        self._last_modified: Optional[str] = None
+
+    def _load(self) -> Dict[str, dict]:
+        if self._cached is not None and time.monotonic() - self._fetched < self.ttl:
+            return self._cached
+        request = Request(feed_url(self.index_url), headers={"User-Agent": "mpp-jupyterlab"})
+        if self._last_modified and self._cached is not None:
+            request.add_header("If-Modified-Since", self._last_modified)
+        try:
+            with self._opener(request, timeout=15) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+                self._last_modified = resp.headers.get("Last-Modified")
+        except Exception as exc:  # noqa: BLE001
+            if getattr(exc, "code", None) == 304 and self._cached is not None:
+                self._fetched = time.monotonic()
+                return self._cached
+            if self._cached is not None:                 # keep serving the last good copy
+                return self._cached
+            raise IndexError_(f"The package index is not reachable ({exc.__class__.__name__}).") from exc
+        self._cached = {p["normalized"]: p for p in data.get("projects", [])}
+        self._fetched = time.monotonic()
+        return self._cached
+
+    def search(self, query: str, limit: int = 50) -> List[dict]:
+        projects = self._load()
+        q = (query or "").strip().lower()
+        hits = []
+        for norm, p in projects.items():
+            if not q or q in norm or q in (p.get("summary") or "").lower() or q in p["name"].lower():
+                score = 0 if norm == normalize(q) else 1 if norm.startswith(normalize(q)) else 2
+                hits.append((score, norm, {"name": p["name"], "normalized": norm, "summary": p.get("summary"),
+                                           "latest": p.get("latest")}))
+        return [h[2] for h in sorted(hits)[:limit]]
+
+    def project(self, name: str) -> dict:
+        if not NAME_RE.match(name or ""):
+            raise ValueError("Invalid package name.")
+        p = self._load().get(normalize(name))
+        if p is None:
+            raise KeyError(name)
+        return p
+
+    def versions(self, name: str, python_version: str, supported_tags: Iterable[Tag]) -> List[dict]:
+        """Versions installable into an environment with this Python and these tags, newest first."""
+        tags = set(supported_tags)
+        out = []
+        for version, files in self.project(name)["versions"].items():
+            usable = [f for f in files if _python_ok(f.get("requires_python"), python_version)
+                      and (f["packagetype"] == "sdist" or any(t in tags for w in f["wheel_tags"] for t in parse_tag(w)))]
+            out.append({"version": version, "installable": bool(usable),
+                        "kinds": sorted({f["packagetype"] for f in usable}),
+                        "requires_python": next((f.get("requires_python") for f in files if f.get("requires_python")),
+                                                None)})
+        return sorted(out, key=lambda v: _vkey(v["version"]), reverse=True)
+
+    def hashes(self, name: str, version: str) -> List[str]:
+        try:
+            files = self.project(name)["versions"].get(version, [])
+        except KeyError:
+            return []
+        return sorted({f["sha256"] for f in files if f.get("sha256")})
+
+    def check_requirement(self, name: str, version: str) -> str:
+        """``name==version`` when both exist in the feed; raises otherwise."""
+        project = self.project(name)
+        if version not in project["versions"]:
+            raise KeyError(f"{name} {version}")
+        return f"{project['name']}=={version}"
+
+
+def _python_ok(spec: Optional[str], python_version: str) -> bool:
+    if not spec:
+        return True
+    try:
+        return SpecifierSet(spec).contains(python_version, prereleases=True)
+    except InvalidSpecifier:
+        return True
+
+
+def _vkey(version: str):
+    try:
+        return (1, Version(version))
+    except InvalidVersion:
+        return (0, Version("0"))

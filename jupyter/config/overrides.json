@@ -1,0 +1,10 @@
+{
+  "@jupyterlab/apputils-extension:themes": {
+    "theme": "MPP Light",
+    "theme-scrollbars": false
+  },
+  "@jupyterlab/apputils-extension:notification": {
+    "fetchNews": "false",
+    "checkForUpdates": false
+  }
+}

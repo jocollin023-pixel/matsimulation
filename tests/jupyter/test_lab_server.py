@@ -1,0 +1,231 @@
+"""mpp-jupyterlab server extension (jupyter/lab-extension/mpp_jupyterlab).
+
+Run in the JupyterLab environment (it needs jupyter_server and pytest-jupyter):
+    .venv-lab/Scripts/python -m pytest tests/jupyter
+The package-manager test builds a real project environment from the virtual PyPI
+(hpc/dev/build_virtual_pypi.py) and is skipped when that is not built.
+"""
+
+import http.server
+import json
+import sys
+import threading
+from functools import partial
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "jupyter" / "lab-extension"))
+
+from mpp_jupyterlab import hpc, projects, results  # noqa: E402
+from mpp_jupyterlab.envs import EnvBusy, EnvError, ProjectEnv  # noqa: E402
+from mpp_jupyterlab.package_index import PackageIndex  # noqa: E402
+from mpp_jupyterlab.platform_client import PlatformClient, PlatformError, allowed, take_token  # noqa: E402
+
+pytest_plugins = ["pytest_jupyter.jupyter_server"]
+MIRROR = ROOT / "requirements" / "virtual-pypi"
+
+
+# --- pure modules ------------------------------------------------------------------------------------------------
+
+def test_projects(tmp_path):
+    created = projects.create_project(tmp_path, "Silicon study", "results-analysis")
+    assert created["slug"] == "silicon-study"
+    folder = tmp_path / "silicon-study"
+    assert sorted(p.name for p in folder.iterdir()) == ["data", "envs", "notebooks", "project.json", "results"]
+    nb = json.loads((folder / "notebooks" / "start.ipynb").read_text())
+    assert nb["nbformat"] == 4 and "pandas" in nb["cells"][1]["source"]
+    assert [p["slug"] for p in projects.list_projects(tmp_path)] == ["silicon-study"]
+    with pytest.raises(projects.ProjectError):
+        projects.create_project(tmp_path, "Silicon study")
+    with pytest.raises(projects.ProjectError):
+        projects.create_project(tmp_path, "x", "unknown-template")
+    for bad in ("../etc", "silicon-study/../..", "missing", ""):
+        with pytest.raises(projects.ProjectError):
+            projects.find_project(tmp_path, bad)
+
+
+def test_platform_allow_list_and_token(monkeypatch):
+    assert allowed("GET", "calculations/calc-1/results/dos/")
+    assert allowed("POST", "calculations/submit/")
+    for method, path in (("GET", "auth/me/"), ("POST", "auth/change-password/"), ("GET", "admin/users/"),
+                         ("DELETE", "calculations/calc-1/"), ("GET", "calculations/../admin/users/"),
+                         ("POST", "calculations/calc-1/cancel/")):
+        assert not allowed(method, path), path
+    monkeypatch.setenv("MPP_PLATFORM_TOKEN", "mpp_st_secret")
+    monkeypatch.setenv("MPP_PLATFORM_API_URL", "https://platform.example/api/v1/")
+    url, token = take_token()
+    assert url == "https://platform.example/api/v1" and token == "mpp_st_secret"
+    import os
+    assert "MPP_PLATFORM_TOKEN" not in os.environ                              # kernels cannot inherit it
+
+
+def test_squeue_parsing():
+    jobs = hpc.parse_squeue("101|jhub-alice|RUNNING|lab|1|4|16G|1:02:03|8:00:00|None|n03\n"
+                            "102|relax|PENDING|batch|2|32|28G|0:00|1-00:00:00|Priority|\n")
+    assert [j["job_id"] for j in jobs] == ["101", "102"] and jobs[0]["interactive"] and not jobs[1]["interactive"]
+
+
+def test_results_bundle(tmp_path):
+    files = results.bundle("calc-1", {"status": "completed", "band_gap": {"energy_ev": 0.6}},
+                           [{"data": {"energies_ev": [-1, 0, 1], "total": {"up": [0.1, 0.2, 0.3]}}}],
+                           [{"data": {"segments": [{"distances": [0, 1], "energies": {"up": [[-1, -0.5]]}}]}}])
+    assert files["dos.csv"].splitlines() == ["energy_ev,dos", "-1,0.1", "0,0.2", "1,0.3"]
+    assert files["bands.csv"].splitlines()[1] == "0,0,0,up,-1"
+    assert json.loads(files["summary.json"])["band_gap"]["energy_ev"] == 0.6
+    written = results.write_bundle(tmp_path, "calc-1", files)
+    assert sorted(written) == ["results/calc-1/bands.csv", "results/calc-1/dos.csv", "results/calc-1/summary.json"]
+    with pytest.raises(ValueError):
+        results.write_bundle(tmp_path, "../x", files)
+
+
+def fake_feed():
+    return {"projects": [
+        {"name": "PyYAML", "normalized": "pyyaml", "summary": "YAML parser", "latest": "6.0.2", "versions": {
+            "6.0.2": [{"filename": "pyyaml-6.0.2-cp312-cp312-win_amd64.whl", "sha256": "a" * 64,
+                       "requires_python": ">=3.8", "packagetype": "bdist_wheel",
+                       "wheel_tags": ["cp312-cp312-win_amd64"]},
+                      {"filename": "pyyaml-6.0.2.tar.gz", "sha256": "b" * 64, "requires_python": ">=3.8",
+                       "packagetype": "sdist", "wheel_tags": []}],
+            "7.0": [{"filename": "pyyaml-7.0-py3-none-any.whl", "sha256": "c" * 64, "requires_python": ">=3.14",
+                     "packagetype": "bdist_wheel", "wheel_tags": ["py3-none-any"]}]}},
+        {"name": "numpy", "normalized": "numpy", "summary": "Arrays", "latest": "2.0", "versions": {}}]}
+
+
+class FakeResponse:
+    def __init__(self, data):
+        self.data = json.dumps(data).encode()
+        self.headers = {"Last-Modified": "x"}
+
+    def read(self):
+        return self.data
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *a):
+        return False
+
+
+def test_package_index_search_versions_and_hashes():
+    from packaging.tags import Tag
+    index = PackageIndex("http://pypi/simple/", opener=lambda req, timeout: FakeResponse(fake_feed()))
+    assert [h["name"] for h in index.search("yaml")] == ["PyYAML"]
+    assert index.search("arrays")[0]["name"] == "numpy"                        # summary matches too
+    versions = index.versions("pyyaml", "3.12.4", [Tag("py3", "none", "any")])
+    assert [v["version"] for v in versions] == ["7.0", "6.0.2"]
+    assert versions[0]["installable"] is False                                 # requires Python 3.14
+    assert versions[1]["installable"] and versions[1]["kinds"] == ["sdist"]    # no matching wheel, sdist ok
+    assert index.hashes("PyYAML", "6.0.2") == ["a" * 64, "b" * 64]
+    assert index.check_requirement("pyyaml", "6.0.2") == "PyYAML==6.0.2"
+    with pytest.raises(KeyError):
+        index.check_requirement("pyyaml", "9.9")
+    with pytest.raises(KeyError):
+        index.project("requests")                                               # not on the private index
+    with pytest.raises(ValueError):
+        index.project("bad name; rm -rf /")
+
+
+def test_env_validation_and_lock(tmp_path):
+    projects.create_project(tmp_path, "P")
+    index = PackageIndex("http://pypi/simple/", opener=lambda req, timeout: FakeResponse(fake_feed()))
+    env = ProjectEnv(tmp_path / "p", index)
+    with pytest.raises(EnvError, match="Create the project environment first"):
+        env.start("install", [{"name": "PyYAML", "version": "6.0.2"}])
+    env.python.parent.mkdir(parents=True)
+    env.python.write_text("")                                                   # pretend the venv exists
+    with pytest.raises(EnvError, match="not on the package index"):
+        env.start("install", [{"name": "requests", "version": "2.0"}])        # dependency confusion: refused
+    with pytest.raises(EnvError, match="not on the package index"):
+        env.start("install", [{"name": "PyYAML", "version": ">=1; os"}])
+    with pytest.raises(EnvError, match="Invalid package name"):
+        env.start("remove", [{"name": "x && y"}])
+    env._acquire("op1", "install")
+    with pytest.raises(EnvBusy):
+        env._acquire("op2", "install")
+    env._release()
+    args = env._pip_args(["install", "PyYAML==6.0.2"])
+    assert args[args.index("--index-url") + 1] == "http://pypi/simple/" and "--trusted-host" in args
+    assert "pypi" == args[args.index("--trusted-host") + 1]
+    pip_env = env._pip_env()
+    assert pip_env["PIP_CONFIG_FILE"] and "PIP_EXTRA_INDEX_URL" not in pip_env and "MPP_PLATFORM_TOKEN" not in pip_env
+
+
+# --- a real environment from the virtual PyPI -----------------------------------------------------------------
+
+@pytest.fixture(scope="module")
+def virtual_index():
+    if not (MIRROR / "simple" / "packages.json").is_file():
+        pytest.skip("virtual PyPI not built (hpc/dev/build_virtual_pypi.py + mpp_simple_index.py)")
+    handler = partial(http.server.SimpleHTTPRequestHandler, directory=str(MIRROR))
+    handler.log_message = lambda *a: None
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield f"http://127.0.0.1:{server.server_address[1]}/simple/"
+    server.shutdown()
+
+
+def test_package_manager_end_to_end(virtual_index, tmp_path):
+    projects.create_project(tmp_path, "Env test")
+    events = []
+    env = ProjectEnv(tmp_path / "env-test", PackageIndex(virtual_index), kernel_dir=tmp_path / "kernels",
+                     audit=lambda action, details: events.append((action, details["state"])))
+    created = env.run_sync("create")
+    assert created["state"] == "done", created["log"][-2000:]
+    assert (tmp_path / "kernels" / "share" / "jupyter" / "kernels" / "mpp-env-test" / "kernel.json").is_file()
+    installed = env.run_sync("install", [{"name": "six", "version": "1.17.0"}])
+    assert installed["state"] == "done", installed["log"][-2000:]
+    assert not installed.get("message"), installed["log"][-2000:]   # pip check passed
+    assert "--index-url" in installed["log"] and virtual_index in installed["log"]
+    assert any(p["name"] == "six" and p["version"] == "1.17.0" for p in env.installed())
+    lock = (tmp_path / "env-test" / "requirements.lock").read_text()
+    assert "six==1.17.0 --hash=sha256:" in lock
+    assert "six==1.17.0" in (tmp_path / "env-test" / "requirements.in").read_text()
+    removed = env.run_sync("remove", [{"name": "six"}])
+    assert removed["state"] == "done" and not any(p["name"] == "six" for p in env.installed())
+    assert ("package.install", "done") in events
+    assert env.run_sync("delete")["state"] == "done" and not env.env.exists()
+    assert not (tmp_path / "kernels" / "share" / "jupyter" / "kernels" / "mpp-env-test").exists()
+
+
+# --- HTTP handlers --------------------------------------------------------------------------------------------------
+
+@pytest.fixture
+def jp_server_config(tmp_path):
+    return {"ServerApp": {"jpserver_extensions": {"mpp_jupyterlab": True}},
+            "MppLab": {"projects_root": str(tmp_path / "projects"), "index_url": "http://127.0.0.1:9/simple/"}}
+
+
+async def test_handlers(jp_fetch, tmp_path):
+    health = json.loads((await jp_fetch("mpp", "api", "health")).body)
+    assert health["status"] == "ok" and health["platform_connected"] is False
+    created = await jp_fetch("mpp", "api", "projects", method="POST", body=json.dumps({"name": "Demo"}))
+    assert created.code == 201 and json.loads(created.body)["project"]["slug"] == "demo"
+    listed = json.loads((await jp_fetch("mpp", "api", "projects")).body)["projects"]
+    assert [p["slug"] for p in listed] == ["demo"]
+    env = json.loads((await jp_fetch("mpp", "api", "projects", "demo", "env")).body)
+    assert env["exists"] is False and env["kernel"] == "mpp-demo"
+    from tornado.httpclient import HTTPClientError
+    with pytest.raises(HTTPClientError) as err:
+        await jp_fetch("mpp", "api", "projects", "demo", "env", method="POST",
+                       body=json.dumps({"op": "install", "packages": [{"name": "x", "version": "1"}]}))
+    assert err.value.code == 400
+    with pytest.raises(HTTPClientError) as err:
+        await jp_fetch("mpp", "api", "platform", "materials/")                  # not connected
+    assert err.value.code == 503
+    with pytest.raises(HTTPClientError) as err:
+        await jp_fetch("mpp", "api", "platform", "admin/users/")                # never forwarded
+    assert err.value.code == 404
+    with pytest.raises(HTTPClientError) as err:
+        await jp_fetch("mpp", "api", "packages", "search", params={"q": "six"})  # index unreachable
+    assert err.value.code == 503
+    jobs = json.loads((await jp_fetch("mpp", "api", "hpc", "jobs")).body)
+    assert "available" in jobs
+
+
+async def test_platform_client_refuses_unlisted_paths():
+    client = PlatformClient("http://platform/api/v1", "tok")
+    with pytest.raises(PlatformError) as err:
+        await client.request("GET", "auth/me/")
+    assert err.value.status == 404
