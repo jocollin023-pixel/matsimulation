@@ -305,7 +305,7 @@ def test_property_groups_have_figures_and_descriptions_show_when_ticked():
               "description": "FM and AFM."}]
     options = property_options(props)
     heading = _render(options[0]["label"])
-    assert "ico-cat-structural" in heading and "Structural properties" in heading and options[0]["disabled"]
-    assert "ico-cat-magnetic" in _render(options[2]["label"])
+    assert "figures/categories/structural.svg" in heading and "Structural properties" in heading and options[0]["disabled"]
+    assert "figures/categories/magnetic.svg" in _render(options[2]["label"])
     item = _render(options[1]["label"])
     assert "msp-prop-desc" in item and "Relax the cell." in item

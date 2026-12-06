@@ -74,7 +74,7 @@ def property_group(p: dict) -> str:
 
 
 def property_options(properties: list[dict]) -> list[dict]:
-    """Checklist options grouped under headings with the group's figure (Structural, Electronic, ...); a heading
+    """Checklist options grouped under headings with the group's figure (assets/figures/categories, drawn by scripts/dev/make_category_figures.py) (Structural, Electronic, ...); a heading
     is a disabled option whose checkbox is hidden by CSS, so the checklist's value only ever holds property ids."""
     groups: dict[str, list[dict]] = {}
     for p in properties:
@@ -83,8 +83,8 @@ def property_options(properties: list[dict]) -> list[dict]:
     for key, title in PROPERTY_GROUPS:
         if key not in groups:
             continue
-        heading = html.Span([html.Span(html.Span(className=f"msp-ico ico-cat-{key}"),
-                                       className=f"msp-cat-chip cat-{key}", **{"aria-hidden": "true"}),
+        heading = html.Span([html.Img(src=f"/assets/figures/categories/{key}.svg", alt="",
+                                      className="msp-prop-figure"),
                              html.Span(title)], className=f"msp-prop-group cat-{key}")
         options.append({"label": heading, "value": GROUP_PREFIX + key, "disabled": True})
         for p in groups[key]:
