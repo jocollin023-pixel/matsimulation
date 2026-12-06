@@ -17,7 +17,7 @@ Each frontend plugin can be switched off on its own, without rebuilding:
 | Panel | Purpose | Backed by |
 |-------|---------|-----------|
 | Projects | create and open projects (`project.json`, `notebooks/`, `data/`, `results/`, `envs/`) from templates | `projects.py` |
-| Package Manager | per-project virtual environment: search the private index, pick a version, install, upgrade, remove, sync from lock, `pip check`, delete; read-only list of shared environments | `envs.py`, `package_index.py` |
+| Package Manager | browse every package on the private index (A–Z, 25 per page, filter by name or description), see which are installed or outdated, install the newest compatible version in one click or choose a version; per-project virtual environment: upgrade, remove, sync from lock, `pip check`, delete; read-only list of shared environments | `envs.py`, `package_index.py` |
 | Materials Studio | browse platform materials; insert a loading snippet into the active notebook | platform proxy |
 | HPC Monitor | cluster summary from the platform + the user's own Slurm jobs (`squeue -u $USER`) | `hpc.py`, platform proxy |
 | Simulation Center | plan and submit multi-node calculations **through the platform** (all platform policies apply; `Idempotency-Key`) | platform proxy |
@@ -37,7 +37,7 @@ All routes require JupyterLab's own authentication (the hub's token/cookie). Err
 | `GET projects/<p>/env/installed` | installed distributions |
 | `POST projects/<p>/results/<calc>` | import a calculation's results |
 | `POST projects/<p>/submit` | submit through the platform (`Idempotency-Key` header) |
-| `GET packages/search?q=`, `GET packages/<name>` | search the index feed; versions compatible with the env's Python and platform |
+| `GET packages/search?q=&offset=&limit=`, `GET packages/<name>` | browse or search the index feed (`{total, offset, results}`, at most 200 per page; empty `q` lists all A–Z); versions compatible with the env's Python and platform |
 | `GET shared-environments`, `GET hpc/jobs` | shared envs; the user's own Slurm jobs |
 | `GET/POST platform/<path>` | allow-listed proxy to the platform API (see below) |
 

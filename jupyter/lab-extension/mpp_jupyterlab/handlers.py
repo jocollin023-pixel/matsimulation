@@ -133,9 +133,15 @@ class InstalledHandler(MppHandler):
 class SearchHandler(MppHandler):
     @tornado.web.authenticated
     def get(self):
-        hits = self.guarded(self.mpp.index.search, self.get_argument("q", ""))
-        if hits is not None:
-            self.finish(json.dumps({"results": hits}))
+        try:
+            offset = int(self.get_argument("offset", "0"))
+            limit = min(max(int(self.get_argument("limit", "50")), 1), 200)
+        except ValueError:
+            self.fail(400, "offset and limit must be numbers")
+            return
+        page = self.guarded(self.mpp.index.browse, self.get_argument("q", "")[:100], offset, limit)
+        if page is not None:
+            self.finish(json.dumps(page))
 
 
 class VersionsHandler(MppHandler):

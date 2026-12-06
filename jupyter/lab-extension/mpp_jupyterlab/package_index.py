@@ -90,16 +90,26 @@ class PackageIndex:
         self._fetched = time.monotonic()
         return self._cached
 
-    def search(self, query: str, limit: int = 50) -> List[dict]:
+    def search(self, query: str, limit: Optional[int] = 50, offset: int = 0) -> List[dict]:
+        """Matching projects: exact name first, then name prefix, then the rest; A-Z within each group.
+        An empty query lists every project A-Z (browsing)."""
+        return self.browse(query, offset, limit)["results"]
+
+    def browse(self, query: str = "", offset: int = 0, limit: Optional[int] = 50) -> Dict:
+        """One page of :meth:`search` with the total number of matches."""
         projects = self._load()
         q = (query or "").strip().lower()
+        nq = normalize(q) if q else ""
         hits = []
         for norm, p in projects.items():
             if not q or q in norm or q in (p.get("summary") or "").lower() or q in p["name"].lower():
-                score = 0 if norm == normalize(q) else 1 if norm.startswith(normalize(q)) else 2
+                score = 0 if not q else 0 if norm == nq else 1 if norm.startswith(nq) else 2
                 hits.append((score, norm, {"name": p["name"], "normalized": norm, "summary": p.get("summary"),
-                                           "latest": p.get("latest")}))
-        return [h[2] for h in sorted(hits)[:limit]]
+                                           "latest": p.get("latest"), "versions": len(p.get("versions") or {})}))
+        hits.sort(key=lambda h: (h[0], h[1]))
+        offset = max(0, offset)
+        page = hits[offset:] if limit is None else hits[offset:offset + max(0, limit)]
+        return {"total": len(hits), "offset": offset, "results": [h[2] for h in page]}
 
     def project(self, name: str) -> dict:
         if not NAME_RE.match(name or ""):

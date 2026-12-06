@@ -116,6 +116,12 @@ def test_package_index_search_versions_and_hashes():
     index = PackageIndex("http://pypi/simple/", opener=lambda req, timeout: FakeResponse(fake_feed()))
     assert [h["name"] for h in index.search("yaml")] == ["PyYAML"]
     assert index.search("arrays")[0]["name"] == "numpy"                        # summary matches too
+    everything = index.browse("", 0, 100)                                       # browsing: all projects A-Z
+    names = [h["normalized"] for h in everything["results"]]
+    assert everything["total"] == len(names) >= 2 and names == sorted(names)
+    second = index.browse("", 1, 1)
+    assert second["total"] == everything["total"] and second["results"] == everything["results"][1:2]
+    assert index.browse("pyyaml")["results"][0]["versions"] == 2
     versions = index.versions("pyyaml", "3.12.4", [Tag("py3", "none", "any")])
     assert [v["version"] for v in versions] == ["7.0", "6.0.2"]
     assert versions[0]["installable"] is False                                 # requires Python 3.14

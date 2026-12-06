@@ -171,6 +171,179 @@ interface IOp {
   log: string;
 }
 
+interface IIndexPackage {
+  name: string;
+  normalized: string;
+  summary?: string;
+  latest?: string;
+  versions: number;
+}
+
+interface IVersion {
+  version: string;
+  installable: boolean;
+  requires_python?: string;
+}
+
+const PAGE_SIZE = 25;
+
+function normalizeName(name: string): string {
+  return name.replace(/[-_.]+/g, '-').toLowerCase();
+}
+
+/**
+ * Browse the private package index: every package A-Z, filtered as you type, a page at a time. Each package can be
+ * installed (newest version that suits the environment's Python) or opened to choose another version.
+ */
+function PackageCatalog({ installed, canInstall, blockedReason, busy, install }: {
+  installed: Map<string, string>;
+  canInstall: boolean;
+  blockedReason: string;
+  busy: boolean;
+  install: (name: string, version: string) => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [debounced, setDebounced] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [open, setOpen] = useState('');
+  const [versions, setVersions] = useState<Record<string, IVersion[]>>({});
+  const [chosen, setChosen] = useState<Record<string, string>>({});
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    const id = window.setTimeout(() => {
+      setDebounced(query.trim());
+      setOffset(0);
+    }, 250);
+    return () => window.clearTimeout(id);
+  }, [query]);
+
+  const [page, pageError, reload, loading] = useAsync(
+    () => api<{ total: number; offset: number; results: IIndexPackage[] }>('packages/search', {
+      query: { q: debounced, offset: String(offset), limit: String(PAGE_SIZE) }
+    }), [debounced, offset]);
+
+  const loadVersions = async (name: string): Promise<IVersion[]> => {
+    if (versions[name]) {
+      return versions[name];
+    }
+    const data = await api<{ versions: IVersion[] }>(`packages/${encodeURIComponent(name)}`);
+    setVersions(v => ({ ...v, [name]: data.versions }));
+    setChosen(c => ({ ...c, [name]: c[name] ?? data.versions.find(x => x.installable)?.version ?? '' }));
+    return data.versions;
+  };
+
+  const toggle = async (name: string) => {
+    setError('');
+    if (open === name) {
+      setOpen('');
+      return;
+    }
+    setOpen(name);
+    try {
+      await loadVersions(name);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const quickInstall = async (name: string) => {
+    setError('');
+    try {
+      const best = (await loadVersions(name)).find(v => v.installable);
+      if (!best) {
+        setError(`No version of ${name} on the index suits this environment's Python.`);
+        return;
+      }
+      install(name, best.version);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const total = page?.total ?? 0;
+  const results = page?.results ?? [];
+  const last = Math.min(offset + PAGE_SIZE, total);
+
+  return (
+    <div className="mpp-card mpp-catalog">
+      <div className="mpp-row mpp-between">
+        <h3>Browse packages</h3>
+        <span className="mpp-muted">
+          {loading ? 'Loading…' : total ? `${offset + 1}–${last} of ${total}` : 'No packages'}
+          {debounced ? ` matching “${debounced}”` : ' on the private index'}
+        </span>
+      </div>
+      <div className="mpp-row">
+        <input className="mpp-grow" type="search" placeholder="Filter by name or description"
+          value={query} onChange={e => setQuery(e.target.value)} />
+        <button className="mpp-btn" onClick={reload} title="Reload the package list">Refresh</button>
+      </div>
+      {!canInstall && <Alert kind="info" text={blockedReason} />}
+      <Alert text={pageError || error} />
+      <ul className="mpp-catalog-list">
+        {results.map(p => {
+          const have = installed.get(p.normalized);
+          const outdated = !!have && !!p.latest && have !== p.latest;
+          const vs = versions[p.name];
+          return (
+            <li key={p.normalized} className={open === p.name ? 'mpp-selected' : ''}>
+              <div className="mpp-row mpp-between mpp-nowrap">
+                <div className="mpp-catalog-name">
+                  <strong>{p.name}</strong>
+                  {' '}<span className="mpp-mono mpp-muted">{p.latest}</span>
+                  {have && <span className={`mpp-badge ${outdated ? 'mpp-badge-warn' : 'mpp-badge-ok'}`}>
+                    {outdated ? `installed ${have}` : 'installed'}</span>}
+                </div>
+                <div className="mpp-row mpp-nowrap">
+                  <button className="mpp-link" onClick={() => toggle(p.name)}>
+                    {open === p.name ? 'Hide' : `Versions (${p.versions})`}
+                  </button>
+                  {(!have || outdated) && (
+                    <button className="mpp-btn mpp-btn-primary mpp-btn-small" disabled={!canInstall || busy}
+                      onClick={() => quickInstall(p.name)}>{have ? 'Update' : 'Install'}</button>
+                  )}
+                </div>
+              </div>
+              {p.summary && <div className="mpp-muted">{p.summary}</div>}
+              {open === p.name && (
+                <div className="mpp-row">
+                  {!vs && <span className="mpp-muted">Loading versions…</span>}
+                  {vs && (
+                    <>
+                      <select value={chosen[p.name] ?? ''} onChange={e => setChosen(c => ({ ...c, [p.name]: e.target.value }))}>
+                        {vs.map(v => (
+                          <option key={v.version} value={v.version} disabled={!v.installable}>
+                            {v.version}{v.installable ? '' : ` (needs Python ${v.requires_python ?? '?'})`}
+                          </option>
+                        ))}
+                      </select>
+                      <button className="mpp-btn mpp-btn-primary mpp-btn-small"
+                        disabled={!canInstall || busy || !chosen[p.name] || chosen[p.name] === have}
+                        onClick={() => install(p.name, chosen[p.name])}>
+                        {chosen[p.name] === have ? 'Installed' : `Install ${chosen[p.name] ?? ''}`}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {total > PAGE_SIZE && (
+        <div className="mpp-row mpp-between">
+          <button className="mpp-btn" disabled={offset === 0 || loading}
+            onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>← Previous</button>
+          <span className="mpp-muted">Page {Math.floor(offset / PAGE_SIZE) + 1} of {Math.ceil(total / PAGE_SIZE)}</span>
+          <button className="mpp-btn" disabled={last >= total || loading}
+            onClick={() => setOffset(offset + PAGE_SIZE)}>Next →</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function PackageManager() {
   const [slug] = useProject();
   const [status, statusError, reloadStatus] = useAsync(
@@ -180,11 +353,6 @@ export function PackageManager() {
       : Promise.resolve({ packages: [] })), [slug, status?.exists]);
   const [shared] = useAsync(() => api<{ environments: { name: string; kernel: string; description: string }[] }>(
     'shared-environments'), []);
-  const [query, setQuery] = useState('');
-  const [hits, setHits] = useState<{ name: string; summary: string; latest: string }[]>([]);
-  const [selected, setSelected] = useState('');
-  const [versions, setVersions] = useState<{ version: string; installable: boolean; requires_python?: string }[]>([]);
-  const [version, setVersion] = useState('');
   const [op, setOp] = useState<IOp | null>(null);
   const [error, setError] = useState('');
   const timer = useRef<number>();
@@ -218,25 +386,11 @@ export function PackageManager() {
       setError((err as Error).message);
     }
   };
-  const search = async () => {
-    setError('');
-    try {
-      setHits((await api<{ results: any[] }>('packages/search', { query: { q: query } })).results);
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
-  const choose = async (name: string) => {
-    setSelected(name);
-    try {
-      const data = await api<{ versions: any[] }>(`packages/${encodeURIComponent(name)}`);
-      setVersions(data.versions);
-      setVersion(data.versions.find(v => v.installable)?.version ?? '');
-    } catch (err) {
-      setError((err as Error).message);
-    }
-  };
   const busy = op?.state === 'running' || !!status?.busy;
+  const installedMap = new Map((installed?.packages ?? []).map(p => [normalizeName(p.name), p.version]));
+  const blockedReason = !slug ? 'Choose a project (top right) to install packages into its environment.'
+    : !status?.exists ? 'Create the project environment first (above); then packages can be installed into it.'
+      : busy ? 'An operation is running; wait for it to finish.' : '';
 
   return (
     <Panel title="Package Manager" eyebrow="Project environments · private package index"
@@ -271,58 +425,31 @@ export function PackageManager() {
               </div>
             </div>
           </div>
-          <div className="mpp-columns">
-            <div className="mpp-card">
-              <h3>Find packages</h3>
-              <div className="mpp-row">
-                <input placeholder="Search the private index" value={query} onChange={e => setQuery(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && search()} />
-                <button className="mpp-btn" onClick={search}>Search</button>
-              </div>
-              <ul className="mpp-list">
-                {hits.map(h => (
-                  <li key={h.name} className={h.name === selected ? 'mpp-selected' : ''} onClick={() => choose(h.name)}>
-                    <strong>{h.name}</strong> <span className="mpp-muted">{h.latest}</span>
-                    <div className="mpp-muted">{h.summary}</div>
-                  </li>
-                ))}
-              </ul>
-              {selected && (
-                <div className="mpp-row">
-                  <select value={version} onChange={e => setVersion(e.target.value)}>
-                    {versions.map(v => (
-                      <option key={v.version} value={v.version} disabled={!v.installable}>
-                        {v.version}{v.installable ? '' : ` (needs Python ${v.requires_python ?? '?'})`}
-                      </option>
-                    ))}
-                  </select>
-                  <button className="mpp-btn mpp-btn-primary" disabled={busy || !version}
-                    onClick={() => run('install', [{ name: selected, version }])}>Install {selected} {version}</button>
-                </div>
-              )}
-            </div>
-            <div className="mpp-card">
-              <h3>Installed ({installed?.packages.length ?? 0})</h3>
-              <table className="mpp-table">
-                <tbody>
-                  {(installed?.packages ?? []).map(p => (
-                    <tr key={p.name}>
-                      <td>{p.name}</td>
-                      <td className="mpp-mono">{p.version}</td>
-                      <td>
-                        <button className="mpp-link" onClick={() => choose(p.name)}>versions</button>
-                        {' '}
-                        <button className="mpp-link mpp-danger" disabled={busy}
-                          onClick={() => run('remove', [{ name: p.name }])}>remove</button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
         </>
       )}
+      <div className="mpp-columns mpp-columns-wide">
+        <PackageCatalog installed={installedMap} canInstall={!!slug && !!status?.exists} busy={busy}
+          blockedReason={blockedReason} install={(name, version) => run('install', [{ name, version }])} />
+        {slug && status?.exists && (
+          <div className="mpp-card">
+            <h3>Installed in {slug} ({installed?.packages.length ?? 0})</h3>
+            <table className="mpp-table">
+              <tbody>
+                {(installed?.packages ?? []).map(p => (
+                  <tr key={p.name}>
+                    <td>{p.name}</td>
+                    <td className="mpp-mono">{p.version}</td>
+                    <td>
+                      <button className="mpp-link mpp-danger" disabled={busy}
+                        onClick={() => window.confirm(`Remove ${p.name} from ${slug}?`) && run('remove', [{ name: p.name }])}>remove</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
       {op && (
         <div className="mpp-card">
           <h3>{op.op}: {op.state}</h3>

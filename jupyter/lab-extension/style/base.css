@@ -406,3 +406,73 @@ body[data-jp-theme-name='MPP Dark'] {
 .mpp-dot.ok::before {
   background: var(--jp-success-color1);
 }
+
+/* Package Manager: browsable catalog of the private index */
+.mpp-columns-wide {
+  grid-template-columns: minmax(420px, 2fr) minmax(260px, 1fr);
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .mpp-columns-wide {
+    grid-template-columns: 1fr;
+  }
+}
+
+.mpp-grow {
+  flex: 1 1 240px;
+}
+
+.mpp-nowrap {
+  flex-wrap: nowrap;
+  margin: 0;
+}
+
+.mpp-catalog-list {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+  max-height: 560px;
+  overflow: auto;
+}
+
+.mpp-catalog-list li {
+  padding: 8px 10px;
+  border-radius: 8px;
+  border-bottom: 1px solid var(--jp-border-color3);
+}
+
+.mpp-catalog-list li:hover {
+  background: var(--jp-layout-color2);
+}
+
+.mpp-catalog-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mpp-badge {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mpp-badge-ok {
+  background: var(--jp-success-color3);
+  color: var(--jp-success-color0);
+}
+
+.mpp-badge-warn {
+  background: var(--jp-warn-color3);
+  color: var(--jp-warn-color0);
+}
+
+.mpp-btn-small {
+  padding: 3px 10px;
+  font-size: 12px;
+}
