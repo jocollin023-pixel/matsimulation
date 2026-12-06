@@ -96,19 +96,18 @@ def user_check_due() -> bool:
 
 
 def refresh_user(user: dict) -> bool:
-    """Store the user as the backend now reports it; True when the role changed (the navigation, which
-    depends on the role, is then dropped and rebuilt)."""
+    """Store the user as the backend now reports it; True when the role changed. The cached navigation is
+    dropped every time, so it is rebuilt from the backend: a changed role, or a service added or removed
+    since login, shows in the sidebar within USER_REFRESH_SECONDS, without logging in again."""
     old = session.get(_USER) or {}
     update_user(user)
     session[_USER_CHECKED] = time.time()
-    changed = old.get("role") != user.get("role")
-    if changed:
-        session.pop(_NAV, None)
-    return changed
+    session.pop(_NAV, None)
+    return old.get("role") != user.get("role")
 
 
 # Navigation entries from the backend's service registry (GET /api/v1/services/), cached in the
-# session; dropped when the user's role changes (refresh_user) and at login.
+# session; dropped at each periodic user check (refresh_user) and at login.
 _NAV = "nav"
 
 

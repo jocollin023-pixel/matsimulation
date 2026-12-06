@@ -67,6 +67,21 @@ def test_role_change_applies_without_logging_in_again(app, fake_api, monkeypatch
         assert len(http.calls) == 1                               # at most once a minute
 
 
+
+def test_a_new_service_appears_without_logging_in_again(app, fake_api, monkeypatch):
+    import time
+
+    fake_api({("GET", "/auth/me/"): (200, {"user": USER}),
+              ("GET", "/services/"): (200, {"services": [{"id": "calculations", "nav": [
+                  {"label": "Dashboard", "path": "/dashboard", "order": 10},
+                  {"label": "Projects", "path": "/projects", "order": 15}]}]})}, services)
+    with app.server.test_request_context("/"):
+        auth_session.login_session(token_pair(), USER)
+        auth_session.set_nav([{"label": "Dashboard", "path": "/dashboard", "order": 10}])   # cached at login
+        monkeypatch.setattr(time, "time", lambda: 1e12)                                   # a minute later
+        services.refresh_user()                                                           # same role
+        assert [e["path"] for e in services.nav_entries()] == ["/dashboard", "/projects"]
+
 def test_a_disabled_account_ends_the_session(app, fake_api, monkeypatch):
     import time
 
