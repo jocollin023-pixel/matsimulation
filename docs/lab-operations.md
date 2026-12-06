@@ -285,3 +285,70 @@ notebooks move to JupyterLab as follows:
 5. **Removal** of the old Python Lab code is a separate, approved change, made after all users have confirmed. It
    covers `backend/apps/pylab`, `backend/engines/jupyter`, the Channels/daphne WebSocket service and the Monaco
    assets. Keep the export folder as the archive.
+
+## 9. Checks, monitoring and maintenance
+
+### Health check
+
+```bash
+python scripts/deploy/check_lab.py                       # settings, MongoDB indexes, accounts, tokens
+python scripts/deploy/check_lab.py --ldap --hub --index-url http://<PY2>/simple/
+```
+
+The check is read-only and never prints secrets (only their length). It exits with 1 if anything failed. Run it
+after every change to the lab configuration, and from monitoring (for example daily). Also run
+`mpp_simple_index.py --check` on the PyPI host (exit 1 = stale index), and `systemctl is-active mpp-jupyterhub`
+on the hub host.
+
+### Backups
+
+| What | Where | How |
+|---|---|---|
+| Unix account records, tokens, audit | platform MongoDB (`app_lab_*`, `app_audit_logs`) | the platform's existing MongoDB backup |
+| Hub state | `/var/lib/jupyterhub/jupyterhub.sqlite` and the cookie secret | nightly copy (`sqlite3 … ".backup …"`); losing it only signs users out |
+| Users' projects and environments | home directories on shared storage | the site's storage backup; environments can be rebuilt from `requirements.lock` |
+| LDAP | the directory | the site's LDAP backup (accounts are created only there) |
+
+### Upgrades and rollback
+
+* Shared Jupyter environment: build a new release next to the old one (`/SHARED/sw/jupyter/<new>/venv`), test it
+  with one user (`c.MppSlurmSpawner.req_jupyter_env` override), then switch the `current` link. To roll back,
+  point the link back. Running sessions keep their release until restarted.
+* Hub: `pip install mpp-jupyterhub==<new>` into the hub venv, then `systemctl restart mpp-jupyterhub`. Running
+  sessions survive a hub restart. To roll back, reinstall the previous version.
+* Platform: the lab endpoints are part of the backend release. The MongoDB indexes are created by
+  `manage.py setup_indexes` and are never dropped.
+
+### Secret rotation
+
+| Secret | Rotation |
+|---|---|
+| `LAB_HUB_SECRET` / `MPP_HUB_SECRET` | platform: new value in `LAB_HUB_SECRET`, old one in `LAB_HUB_SECRET_PREVIOUS`, restart; hub: new `MPP_HUB_SECRET`, restart; platform: clear the previous value |
+| `LAB_LDAP_BIND_PASSWORD` | change it in LDAP, update `.env`, restart the backend |
+| `JUPYTERHUB_CRYPT_KEY` | `JUPYTERHUB_CRYPT_KEY="<new>;<old>"`, restart; users' stored tokens re-encrypt at next login |
+| Users' lab tokens | short-lived (12 h), renewed at every start; revoke all of a user's with Admin → Users → Lock, or `POST lab/hub/tokens/revoke/` |
+
+### Capacity (8 nodes × 16 cores × 32 GB)
+
+With the default policy (4 cores, 16 GB per session) a node holds 2 sessions by memory. The suggested QOS
+`GrpTRES=cpu=32,mem=56G` keeps the lab to about 2 nodes' worth of resources, so 3–4 concurrent sessions, leaving
+6 nodes for calculations. Watch `squeue -q lab-interactive` and adjust the QOS and policy together.
+
+### Security checklist
+
+- [ ] The lab has its own origin (JH2) with a valid certificate. HSTS is on. The platform sends
+      `frame-ancestors 'none'`.
+- [ ] `LAB_HUB_SECRET` is ≥ 32 random characters, in `.env` and `/etc/mpp/jupyterhub.env` only (mode 0600).
+- [ ] The hub runs as `mpplatform`, not root. sudoers allows only `sbatch`/`squeue`/`scancel` as `%mpp-lab`,
+      plus `mpp-mkhome`.
+- [ ] The LDAP service account can write only the users/groups subtrees. LDAP uses `ldaps://` or STARTTLS with
+      certificate verification.
+- [ ] The UID range is reserved and does not overlap existing accounts (`check_lab.py --ldap`).
+- [ ] Slurm QOS `lab-interactive` and cgroups enforce session limits, whatever the hub sends.
+- [ ] Package Manager installs only from the private index (`--index-url`, `PIP_CONFIG_FILE=/dev/null`). Publish
+      to that index only through `publish_to_private_pypi.py` (no same-name, different-content files).
+- [ ] Platform tokens: scope matrix test passes (`tests/backend/test_labhub.py`). Revocation on
+      disable/demote/password/logout/lock is verified (same file).
+- [ ] Audit: `hpc_account.*`, `lab.launch`, `lab.login`, `lab.package.*`, `lab.calculation.*`, `pylab.exported`
+      appear in Admin → Audit logs.
+- [ ] Idle culler is running (sessions stop after 1 h idle). Home directories are 0700.

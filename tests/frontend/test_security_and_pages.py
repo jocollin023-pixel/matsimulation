@@ -37,6 +37,7 @@ def test_login_page_public_and_sets_csrf_cookie(client):
     assert resp.status_code == 200
     assert client.get_cookie(CSRF_COOKIE) is not None
     assert resp.headers["X-Frame-Options"] == "DENY"
+    assert resp.headers["Content-Security-Policy"] == "frame-ancestors 'none'"
     assert resp.headers["X-Content-Type-Options"] == "nosniff"
 
 
