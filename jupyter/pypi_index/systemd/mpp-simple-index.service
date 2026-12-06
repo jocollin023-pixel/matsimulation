@@ -1,0 +1,20 @@
+# Regenerates the PEP 503 index of the private PyPI (jupyter/pypi_index/mpp_simple_index.py).
+# Runs as the account that owns the document root; it only writes <root>/simple and <root>/.mpp-simple.
+# CHANGE (P1): the document root; (P3): the account; the path of the script copy on the PyPI host.
+# Install (approval needed), as a system unit:
+#   sudo cp mpp-simple-index.service mpp-simple-index.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now mpp-simple-index.timer
+# The http.server process is not touched.
+[Unit]
+Description=PEP 503 index for the private PyPI (mpp_simple_index)
+
+[Service]
+Type=oneshot
+User=CHANGE_PYPI_OWNER
+ExecStart=/usr/bin/python3 /opt/mpp-tools/mpp_simple_index.py --root CHANGE_PYPI_DOCROOT --quiet
+Nice=10
+IOSchedulingClass=idle
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=CHANGE_PYPI_DOCROOT
+PrivateTmp=true

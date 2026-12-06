@@ -11,9 +11,9 @@ VASP, SLURM, and MongoDB.
   HPC scheduler             SLURM
   Compute nodes             8
   CPU cores per node        16
-  RAM per node              64 GB
+  RAM per node              32 GB
   Total CPU cores           128
-  Total RAM                 512 GB
+  Total RAM                 256 GB
   Python                    3.12
   Frontend                  Dash 4.0
   Workflow framework        atomate2 + jobflow
@@ -417,13 +417,14 @@ release requires it.
 Create two logical worker profiles:
 
 **`vasp_single`** - Local worker - SLURM scheduler - One node - 16 tasks
-per node - One CPU per task - Example memory request: 56 GB per node -
+per node - One CPU per task - Example memory request: about 28 GB per node (below the
+node's usable RealMemory from `scontrol show node`) -
 Example wall time: 4 hours - Multiple independent jobs allowed, subject
 to SLURM limits
 
 **`vasp_multi`** - Local worker - SLURM scheduler - Eight nodes - 16
-tasks per node - One CPU per task - Example memory request: 56 GB per
-node - Example wall time: 24 hours - One large job at a time as an
+tasks per node - One CPU per task - Example memory request: about 28 GB per
+node (below the usable RealMemory) - Example wall time: 24 hours - One large job at a time as an
 initial operational policy
 
 The worker's exact resource keys, `max_jobs` behavior, `pre_run`
@@ -495,7 +496,7 @@ single_resources = {
     "nodes": 1,
     "ntasks_per_node": 16,
     "cpus_per_task": 1,
-    "mem": "56G",
+    "mem": "28G",
     "partition": "SITE_PARTITION",
     "time": "04:00:00",
 }
@@ -508,7 +509,7 @@ multi_resources = {
     "nodes": 8,
     "ntasks_per_node": 16,
     "cpus_per_task": 1,
-    "mem": "56G",
+    "mem": "28G",
     "partition": "SITE_PARTITION",
     "time": "24:00:00",
 }

@@ -29,3 +29,6 @@ var/
 # large and rebuilt on demand, so only the README is version-controlled
 
 !requirements/wheels/README.md
+
+# Local stand-in for the private PyPI (hpc/dev/build_virtual_pypi.py); rebuilt on demand
+requirements/virtual-pypi/

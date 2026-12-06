@@ -154,7 +154,7 @@ CATALOG = {
 # Application policy only; SLURM enforces the real limits. Cluster monitoring
 # (webapp.md 2.5) will later report the actual node sizes.
 CLUSTER_LIMITS = {
-    "CORES_PER_NODE": env_int("CLUSTER_CORES_PER_NODE", 32),
+    "CORES_PER_NODE": env_int("CLUSTER_CORES_PER_NODE", 16),        # 8 nodes x 16 cores x 32 GB
     "MAX_NODES": env_int("CLUSTER_MAX_NODES", 8),
     "MAX_CONCURRENT_JOBS": env_int("CLUSTER_MAX_CONCURRENT_JOBS", 8),
     "MAX_WALLTIME_HOURS": float(env_str("CLUSTER_MAX_WALLTIME_HOURS", "48")),

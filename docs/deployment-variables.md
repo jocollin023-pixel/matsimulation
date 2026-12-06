@@ -31,7 +31,7 @@ run the check script:
 | H5 | SLURM partition | `materials` | `SBATCH_PARTITION` (Runner environment) | |
 | H6 | SLURM account (if required) | `mpplatform` | `SBATCH_ACCOUNT` (Runner environment) | |
 | H7 | SLURM QoS (if required) | `normal` | `SBATCH_QOS` (Runner environment) | |
-| H8 | Cores per node in that partition | `64` | `.env`: `CLUSTER_CORES_PER_NODE` | |
+| H8 | Cores per node in that partition | `16` | `.env`: `CLUSTER_CORES_PER_NODE` | |
 | H9 | Maximum nodes per job the platform may use | `8` | `.env`: `CLUSTER_MAX_NODES` | |
 | H10 | Partition time limit (hours) | `48` | `.env`: `CLUSTER_MAX_WALLTIME_HOURS` (≤ limit) | |
 | H11 | Walltime for single-node jobs (hours) | `24` | `.env`: `CLUSTER_SINGLE_NODE_WALLTIME_HOURS` | |
@@ -169,3 +169,56 @@ export SBATCH_QOS=<H7>        # only if used
 Template: [deploy/runner.env](../deploy/runner.env).
 
 Then `chmod 600 .env ~/.jfremote/<S4>.yaml`. Both files contain secrets.
+
+---
+
+## 7. Python Lab on JupyterHub (collected by the assessment)
+
+These values are filled from `hpc/assess/` reports and the questionnaire in
+[infrastructure-assessment.md](infrastructure-assessment.md). Nothing here is used until the JupyterHub phase.
+
+### Private PyPI
+
+| # | Value | Example | Goes to | Your value |
+|---|---|---|---|---|
+| PY1 | Document root of the http.server repository | `/srv/pypi` | `mpp_simple_index.py --root`; systemd unit | |
+| PY2 | Host and port clients use | `pypi-host:8080` | `--index-url http://<PY2>/simple/` | |
+| PY3 | Account that runs the server and owns the root | `pypi` | systemd unit `User=` | |
+| PY4 | Index directory name (if `simple` is taken) | `simple` | `--index-dir` | |
+| PY5 | Regeneration: systemd timer or cron | timer | `jupyter/pypi_index/systemd/` | |
+| PY6 | Reachable from the hub host and the compute nodes? | yes | single-user Package Manager | |
+
+### LDAP (platform-created Unix accounts)
+
+| # | Value | Example | Goes to | Your value |
+|---|---|---|---|---|
+| LD1 | Server type | OpenLDAP / 389 DS / FreeIPA / AD | account provisioning | |
+| LD2 | LDAP URI(s) (ldaps) | `ldaps://ldap1.example.org` | `.env` (Phase 3) | |
+| LD3 | Users and groups base DNs | `ou=people,dc=example,dc=org` | `.env` (Phase 3) | |
+| LD4 | UID/GID range reserved for platform-created accounts | `20000-29999` | `.env` (Phase 3) | |
+| LD5 | Write-limited bind account for the service account (created by the admin) | `cn=mpplatform,ou=services,...` | `.env`, secret, never in the repo | |
+| LD6 | Lab group | `mpp-lab` | sudoers template, spawner | |
+| LD7 | Accounts also allowed to log in by SSH? | no | password/lock policy | |
+
+### JupyterHub
+
+| # | Value | Example | Goes to | Your value |
+|---|---|---|---|---|
+| JH1 | Hub host | login node / service node | system unit | |
+| JH2 | Lab domain (separate origin from the platform) | `lab.example.org` | nginx, hub config | |
+| JH3 | TLS certificate path and renewal | `/etc/letsencrypt/live/...` | nginx | |
+| JH4 | Proxy (Node available?) | configurable-http-proxy / traefik | hub config | |
+| JH5 | Partition / account / QOS for interactive sessions | `lab` / - / `lab-interactive` | spawner profiles | |
+| JH6 | Usable memory per node (`RealMemory`, MB) | `31800` | spawner profiles | |
+| JH7 | Compute nodes reach the hub API port? | yes | firewall | |
+
+### Shared storage
+
+| # | Value | Example | Goes to | Your value |
+|---|---|---|---|---|
+| ST1 | Shared filesystem for user areas | `$HOME` on NFS | spawner `notebook_dir` | |
+| ST2 | Shared software path (same on every node) | `/shared/sw` | Jupyter venv, shared environments | |
+| ST3 | Python 3.12 path identical on all nodes | `/usr/bin/python3.12` | project environments | |
+| ST4 | Quota support | XFS project quotas | quota recommendations | |
+| ST5 | Datasets area (read-only for users) | `/shared/datasets` | Materials Studio | |
+
