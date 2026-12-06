@@ -507,8 +507,7 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 [data-bs-theme="dark"] .msp-band-mist .card:not(.msp-ink) { background: var(--msp-surface); }
 
 /* --- light theme: the former dark "ink" panels are light blue cards ------------------------------------ */
-[data-bs-theme="light"] .msp-ink { border: 1px solid #d5e1f2 !important;
-  background: radial-gradient(120% 80% at 100% 0%, rgba(0, 169, 224, .14), transparent 55%), var(--msp-ink) !important; }
+[data-bs-theme="light"] .msp-ink { border: 1px solid var(--msp-border) !important; background: #ffffff !important; }
 [data-bs-theme="light"] .msp-results {
   background: radial-gradient(60% 70% at 90% 10%, rgba(10, 99, 209, .12), transparent 60%),
               radial-gradient(50% 60% at 0% 100%, rgba(0, 169, 224, .12), transparent 60%), var(--msp-ink) !important;
