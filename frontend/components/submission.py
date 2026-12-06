@@ -2,11 +2,38 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import dash_bootstrap_components as dbc
 from dash import html
 
 CATEGORY_LABELS = {"structural": "Structural", "electronic": "Electronic", "vibrational": "Vibrational",
                    "advanced": "Advanced"}
+
+# Property groups of the "Select properties" step, in display order.
+PROPERTY_GROUPS = [
+    ("structural", "Structural properties"),
+    ("electronic", "Electronic properties"),
+    ("magnetic", "Magnetic properties"),
+    ("optical", "Optical properties"),
+    ("vibrational", "Vibrational and thermal properties"),
+    ("mechanical", "Mechanical properties"),
+    ("transport", "Transport properties"),
+    ("defects", "Defects and surfaces"),
+    ("other", "Other properties"),
+]
+# catalog category -> group, and properties whose catalog category is broader than their group
+CATEGORY_GROUP = {"structural": "structural", "electronic": "electronic", "magnetic": "magnetic",
+                  "optical": "optical", "vibrational": "vibrational", "mechanical": "mechanical",
+                  "transport": "transport", "defects": "defects", "surfaces": "defects"}
+PROPERTY_GROUP = {"static": "structural", "elastic": "mechanical", "optics": "optical", "dielectric": "optical"}
+GROUP_PREFIX = "__group__"          # value of the (disabled) heading options; never selectable
+
+# Program tiles: an official logo when an administrator puts one in assets/logos/programs/<id>.svg|.png,
+# otherwise a monogram (vendor logos are trademarks and are not shipped with the platform).
+LOGO_DIR = Path(__file__).resolve().parents[1] / "assets" / "logos" / "programs"
+PROGRAM_MONOGRAMS = {"vasp": ("VASP", "#1f4e9c"), "qe": ("QE", "#c0392b"), "cp2k": ("CP2K", "#2e7d32"),
+                     "abinit": ("Abi", "#6a1b9a"), "aims": ("aims", "#e67e22"), "forcefields": ("ML", "#00838f")}
 
 
 def step_card(number: int, title: str, body, card_id: str | None = None) -> dbc.Card:
@@ -42,17 +69,47 @@ def material_summary(m: dict) -> html.Div:
     ]), size="sm", borderless=True, className="mb-0")
 
 
+def property_group(p: dict) -> str:
+    return PROPERTY_GROUP.get(p["property_id"]) or CATEGORY_GROUP.get(p.get("category"), "other")
+
+
 def property_options(properties: list[dict]) -> list[dict]:
-    options = []
+    """Checklist options grouped under headings (Structural, Electronic, ...); a heading is a disabled option
+    whose checkbox is hidden by CSS, so the checklist's value only ever holds property ids."""
+    groups: dict[str, list[dict]] = {}
     for p in properties:
-        badge = [] if p.get("validated") else [dbc.Badge("not validated", color="warning", text_color="dark",
-                                                         className="ms-2")]
-        category = CATEGORY_LABELS.get(p.get("category"), (p.get("category") or "").title())
-        label = html.Span([html.Span(p["name"], className="fw-semibold"),
-                           html.Small(f" · {category}", className="text-muted"), *badge,
-                           html.Div(p.get("description", ""), className="small text-muted")])
-        options.append({"label": label, "value": p["property_id"]})
+        groups.setdefault(property_group(p), []).append(p)
+    options = []
+    for key, title in PROPERTY_GROUPS:
+        if key not in groups:
+            continue
+        options.append({"label": html.Span(title, className="msp-prop-group"), "value": GROUP_PREFIX + key,
+                        "disabled": True})
+        for p in groups[key]:
+            badge = [] if p.get("validated") else [dbc.Badge("not validated", color="warning", text_color="dark",
+                                                             className="ms-2")]
+            label = html.Span([html.Span(p["name"], className="fw-semibold"), *badge,
+                               html.Div(p.get("description", ""), className="small text-muted")])
+            options.append({"label": label, "value": p["property_id"]})
     return options
+
+
+def program_logo(program_id: str, name: str) -> html.Span:
+    for ext in ("svg", "png"):
+        if (LOGO_DIR / f"{program_id}.{ext}").is_file():
+            return html.Span(html.Img(src=f"/assets/logos/programs/{program_id}.{ext}", alt=f"{name} logo"),
+                             className="msp-program-logo has-image")
+    text, color = PROGRAM_MONOGRAMS.get(program_id, ((name or program_id)[:3], "#546e7a"))
+    return html.Span(text, className="msp-program-logo", style={"background": color}, title=name,
+                     **{"aria-hidden": "true"})
+
+
+def program_options(programs: list[dict]) -> list[dict]:
+    return [{"label": html.Span([
+        program_logo(p["program_id"], p["name"]),
+        html.Span([html.Span(p["name"], className="fw-semibold"),
+                   html.Div(p.get("description", ""), className="small text-muted")], className="msp-program-text"),
+    ], className="msp-program-option"), "value": p["program_id"]} for p in programs]
 
 
 def method_options(methods: list[dict]) -> list[dict]:

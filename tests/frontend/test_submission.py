@@ -105,9 +105,40 @@ def test_program_change_clears_incompatible_properties(logged_in, fake_api):
     options, value, hint, profile_opts, profile = cb.load_program("vasp", ["dos", "phonons_from_other_program"],
                                                                   None)
     assert value == ["dos"] and profile == "standard"
-    assert [o["value"] for o in options] == ["band_structure", "dos"]
-    assert "not validated" in _render(options[0]["label"]) and "not validated" not in _render(options[1]["label"])
+    assert [o["value"] for o in options] == ["__group__electronic", "band_structure", "dos"]
+    assert options[0]["disabled"] and "Electronic properties" in _render(options[0]["label"])
+    assert "not validated" in _render(options[1]["label"]) and "not validated" not in _render(options[2]["label"])
     assert cb.load_program(None, ["dos"], "custom") == ([], [], "Select a program first.", [], None)
+
+
+def test_properties_are_grouped_by_category():
+    from frontend.components.submission import property_options
+    props = [{"property_id": pid, "name": pid, "category": cat, "validated": True} for pid, cat in [
+        ("phonons", "vibrational"), ("relaxation", "structural"), ("elastic", "structural"), ("optics", "advanced"),
+        ("band_structure", "electronic"), ("static", "electronic"), ("magnetism", "magnetic"),
+        ("surfaces", "surfaces"), ("point_defects", "defects"), ("transport", "transport"), ("odd", "new")]]
+    values = [o["value"] for o in property_options(props)]
+    assert values == ["__group__structural", "relaxation", "static",
+                      "__group__electronic", "band_structure",
+                      "__group__magnetic", "magnetism",
+                      "__group__optical", "optics",
+                      "__group__vibrational", "phonons",
+                      "__group__mechanical", "elastic",
+                      "__group__transport", "transport",
+                      "__group__defects", "surfaces", "point_defects",
+                      "__group__other", "odd"]
+
+
+def test_program_options_show_logos(tmp_path, monkeypatch):
+    from frontend.components import submission as sub
+    programs = [{"program_id": "qe", "name": "Quantum ESPRESSO", "description": "pw.x"},
+                {"program_id": "newcode", "name": "Newcode", "description": ""}]
+    out = _render(sub.program_options(programs))
+    assert "msp-program-logo" in out and '"QE"' in out and '"New"' in out and "Quantum ESPRESSO" in out
+    monkeypatch.setattr(sub, "LOGO_DIR", tmp_path)
+    (tmp_path / "qe.svg").write_text("<svg/>")
+    out = _render(sub.program_options(programs))
+    assert "/assets/logos/programs/qe.svg" in out and "Quantum ESPRESSO logo" in out
 
 
 def test_methods_reload_and_keep_valid_selection(logged_in, fake_api):

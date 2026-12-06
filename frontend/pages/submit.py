@@ -12,7 +12,7 @@ from frontend.pages import batches as batches_page
 from frontend.api_client import ApiError, AuthExpired, session_client
 from frontend.components.common import login_required_notice, page_header
 from frontend.components.structure_viewer import viewer_layout
-from frontend.components.submission import material_option, step_card
+from frontend.components.submission import material_option, program_options, step_card
 
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 
@@ -87,15 +87,13 @@ def layout(project: str | None = None, **_):
 
     step2 = step_card(2, "Select a modeling program", [
         dbc.RadioItems(id="program-select", value=programs[0]["program_id"] if len(programs) == 1 else None,
-                       options=[{"label": html.Span([html.Span(p["name"], className="fw-semibold"),
-                                                     html.Div(p.get("description", ""), className="small text-muted")]),
-                                 "value": p["program_id"]} for p in programs]),
+                       options=program_options(programs), className="msp-program-select"),
         html.Div("No modeling programs are available yet. Ask an administrator to seed the catalog.",
                  className="text-muted") if not programs else None,
     ])
     step3 = step_card(3, "Select properties", [
         html.Div("Select a program first.", id="property-hint", className="small text-muted mb-2"),
-        dbc.Checklist(id="property-select", options=[], value=[]),
+        dbc.Checklist(id="property-select", options=[], value=[], className="msp-property-select"),
     ])
     step4 = step_card(4, "Select a calculation method", [dbc.RadioItems(id="method-select", options=[], value=None)])
     step5 = step_card(5, "Select a calculation profile", [dbc.RadioItems(id="profile-select", options=[], value=None)])
