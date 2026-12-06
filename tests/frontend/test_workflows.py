@@ -96,7 +96,10 @@ def test_collect_steps_round_trips_the_cards():
 
 def test_cards_offer_only_compatible_uses():
     out = _render(cb.render_cards(STEPS, TEMPLATES))
-    assert "charge density of scf" in out and "structure of scf" in out and "{{ATOMIC_POSITIONS}}" in out
+    assert "charge density of scf" in out and "structure of scf" in out
+    assert "{{ATOMIC_POSITIONS}}" not in out              # only placeholders still in the files are listed
+    template = _render(cb.render_cards([{**STEPS[0], "files": TEMPLATES["qe"]["files"]}], TEMPLATES))
+    assert "Filled in on the compute node" in template and "{{ATOMIC_POSITIONS}}" in template
     mixed = STEPS[:1] + [{**STEPS[1], "program_id": "vasp", "files": TEMPLATES["vasp"]["files"]}]
     values = [o["value"] for o in cb.uses_options(mixed, 1, TEMPLATES)]
     assert values == ["scf:structure"]          # densities only between steps of one program
