@@ -39,7 +39,7 @@ class ProgramDetailView(APIView):
     def get(self, request, program_id: str):
         service = CatalogService()
         program = service.get_program(program_id)
-        return Response({"program": program_public(program, len(service.visible_properties(program_id)))})
+        return Response({"program": program_public(program, service.visible_properties(program_id))})
 
 
 class ProgramPropertiesView(APIView):

@@ -78,6 +78,9 @@ def test_program_and_property_listing(auth_client, catalog):
     programs = client.get("/api/v1/modeling-programs/").json()["results"]
     assert [p["program_id"] for p in programs] == ["vasp", "qe", "cp2k", "abinit", "aims", "forcefields"]
     assert "estimation_model" not in programs[0] and "parameter_schema" not in programs[0]
+    assert programs[0]["properties"][0] == {"property_id": "relaxation", "name": "Geometry optimization",
+                                            "category": "structural"}
+    assert len(programs[0]["properties"]) == programs[0]["n_properties"]
     props = client.get("/api/v1/modeling-programs/vasp/properties/").json()["results"]
     assert [p["property_id"] for p in props] == ["relaxation", "static", "band_structure", "dos", "phonons",
                                                  "elastic", "eos", "dielectric", "optics"]

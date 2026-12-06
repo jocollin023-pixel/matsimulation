@@ -22,11 +22,14 @@ from backend.engines.workflow.parameters import resolve_defaults, schema_for
 VALIDATED = "validated"
 
 
-def program_public(doc: dict, n_properties: int) -> dict:
+def program_public(doc: dict, properties: list[dict]) -> dict:
+    """Public program summary, with the id, name and category of each property users can select."""
     return {
         "program_id": doc["program_id"], "name": doc["name"], "description": doc.get("description", ""),
         "version_info": doc.get("version_info", ""), "validation_status": doc.get("validation_status"),
-        "n_properties": n_properties,
+        "n_properties": len(properties),
+        "properties": [{"property_id": p["property_id"], "name": p["name"], "category": p.get("category")}
+                       for p in sorted(properties, key=lambda p: p.get("order", 0))],
     }
 
 
@@ -89,7 +92,7 @@ class CatalogService:
             if self.program_usable(doc):
                 props = self.visible_properties(doc["program_id"])
                 if props:
-                    out.append(program_public(doc, len(props)))
+                    out.append(program_public(doc, props))
         return out
 
     def list_properties(self, program_id: str) -> list[dict]:

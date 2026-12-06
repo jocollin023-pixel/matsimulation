@@ -104,11 +104,38 @@ def program_logo(program_id: str, name: str) -> html.Span:
                      **{"aria-hidden": "true"})
 
 
+def category_figures(properties: list[dict]) -> html.Div | None:
+    """One icon per property group the program covers (Structural, Electronic, ...), with the group's name and
+    the program's properties in it as the tooltip."""
+    groups: dict[str, list[str]] = {}
+    for prop in properties or []:
+        groups.setdefault(property_group(prop), []).append(prop.get("name") or prop["property_id"])
+    chips = []
+    for key, title in PROPERTY_GROUPS:
+        if key in groups:
+            tip = f"{title}: {', '.join(groups[key])}"
+            chips.append(html.Span(html.Span(className=f"msp-ico ico-cat-{key}"), title=tip,
+                                   className=f"msp-cat-chip cat-{key}", role="img", **{"aria-label": tip}))
+    return html.Div(chips, className="msp-cat-chips") if chips else None
+
+
+def category_legend(programs: list[dict]) -> html.Div | None:
+    """Key to the group icons on the program cards (only the groups some program covers)."""
+    present = {property_group(prop) for p in programs for prop in p.get("properties") or []}
+    items = [html.Span([html.Span(html.Span(className=f"msp-ico ico-cat-{key}"), className=f"msp-cat-chip cat-{key}",
+                                  **{"aria-hidden": "true"}), html.Span(title.replace(" properties", ""))],
+                       className="msp-cat-legend-item") for key, title in PROPERTY_GROUPS if key in present]
+    return html.Div(items, className="msp-cat-legend") if items else None
+
+
 def program_options(programs: list[dict]) -> list[dict]:
+    """Program cards: logo, name, the property groups as icons; the description shows on the selected card."""
     return [{"label": html.Span([
         program_logo(p["program_id"], p["name"]),
         html.Span([html.Span(p["name"], className="fw-semibold"),
-                   html.Div(p.get("description", ""), className="small text-muted")], className="msp-program-text"),
+                   category_figures(p.get("properties") or []),
+                   html.Div(p.get("description", ""), className="msp-program-desc small text-muted")],
+                  className="msp-program-text"),
     ], className="msp-program-option"), "value": p["program_id"]} for p in programs]
 
 

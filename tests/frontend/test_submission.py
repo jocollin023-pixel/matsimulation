@@ -295,3 +295,19 @@ def test_import_material_shows_per_id_error(app, fake_api):
         auth_session.login_session(token_pair(), USER)
         alert_, options, value = cb.import_material(1, "mp-404")
         assert "Not found" in _render(alert_) and value is cb.no_update
+
+
+def test_program_cards_show_property_groups_and_hide_descriptions():
+    from frontend.components import submission as sub
+    programs = [{"program_id": "qe", "name": "Quantum ESPRESSO", "description": "pw.x",
+                 "properties": [{"property_id": "relaxation", "name": "Geometry optimization", "category": "structural"},
+                                {"property_id": "elastic", "name": "Elastic tensor", "category": "structural"},
+                                {"property_id": "magnetism", "name": "Magnetic ordering", "category": "magnetic"}]},
+                {"program_id": "x", "name": "X", "description": "", "properties": []}]
+    out = _render(sub.program_options(programs))
+    assert "ico-cat-structural" in out and "ico-cat-mechanical" in out and "ico-cat-magnetic" in out
+    assert "ico-cat-electronic" not in out and "Mechanical properties: Elastic tensor" in out
+    assert "msp-program-desc" in out                       # shown only on the selected card (CSS)
+    legend = _render(sub.category_legend(programs))
+    assert ">Structural<" not in legend and '"Structural"' in legend and '"Magnetic"' in legend
+    assert sub.category_legend([{"program_id": "x", "name": "X"}]) is None
