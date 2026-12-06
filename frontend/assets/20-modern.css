@@ -394,7 +394,8 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
   padding: .5rem; border-radius: .4rem; background: color-mix(in srgb, var(--msp-border) 30%, transparent); }
 .msp-pkg-op .progress-bar { transition: width .6s ease; }
 
-/* --- sidebar: an icon rail that opens while hovered or focused (desktop) ----------------------- */
+/* --- sidebar: an icon rail that opens while hovered, or while it has keyboard focus (desktop). Keyboard focus only
+   (:focus-visible): a link clicked with the mouse keeps focus, and the rail must still close when the pointer leaves. */
 /* Smooth: one easing curve; the panel widens first, labels fade and slide in just after; section titles keep
    their height in both states (a line when closed, text when open), so nothing below them moves. */
 @media (min-width: 992px) {
@@ -437,24 +438,24 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
   .msp-sidebar .nav-link.active .msp-ico { color: #fff; }
 
   /* open */
-  .msp-sidebar:hover, .msp-sidebar:focus-within {
+  .msp-sidebar:hover, .msp-sidebar:has(:focus-visible) {
     width: var(--open); box-shadow: 10px 0 32px rgba(0, 0, 0, .12);
     transition-delay: .06s;                       /* a pointer just passing over does not open it */
   }
-  .msp-sidebar:hover .nav-link, .msp-sidebar:focus-within .nav-link { width: 100%; transition-delay: .06s, 0s, 0s; }
-  .msp-sidebar:hover .msp-brand span, .msp-sidebar:focus-within .msp-brand span,
-  .msp-sidebar:hover .nav-link > span:not(.msp-ico), .msp-sidebar:focus-within .nav-link > span:not(.msp-ico),
-  .msp-sidebar:hover .msp-sidebar-foot, .msp-sidebar:focus-within .msp-sidebar-foot {
+  .msp-sidebar:hover .nav-link, .msp-sidebar:has(:focus-visible) .nav-link { width: 100%; transition-delay: .06s, 0s, 0s; }
+  .msp-sidebar:hover .msp-brand span, .msp-sidebar:has(:focus-visible) .msp-brand span,
+  .msp-sidebar:hover .nav-link > span:not(.msp-ico), .msp-sidebar:has(:focus-visible) .nav-link > span:not(.msp-ico),
+  .msp-sidebar:hover .msp-sidebar-foot, .msp-sidebar:has(:focus-visible) .msp-sidebar-foot {
     opacity: 1; transform: none; transition: opacity .22s ease .14s, transform .26s var(--ease) .12s; }
-  .msp-sidebar:hover .msp-nav-label, .msp-sidebar:focus-within .msp-nav-label {
+  .msp-sidebar:hover .msp-nav-label, .msp-sidebar:has(:focus-visible) .msp-nav-label {
     color: var(--msp-faint); transition: color .22s ease .14s; }
-  .msp-sidebar:hover .msp-nav-label::before, .msp-sidebar:focus-within .msp-nav-label::before { opacity: 0; }
+  .msp-sidebar:hover .msp-nav-label::before, .msp-sidebar:has(:focus-visible) .msp-nav-label::before { opacity: 0; }
 }
 /* Reduced motion (on by default on Windows Server, where "animations" are off): the panel still opens with
    a short, plain resize and fade, which reads as calmer than a sudden jump; only the labels' slide is dropped. */
 @media (min-width: 992px) and (prefers-reduced-motion: reduce) {
   .msp-sidebar .msp-brand span, .msp-sidebar .nav-link > span:not(.msp-ico), .msp-sidebar .msp-sidebar-foot,
-  .msp-sidebar:hover .nav-link > span:not(.msp-ico), .msp-sidebar:focus-within .nav-link > span:not(.msp-ico) {
+  .msp-sidebar:hover .nav-link > span:not(.msp-ico), .msp-sidebar:has(:focus-visible) .nav-link > span:not(.msp-ico) {
     transform: none !important; }
 }
 .ico-folder { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='M3.5 6.5a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v9.3A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z'/%3E%3Cpath d='M3.5 10h17'/%3E%3C/svg%3E"); }
