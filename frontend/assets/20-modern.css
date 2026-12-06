@@ -359,3 +359,59 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-pkg-log { max-height: 14rem; overflow: auto; font-size: .72rem; white-space: pre-wrap; margin: .25rem 0 0;
   padding: .5rem; border-radius: .4rem; background: color-mix(in srgb, var(--msp-border) 30%, transparent); }
 .msp-pkg-op .progress-bar { transition: width .6s ease; }
+
+/* --- sidebar: an icon rail that opens while hovered or focused (desktop) ----------------------- */
+@media (min-width: 992px) {
+  .msp-sidebar { position: fixed; left: 0; top: 0; bottom: 0; z-index: 1040; width: 68px; flex: none;
+                 padding: .9rem .6rem 1rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
+                 transition: width .18s ease, box-shadow .18s ease; }
+  .msp-sidebar::-webkit-scrollbar { display: none; }
+  .msp-main { margin-left: 68px; }
+  .msp-root.is-home .msp-main { margin-left: 0; }
+  .msp-sidebar .msp-brand { padding: 0 .1rem 1rem; gap: .8rem; }
+  .msp-sidebar .msp-brand img { width: 36px; height: 36px; }
+  .msp-sidebar .msp-brand span,
+  .msp-sidebar .nav-link > span:not(.msp-ico) { white-space: nowrap; opacity: 0; transition: opacity .12s ease; }
+  .msp-sidebar .nav-link { justify-content: flex-start; gap: 1rem; width: 44px; padding: .6rem 12px; margin-bottom: 4px;
+                           border-radius: 12px; overflow: hidden; transition: width .18s ease, background .15s; }
+  .msp-sidebar .msp-brand span { overflow: hidden; text-overflow: ellipsis; font-size: .9rem; }
+  .msp-sidebar .nav-link .msp-ico { width: 20px; height: 20px; flex-basis: 20px; }
+  /* section titles become thin separators, as in the rail */
+  .msp-sidebar .msp-nav-label { height: 1px; padding: 0; margin: .8rem .7rem; overflow: hidden; color: transparent;
+                                background: var(--msp-border); transition: none; }
+  .msp-sidebar .msp-sidebar-foot { opacity: 0; white-space: nowrap; }
+  /* the active page: a filled accent tile */
+  .msp-sidebar .nav-link.active { background: var(--msp-accent); color: #fff; }
+  .msp-sidebar .nav-link.active .msp-ico { color: #fff; }
+
+  .msp-sidebar:hover, .msp-sidebar:focus-within { width: 272px; box-shadow: 8px 0 28px rgba(0, 0, 0, .14); }
+  .msp-sidebar:hover .nav-link, .msp-sidebar:focus-within .nav-link { width: 100%; }
+  .msp-sidebar:hover .msp-brand span, .msp-sidebar:focus-within .msp-brand span,
+  .msp-sidebar:hover .nav-link > span:not(.msp-ico),
+  .msp-sidebar:focus-within .nav-link > span:not(.msp-ico),
+  .msp-sidebar:hover .msp-sidebar-foot, .msp-sidebar:focus-within .msp-sidebar-foot { opacity: 1; }
+  .msp-sidebar:hover .msp-nav-label, .msp-sidebar:focus-within .msp-nav-label {
+    height: auto; margin: 0; padding: .9rem .7rem .35rem; color: var(--msp-faint); background: none; }
+}
+@media (min-width: 992px) and (prefers-reduced-motion: reduce) {
+  .msp-sidebar, .msp-sidebar * { transition: none !important; }
+}
+.ico-folder { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='M3.5 6.5a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v9.3A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z'/%3E%3Cpath d='M3.5 10h17'/%3E%3C/svg%3E"); }
+
+/* --- projects -------------------------------------------------------------------------------- */
+.msp-proj-card { height: 100%; min-height: 168px; display: flex; flex-direction: column; gap: .55rem; padding: 1.1rem 1.2rem;
+                 border: 1px solid var(--msp-border); border-radius: 14px; background: var(--msp-card-bg, var(--bs-body-bg));
+                 transition: border-color .15s, box-shadow .15s, transform .15s; }
+.msp-proj-card:hover { border-color: var(--msp-accent); box-shadow: 0 6px 22px rgba(0, 0, 0, .08); transform: translateY(-1px); }
+.msp-proj-icon { color: var(--msp-accent); }
+.msp-proj-name { font-weight: 650; font-size: 1.02rem; }
+.msp-proj-default { font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: .1rem .45rem;
+                    border-radius: 999px; background: var(--msp-subtle); color: var(--msp-muted); }
+.msp-proj-desc { font-size: .88rem; color: var(--msp-muted); display: -webkit-box; -webkit-line-clamp: 2;
+                 -webkit-box-orient: vertical; overflow: hidden; }
+.msp-proj-counts { display: flex; flex-wrap: wrap; gap: .35rem .8rem; font-size: .85rem; }
+.msp-proj-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .75rem; }
+.msp-proj-stat { border: 1px solid var(--msp-border); border-radius: 12px; padding: .7rem .9rem; }
+.msp-proj-stat-value { font-size: 1.5rem; font-weight: 650; line-height: 1.1; }
+.msp-proj-stat-label { font-size: .78rem; color: var(--msp-muted); }
+.msp-submit-project { padding: .8rem 1rem; border: 1px solid var(--msp-border); border-radius: 12px; }

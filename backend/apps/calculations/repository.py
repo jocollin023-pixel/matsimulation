@@ -4,7 +4,7 @@ Phase 1 only reads. Records are created by the submission pipeline in Phase 3.
 Document shape (integration contract, see docs/integration-contracts.md)::
 
     {
-      calculation_id, owner_id, shared_with: [user_id, ...],
+      calculation_id, owner_id, shared_with: [user_id, ...], project_id (None: the default project),
       material: {name, formula}, program_id, properties: [...], method, profile,
       status, outcome, submitted_at, completed_at, updated_at,
       credits: {estimated, consumed}
@@ -40,10 +40,12 @@ class CalculationRepository:
         search: str = "",
         status: str | None = None,
         program_id: str | None = None,
+        scope: dict | None = None,
         page: int = 1,
         page_size: int = 25,
     ) -> tuple[list[dict], int]:
-        clauses: list[dict] = [visible_to(user_id)]
+        """``scope`` narrows the list further (e.g. one project's calculations)."""
+        clauses: list[dict] = [visible_to(user_id)] + ([scope] if scope else [])
         if status:
             clauses.append({"status": status})
         if program_id:

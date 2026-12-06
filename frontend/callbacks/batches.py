@@ -120,9 +120,10 @@ def batch_button(structures, payload):
     State("plan-payload", "data"),
     State("batch-structures", "data"),
     State("batch-key", "data"),
+    State("submit-project", "value"),
     prevent_initial_call=True,
 )
-def submit_batch(n, payload, structures, key):
+def submit_batch(n, payload, structures, key, project_id=None):
     if not n or not payload or not structures:
         return no_update, alert("Add structures and preview the workflow first.", "warning")
     config = {k: v for k, v in payload.items() if k != "material_id"}
@@ -135,7 +136,7 @@ def submit_batch(n, payload, structures, key):
                    for i in report["items"] if not i["valid"]]
             return no_update, alert(html.Div(["Some structures cannot be calculated with these settings:",
                                               html.Ul(bad, className="mb-0")]))
-        batch = client.submit_batch(config, ids, key or uuid.uuid4().hex)["batch"]
+        batch = client.submit_batch(config, ids, key or uuid.uuid4().hex, project_id=project_id)["batch"]
     except AuthExpired:
         return no_update, _expired()
     except ApiError as exc:

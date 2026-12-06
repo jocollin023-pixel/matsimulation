@@ -266,13 +266,15 @@ def estimate(_clicks, material_id, program_id, properties, method_id, profile_id
     Input("submit-button", "n_clicks"),
     State("plan-payload", "data"),
     State("idempotency-key", "data"),
+    State("submit-project", "value"),
     prevent_initial_call=True,
 )
-def submit_calculation(n_clicks, payload, key):
+def submit_calculation(n_clicks, payload, key, project_id=None):
     if not n_clicks or not payload or not key:
         return no_update, alert("Preview the workflow before submitting.", "warning")
     try:
-        calc = session_client().submit_calculation(payload, key)["calculation"]
+        body = {**payload, "project_id": project_id} if project_id else payload
+        calc = session_client().submit_calculation(body, key)["calculation"]
     except AuthExpired:
         return no_update, _expired()
     except ApiError as exc:

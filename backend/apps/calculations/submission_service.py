@@ -139,10 +139,13 @@ def _submission_allowed(report) -> bool:
 # --- submission ----------------------------------------------------------------------
 
 def submit(user, data: dict, idempotency_key: str | None, *, batch_id: str | None = None,
-           check_policies: bool = True) -> tuple[dict, bool]:
+           check_policies: bool = True, project_id: str | None = None) -> tuple[dict, bool]:
     """Validate and submit one calculation. ``batch_id`` marks it as a child of a batch (next.md C3):
     the batch checks the submission policies once for all children and notifies administrators
-    once, so neither happens per child."""
+    once, so neither happens per child. ``project_id`` is the user's project the calculation goes into
+    (default: their default project)."""
+    from backend.apps.projects.project_service import resolve_for_submit
+
     if not idempotency_key or not KEY_PATTERN.match(idempotency_key):
         raise ValidationError({"Idempotency-Key": ["Header required: 8-100 characters [A-Za-z0-9_-]."]})
     report = validate_request(user.id, data)
@@ -150,6 +153,7 @@ def submit(user, data: dict, idempotency_key: str | None, *, batch_id: str | Non
         raise ValidationError({"request": [f"{e.field}: {e.message}" for e in report.errors]})
     if not _submission_allowed(report):
         raise PropertyNotValidated()
+    project_id = resolve_for_submit(user, project_id)
 
     if check_policies and not IdempotencyRepository().col.find_one({"user_id": user.id, "key": idempotency_key}):
         _check_submission_policies(user, report)   # replays of an accepted submission are never blocked
@@ -162,10 +166,11 @@ def submit(user, data: dict, idempotency_key: str | None, *, batch_id: str | Non
             raise IdempotencyConflict()
         doc = repo.get(existing["calculation_id"])
         if doc is None:  # reservation made but the request died before the record was written
-            return _create_and_queue(user, report, existing["calculation_id"], idempotency_key, batch_id), True
+            return _create_and_queue(user, report, existing["calculation_id"], idempotency_key, batch_id,
+                                     project_id), True
         return sync(doc, force=True), False
 
-    return _create_and_queue(user, report, calc_id, idempotency_key, batch_id), True
+    return _create_and_queue(user, report, calc_id, idempotency_key, batch_id, project_id), True
 
 
 def needs_approval(user) -> bool:
@@ -176,13 +181,15 @@ def needs_approval(user) -> bool:
     return bool(int(policies.current()["approval_required"]))
 
 
-def _create_and_queue(user, report, calc_id: str, key: str, batch_id: str | None = None) -> dict:
+def _create_and_queue(user, report, calc_id: str, key: str, batch_id: str | None = None,
+                      project_id: str | None = None) -> dict:
     if needs_approval(user):
-        doc = _create_record(user, report, calc_id, key, awaiting_approval=True, batch_id=batch_id)
+        doc = _create_record(user, report, calc_id, key, awaiting_approval=True, batch_id=batch_id,
+                             project_id=project_id)
         if batch_id is None:
             _notify_admins_pending(doc)
         return doc
-    return _submit_to_queue(_create_record(user, report, calc_id, key, batch_id=batch_id))
+    return _submit_to_queue(_create_record(user, report, calc_id, key, batch_id=batch_id, project_id=project_id))
 
 
 def _notify_admins_pending(doc: dict) -> None:
@@ -235,7 +242,7 @@ def material_fields(material: dict) -> dict:
 
 
 def _create_record(user, report, calc_id: str, key: str, *, awaiting_approval: bool = False,
-                   batch_id: str | None = None) -> dict:
+                   batch_id: str | None = None, project_id: str | None = None) -> dict:
     adapter, plan = _plan(user.id, report)
     material = MaterialRepository().get_owned(user.id, report.normalized["material_id"])
     now = utc_now()
@@ -244,6 +251,7 @@ def _create_record(user, report, calc_id: str, key: str, *, awaiting_approval: b
         "owner_id": user.id,
         "shared_with": [],
         "batch_id": batch_id,
+        "project_id": project_id,
         "material": material_fields(material),
         "program_id": report.normalized["program_id"],
         "properties": report.normalized["properties"],

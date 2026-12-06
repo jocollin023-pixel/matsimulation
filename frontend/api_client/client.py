@@ -165,8 +165,10 @@ class ApiClient:
         return self._request("GET", "dashboard/summary/")
 
     def list_calculations(self, *, search: str = "", status: str | None = None, page: int = 1,
-                          page_size: int = 25) -> dict:
+                          page_size: int = 25, project: str | None = None) -> dict:
         params = {"page": page, "page_size": page_size}
+        if project:
+            params["project"] = project
         if search:
             params["search"] = search
         if status:
@@ -196,9 +198,10 @@ class ApiClient:
         return self._request("POST", "calculations/batches/validate/",
                              json={"config": config, "material_ids": material_ids}, timeout=self.RESULTS_TIMEOUT)
 
-    def submit_batch(self, config: dict, material_ids: list[str], idempotency_key: str, name: str = "") -> dict:
+    def submit_batch(self, config: dict, material_ids: list[str], idempotency_key: str, name: str = "",
+                     project_id: str | None = None) -> dict:
         return self._request("POST", "calculations/batches/", json={"config": config, "material_ids": material_ids,
-                                                                    "name": name},
+                                                                    "name": name, "project_id": project_id},
                              headers={"Idempotency-Key": idempotency_key}, timeout=self.RESULTS_TIMEOUT)
 
     def batches(self) -> dict:
@@ -265,6 +268,26 @@ class ApiClient:
     def submit_calculation(self, payload: dict, idempotency_key: str) -> dict:
         return self._request("POST", "calculations/submit/", json=payload,
                              headers={"Idempotency-Key": idempotency_key})
+
+    # --- projects (groups of calculations) ---
+
+    def projects(self) -> list[dict]:
+        return self._request("GET", "projects/")["results"]
+
+    def project(self, project_id: str) -> dict:
+        return self._request("GET", f"projects/{project_id}/")["project"]
+
+    def create_project(self, name: str, description: str = "") -> dict:
+        return self._request("POST", "projects/", json={"name": name, "description": description})["project"]
+
+    def update_project(self, project_id: str, **fields) -> dict:
+        return self._request("PATCH", f"projects/{project_id}/", json=fields)["project"]
+
+    def delete_project(self, project_id: str) -> dict:
+        return self._request("DELETE", f"projects/{project_id}/")
+
+    def move_to_project(self, project_id: str, calculation_ids: list[str]) -> dict:
+        return self._request("POST", f"projects/{project_id}/jobs/", json={"calculation_ids": calculation_ids})
 
     def calculation(self, calculation_id: str) -> dict:
         return self._request("GET", f"calculations/{calculation_id}/")["calculation"]

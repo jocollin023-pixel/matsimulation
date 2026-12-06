@@ -26,7 +26,22 @@ def db_import_panel():
                        size="sm", className="mb-2"),
     ])
 
-def layout(**_):
+def project_picker(projects: list[dict], wanted: str | None) -> html.Div:
+    """Which project the calculation (or batch) goes into; preselected from ``/submit?project=<id>``."""
+    default = next((p["project_id"] for p in projects if p.get("is_default")), None)
+    value = wanted if any(p["project_id"] == wanted for p in projects) else default
+    return html.Div([
+        dbc.Label("Project", html_for="submit-project", className="mb-1"),
+        html.Div([
+            dcc.Dropdown(id="submit-project", value=value, clearable=False, style={"minWidth": "18rem"},
+                         options=[{"label": p["name"] + (" (default)" if p.get("is_default") else ""),
+                                   "value": p["project_id"]} for p in projects]),
+            dcc.Link("Manage projects", href="/projects", className="small"),
+        ], className="d-flex align-items-center gap-3 flex-wrap"),
+    ], className="msp-submit-project mb-3")
+
+
+def layout(project: str | None = None, **_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     try:
@@ -39,6 +54,10 @@ def layout(**_):
     except ApiError as exc:
         return dbc.Alert(exc.message, color="danger")
 
+    try:
+        projects = client.projects()
+    except ApiError:
+        projects = []          # the calculation then goes into the default project
     try:
         db_import = client.materials_import_enabled()
     except ApiError:
@@ -105,5 +124,6 @@ def layout(**_):
 
     header = page_header("New calculation", eyebrow="Calculations / create",
                          lead="Start with a material. Define the physics. Run on your cluster.")
-    return html.Div([header, step1, step2, step3, step4, step5, step6,
+    picker = project_picker(projects, project) if projects else dcc.Store(id="submit-project")
+    return html.Div([header, picker, step1, step2, step3, step4, step5, step6,
                      step7])

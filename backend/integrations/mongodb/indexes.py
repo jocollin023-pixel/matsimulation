@@ -30,6 +30,8 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
         IndexModel([("owner_id", ASCENDING), ("status", ASCENDING)], name="owner_status"),
         IndexModel([("material.elements", ASCENDING)], name="material_elements"),
         IndexModel([("batch_id", ASCENDING)], name="batch_id"),
+        IndexModel([("owner_id", ASCENDING), ("project_id", ASCENDING), ("submitted_at", DESCENDING)],
+                   name="owner_project_submitted"),
         IndexModel([("properties", ASCENDING)], name="properties"),
         IndexModel([("shared_with", ASCENDING)], name="shared_with"),
     ],
@@ -83,6 +85,10 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
     c.LAB_NONCES: [
         IndexModel([("nonce", ASCENDING)], unique=True, name="uniq_nonce"),
         IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl_expires_at"),
+    ],
+    c.PROJECTS: [
+        IndexModel([("project_id", ASCENDING)], unique=True, name="uniq_project_id"),
+        IndexModel([("owner_id", ASCENDING), ("name_normalized", ASCENDING)], unique=True, name="uniq_owner_name"),
     ],
     c.BATCHES: [
         IndexModel([("batch_id", ASCENDING)], unique=True, name="uniq_batch_id"),

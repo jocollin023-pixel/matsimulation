@@ -36,6 +36,7 @@ from frontend.pages import (
     landing,
     messages,
     not_found,
+    projects,
     results_browser,
     submit,
     tools,
@@ -52,6 +53,7 @@ PAGES = [
     ("dashboard", "/dashboard", "Dashboard", dashboard.layout),
     ("login", "/login", "Log in", auth_pages.login_layout),
     ("register", "/register", "Register", auth_pages.register_layout),
+    ("projects", "/projects", "Projects", projects.list_layout),
     ("submit", "/submit", "Submit calculation", submit.layout),
     ("jobs", "/jobs", "My jobs", jobs.layout),
     ("batches", "/batches", "Batches", batches.list_layout),
@@ -94,6 +96,8 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     dash.register_page("calculation_detail", path_template="/calculations/<calculation_id>",
                        title="Calculation · Materials Modeling Platform", name="Calculation",
                        layout=calculation_detail.layout)
+    dash.register_page("project_detail", path_template="/projects/<project_id>",
+                       title="Project · Materials Modeling Platform", name="Project", layout=projects.detail_layout)
     dash.register_page("batch_detail", path_template="/batches/<batch_id>",
                        title="Batch · Materials Modeling Platform", name="Batch", layout=batches.detail_layout)
     dash.register_page("workflow_editor", path_template="/workflows/<workflow_id>",

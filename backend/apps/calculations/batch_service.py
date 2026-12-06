@@ -136,6 +136,8 @@ def submit(user, data: dict, idempotency_key: str | None) -> tuple[dict, bool]:
     cfg = _config(data.get("config"))
     ids = _material_ids(user, data.get("material_ids"))
     name = str(data.get("name") or "").strip()[:200]
+    from backend.apps.projects.project_service import resolve_for_submit
+    project_id = resolve_for_submit(user, data.get("project_id"))
     col = collection(BATCHES)
     request_hash = _hash(cfg, ids)
 
@@ -150,6 +152,7 @@ def submit(user, data: dict, idempotency_key: str | None) -> tuple[dict, bool]:
         doc = {"batch_id": "batch-" + uuid.uuid4().hex[:12], "owner_id": user.id,
                "name": name or f"Batch of {len(ids)}", "idempotency_key": idempotency_key,
                "request_hash": request_hash, "config": cfg, "material_ids": ids, "children": [],
+               "project_id": project_id,
                "created_at": utc_now()}
         try:
             col.insert_one(dict(doc))
@@ -167,7 +170,8 @@ def submit(user, data: dict, idempotency_key: str | None) -> tuple[dict, bool]:
         if index < len(children):
             continue
         child, _ = subs.submit(user, {**cfg, "material_id": mid}, f"{idempotency_key}-{index}",
-                               batch_id=doc["batch_id"], check_policies=False)
+                               batch_id=doc["batch_id"], check_policies=False,
+                               project_id=doc.get("project_id") or project_id)
         children.append(child["calculation_id"])
         col.update_one({"batch_id": doc["batch_id"]}, {"$set": {"children": children}})
     doc["children"] = children

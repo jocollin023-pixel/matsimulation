@@ -22,9 +22,11 @@ SERVICE = ServiceDescriptor(
         Mount("materials/", "backend.apps.materials.urls"),
         Mount("modeling-programs/", "backend.apps.modeling_programs.urls"),
         Mount("calculations/", "backend.apps.calculations.urls"),
+        Mount("projects/", "backend.apps.projects.urls"),
     ),
     nav=(
         NavEntry("Dashboard", "/dashboard", order=10),
+        NavEntry("Projects", "/projects", order=15),
         NavEntry("Submit calculation", "/submit", order=20),
         NavEntry("My jobs", "/jobs", order=30),
         NavEntry("Batches", "/batches", order=35),

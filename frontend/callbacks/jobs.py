@@ -22,11 +22,12 @@ from frontend.pages.jobs import PAGE_SIZE
     Input("jobs-pagination", "active_page"),
     Input("jobs-refresh", "n_intervals"),
     Input("jobs-version", "data"),
+    Input("jobs-project", "value"),
 )
-def refresh_jobs(status, search, page, _n, _version):
+def refresh_jobs(status, search, page, _n, _version, project=None):
     try:
         data = session_client().list_calculations(search=(search or "").strip(), status=status or None,
-                                                  page=page or 1, page_size=PAGE_SIZE)
+                                                  page=page or 1, page_size=PAGE_SIZE, project=project or None)
     except AuthExpired:
         auth_session.logout_session()
         return login_required_notice(), no_update, no_update

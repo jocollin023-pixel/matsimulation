@@ -23,6 +23,7 @@ SETTINGS = "settings"
 CONVERSATIONS = "conversations"
 MESSAGES = "messages"
 BATCHES = "batches"
+PROJECTS = "projects"
 CUSTOM_WORKFLOWS = "custom_workflows"
 PYLAB_NOTEBOOKS = "pylab_notebooks"
 # JupyterLab on the cluster (backend/apps/labhub)
@@ -50,6 +51,7 @@ ALL = (
     CONVERSATIONS,
     MESSAGES,
     BATCHES,
+    PROJECTS,
     CUSTOM_WORKFLOWS,
     PYLAB_NOTEBOOKS,
     LAB_HPC_ACCOUNTS,

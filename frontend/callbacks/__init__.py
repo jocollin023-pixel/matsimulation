@@ -12,6 +12,7 @@ from frontend.callbacks import (  # noqa: F401
     lab,
     lab_packages,
     messages,
+    projects,
     results,
     results_browser,
     submission,
