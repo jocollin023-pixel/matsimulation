@@ -25,3 +25,11 @@ def test_env_example_names_the_index():
 
 def test_unreachable_index_is_reported():
     assert start_jupyterlab.index_reachable("http://127.0.0.1:9/simple/")
+
+
+def test_logo_links_to_the_platform():
+    platform_web_url = start_jupyterlab.platform_web_url
+    assert platform_web_url({"FRONTEND_HOST": "0.0.0.0", "FRONTEND_PORT": "8050"}, {}) == "http://127.0.0.1:8050"
+    assert platform_web_url({}, {}) == "http://127.0.0.1:8050"
+    assert platform_web_url({"MPP_PLATFORM_WEB_URL": "https://mpp.example.org/"}, {}) == "https://mpp.example.org"
+    assert platform_web_url({}, {"MPP_PLATFORM_WEB_URL": "https://a.example"}) == "https://a.example"

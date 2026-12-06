@@ -9,6 +9,9 @@ http://127.0.0.1:8765/simple/, served with
 ``python -m http.server 8765 --bind 127.0.0.1 --directory requirements/virtual-pypi``). The Package Manager,
 terminals and ``%pip`` then install only from it. The server configuration is jupyter/config/jupyter_server_config.py,
 the same file the cluster sessions use. Anything after ``--`` is passed to ``jupyter lab``.
+
+The top-bar logo links back to the platform: MPP_PLATFORM_WEB_URL (environment or .env), else the local Dash
+frontend at FRONTEND_HOST:FRONTEND_PORT from .env (on the cluster the hub sets it).
 """
 
 from __future__ import annotations
@@ -50,6 +53,18 @@ def index_reachable(index_url: str) -> str:
         return str(getattr(exc, "reason", exc))
 
 
+def platform_web_url(dotenv: dict, environ=os.environ) -> str:
+    """Where the top-bar logo leads: MPP_PLATFORM_WEB_URL, else the local platform frontend from .env."""
+    explicit = environ.get("MPP_PLATFORM_WEB_URL") or dotenv.get("MPP_PLATFORM_WEB_URL", "")
+    if explicit:
+        return explicit.rstrip("/")
+    host = environ.get("FRONTEND_HOST") or dotenv.get("FRONTEND_HOST") or "127.0.0.1"
+    if host in ("0.0.0.0", "::", ""):
+        host = "127.0.0.1"
+    port = environ.get("FRONTEND_PORT") or dotenv.get("FRONTEND_PORT") or "8050"
+    return f"http://{host}:{port}"
+
+
 def main(argv=None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     extra = argv[argv.index("--") + 1:] if "--" in argv else []
@@ -72,13 +87,14 @@ def main(argv=None) -> int:
     projects = Path(os.path.expanduser(args.projects or os.environ.get("MPP_PROJECTS_ROOT")
                                        or dotenv.get("MPP_PROJECTS_ROOT") or "~/mpp/projects")).resolve()
     projects.mkdir(parents=True, exist_ok=True)
-    env = {**os.environ, "MPP_INDEX_URL": index_url}
+    env = {**os.environ, "MPP_INDEX_URL": index_url, "MPP_PLATFORM_WEB_URL": platform_web_url(dotenv)}
     env.setdefault("MPP_BASE_PYTHON", sys.executable)     # project environments are made from this Python
     command = [sys.executable, "-m", "jupyterlab", "--no-browser", f"--port={args.port}", "--ServerApp.ip=127.0.0.1",
                f"--config={ROOT / 'jupyter' / 'config' / 'jupyter_server_config.py'}",
                f"--ServerApp.root_dir={projects}", f"--MppLab.projects_root={projects}",
                f"--MppLab.index_url={index_url}", f"--MppLab.base_python={env['MPP_BASE_PYTHON']}", *extra]
     print(f"Projects: {projects}", flush=True)
+    print(f"Platform (logo link): {env['MPP_PLATFORM_WEB_URL']}", flush=True)
     return subprocess.call(command, env=env)
 
 
