@@ -85,7 +85,7 @@ def layout(**_):
                        "behind every result.", className="text-muted mb-0"),
             ]),
         ], className="msp-hero"),
-        _workspace_preview(),
+        html.Div(_workspace_preview(), className="msp-band msp-band-white msp-band-preview"),
 
         html.Section([
             dbc.Row([
@@ -94,7 +94,7 @@ def layout(**_):
                         md=5),
                 dbc.Col(html.Div([_ecosystem_item(*item) for item in ECOSYSTEM], className="msp-ecosystem"), md=7),
             ], className="align-items-center"),
-        ], className="msp-section"),
+        ], className="msp-section msp-band msp-band-sky"),
 
         html.Section([
             html.Div("01 / The workflow", className="msp-eyebrow"),
@@ -105,7 +105,7 @@ def layout(**_):
                 html.Div([html.Span(c, className="msp-chip") for c in chips]),
                 html.Div(foot, className="msp-eyebrow mt-3 text-muted"),
             ], className="msp-step"), md=4, className="mb-4") for num, title, text, chips, foot in STEPS]),
-        ], className="msp-section"),
+        ], className="msp-section msp-band msp-band-cool"),
 
         html.Section([
             html.Div("02 / Made for the way you research", className="msp-eyebrow"),
@@ -117,25 +117,27 @@ def layout(**_):
                 html.H4(title, className="mt-3"), html.P(text, className="text-muted mb-0")]),
                 className="h-100 msp-ink" if i == 2 else "h-100"), md=4, className="mb-3")
                 for i, (name, title, text) in enumerate(TOOLS)]),
-        ], className="msp-section"),
+        ], className="msp-section msp-band msp-band-mist"),
 
-        _results_section("/results" if member else "/register"),
+        html.Div(_results_section("/results" if member else "/register"),
+                 className="msp-band msp-band-slate msp-band-pad"),
 
         html.Section(dbc.Row([
             dbc.Col([html.Div("A few things to know", className="msp-eyebrow"), html.H2("Before you press run."),
                      html.P("A little context for your next calculation.", className="text-muted")], md=5),
             dbc.Col([html.Div([html.H5(q), html.P(a, className="text-muted mb-0")], className="msp-faq")
                      for q, a in FAQ], md=7),
-        ]), className="msp-section"),
+        ]), className="msp-section msp-band msp-band-white"),
 
-        html.Section(html.Div([
+        html.Div(html.Section(html.Div([
             html.Div("Your next discovery starts with a structure.", className="msp-eyebrow text-white-50"),
             html.Div([html.H2("Put your material to the test.", className="mb-0"),
                       dcc.Link(dbc.Button("Start a calculation ↗" if member else "Create an account ↗", color="light"),
                                href=start)],
                      className="d-flex justify-content-between align-items-center flex-wrap gap-3"),
-        ], className="p-4 p-md-5"), className="msp-band-accent rounded mt-4"),
-    ])
+        ], className="p-4 p-md-5"), className="msp-band-accent rounded"),
+            className="msp-band msp-band-indigo msp-band-pad"),
+    ], className="msp-landing-page")
 
 
 def _ecosystem_item(name: str, role: str, url: str, logos: tuple[str, str] | None) -> html.A:

@@ -453,3 +453,31 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-proj-stat-value { font-size: 1.5rem; font-weight: 650; line-height: 1.1; }
 .msp-proj-stat-label { font-size: .78rem; color: var(--msp-muted); }
 .msp-submit-project { padding: .8rem 1rem; border: 1px solid var(--msp-border); border-radius: 12px; }
+
+/* --- landing page: white page, each section on its own full-width band ---------------------------------- */
+[data-bs-theme="light"]:has(.msp-landing-page) { --msp-bg: #ffffff; }
+.msp-band { position: relative; isolation: isolate; }
+.msp-band::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: calc(50% - 50vw);
+                    width: 100vw; background: var(--band, transparent); }
+.msp-band-pad { padding: 4.5rem 0; }
+.msp-band-preview { padding: 1rem 0 3.5rem; }
+.msp-landing-page .msp-results { margin-top: 0 !important; }
+/* one tint per section: preview white · ecosystem sky · workflow cool grey · tools cyan mist · results slate ·
+   FAQ white · call to action indigo */
+.msp-band-white  { --band: #ffffff; }
+.msp-band-sky    { --band: linear-gradient(180deg, #eef5ff 0%, #e4effd 100%); }
+.msp-band-cool   { --band: #f6f8fb; }
+.msp-band-mist   { --band: linear-gradient(180deg, #e6f7fc 0%, #f0fafd 100%); }
+.msp-band-slate  { --band: #e9eef6; }
+.msp-band-indigo { --band: linear-gradient(180deg, #eceffd 0%, #f4f5fe 100%); }
+.msp-band:not(.msp-band-white)::before { border-top: 1px solid rgba(10, 99, 209, .07);
+                                         border-bottom: 1px solid rgba(10, 99, 209, .07); }
+.msp-band:not(.msp-band-white) .msp-step, .msp-band-mist .card:not(.msp-ink) { background: #ffffff; }
+[data-bs-theme="dark"] .msp-band-white  { --band: var(--msp-bg); }
+[data-bs-theme="dark"] .msp-band-sky    { --band: linear-gradient(180deg, #0b1424 0%, #0d1a2e 100%); }
+[data-bs-theme="dark"] .msp-band-cool   { --band: #0f1013; }
+[data-bs-theme="dark"] .msp-band-mist   { --band: #0a171d; }
+[data-bs-theme="dark"] .msp-band-slate  { --band: #10141c; }
+[data-bs-theme="dark"] .msp-band-indigo { --band: #0f1124; }
+[data-bs-theme="dark"] .msp-band:not(.msp-band-white) .msp-step,
+[data-bs-theme="dark"] .msp-band-mist .card:not(.msp-ink) { background: var(--msp-surface); }
