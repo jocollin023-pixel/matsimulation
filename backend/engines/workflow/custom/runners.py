@@ -44,6 +44,17 @@ def _structure(structure: dict):
         return Structure.from_dict(structure)
 
 
+QE_STRUCTURE_CARDS = ("ATOMIC_SPECIES", "CELL_PARAMETERS", "ATOMIC_POSITIONS")
+QE_CARDS = QE_STRUCTURE_CARDS + ("K_POINTS", "ADDITIONAL_K_POINTS", "CONSTRAINTS", "OCCUPATIONS",
+                                 "ATOMIC_VELOCITIES", "ATOMIC_FORCES", "SOLVENTS", "HUBBARD")
+
+
+def _card(name: str) -> re.Pattern:
+    """A written-out pw.in card: its header line and every line up to the next card, namelist or the end."""
+    return re.compile(r"(?ims)^[ \t]*" + name + r"\b[^\n]*\n?.*?(?=^[ \t]*(?:" + "|".join(QE_CARDS)
+                      + r")\b|^[ \t]*&|\Z)")
+
+
 class QeRawRunner:
     """pw.x input written by hand, run in-process through QEpy (see adapters/qe)."""
 
@@ -94,18 +105,57 @@ K_POINTS automatic
             return ["pw.in: keep prefix = 'mp' and outdir = 'out' so charge densities can be passed between steps."]
         return []
 
-    def fill(self, files: dict[str, str], structure: dict, pseudo_dir: str, pseudos: dict[str, str]) -> dict:
+    @staticmethod
+    def structure_values(structure: dict, pseudos: dict[str, str] | None = None) -> dict[str, str]:
+        """NAT, NTYP and the three structure cards of pw.in. Without ``pseudos`` each species' pseudopotential
+        file is written as ``{{PSEUDO_<EL>}}`` and filled on the compute node."""
         s = _structure(structure)
         species = sorted({site.specie.symbol for site in s})
         cell = "\n".join(f"  {v[0]:.10f} {v[1]:.10f} {v[2]:.10f}" for v in s.lattice.matrix)
         positions = "\n".join(f"  {site.specie.symbol} {site.frac_coords[0]:.10f} {site.frac_coords[1]:.10f} "
                               f"{site.frac_coords[2]:.10f}" for site in s)
-        atomic_species = "\n".join(f"  {el} {_mass(el):.4f} {pseudos[el]}" for el in species)
-        values = {"NAT": str(len(s)), "NTYP": str(len(species)), "PSEUDO_DIR": pseudo_dir,
-                  "CELL_PARAMETERS": "CELL_PARAMETERS angstrom\n" + cell,
-                  "ATOMIC_POSITIONS": "ATOMIC_POSITIONS crystal\n" + positions,
-                  "ATOMIC_SPECIES": "ATOMIC_SPECIES\n" + atomic_species}
+        atomic_species = "\n".join(
+            f"  {el} {_mass(el):.4f} {pseudos[el] if pseudos else '{{PSEUDO_' + el.upper() + '}}'}" for el in species)
+        return {"NAT": str(len(s)), "NTYP": str(len(species)),
+                "CELL_PARAMETERS": "CELL_PARAMETERS angstrom\n" + cell,
+                "ATOMIC_POSITIONS": "ATOMIC_POSITIONS crystal\n" + positions,
+                "ATOMIC_SPECIES": "ATOMIC_SPECIES\n" + atomic_species}
+
+    def fill(self, files: dict[str, str], structure: dict, pseudo_dir: str, pseudos: dict[str, str]) -> dict:
+        values = {**self.structure_values(structure, pseudos), "PSEUDO_DIR": pseudo_dir,
+                  **{f"PSEUDO_{el.upper()}": name for el, name in pseudos.items()}}
         return {"pw.in": _fill(files["pw.in"], values)}
+
+    def import_structure(self, files: dict[str, str], structure: dict) -> dict[str, str]:
+        """Write ``structure`` into pw.in: species, cell, atomic positions, nat, ntyp and ibrav = 0. Replaces the
+        placeholders or a previously imported structure; pseudopotential file names stay placeholders."""
+        values = self.structure_values(structure)
+        text = files.get("pw.in", "")
+        for key in ("nat", "ntyp"):
+            text = re.sub(r"(?im)^(\s*" + key + r"\s*=\s*)(\{\{\s*" + key.upper() + r"\s*\}\}|\d+)",
+                          lambda m, v=values[key.upper()]: m.group(1) + v, text)
+        text = re.sub(r"(?im)^(\s*ibrav\s*=\s*)-?\d+", lambda m: m.group(1) + "0", text)
+        for card in QE_STRUCTURE_CARDS:
+            block = values[card]
+            placeholder = re.compile(r"\{\{\s*" + card + r"\s*\}\}")
+            if placeholder.search(text):
+                text = placeholder.sub(lambda _m: block, text, count=1)
+            elif _card(card).search(text):
+                text = _card(card).sub(lambda _m: block + "\n", text, count=1)
+            else:
+                k = re.search(r"(?im)^[ \t]*K_POINTS\b", text)
+                text = (text[:k.start()] + block + "\n" + text[k.start():]) if k else (
+                    text.rstrip("\n") + "\n" + block + "\n")
+        return {**files, "pw.in": text}
+
+    @staticmethod
+    def written_species(files: dict[str, str]) -> list[str] | None:
+        """Element of each atom of a written-out ATOMIC_POSITIONS card; None while it is a placeholder."""
+        m = _card("ATOMIC_POSITIONS").search(files.get("pw.in", ""))
+        if not m:
+            return None
+        lines = m.group(0).splitlines()[1:]
+        return [ln.split()[0] for ln in lines if ln.strip() and not ln.strip().startswith(("!", "#"))]
 
     def run(self, files: dict[str, str], structure: dict, upstream: dict[str, str], workdir: Path,
             method_settings: dict) -> dict:

@@ -181,3 +181,49 @@ def templates(user=None) -> dict:
     return {pid: {"files": r.template(), "outputs": list(r.outputs), "consumes": list(r.consumes),
                   "placeholders": list(r.placeholders), "free_files": bool(getattr(r, "free_files", False))}
             for pid, r in RUNNERS.items() if allowed is None or pid in allowed}
+
+
+def _material_structure(user, material_id) -> tuple[dict, dict]:
+    from backend.apps.materials.repository import MaterialRepository
+    material = MaterialRepository().get_owned(user.id, material_id, with_structure=True) \
+        if isinstance(material_id, str) else None
+    if material is None or not material.get("structure"):
+        raise ValidationError({"material_id": ["Material not found."]})
+    return material, material["structure"]
+
+
+def import_structure(user, program_id, material_id, files) -> dict:
+    """POST import-structure/: write a material's species, cell and atomic positions into a step's input files
+    (Quantum ESPRESSO only; other programs take the structure from the run's material)."""
+    runner = RUNNERS.get(program_id)
+    if runner is None or not hasattr(runner, "import_structure"):
+        raise ValidationError({"program_id": ["Structure import is available for Quantum ESPRESSO steps."]})
+    if not isinstance(files, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in files.items()):
+        raise ValidationError({"files": ["Give the step's files as {name: text}."]})
+    material, structure = _material_structure(user, material_id)
+    from collections import Counter
+
+    from backend.engines.workflow.custom.runners import _structure
+    s = _structure(structure)
+    counts = Counter(site.specie.symbol for site in s)
+    return {"files": runner.import_structure(files or runner.template(), structure),
+            "material": {"material_id": material["material_id"], "name": material.get("name"),
+                         "formula": s.composition.reduced_formula, "nat": len(s),
+                         "species": [{"element": el, "count": n} for el, n in sorted(counts.items())]}}
+
+
+def structure_mismatches(steps: list[dict], material_id: str, user) -> list[str]:
+    """Steps whose written-out structure is not the run's material (same atoms, element by element)."""
+    from collections import Counter
+
+    from backend.engines.workflow.custom.runners import _structure
+    written = [(s, RUNNERS[s["program_id"]].written_species(s.get("files") or {})) for s in steps
+               if hasattr(RUNNERS.get(s["program_id"]), "written_species")]
+    written = [(s, w) for s, w in written if w is not None]
+    if not written:
+        return []
+    _, structure = _material_structure(user, material_id)
+    atoms = Counter(site.specie.symbol for site in _structure(structure))
+    return [f"Step {s['key']}: pw.in holds a different structure ({len(w)} atoms) than this material "
+            f"({sum(atoms.values())} atoms). Import the material's structure into the step, or run it on the "
+            "material it was imported from." for s, w in written if Counter(w) != atoms]

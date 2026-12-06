@@ -371,6 +371,11 @@ class ApiClient:
     def custom_workflow(self, workflow_id: str) -> dict:
         return self._request("GET", f"workflows/{workflow_id}/")["workflow"]
 
+    def import_structure(self, program_id: str, material_id: str, files: dict) -> dict:
+        """A material's structure written into a step's input files: {files, material}."""
+        return self._request("POST", "workflows/import-structure/",
+                             json={"program_id": program_id, "material_id": material_id, "files": files})
+
     def validate_custom_workflow(self, steps: list[dict]) -> dict:
         return self._request("POST", "workflows/validate/", json={"steps": steps})
 

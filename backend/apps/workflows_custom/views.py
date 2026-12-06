@@ -27,6 +27,16 @@ class TemplatesView(APIView):
         return Response({"programs": svc.templates(request.user)})
 
 
+class ImportStructureView(APIView):
+    """POST {program_id, material_id, files} -> {files, material}: a material's structure written into the
+    step's input (species, cell, atomic positions) for the editor."""
+
+    def post(self, request):
+        data = _data(request)
+        return Response(svc.import_structure(request.user, data.get("program_id"), data.get("material_id"),
+                                             data.get("files")))
+
+
 class ValidateView(APIView):
     """POST {steps} -> {valid, errors, plan}: check a definition without saving it. ``plan`` (the DAG
     layout and the resource estimate) is drawn by the editor's preview."""

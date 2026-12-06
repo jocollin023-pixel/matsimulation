@@ -48,9 +48,12 @@ def run(user, workflow_id: str, data: dict, idempotency_key: str | None) -> tupl
     material = MaterialRepository().get_owned(user.id, material_id) if isinstance(material_id, str) else None
     if material is None:
         raise ValidationError({"material_id": ["Material not found."]})
+    mismatched = workflow_service.structure_mismatches(steps, material_id, user)
+    if mismatched:
+        raise ValidationError({"material_id": mismatched})
     plan = _plan(steps, material)
 
-    req = {"custom_workflow": workflow_id, "version": version, "material_id": material_id}
+    req ={"custom_workflow": workflow_id, "version": version, "material_id": material_id}
     idem = IdempotencyRepository()
     if not idem.col.find_one({"user_id": user.id, "key": idempotency_key}):
         _check_policies(user, 1, [{"core_hours": plan.estimate.total_core_hours}])

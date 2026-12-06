@@ -2,7 +2,8 @@
 
 The editor shows one card per step. A step has a program, hand-edited input files (prefilled
 from the program's template, with placeholders such as {{ATOMIC_POSITIONS}} filled on the
-compute node), the outputs it takes from earlier steps, and its resources. ``/workflows/new``
+compute node), the outputs it takes from earlier steps, and its resources. Choosing or uploading a material
+imports its structure (species, cell, atomic positions) into every Quantum ESPRESSO step. ``/workflows/new``
 starts an empty workflow. Every save creates a new version; runs record the version they used.
 Experts and administrators also get "+ Add step": a generic step (``run.sh`` plus a blank input file)
 for any program installed on the cluster; the backend refuses generic steps from other users.
@@ -15,6 +16,8 @@ from dash import dcc, html
 
 from frontend import session as auth_session
 from frontend.components.common import login_required_notice, page_header
+
+MAX_UPLOAD_BYTES = 2 * 1024 * 1024   # as on the Submit page
 
 LIMITED_VALIDATION = ("Hand-edited inputs are run as written: the platform checks the workflow's structure, files "
                       "and resources, not the physics of your inputs.")
@@ -73,8 +76,20 @@ def editor_layout(workflow_id: str | None = None, **_):
             dbc.Col([
                 dbc.Card([dbc.CardHeader("Workflow graph"), dbc.CardBody(html.Div(id="wf-graph"))],
                          className="shadow-sm mb-3"),
-                dbc.Card([dbc.CardHeader("Run"), dbc.CardBody([
+                dbc.Card([dbc.CardHeader("Material"), dbc.CardBody([
+                    dcc.Upload(id="wf-material-upload", max_size=MAX_UPLOAD_BYTES, multiple=False,
+                               children=html.Div(["Drop a structure file or ", html.A("choose one")],
+                                                 className="small"),
+                               className="msp-dropzone mb-1"),
+                    html.Div("CIF, POSCAR or CONTCAR. It is added to your materials.",
+                             className="small text-muted mb-2"),
+                    html.Div(id="wf-material-upload-alert"),
+                    dbc.Label("Or choose one of your materials", html_for="wf-run-material", className="small mb-1"),
                     dcc.Dropdown(id="wf-run-material", placeholder="Material", className="mb-2"),
+                    html.Div(id="wf-material-info", className="small"),
+                ])], className="shadow-sm mb-3"),
+                dbc.Card([dbc.CardHeader("Run"), dbc.CardBody([
+                    html.Div("Runs the saved workflow on the material above.", className="small text-muted mb-2"),
                     dbc.Button("Run saved workflow", id="wf-run", color="primary", size="sm", n_clicks=0),
                     dcc.Store(id="wf-run-key"),
                     html.Div(id="wf-run-alert", className="mt-2"),

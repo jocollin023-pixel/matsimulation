@@ -105,11 +105,11 @@ def test_cards_offer_only_compatible_uses():
 def test_add_and_remove_keep_typed_values(monkeypatch):
     typed = [{**STEPS[0], "files": {"pw.in": "edited by hand"}}, STEPS[1]]
     monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "wf-add", "program": "vasp"}})())
-    added = cb.add_or_remove([0, 1], [0, 0], STEPS, TEMPLATES, *states(typed))
+    added = cb.add_or_remove([0, 1], [0, 0], STEPS, TEMPLATES, None, *states(typed))
     assert added[0]["files"]["pw.in"] == "edited by hand" and added[2]["program_id"] == "vasp"
     assert added[2]["files"] == TEMPLATES["vasp"]["files"]
     monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "wf-remove", "index": 0}})())
-    removed = cb.add_or_remove([0, 0], [1, 0], STEPS, TEMPLATES, *states(STEPS))
+    removed = cb.add_or_remove([0, 0], [1, 0], STEPS, TEMPLATES, None, *states(STEPS))
     assert [s["key"] for s in removed] == ["bands"] and removed[0]["uses"] == []
 
 
@@ -155,3 +155,48 @@ def test_run_submits_with_a_key(logged_in, fake_api):
     assert "calc-9" in out and "pending approval" in out
     assert http.calls[-1][2]["json"] == {"material_id": "mat-1"}
     assert http.calls[-1][2]["headers"]["Idempotency-Key"].startswith("k" * 32)
+
+
+SI = {"material_id": "mat-si", "name": "Si", "formula": "Si", "n_sites": 2, "spacegroup": {"symbol": "Fd-3m"}}
+IMPORTED = "&CONTROL\n/\nATOMIC_POSITIONS crystal\n  Si 0.0 0.0 0.0\n"
+
+
+def test_step_fields_have_their_own_labels(logged_in):
+    card = _render(cb.step_card(0, STEPS[0], STEPS, TEMPLATES))
+    for label in ("Key", "Label", "Nodes", "Walltime (h)"):
+        assert f'"children": "{label}"' in card, label
+    assert "key · label · nodes" not in card and "Structure: imported" in card
+    assert "choose or upload a material" in _render(cb.step_card(0, {**STEPS[0], "files": TEMPLATES["qe"]["files"]},
+                                                                 STEPS, TEMPLATES))
+    assert "from step scf" in _render(cb.step_card(1, {**STEPS[1], "uses": [{"step": "scf", "output": "structure"}]},
+                                                   STEPS, TEMPLATES))
+
+
+def test_editor_has_material_upload(logged_in):
+    editor = _render(pages.editor_layout("new"))
+    assert "wf-material-upload" in editor and "wf-run-material" in editor and "wf-material-info" in editor
+
+
+def test_upload_selects_the_new_material(logged_in, fake_api):
+    import base64
+    http = fake_api({("POST", "/materials/upload/"): (201, {"material": SI}),
+                     ("GET", "/materials/"): (200, {"results": [SI]})}, cb)
+    contents = "data:text/plain;base64," + base64.b64encode(b"data_Si\n").decode()
+    note, options, value = cb.upload_material(contents, "si.cif")
+    assert value == "mat-si" and options[0]["value"] == "mat-si" and "Uploaded Si" in _render(note)
+    assert http.calls[0][2]["json"]["filename"] == "si.cif"
+
+
+def test_choosing_a_material_imports_it_into_qe_steps(logged_in, fake_api, monkeypatch):
+    steps = [STEPS[0], {**STEPS[1], "uses": [{"step": "scf", "output": "structure"}]},
+             {**STEPS[0], "key": "v", "program_id": "vasp", "files": {"POSCAR": "{{POSCAR}}"}}]
+    http = fake_api({("GET", "/materials/mat-si/"): (200, {"material": SI}),
+                     ("POST", "/workflows/import-structure/"): (200, {"files": {"pw.in": IMPORTED}})}, cb)
+    new_steps, info = cb.choose_material("mat-si", steps, *states(steps))
+    imports = [c for c in http.calls if c[1].endswith("/import-structure/")]
+    assert len(imports) == 1 and imports[0][2]["json"]["material_id"] == "mat-si"    # only the scf step
+    assert new_steps[0]["files"]["pw.in"] == IMPORTED and new_steps[1]["files"]["pw.in"] == "bands input"
+    assert "into 1 Quantum ESPRESSO step." in _render(info) and "Fd-3m" in _render(info)
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "wf-add", "program": "qe"}})())
+    added = cb.add_or_remove([1, 0], [0, 0], STEPS, TEMPLATES, "mat-si", *states(STEPS))
+    assert added[-1]["files"]["pw.in"] == IMPORTED                                    # new QE steps too
