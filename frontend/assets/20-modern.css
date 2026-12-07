@@ -631,3 +631,17 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-prop-tile:focus-visible { outline: 3px solid var(--msp-accent); outline-offset: 2px; }
 .cat-magnetic.msp-prop-tile img { object-position: left center; }
 @media (prefers-reduced-motion: reduce) { .msp-prop-tile img { transition: none; } .msp-prop-tile:hover img { transform: none; } }
+
+/* --- landing hero: animated background (atoms and bonds on a canvas, assets/30-hero-anim.js, and two
+       drifting glows), under the readability gradient (::after) and the text --------------------------- */
+.msp-hero > .msp-hero-anim { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.msp-hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.msp-hero-glow { position: absolute; width: 46vw; height: 46vw; max-width: 720px; max-height: 720px; border-radius: 50%;
+  filter: blur(60px); opacity: .55; mix-blend-mode: screen; will-change: transform; }
+.msp-hero-glow.g1 { left: -8vw; top: -18vw; background: radial-gradient(circle, #22c7ee 0%, transparent 65%);
+  animation: msp-hero-drift-1 22s ease-in-out infinite alternate; }
+.msp-hero-glow.g2 { right: -10vw; bottom: -22vw; background: radial-gradient(circle, #7b3fe4 0%, transparent 65%);
+  animation: msp-hero-drift-2 28s ease-in-out infinite alternate; }
+@keyframes msp-hero-drift-1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(18vw, 10vw) scale(1.15); } }
+@keyframes msp-hero-drift-2 { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(-20vw, -8vw) scale(.95); } }
+@media (prefers-reduced-motion: reduce) { .msp-hero-glow { animation: none; } }

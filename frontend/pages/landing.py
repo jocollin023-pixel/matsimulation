@@ -73,6 +73,10 @@ def layout(**_):
     start = "/submit" if member else "/register"
     return html.Div([
         html.Section([
+            # animated background (assets/30-hero-anim.js draws atoms and bonds on the canvas)
+            html.Div([html.Div(className="msp-hero-glow g1"), html.Div(className="msp-hero-glow g2"),
+                      html.Canvas(className="msp-hero-canvas")],
+                     className="msp-hero-anim", **{"aria-hidden": "true"}),
             html.Div([
                 html.Div("A workspace for computational materials science", className="msp-eyebrow"),
                 html.H1(["From atomic structure ", html.Br(), html.Em("to material insight.")]),
