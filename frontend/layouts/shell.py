@@ -121,7 +121,6 @@ def topbar(user: dict) -> html.Header:
                   html.Span("Administration", className="crumb-admin"), html.Span("/", className="sep"),
                   html.Span(id="msp-crumb", className="here")], className="msp-crumbs"),
         html.Div([
-            theme_toggle(),
             # Unread-messages badge (next.md B3), polled by callbacks/messages.unread_badge.
             dcc.Interval(id="nav-unread-poll", interval=30_000, n_intervals=0),
             dcc.Link(dbc.Badge(id="nav-unread-messages", color="danger", pill=True, title="Unread messages"),
@@ -134,6 +133,7 @@ def topbar(user: dict) -> html.Header:
               if user.get("role") == "admin" else []),
             html.Div([name, html.Small(ROLE_LABELS.get(user.get("role"), user.get("role")))],
                      className="msp-user-name"),
+            theme_toggle(),                           # every header: the theme switch just before "Log out"
             html.Button(icon("logout"), id="logout-button", n_clicks=0, title="Log out",
                         className="msp-icon-btn", **{"aria-label": "Log out"}),
         ], className="msp-user"),

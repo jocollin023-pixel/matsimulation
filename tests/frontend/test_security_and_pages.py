@@ -232,6 +232,10 @@ def test_shell_has_sidebar_theme_toggle_and_crumb(app):
         shell = _render(serve_layout())
         assert "msp-sidebar" in shell and "theme-toggle" in shell and "msp-crumb" in shell
         assert "ico-bolt" in shell or "ico-plus" in shell
+        # in both logged-in headers the theme switch sits right before the "Log out" button
+        for toggle, logout in (("theme-toggle", "logout-button"), ("theme-toggle-home", "logout-button-home")):
+            ids = re.findall(r'"id": "([^"]+)"', shell)
+            assert ids.index(logout) == ids.index(toggle) + 1, (toggle, ids)
     assert page_title("/jobs") == "My jobs"
     assert page_title("/calculations/calc-1") == "Calculation"
     assert page_title("/admin/users/u1") == "User"
