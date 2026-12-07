@@ -11,9 +11,7 @@ from backend.engines.workflow.results.normalize import normalize
 from shared.enums import UserRole
 
 from . import structures as st
-from .test_materials import upload
-from .test_qe_adapter import pseudo_root  # noqa: F401  (fixture)
-from .test_submission import gateway, no_sync_throttle  # noqa: F401  (fixtures)
+from .helpers import upload
 
 W = "/api/v1/workflows"
 QE = runners.QeRawRunner()

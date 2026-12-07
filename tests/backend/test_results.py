@@ -14,8 +14,7 @@ from backend.engines.workflow.results import normalize as nz
 from backend.integrations.mongodb.collections import RESULTS
 
 from . import structures as st
-from .test_catalog_and_requests import req
-from .test_submission import detail, gateway, no_sync_throttle, setup, submitted  # noqa: F401  (fixtures)
+from .helpers import complete_flow, detail, req, submitted, vasp_task
 
 DATA = Path(__file__).parent / "data"
 
@@ -25,44 +24,6 @@ def fixture(name: str) -> dict:
     with gzip.open(DATA / f"{name}.json.gz", "rt", encoding="utf8") as fh:
         return json.load(fh)
 
-
-# --- DFT-style documents built from real pymatgen objects (atomate2 TaskDoc layout) ---------
-
-def _band_structure(structure):
-    from pymatgen.electronic_structure.bandstructure import BandStructureSymmLine
-    from pymatgen.electronic_structure.core import Spin
-    from pymatgen.symmetry.bandstructure import HighSymmKpath
-    kpath = HighSymmKpath(structure)
-    kpts, labels = kpath.get_kpoints(line_density=10, coords_are_cartesian=False)
-    rec = structure.lattice.reciprocal_lattice
-    k = np.linalg.norm(rec.get_cartesian_coords(np.asarray(kpts)), axis=1)
-    valence = [-12 + 2 * i - 0.5 * k for i in range(4)]
-    conduction = [6.2 + 1.5 * i + 0.8 * k for i in range(4)]
-    eig = np.array(valence + conduction) + 5.0                 # efermi = 5 eV, gap ~ 6.2 eV - ... at Gamma
-    labels_dict = {lbl: kp for lbl, kp in zip(labels, kpts) if lbl}
-    return BandStructureSymmLine(kpts, {Spin.up: eig}, rec, efermi=5.0, labels_dict=labels_dict,
-                                 structure=structure)
-
-
-def _complete_dos(structure):
-    from pymatgen.electronic_structure.core import Orbital, Spin
-    from pymatgen.electronic_structure.dos import CompleteDos, Dos
-    energies = np.linspace(-20, 25, 4501)
-    total = np.exp(-((energies - 2.0) ** 2)) + np.exp(-((energies - 9.0) ** 2))
-    pdos = {site: {Orbital.s: {Spin.up: total / 4}, Orbital.px: {Spin.up: total / 8}} for site in structure}
-    return CompleteDos(structure, Dos(5.0, energies, {Spin.up: total}), pdos)
-
-
-def vasp_task(structure, *, objects_key="vasp_objects", bs_key="bandstructure"):
-    return {
-        "output": {"energy": -43.4, "energy_per_atom": -5.425, "bandgap": 0.6, "structure": structure.as_dict(),
-                   "forces": [[0.0, 0.0, 0.01]] * len(structure), "stress": [[1, 0, 0], [0, 1, 0], [0, 0, 1]]},
-        "calcs_reversed": [{"output": {"efermi": 5.0, "is_metal": False, "is_gap_direct": False, "bandgap": 0.6,
-                                       "ionic_steps": [{"e_0_energy": -43.0, "forces": [[0, 0, 0.3]] * 8},
-                                                       {"e_0_energy": -43.4, "forces": [[0, 0, 0.01]] * 8}]}}],
-        objects_key: {bs_key: _band_structure(structure).as_dict(), "dos": _complete_dos(structure).as_dict()},
-        "dir_name": "node1:/scratch/run_1",
-    }
 
 
 # --- normalization ------------------------------------------------------------------------------
@@ -151,19 +112,11 @@ def test_missing_data_raises_normalization_error():
 
 # --- retrieval through the API ---------------------------------------------------------------------
 
-def _complete(gateway, outputs_by_name, run_dir=None):
-    flow = gateway.only_flow()
-    gateway.set_jobs(flow, lambda j: True, "COMPLETED")
-    gateway.set_flow(flow, "COMPLETED")
-    for name, output in outputs_by_name.items():
-        gateway.set_output(flow, lambda j, n=name: j.name == n, output, run_dir=run_dir)
-    return flow
-
 
 def test_results_are_normalized_once_and_cached(setup, gateway):
     client, _, mid = setup
     calc = submitted(client, req(mid, ["band_structure", "dos"]))
-    _complete(gateway, {"relax": vasp_task(st.silicon()), "static": vasp_task(st.silicon()),
+    complete_flow(gateway, {"relax": vasp_task(st.silicon()), "static": vasp_task(st.silicon()),
                         "nscf_line": vasp_task(st.silicon()), "nscf_uniform": vasp_task(st.silicon())})
     assert detail(client, calc["calculation_id"])["status"] == "completed"
     url = f"/api/v1/calculations/{calc['calculation_id']}"
@@ -213,7 +166,7 @@ def test_retried_job_is_read_again(setup, gateway):
 def test_broken_output_is_reported_not_raised(setup, gateway):
     client, _, mid = setup
     calc = submitted(client, req(mid, ["band_structure"], profile="custom", relax_first=False))
-    _complete(gateway, {"static": vasp_task(st.silicon()), "nscf_line": {"output": {}}})
+    complete_flow(gateway, {"static": vasp_task(st.silicon()), "nscf_line": {"output": {}}})
     detail(client, calc["calculation_id"])
     body = client.get(f"/api/v1/calculations/{calc['calculation_id']}/results/").json()
     assert any(e["kind"] == "band_structure" for e in body["errors"])
@@ -257,7 +210,7 @@ def run_dirs(tmp_path, gateway, monkeypatch):
 def test_file_listing_and_download(setup, gateway, run_dirs):
     client, _, mid = setup
     calc = submitted(client, req(mid, ["static"], profile="custom", relax_first=False))
-    _complete(gateway, {"static": vasp_task(st.silicon())}, run_dir=run_dirs)
+    complete_flow(gateway, {"static": vasp_task(st.silicon())}, run_dir=run_dirs)
     detail(client, calc["calculation_id"])
     url = f"/api/v1/calculations/{calc['calculation_id']}/files/"
     body = client.get(url).json()
@@ -279,7 +232,7 @@ def test_run_dirs_outside_allowed_roots_are_not_listed(setup, gateway, run_dirs,
     calc = submitted(client, req(mid, ["static"], profile="custom", relax_first=False))
     gateway.roots = [str(tmp_path / "elsewhere")]
     (tmp_path / "elsewhere").mkdir()
-    _complete(gateway, {"static": vasp_task(st.silicon())}, run_dir=run_dirs)
+    complete_flow(gateway, {"static": vasp_task(st.silicon())}, run_dir=run_dirs)
     detail(client, calc["calculation_id"])
     body = client.get(f"/api/v1/calculations/{calc['calculation_id']}/files/").json()
     assert body["files"] == [] and "not accessible" in body["note"]
@@ -288,7 +241,7 @@ def test_run_dirs_outside_allowed_roots_are_not_listed(setup, gateway, run_dirs,
 def test_large_files_are_refused(setup, gateway, run_dirs, monkeypatch):
     client, _, mid = setup
     calc = submitted(client, req(mid, ["static"], profile="custom", relax_first=False))
-    _complete(gateway, {"static": vasp_task(st.silicon())}, run_dir=run_dirs)
+    complete_flow(gateway, {"static": vasp_task(st.silicon())}, run_dir=run_dirs)
     detail(client, calc["calculation_id"])
     monkeypatch.setitem(settings.RESULTS, "MAX_DOWNLOAD_BYTES", 5)
     url = f"/api/v1/calculations/{calc['calculation_id']}/files/"

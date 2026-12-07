@@ -19,7 +19,7 @@ from backend.common.timeutils import utc_now
 from backend.integrations.mongodb.collections import AUDIT_LOGS, LAB_HPC_ACCOUNTS, PYLAB_NOTEBOOKS
 from shared.enums import UserRole
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 IMPORTER = ROOT / "hpc" / "admin" / "import_pylab_bundle.py"
 
 

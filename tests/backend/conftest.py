@@ -87,3 +87,67 @@ def catalog():
 
     from django.core.management import call_command
     call_command("seed_catalog", stdout=StringIO())
+
+
+# --- calculations (shared by the submission, results, admin and program tests) -------------------
+
+@pytest.fixture
+def gateway():
+    """A fake jobflow-remote gateway in place of the real one."""
+    from backend.integrations.jobflow_remote.gateway import override_gateway
+
+    from .fake_gateway import FakeGateway
+    fake = FakeGateway()
+    override_gateway(fake)
+    yield fake
+    override_gateway(None)
+
+
+@pytest.fixture(autouse=True)
+def no_sync_throttle(monkeypatch):
+    """Status sync on every read (tests that check the throttle set their own interval)."""
+    from django.conf import settings
+    monkeypatch.setitem(settings.JOBFLOW_REMOTE, "STATUS_SYNC_MIN_INTERVAL_SECONDS", 0)
+
+
+@pytest.fixture
+def setup(auth_client, catalog, gateway):
+    """(client, user, material id) of an expert with silicon uploaded. Experts' calculations go straight to
+    the queue; the approval gate for plain users is tested in test_approval.py."""
+    from . import structures as st
+    from .helpers import upload
+    client, user = auth_client(role=UserRole.EXPERT)
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    return client, user, mid
+
+
+@pytest.fixture
+def expert(auth_client, catalog, gateway):
+    """(client, user) of an expert named erin."""
+    return auth_client("erin", role=UserRole.EXPERT)
+
+
+@pytest.fixture
+def three(expert):
+    """Material ids of three structures uploaded by ``expert`` (silicon, rock salt, iron)."""
+    from . import structures as st
+    from .helpers import add_structures, zip_of
+    client, _ = expert
+    results = add_structures(client, files=[{"filename": "si.cif", "content": st.cif(st.silicon())},
+                                            {"filename": "POSCAR", "content": st.poscar(st.rocksalt())}],
+                             zip=zip_of({"fe.cif": st.cif(st.iron()), "notes.txt": "hello"}))
+    ok = [r for r in results if r["ok"]]
+    assert len(ok) == 3
+    return [r["material"]["material_id"] for r in ok]
+
+
+@pytest.fixture
+def pseudo_root(tmp_path, monkeypatch):
+    """A fake SSSP_efficiency pseudopotential library (QE_PSEUDO_DIR)."""
+    from backend.engines.workflow.adapters.qe import inputs
+    lib = tmp_path / "pseudo" / "SSSP_efficiency"
+    lib.mkdir(parents=True)
+    for name in ("Cu_pbe_v1.2.uspp.F.UPF", "si_pbe_v1.uspp.F.UPF", "Si.extra.txt"):
+        (lib / name).write_text("fake")
+    monkeypatch.setenv(inputs.PSEUDO_ENV, str(tmp_path / "pseudo"))
+    return lib

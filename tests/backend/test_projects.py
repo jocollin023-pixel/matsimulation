@@ -1,14 +1,10 @@
 """Projects: named groups of a user's calculations (jobs)."""
 
-import pytest
 
 from backend.common.db import collection
 from backend.integrations.mongodb.collections import AUDIT_LOGS, CALCULATIONS
-from shared.enums import UserRole
 
-from .test_batches import submit_batch, three  # noqa: F401  (fixture)
-from .test_catalog_and_requests import req
-from .test_submission import gateway, no_sync_throttle, setup, submit, submitted  # noqa: F401  (fixtures)
+from .helpers import req, submit, submit_batch, submitted
 
 P = "/api/v1/projects"
 CALCS = "/api/v1/calculations/"
@@ -121,9 +117,4 @@ def test_a_batch_goes_into_one_project(expert, three):  # noqa: F811
     assert len(jobs_of(client, proj["project_id"])) == 3
     assert projects(client)["Screening"]["jobs"]["total"] == 3
 
-
-@pytest.fixture
-def expert(auth_client, catalog, gateway):  # noqa: F811
-    client, user = auth_client("erin", role=UserRole.EXPERT)
-    return client, user
 

@@ -7,8 +7,7 @@ from backend.common.db import collection
 from backend.integrations.mongodb.collections import NOTIFICATIONS
 from shared.enums import UserRole
 
-from .test_catalog_and_requests import req
-from .test_submission import gateway, no_sync_throttle, setup, submitted  # noqa: F401  (fixtures)
+from .helpers import req, submitted
 
 M = "/api/v1/messaging"
 

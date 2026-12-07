@@ -1,60 +1,14 @@
 """Phase 3: planning, idempotent submission, recovery, status sync, cancel, retry, reconcile."""
 
-import uuid
 
-import pytest
 from django.conf import settings
 
 from backend.common.db import collection
-from backend.integrations.jobflow_remote.gateway import override_gateway
 from backend.integrations.mongodb.collections import CALCULATIONS, NOTIFICATIONS, PROPERTIES
 from shared.enums import UserRole
 
 from . import structures as st
-from .fake_gateway import FakeGateway
-from .test_catalog_and_requests import req
-from .test_materials import upload
-
-SUBMIT = "/api/v1/calculations/submit/"
-
-
-@pytest.fixture
-def gateway():
-    fake = FakeGateway()
-    override_gateway(fake)
-    yield fake
-    override_gateway(None)
-
-
-@pytest.fixture
-def setup(auth_client, catalog, gateway):
-    # An expert: their calculations go straight to the queue, which is what these tests exercise.
-    # The approval gate for plain users is tested in test_approval.py.
-    client, user = auth_client(role=UserRole.EXPERT)
-    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
-    return client, user, mid
-
-
-def submit(client, payload, key=None):
-    return client.post(SUBMIT, payload, format="json", HTTP_IDEMPOTENCY_KEY=key or uuid.uuid4().hex)
-
-
-def detail(client, calc_id):
-    resp = client.get(f"/api/v1/calculations/{calc_id}/")
-    assert resp.status_code == 200, resp.json()
-    return resp.json()["calculation"]
-
-
-def submitted(client, payload):
-    resp = submit(client, payload)
-    assert resp.status_code == 201, resp.json()
-    return resp.json()["calculation"]
-
-
-@pytest.fixture(autouse=True)
-def no_sync_throttle(monkeypatch):
-    monkeypatch.setitem(settings.JOBFLOW_REMOTE, "STATUS_SYNC_MIN_INTERVAL_SECONDS", 0)
-
+from .helpers import SUBMIT, detail, req, submit, submitted, upload
 
 # --- plan ----------------------------------------------------------------------------
 

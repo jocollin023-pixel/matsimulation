@@ -1,64 +1,17 @@
 """Batch calculations over many structures (next.md C3)."""
 
 import base64
-import io
 import uuid
-import zipfile
-
-import pytest
 
 from backend.common.db import collection
 from backend.integrations.mongodb.collections import AUDIT_LOGS, CALCULATIONS, NOTIFICATIONS
 from shared.enums import UserRole
 
 from . import structures as st
-from .test_catalog_and_requests import req
-from .test_submission import gateway, no_sync_throttle  # noqa: F401  (fixtures)
+from .helpers import add_structures, batch_config, submit_batch, zip_of
 
 M = "/api/v1/materials"
 B = "/api/v1/calculations/batches"
-
-
-def config():
-    body = req("unused", ["static"])
-    body.pop("material_id")
-    return body
-
-
-def add_structures(client, **payload):
-    resp = client.post(f"{M}/bulk/", payload, format="json")
-    assert resp.status_code == 200, resp.json()
-    return resp.json()["results"]
-
-
-def zip_of(files: dict) -> str:
-    buffer = io.BytesIO()
-    with zipfile.ZipFile(buffer, "w") as archive:
-        for name, text in files.items():
-            archive.writestr(name, text)
-    return base64.b64encode(buffer.getvalue()).decode()
-
-
-def submit_batch(client, material_ids, key=None, **extra):
-    return client.post(f"{B}/", {"config": config(), "material_ids": material_ids, **extra}, format="json",
-                       HTTP_IDEMPOTENCY_KEY=key or uuid.uuid4().hex)
-
-
-@pytest.fixture
-def expert(auth_client, catalog, gateway):
-    client, user = auth_client("erin", role=UserRole.EXPERT)
-    return client, user
-
-
-@pytest.fixture
-def three(expert):
-    client, _ = expert
-    results = add_structures(client, files=[{"filename": "si.cif", "content": st.cif(st.silicon())},
-                                            {"filename": "POSCAR", "content": st.poscar(st.rocksalt())}],
-                             zip=zip_of({"fe.cif": st.cif(st.iron()), "notes.txt": "hello"}))
-    ok = [r for r in results if r["ok"]]
-    assert len(ok) == 3
-    return [r["material"]["material_id"] for r in ok]
 
 
 def test_bulk_structures_report_each_file(expert):
@@ -82,7 +35,7 @@ def test_bulk_validation(expert):
 
 def test_validate_reports_per_structure(expert, three):
     client, _ = expert
-    body = client.post(f"{B}/validate/", {"config": config(), "material_ids": [*three, "mat-missing"]},
+    body = client.post(f"{B}/validate/", {"config": batch_config(), "material_ids": [*three, "mat-missing"]},
                        format="json").json()
     assert body["count"] == 4 and body["valid"] is False and body["needs_approval"] is False
     assert [i["valid"] for i in body["items"]] == [True, True, True, False]

@@ -10,7 +10,7 @@ from backend.engines.workflow.adapters.vasp.adapter import VaspAdapter
 from backend.integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
 
 from . import structures as st
-from .test_materials import upload
+from .helpers import req, upload
 
 
 @pytest.fixture
@@ -18,11 +18,6 @@ def user_with_si(auth_client, catalog):
     client, user = auth_client()
     mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
     return client, mid
-
-
-def req(material_id, properties=("band_structure",), method="pbe", profile="standard", **params):
-    return {"material_id": material_id, "program_id": "vasp", "properties": list(properties), "method_id": method,
-            "profile_id": profile, "parameters": params}
 
 
 def fields(body, kind="errors"):
@@ -45,7 +40,6 @@ def test_seed_is_idempotent_and_keeps_admin_edits(catalog):
     assert collection(MODELING_PROGRAMS).find_one({"program_id": "vasp"})["pricing"]["credits_per_core_hour"] == 3
     call_command("seed_catalog", "--update", stdout=StringIO())
     assert collection(MODELING_PROGRAMS).find_one({"program_id": "vasp"})["pricing"]["credits_per_core_hour"] == 1.0
-
 
 
 def test_seed_refreshes_selected_fields_of_one_program(catalog):

@@ -9,9 +9,7 @@ from backend.integrations.mongodb.collections import AUDIT_LOGS, NOTIFICATIONS
 from shared.enums import UserRole
 
 from . import structures as st
-from .test_catalog_and_requests import req
-from .test_materials import upload
-from .test_submission import SUBMIT, detail, gateway, no_sync_throttle, submit  # noqa: F401  (fixtures)
+from .helpers import detail, req, submit, upload
 
 APPROVALS = "/api/v1/admin/approvals/"
 

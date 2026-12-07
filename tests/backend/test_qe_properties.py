@@ -15,9 +15,8 @@ from backend.engines.workflow.results.geometry import analyze
 from backend.engines.workflow.results.normalize import normalize
 
 from . import structures as st
-from .test_materials import upload
+from .helpers import submit, upload
 from .test_qe_adapter import copper, qe_req
-from .test_submission import gateway, no_sync_throttle, submit  # noqa: F401  (fixtures)
 
 SETTINGS = inputs.qe_settings({"ecutwfc": 40, "kspacing": 0.5, "relax_fmax": 0.02, "relax_steps": 200,
                                "eos_points": 7, "eos_strain": 0.06, "elastic_strain": 0.01,

@@ -15,7 +15,7 @@ from backend.common.db import collection
 from backend.engines.jupyter.server import KERNEL_NAME
 from backend.integrations.mongodb.collections import AUDIT_LOGS, PYLAB_NOTEBOOKS
 
-from .test_pylab import LAB, execute, expert, jupyter, lab_root, new_notebook, session, ticket  # noqa: F401
+from .lab import LAB, execute, new_notebook, session, ticket
 
 MIRROR = Path(settings.ROOT_DIR) / "requirements" / "virtual-pypi"
 

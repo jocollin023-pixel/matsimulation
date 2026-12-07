@@ -19,8 +19,7 @@ from backend.engines.workflow.results.normalize import normalize
 from backend.integrations.mongodb.collections import CALCULATIONS
 
 from . import structures as st
-from .test_materials import upload
-from .test_submission import gateway, no_sync_throttle, submit  # noqa: F401  (fixtures)
+from .helpers import submit, upload
 
 
 def copper():
@@ -30,16 +29,6 @@ def copper():
 
 SETTINGS = inputs.qe_settings({"ecutwfc": 40, "kspacing": 0.4, "relax_fmax": 0.05, "relax_steps": 60,
                                "band_line_density": 5, "dos_kspacing": 0.4}, {"pseudo_family": "SSSP_efficiency"})
-
-
-@pytest.fixture
-def pseudo_root(tmp_path, monkeypatch):
-    lib = tmp_path / "pseudo" / "SSSP_efficiency"
-    lib.mkdir(parents=True)
-    for name in ("Cu_pbe_v1.2.uspp.F.UPF", "si_pbe_v1.uspp.F.UPF", "Si.extra.txt"):
-        (lib / name).write_text("fake")
-    monkeypatch.setenv(inputs.PSEUDO_ENV, str(tmp_path / "pseudo"))
-    return lib
 
 
 # --- catalog and planning --------------------------------------------------------------------

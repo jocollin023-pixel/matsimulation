@@ -32,8 +32,7 @@ from backend.engines.workflow.adapters.cp2k import (
 from backend.engines.workflow.results.normalize import normalize
 
 from . import structures as st
-from .test_materials import upload
-from .test_submission import gateway, no_sync_throttle, submit  # noqa: F401  (fixtures)
+from .helpers import submit, upload
 
 pytest.importorskip("atomate2.cp2k")
 

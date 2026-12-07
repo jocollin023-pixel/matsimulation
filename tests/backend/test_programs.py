@@ -17,7 +17,7 @@ from backend.engines.workflow.adapters.vasp import catalog as vasp_catalog
 from backend.engines.workflow.parameters import validate_schema
 
 from . import structures as st
-from .test_materials import upload
+from .helpers import upload
 
 CATALOGS = [vasp_catalog, cp2k_catalog, abinit_catalog, aims_catalog, forcefields_catalog, lammps_catalog]
 EXPECTED_PROPERTIES = {

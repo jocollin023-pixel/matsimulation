@@ -9,7 +9,7 @@ from backend.common.db import collection
 from backend.integrations.mongodb.collections import MATERIALS
 
 from . import structures as st
-from .test_results import _band_structure, _complete_dos
+from .helpers import band_structure, complete_dos
 
 T = "/api/v1/tools"
 
@@ -82,10 +82,10 @@ def test_save_as_material(client):
 
 
 def test_plot_band_structure_and_dos_json(client):
-    bs = _band_structure(st.silicon())
+    bs = band_structure(st.silicon())
     body = client.post(f"{T}/plot/parse/", {"content": json.dumps(bs.as_dict())}, format="json").json()
     assert body["kind"] == "band_structure" and body["data"]["segments"]
-    dos = _complete_dos(st.silicon())
+    dos = complete_dos(st.silicon())
     body = client.post(f"{T}/plot/parse/", {"content": json.dumps(dos.as_dict())}, format="json").json()
     assert body["kind"] == "dos" and body["data"]["energies_ev"]
 

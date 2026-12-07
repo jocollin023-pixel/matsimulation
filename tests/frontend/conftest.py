@@ -5,13 +5,12 @@ The backend is never contacted: tests inject a fake HTTP layer into ApiClient.
 
 import os
 import sys
+from datetime import UTC
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 os.environ["APP_ENV"] = "testing"
-
-from datetime import UTC
 
 import pytest  # noqa: E402
 

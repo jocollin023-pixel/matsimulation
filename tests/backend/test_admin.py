@@ -12,12 +12,9 @@ from shared.enums import UserRole
 
 from . import structures as st
 from .conftest import PASSWORD, login
-from .test_catalog_and_requests import req
-from .test_materials import upload
-from .test_submission import gateway, no_sync_throttle, submit, submitted  # noqa: F401  (fixtures)
+from .helpers import req, submit, submitted, upload
 
 ADMIN = "/api/v1/admin"
-
 
 
 def test_platform_statistics(admin, auth_client, gateway):  # noqa: F811

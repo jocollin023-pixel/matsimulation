@@ -31,8 +31,7 @@ from backend.engines.workflow.adapters.abinit import (
 from backend.engines.workflow.results.normalize import normalize
 
 from . import structures as st
-from .test_materials import upload
-from .test_submission import gateway, no_sync_throttle, submit  # noqa: F401  (fixtures)
+from .helpers import submit, upload
 
 abipy = pytest.importorskip("abipy")
 PSEUDO_DIR = Path(abipy.__file__).parent / "data" / "pseudos"

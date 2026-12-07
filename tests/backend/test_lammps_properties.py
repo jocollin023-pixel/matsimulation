@@ -18,8 +18,7 @@ from backend.engines.workflow.adapters.lammps import basic, defects, dynamics, e
 from backend.engines.workflow.results.normalize import normalize
 
 from . import structures as st
-from .test_materials import upload
-from .test_submission import gateway, no_sync_throttle, submit  # noqa: F401  (fixtures)
+from .helpers import submit, upload
 
 AL = {"pair_style": "eam/alloy", "potential_file": "Al99.eam.alloy", "elements": ["Al"]}
 SETTINGS = engine.lammps_settings({"relax_fmax": 2e-3, "slab_thickness": 6.0, "slab_vacuum": 10.0,

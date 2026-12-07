@@ -4,101 +4,17 @@ saving, project files, connected results and export (design: Python Lab.png)."""
 import asyncio
 import base64
 import json
-import time
 
-import pytest
-from asgiref.sync import async_to_sync
-from channels.routing import URLRouter
-from channels.testing import WebsocketCommunicator
-from django.conf import settings
 from django.core import signing
 
 from backend.apps.pylab import notebook_service as svc
-from backend.apps.pylab.routing import websocket_urlpatterns
 from backend.common.db import collection
-from backend.engines.jupyter import ENGINE_ID, JupyterEngine, KernelLimits
-from backend.engines.registry import override_engine
 from backend.integrations.mongodb.collections import PYLAB_NOTEBOOKS
 from shared.enums import UserRole
 
-from . import structures as st
-from .test_catalog_and_requests import req
-from .test_results import _complete, vasp_task
-from .test_submission import detail, gateway, no_sync_throttle, setup, submitted  # noqa: F401  (fixtures)
-
-LAB = "/api/v1/pylab"
-WS_APP = URLRouter(websocket_urlpatterns)
-
-
-@pytest.fixture(scope="module")
-def jupyter(tmp_path_factory):
-    """One real Jupyter Server for the module (starting one takes a few seconds)."""
-    root = tmp_path_factory.mktemp("pylab")
-    engine = JupyterEngine(root, KernelLimits(idle_seconds=300))
-    yield engine
-    engine.stop_server()
-
-
-@pytest.fixture
-def lab_root(jupyter, monkeypatch):
-    monkeypatch.setattr(settings, "PYLAB", {**settings.PYLAB, "ROOT": str(jupyter.root), "MAX_UPLOAD_MB": 1})
-    override_engine(ENGINE_ID, jupyter)
-    yield jupyter.root
-    override_engine(ENGINE_ID, None)
-
-
-@pytest.fixture
-def expert(auth_client, lab_root):
-    return auth_client("erin", role=UserRole.EXPERT)
-
-
-def new_notebook(client, name="silicon_dos_analysis", project="Silicon study") -> dict:
-    resp = client.post(f"{LAB}/notebooks/", {"name": name, "project": project}, format="json")
-    assert resp.status_code == 201, resp.json()
-    return resp.json()["notebook"]
-
-
-def ticket(client, nb_id) -> str:
-    resp = client.post(f"{LAB}/notebooks/{nb_id}/ticket/")
-    assert resp.status_code == 200, resp.json()
-    return resp.json()["ticket"]
-
-
-# --- WebSocket helpers -------------------------------------------------------------------------
-
-async def _receive_until(ws, predicate, timeout=60):
-    """Messages up to and including the first one matching ``predicate``."""
-    seen, deadline = [], time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        msg = await ws.receive_json_from(timeout=deadline - time.monotonic())
-        seen.append(msg)
-        if predicate(msg):
-            return seen
-    raise AssertionError(f"timed out; got {seen}")
-
-
-def session(nb_id, tk, script):
-    """Open the notebook's WebSocket, wait for the kernel, run ``script(ws, opened)`` and close."""
-    async def run():
-        ws = WebsocketCommunicator(WS_APP, f"/ws/pylab/{nb_id}/?ticket={tk}")
-        connected, code = await ws.connect(timeout=60)
-        if not connected:
-            return code
-        opened = await _receive_until(ws, lambda m: m["type"] == "kernel" and m["state"] in ("idle", "busy"))
-        try:
-            return await script(ws, opened)
-        finally:
-            await ws.disconnect()
-    return async_to_sync(run)()
-
-
-async def execute(ws, cell_id, code, timeout=60):
-    await ws.send_json_to({"type": "execute", "cell_id": cell_id, "code": code})
-    msgs = await _receive_until(ws, lambda m: m["type"] == "done" and m["cell_id"] == cell_id, timeout)
-    return {"outputs": [m["output"] for m in msgs if m["type"] == "output" and m["cell_id"] == cell_id],
-            "count": next((m["execution_count"] for m in msgs if m["type"] == "execute_input"), None),
-            "status": msgs[-1]["status"], "messages": msgs}
-
+from .. import structures as st
+from ..helpers import complete_flow, detail, req, submitted, vasp_task
+from .lab import LAB, execute, new_notebook, receive_until, session, ticket
 
 # --- tests -----------------------------------------------------------------------------------
 
@@ -168,9 +84,9 @@ def test_websocket_runs_cells_in_an_ipython_kernel_and_saves(expert, lab_root):
         # interrupt a long-running cell
         # (a Python loop: on Windows an interrupt cannot cut a time.sleep() short; on Linux it can)
         await ws.send_json_to({"type": "execute", "cell_id": "c6", "code": "while True:\n    pass"})
-        await _receive_until(ws, lambda m: m["type"] == "execute_input" and m["cell_id"] == "c6")
+        await receive_until(ws, lambda m: m["type"] == "execute_input" and m["cell_id"] == "c6")
         await ws.send_json_to({"type": "interrupt"})
-        stopped = await _receive_until(ws, lambda m: m["type"] == "done" and m["cell_id"] == "c6")
+        stopped = await receive_until(ws, lambda m: m["type"] == "done" and m["cell_id"] == "c6")
         assert stopped[-1]["status"] == "error"
         assert any(m["type"] == "output" and m["output"].get("ename") == "KeyboardInterrupt" for m in stopped)
         # save: the browser sends the notebook back, nbformat-checked
@@ -179,13 +95,13 @@ def test_websocket_runs_cells_in_an_ipython_kernel_and_saves(expert, lab_root):
         notebook["cells"][1]["outputs"] = [first["outputs"][1]]
         notebook["cells"][1]["execution_count"] = 1
         await ws.send_json_to({"type": "save", "notebook": notebook})
-        assert (await _receive_until(ws, lambda m: m["type"] in ("saved", "error")))[-1]["type"] == "saved"
+        assert (await receive_until(ws, lambda m: m["type"] in ("saved", "error")))[-1]["type"] == "saved"
         await ws.send_json_to({"type": "save", "notebook": {"cells": [{"cell_type": "nonsense"}]}})
-        bad = (await _receive_until(ws, lambda m: m["type"] in ("saved", "error")))[-1]
+        bad = (await receive_until(ws, lambda m: m["type"] in ("saved", "error")))[-1]
         assert bad["type"] == "error" and bad["context"] == "save"
         # restart clears the variables
         await ws.send_json_to({"type": "restart"})
-        await _receive_until(ws, lambda m: m["type"] == "kernel" and m["state"] == "restarting")
+        await receive_until(ws, lambda m: m["type"] == "kernel" and m["state"] == "restarting")
         await asyncio.sleep(1)
         after = await execute(ws, "c7", "x")
         assert after["outputs"][0]["ename"] == "NameError"
@@ -273,7 +189,7 @@ def test_connect_a_completed_calculation(setup, gateway, lab_root):
     nb = new_notebook(client)
     url = f"{LAB}/notebooks/{nb['notebook_id']}/connect/"
     assert client.post(url, {"calculation_id": calc["calculation_id"]}, format="json").status_code == 400
-    _complete(gateway, {"relax": vasp_task(st.silicon()), "static": vasp_task(st.silicon()),
+    complete_flow(gateway, {"relax": vasp_task(st.silicon()), "static": vasp_task(st.silicon()),
                         "nscf_line": vasp_task(st.silicon()), "nscf_uniform": vasp_task(st.silicon())})
     assert detail(client, calc["calculation_id"])["status"] == "completed"
     client.get(f"/api/v1/calculations/{calc['calculation_id']}/results/")

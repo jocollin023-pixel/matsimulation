@@ -29,8 +29,7 @@ from backend.engines.workflow.adapters.vasp import (
 from backend.engines.workflow.results.normalize import normalize
 
 from . import structures as st
-from .test_materials import upload
-from .test_submission import gateway, no_sync_throttle, submit  # noqa: F401  (fixtures)
+from .helpers import submit, upload
 
 SETTINGS = engine.vasp_settings(
     {"encut": 400, "kspacing": 0.5, "ediff": 1e-5, "ismear": 0, "sigma": 0.05, "ispin": 1, "ediffg": -0.01,
