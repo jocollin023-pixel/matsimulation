@@ -32,3 +32,4 @@ var/
 
 # Local stand-in for the private PyPI (hpc/dev/build_virtual_pypi.py); rebuilt on demand
 requirements/virtual-pypi/
+backend/jupyter/lab-extensions/node_modules/
