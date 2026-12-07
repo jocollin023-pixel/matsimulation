@@ -17,6 +17,12 @@
 | dielectric   | ``cp2k_dielectric``: ε∞, Born charges, IR, ε0, piezo (response)            |
 | polarization | ``cp2k_polarization``: Berry-phase polarization (response)                 |
 | md           | ``cp2k_md``: molecular dynamics, g(r), MSD, diffusion (dynamics)           |
+| magnetic     | ``cp2k_magnetic``: NM/FM/AFM orderings, J₁, spin density (magnetism)       |
+| hubbard      | ``cp2k_hubbard``: DFT+U against U = 0 (magnetism)                          |
+| defects      | ``cp2k_defects``: charged point defects and levels (defects)               |
+| migration    | ``cp2k_migration``: CI-NEB vacancy hops (defects)                          |
+| optics       | ``cp2k_tddfpt``: TDDFT excitations and spectrum (excited)                  |
+| transport    | ``cp2k_transport``: dense-mesh bands, BoltzTraP2 (transport)               |
 
 Every engine starts from the relaxed structure when the relax stage is planned. The method's functional,
 dispersion correction and hybrid settings reach both the atomate2 stages and the engines (``generator_settings``);
@@ -50,13 +56,17 @@ def build_cp2k_flow(request: CalculationRequest, stage_keys: list[str], structur
         )
         from jobflow import Flow
 
+    from backend.engines.workflow.adapters.cp2k.defects import cp2k_defects, cp2k_migration
     from backend.engines.workflow.adapters.cp2k.dynamics import cp2k_md
     from backend.engines.workflow.adapters.cp2k.electronic import cp2k_charge, cp2k_pdos
     from backend.engines.workflow.adapters.cp2k.energetics import cp2k_energetics
     from backend.engines.workflow.adapters.cp2k.engine import cp2k_settings
+    from backend.engines.workflow.adapters.cp2k.excited import cp2k_tddfpt
+    from backend.engines.workflow.adapters.cp2k.magnetism import cp2k_hubbard, cp2k_magnetic
     from backend.engines.workflow.adapters.cp2k.mechanics import cp2k_elastic, cp2k_eos
     from backend.engines.workflow.adapters.cp2k.response import cp2k_dielectric, cp2k_polarization
     from backend.engines.workflow.adapters.cp2k.surfaces import cp2k_surface
+    from backend.engines.workflow.adapters.cp2k.transport import cp2k_transport
     from backend.engines.workflow.adapters.cp2k.vibrations import cp2k_phonons, cp2k_qha
 
     params, method = request.parameters, request.method
@@ -86,7 +96,9 @@ def build_cp2k_flow(request: CalculationRequest, stage_keys: list[str], structur
     for key, engine in (("eos", cp2k_eos), ("elastic", cp2k_elastic), ("energetics", cp2k_energetics),
                         ("pdos", cp2k_pdos), ("charge", cp2k_charge), ("surface", cp2k_surface),
                         ("phonons", cp2k_phonons), ("qha", cp2k_qha), ("dielectric", cp2k_dielectric),
-                        ("polarization", cp2k_polarization), ("md", cp2k_md)):
+                        ("polarization", cp2k_polarization), ("md", cp2k_md), ("magnetic", cp2k_magnetic),
+                        ("hubbard", cp2k_hubbard), ("defects", cp2k_defects), ("migration", cp2k_migration),
+                        ("optics", cp2k_tddfpt), ("transport", cp2k_transport)):
         if key in stages:
             add(engine(current, engine_settings), key)
 

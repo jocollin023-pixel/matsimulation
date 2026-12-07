@@ -435,3 +435,12 @@ def test_dielectric_view_shows_warnings_and_piezo_note():
          "warnings": ["Γ mode 4 is unstable"]}
     out = _render(rv.dielectric_view(d))
     assert "Centrosymmetric structure" in out and "Γ mode 4 is unstable" in out
+
+
+def test_optics_view_lists_tddft_excitations():
+    o = {"energy_ev": [0, 1, 2], "real": [2, 2.1, 2.3], "imaginary": [0, 0.1, 0.5], "transitions": {"peaks": []},
+         "excitations": [{"state": 1, "energy_ev": 3.2, "oscillator_strength": 1e-6},
+                         {"state": 2, "energy_ev": 3.5, "oscillator_strength": 0.021}],
+         "optical_gap_ev": 3.5, "kohn_sham_gap_ev": 2.9}
+    out = _render(rv.optics_view(o))
+    assert "Excitations (TDDFT)" in out and "optical gap 3.500 eV" in out and "0.021" in out and "3.200" in out

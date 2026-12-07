@@ -38,12 +38,19 @@ STAGE_LABELS = {
     "dielectric": "Finite fields, displacements and strains (Γ supercell)",
     "polarization": "Berry-phase polarization (Γ supercell)",
     "md": "Molecular dynamics (Γ supercell)",
+    "magnetic": "Magnetic orderings (NM, FM, AFM)",
+    "hubbard": "DFT and DFT+U ground states (Γ supercell)",
+    "defects": "Defect supercells: charge states, relaxations, references",
+    "migration": "Nudged elastic band (vacancy hops)",
+    "optics": "Linear-response TDDFT excitations (Γ supercell)",
+    "transport": "Band energies on a dense mesh, BoltzTraP2",
 }
 STAGE_DEPENDENCIES = {
     "relax": [], "static": ["relax"], "nscf_line": ["static"], "nscf_uniform": ["static"],
     "eos": ["relax"], "elastic": ["relax"], "energetics": ["relax"], "pdos": ["relax"], "charge": ["relax"],
     "surface": ["relax"], "phonons": ["relax"], "qha": ["relax"], "dielectric": ["relax"], "polarization": ["relax"],
-    "md": ["relax"],
+    "md": ["relax"], "magnetic": ["relax"], "hubbard": ["relax"], "defects": ["relax"], "migration": ["relax"],
+    "optics": ["relax"], "transport": ["relax"],
 }
 _ELEC = ("cutoff", "rel_cutoff", "eps_scf", "kpoint_density", "smearing")
 STAGE_PARAMETERS = {
@@ -65,6 +72,15 @@ STAGE_PARAMETERS = {
     "polarization": ("cutoff", "rel_cutoff", "eps_scf", "gamma_min_length"),
     "md": ("cutoff", "rel_cutoff", "eps_scf", "smearing", "md_ensemble", "md_temperature", "md_steps",
            "md_timestep", "md_pressure", "md_min_length", "md_equilibration"),
+    "magnetic": ("cutoff", "rel_cutoff", "eps_scf", "kpoint_density"),
+    "hubbard": ("cutoff", "rel_cutoff", "eps_scf", "gamma_min_length", "hubbard_u", "hubbard_j"),
+    "defects": ("cutoff", "rel_cutoff", "eps_scf", "smearing", "max_force", "defect_min_length", "defect_dopant",
+                "defect_max_interstitials", "defect_charges", "defect_dielectric", "reference_box"),
+    "migration": ("cutoff", "rel_cutoff", "eps_scf", "smearing", "max_force", "defect_min_length", "neb_images",
+                  "neb_fmax"),
+    "optics": ("cutoff", "rel_cutoff", "eps_scf", "gamma_min_length", "tddfpt_states", "optics_broadening"),
+    "transport": ("cutoff", "rel_cutoff", "eps_scf", "kpoint_density", "dos_kpoint_density", "transport_tau_fs",
+                  "transport_t_max"),
 }
 CP2K_RESULT_SOURCES = {
     "eos": (("eos",), None),
@@ -78,6 +94,12 @@ CP2K_RESULT_SOURCES = {
     "dielectric": (("dielectric", "vibrational_spectra"), None),
     "polarization": (("dielectric",), None),
     "md": (("md",), None),
+    "magnetic": (("magnetism",), None),
+    "hubbard": (("hubbard",), None),
+    "defects": (("defects",), None),
+    "migration": (("migration",), None),
+    "optics": (("optics",), None),
+    "transport": (("transport",), None),
 }
 METALLIC_HINT = frozenset({"Li", "Na", "K", "Mg", "Al", "Cu", "Ag", "Au", "Fe", "Ni", "Co", "Pt", "Pd", "Zn"})
 RELAX_STEPS = 6                    # typical optimizer steps of a fixed-cell relaxation, for the estimate
@@ -85,8 +107,12 @@ ELASTIC_DEFORMATIONS = 24          # 6 independent strains x 4 magnitudes
 SLAB_SIZE_FACTOR = 4
 HYBRID_MIN_WIDTH = 10.0            # Å: Γ-only hybrids need cells at least this wide
 MD_STEP_FRACTION = 0.3             # one MD step ≈ this fraction of an SCF (extrapolated wavefunctions)
+NEB_STEPS = 30                     # typical optimizer steps of a NEB
+TDDFPT_FACTOR = 20                 # TDDFPT run ≈ this many SCFs (grows with the number of states)
 GAMMA_STAGES = {"pdos": "gamma_min_length", "dielectric": "gamma_min_length", "polarization": "gamma_min_length",
-                "md": "md_min_length", "phonons": "phonon_min_length", "qha": "phonon_min_length"}
+                "md": "md_min_length", "phonons": "phonon_min_length", "qha": "phonon_min_length",
+                "hubbard": "gamma_min_length", "optics": "gamma_min_length", "defects": "defect_min_length",
+                "migration": "defect_min_length"}
 
 
 def supercell_multiple(facts, min_length: float) -> int:
@@ -141,6 +167,22 @@ class Cp2kAdapter(StagedAdapter):
             return 1 + 6 + n_disp + 12                  # probe, ±fields, displacements, ±strains
         if key == "md":
             return int(params.get("md_steps") or 2000) * MD_STEP_FRACTION
+        if key == "magnetic":
+            return 2 + 4 * 2                            # NM, FM and up to four AFM orderings in doubled cells
+        if key == "hubbard":
+            return 2
+        if key == "defects":
+            elements = len(set(request.structure.elements))
+            defects = 2 * elements + 1                  # vacancies and interstitials (rough count)
+            charges = 2 * int(params.get("defect_charges") or 0) + 1
+            return 1 + defects * charges * RELAX_STEPS + elements * RELAX_STEPS     # + elemental references
+        if key == "migration":
+            return min(2, len(set(request.structure.elements))) * (
+                2 * RELAX_STEPS + int(params.get("neb_images") or 5) * NEB_STEPS)
+        if key == "optics":
+            return TDDFPT_FACTOR * max(1.0, int(params.get("tddfpt_states") or 10) / 10)
+        if key == "transport":
+            return 3
         return 1
 
     def stage_cost(self, key: str, request: CalculationRequest) -> tuple[float, int]:
@@ -153,10 +195,12 @@ class Cp2kAdapter(StagedAdapter):
             nk = kpoints_from_reciprocal_density(facts.volume, density)
         sites = None
         if key in GAMMA_STAGES:
-            default = 10.0 if key in ("md", "phonons", "qha") else 12.0
+            default = 10.0 if key in ("md", "phonons", "qha", "defects", "migration") else 12.0
             multiple = supercell_multiple(facts, float(params.get(GAMMA_STAGES[key]) or default))
             sites = facts.n_sites * multiple
             nk = max(1, round(nk / multiple)) if key in ("phonons", "qha") else 1
+        elif key == "magnetic":
+            sites = facts.n_sites * 2
         elif key == "surface":
             sites, nk = facts.n_sites * SLAB_SIZE_FACTOR, max(1, round(nk / SLAB_SIZE_FACTOR))
         if (request.method.get("program_settings") or {}).get("hybrid"):

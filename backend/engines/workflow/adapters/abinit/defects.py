@@ -21,11 +21,16 @@
 ``abinit_migration``
     Vacancy migration by the climbing-image nudged elastic band (ASE NEB, every image an ABINIT ground state),
     end points relaxed with ABINIT.
+
+The analysis is program-independent: :func:`defect_study` and :func:`vacancy_migration` take a
+:class:`DefectBackend` (how to run and read one program), so the CP2K engines reuse them unchanged.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Callable
 
 import numpy as np
 from jobflow import job
@@ -67,17 +72,9 @@ def image_correction(structure, q: int, epsilon: float) -> float:
     return -q * q * madelung_energy(as_structure(structure).lattice) / float(epsilon)
 
 
-def _hartree(work):
-    path = find_output(work, "_VHA.nc", required=False) if work else None
-    if path is None:
-        return None
-    with abiopen(path) as nc:
-        return np.asarray(nc.vh.datar, dtype=float)[0]
-
-
-def potential_alignment(defect_dir, host_dir, center_frac, problems: list[str], label: str) -> float:
-    """ΔV (eV): defect − host planar-averaged Hartree potential far from the defect, averaged over a, b, c."""
-    vd, vh = _hartree(defect_dir), _hartree(host_dir)
+def potential_alignment(vd, vh, center_frac, problems: list[str], label: str) -> float:
+    """ΔV (eV): defect − host planar-averaged Hartree potential (electron potential energy, arrays on the same
+    grid) far from the defect, averaged over a, b, c."""
     if vd is None or vh is None or vd.shape != vh.shape:
         problems.append(f"{label}: no potential alignment (Hartree potentials missing or on different grids).")
         return 0.0
@@ -160,32 +157,67 @@ def complexes(host, rows: list[dict], settings: dict):
     return out
 
 
-def density_difference(defect_dir, host_dir, name: str, structure, problems: list[str]) -> dict | None:
+def density_difference(backend: "DefectBackend", defect: dict, host: dict, name: str, structure,
+                       problems: list[str]) -> dict | None:
     """ρ(defect) − ρ(host) on the common grid (cube file); None when the grids differ."""
-    from backend.engines.workflow.adapters.abinit.electronic import field_entry
-
-    paths = [find_output(d, "_DEN.nc", required=False) if d else None for d in (defect_dir, host_dir)]
-    if None in paths:
-        return None
     try:
-        arrays = []
-        for p in paths:
-            with abiopen(p) as nc:
-                arrays.append(np.asarray(nc.density.datar, dtype=float).sum(axis=0))
-        if arrays[0].shape != arrays[1].shape:
+        arrays = [backend.density(defect), backend.density(host)]
+        if any(a is None for a in arrays) or arrays[0].shape != arrays[1].shape:
             return None
-        entry = field_entry(name, arrays[0] - arrays[1], structure, "e/Å³")
+        entry = backend.field_entry(name, arrays[0] - arrays[1], structure, "e/Å³")
         return {k: entry[k] for k in ("unit", "min", "max", "cube")}
     except Exception as exc:  # noqa: BLE001 - informative only
         problems.append(f"{name}: {str(exc).splitlines()[0][:200]}")
         return None
 
 
+@dataclass
+class DefectBackend:
+    """How one program runs and reads the defect cells (all energies in eV, structures as pymatgen)."""
+    program: str
+    host: Callable                 # (cell) -> result with energy, bandgap, vbm, cbm, dir_name
+    relax: Callable                # (cell, name, charge) -> (relaxed, result, history)
+    single: Callable               # (cell, name, charge) -> result
+    hartree: Callable              # (result) -> Hartree potential (eV) on the FFT grid, or None
+    density: Callable              # (result) -> total electron density (e/Å³), or None
+    field_entry: Callable          # (name, data, structure, unit) -> {unit, min, max, cube, ...}
+    reference: Callable            # (element) -> (μ eV/atom, description)
+
+
+def _abinit_array(result: dict, suffix: str, attribute: str, total: bool = False):
+    path = find_output(result["dir_name"], suffix, required=False) if result.get("dir_name") else None
+    if path is None:
+        return None
+    with abiopen(path) as nc:
+        data = np.asarray(getattr(nc, attribute).datar, dtype=float)
+    return data.sum(axis=0) if total else data[0]
+
+
+def abinit_backend(settings: dict) -> DefectBackend:
+    from backend.engines.workflow.adapters.abinit.electronic import field_entry
+
+    spin = {**settings, "spin_mode": "polarized"}
+    return DefectBackend(
+        program="ABINIT",
+        host=lambda cell: ground_state(cell, spin, "defect_host", extra={"prtvha": 1}),
+        relax=lambda cell, name, q: relax(cell, spin, name, charge=q, extra={"prtvha": 1}),
+        single=lambda cell, name, q: ground_state(cell, spin, name, charge=q),
+        hartree=lambda result: _abinit_array(result, "_VHA.nc", "vh"),
+        density=lambda result: _abinit_array(result, "_DEN.nc", "density", total=True),
+        field_entry=field_entry,
+        reference=lambda el: reference_energy(el, settings))
+
+
 @job
 def abinit_defects(structure: dict, settings: dict) -> dict:
+    host, defects = defect_study(structure, settings, abinit_backend(settings))
+    return base_document(host, defects=defects)
+
+
+def defect_study(structure, settings: dict, backend: DefectBackend) -> tuple[object, dict]:
+    """(host supercell, ``defects`` result section) for the defects described in the module docstring."""
     host = make_supercell(structure, float(settings["defect_min_length"]))
-    spin = {**settings, "spin_mode": "polarized"}
-    host_gs = ground_state(host, spin, "defect_host", extra={"prtvha": 1})
+    host_gs = backend.host(host)
     e_host, vbm, cbm = host_gs["energy"], host_gs.get("vbm"), host_gs.get("cbm")
     gap = host_gs.get("bandgap") or 0.0
     insulator = gap > INSULATOR_GAP_EV and vbm is not None
@@ -194,7 +226,7 @@ def abinit_defects(structure: dict, settings: dict) -> dict:
     epsilon = float(settings.get("defect_dielectric") or 10.0)
     dopant = settings.get("defect_dopant") or None
     elements = {site.specie.symbol for site in host} | ({dopant} if dopant else set())
-    mu = {el: reference_energy(el, settings) for el in sorted(elements)}
+    mu = {el: backend.reference(el) for el in sorted(elements)}
     problems: list[str] = []
 
     def compute(n: int, info: dict, cell, change: dict, center, qs) -> dict:
@@ -202,10 +234,10 @@ def abinit_defects(structure: dict, settings: dict) -> dict:
         states, relaxed_cells = [], {}
         for q in qs:
             name = f"defect_{n:02d}_q{q:+d}"
-            relaxed, result, history = relax(cell, spin, name, charge=q, extra={"prtvha": 1})
+            relaxed, result, history = backend.relax(cell, name, q)
             unrelaxed = history[0]["energy"] if history else result["energy"]
             corr = image_correction(cell, q, epsilon)
-            align = potential_alignment(result.get("dir_name"), host_gs.get("dir_name"), center, problems,
+            align = potential_alignment(backend.hartree(result), backend.hartree(host_gs), center, problems,
                                         f"{info['label']} q={q:+d}") if q else 0.0
             ef = result["energy"] - reference + q * ((vbm or 0.0) + align) + corr
             mag = result.get("magnetization") or {}
@@ -221,7 +253,7 @@ def abinit_defects(structure: dict, settings: dict) -> dict:
                 below_cbm = cbm is not None and result.get("cbm") is not None and result["cbm"] - align < cbm - 0.1
                 state["levels_in_gap"] = bool(insulator and (above_vbm or below_cbm))
             if q == 0:
-                state["density_difference"] = density_difference(result.get("dir_name"), host_gs.get("dir_name"),
+                state["density_difference"] = density_difference(backend, result, host_gs,
                                                                  f"defect_{n:02d}_density_difference", cell, problems)
             states.append(state)
             relaxed_cells[q] = (relaxed, result, corr, align)
@@ -244,7 +276,7 @@ def abinit_defects(structure: dict, settings: dict) -> dict:
         for level in levels:
             q, q2 = level["charges"]
             relaxed, _, _, align = cells[q]
-            single = ground_state(relaxed, spin, f"defect_{n:02d}_q{q2:+d}_at_q{q:+d}", charge=q2)
+            single = backend.single(relaxed, f"defect_{n:02d}_q{q2:+d}_at_q{q:+d}", q2)
             ef2 = single["energy"] - reference + q2 * (vbm_ + align) + image_correction(cell, q2, eps)
             vertical = (by_q[q]["formation_energy_vbm_ev"] - ef2) / (q2 - q)
             out.append({"from_charge": q, "to_charge": q2, "optical_level_ev": round(vertical, 4),
@@ -275,18 +307,18 @@ def abinit_defects(structure: dict, settings: dict) -> dict:
                      "alignment; formation energies are given at E_F = VBM and versus E_F across the gap.")
     elif settings.get("defect_charges"):
         notes.append("The host is metallic: only neutral defects are meaningful.")
-    return base_document(host, defects={
+    return host, {
         "defects": rows, "supercell_atoms": len(host), "host_energy_ev": round(e_host, 6),
         "host_gap_ev": round(gap, 4), "vbm_ev": vbm, "dielectric_constant": epsilon if max_q else None,
         "chemical_potentials": [{"element": el, "mu_ev_per_atom": round(v[0], 6), "reference": v[1]}
                                 for el, v in mu.items()],
-        "warnings": problems, "notes": notes})
+        "warnings": problems, "notes": notes}
 
 
 # --- migration ------------------------------------------------------------------------------------
 
-def one_shot_calculator(settings: dict, name: str):
-    """ASE calculator running a fresh ABINIT ground state per evaluation (the NEB images)."""
+def one_shot_calculator(single_fn, name: str):
+    """ASE calculator running a fresh ground state per evaluation (the NEB images)."""
     from ase.calculators.calculator import Calculator, all_changes
 
     class OneShot(Calculator):
@@ -294,7 +326,7 @@ def one_shot_calculator(settings: dict, name: str):
 
         def calculate(self, atoms=None, properties=("energy",), system_changes=all_changes):
             super().calculate(atoms, properties, system_changes)
-            result = ground_state(from_ase(self.atoms), settings, name)
+            result = single_fn(from_ase(self.atoms), name)
             self.results = {"energy": result["energy"], "forces": np.asarray(result["forces"])}
 
     return OneShot()
@@ -302,6 +334,15 @@ def one_shot_calculator(settings: dict, name: str):
 
 @job
 def abinit_migration(structure: dict, settings: dict) -> dict:
+    host, migration = vacancy_migration(
+        structure, settings, lambda s, name: relax(s, settings, name),
+        lambda s, name: ground_state(s, settings, name), "ABINIT")
+    return base_document(host, migration=migration)
+
+
+def vacancy_migration(structure, settings: dict, relax_fn, single_fn, program: str) -> tuple[object, dict]:
+    """(host supercell, ``migration`` section): CI-NEB vacancy hops; ``relax_fn(structure, name)`` relaxes the end
+    points, ``single_fn(structure, name)`` gives the energy and forces of an image."""
     from ase.calculators.singlepoint import SinglePointCalculator
     from ase.mep import NEB
     from ase.optimize import FIRE
@@ -318,8 +359,8 @@ def abinit_migration(structure: dict, settings: dict) -> dict:
         jj = j - 1 if j > i else j
         final = initial.copy()
         final.positions[jj] = initial.positions[jj] + disp
-        start_s, start_result, _ = relax(from_ase(initial), settings, f"neb{h}_initial")
-        end_s, end_result, _ = relax(from_ase(final), settings, f"neb{h}_final")
+        start_s, start_result, _ = relax_fn(from_ase(initial), f"neb{h}_initial")
+        end_s, end_result, _ = relax_fn(from_ase(final), f"neb{h}_final")
         start = AseAtomsAdaptor.get_atoms(as_structure(start_s))
         end = AseAtomsAdaptor.get_atoms(as_structure(end_s))
         images = [start] + [start.copy() for _ in range(n_images)] + [end]
@@ -328,7 +369,7 @@ def abinit_migration(structure: dict, settings: dict) -> dict:
         neb = NEB(images, climb=True, method="improvedtangent", allow_shared_calculator=False)
         neb.interpolate(method="idpp", mic=True)
         for k, image in enumerate(images[1:-1], start=1):
-            image.calc = one_shot_calculator(settings, f"neb{h}_img{k}")
+            image.calc = one_shot_calculator(single_fn, f"neb{h}_img{k}")
         converged = FIRE(neb, logfile=str(Path.cwd() / f"neb{h}.log")).run(fmax=float(settings["neb_fmax"]),
                                                                             steps=NEB_STEPS)
         energies = [start_result["energy"]] + [float(im.get_potential_energy()) for im in images[1:-1]] + \
@@ -344,7 +385,7 @@ def abinit_migration(structure: dict, settings: dict) -> dict:
                       "energies_ev": [round(e, 5) for e in rel], "converged": bool(converged)})
     if not paths:
         raise ValueError("No vacancy hop found: every element has a single atom in the supercell.")
-    return base_document(host, migration={
+    return host, {
         "paths": paths, "supercell_atoms": len(host), "images": n_images,
         "method": f"Climbing-image NEB ({n_images} images, IDPP interpolation, FIRE to {settings['neb_fmax']} eV/Å) "
-                  "with ABINIT energies and forces, vacancy mechanism, neutral cell."})
+                  f"with {program} energies and forces, vacancy mechanism, neutral cell."}

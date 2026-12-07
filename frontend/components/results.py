@@ -421,6 +421,15 @@ def optics_view(o: dict) -> html.Div:
             _stat("Main transitions", ", ".join(f"{p['energy_ev']:.2f}" for p in tr.get("peaks") or []) or "—",
                   "peaks of ε₂ (eV)"),
         ], className="g-2 mb-2"))
+    if o.get("excitations"):
+        parts += [html.Div([
+            "Excitations (TDDFT)", html.Span(f" · optical gap {_fmt(o.get('optical_gap_ev'), 3, 'eV')}"
+                                             f" · Kohn-Sham gap {_fmt(o.get('kohn_sham_gap_ev'), 3, 'eV')}",
+                                             className="text-muted fw-normal")],
+            className="fw-semibold small mt-2 mb-1"),
+            _rows(["State", "Energy (eV)", "Oscillator strength"],
+                  [[e["state"], f"{e['energy_ev']:.3f}", f"{e['oscillator_strength']:.4g}"]
+                   for e in o["excitations"][:30]])]
     if o.get("method"):
         parts.append(html.Div(o["method"], className="small text-muted mt-2"))
     return html.Div(parts)

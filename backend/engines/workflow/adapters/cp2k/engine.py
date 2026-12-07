@@ -97,7 +97,7 @@ def cp2k_settings(parameters: dict, method_settings: dict) -> dict:
         "neb_images": _opt(p, "neb_images", 5, int), "neb_fmax": _opt(p, "neb_fmax", 0.05),
         # correlation, excited states, transport
         "hubbard_u": _opt(p, "hubbard_u", 4.0), "hubbard_j": _opt(p, "hubbard_j", 0.0),
-        "tddfpt_states": _opt(p, "tddfpt_states", 10, int),
+        "tddfpt_states": _opt(p, "tddfpt_states", 10, int), "optics_broadening": _opt(p, "optics_broadening", 0.1),
         "transport_tau": _opt(p, "transport_tau_fs", 10.0) * 1e-15,
         "transport_t_max": _opt(p, "transport_t_max", 800.0),
     }

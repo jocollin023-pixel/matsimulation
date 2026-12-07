@@ -12,6 +12,7 @@ before users see it in production. The stage costs are uncalibrated starting
 points; tune them from ``sacct`` accounting data.
 """
 
+from backend.engines.workflow.adapters.abinit.catalog import PROGRAM as _ABINIT
 from backend.engines.workflow.adapters.catalog_common import property_doc, relax_first_param, standard_profiles
 from backend.engines.workflow.adapters.qe.catalog import PROGRAM as _QE
 
@@ -19,9 +20,10 @@ PROGRAM_ID = "cp2k"
 
 
 def _shared(*keys: str) -> list[dict]:
-    """Program-independent parameters (no program keyword), defined once in the Quantum ESPRESSO catalog."""
-    by_key = {p["key"]: p for p in _QE["parameter_schema"]}
-    return [dict(by_key[k]) for k in keys]
+    """Program-independent parameters (no program keyword), defined once in the Quantum ESPRESSO catalog (or, for
+    charged defects and DFT+U, in the ABINIT catalog)."""
+    by_key = {p["key"]: p for p in _ABINIT["parameter_schema"]} | {p["key"]: p for p in _QE["parameter_schema"]}
+    return [{**dict(by_key[k]), "program_key": None} for k in keys]
 
 
 def _applies(param: dict, *properties: str) -> dict:
@@ -29,8 +31,8 @@ def _applies(param: dict, *properties: str) -> dict:
 
 
 RELAX_FIRST = ["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density", "polarization",
-               "molecular_dynamics"]
-GAMMA_SUPERCELL = ["pdos", "dielectric", "polarization"]
+               "molecular_dynamics", "magnetism", "dft_u", "optics", "transport"]
+GAMMA_SUPERCELL = ["pdos", "dielectric", "polarization", "dft_u", "optics"]
 MD_ENSEMBLES = (("NVT", "NVT (CSVR thermostat)"), ("NPT_I", "NPT, isotropic cell"), ("NVE", "NVE (no thermostat)"))
 
 PROGRAM = {
@@ -58,7 +60,8 @@ PROGRAM = {
         "stage_core_hours": {"relax": 3.0, "static": 0.6, "nscf_line": 1.0, "nscf_uniform": 1.2,
                              "eos": 0.6, "elastic": 0.6, "energetics": 0.3, "pdos": 0.6, "charge": 0.8,
                              "surface": 0.6, "phonons": 0.6, "qha": 0.6, "dielectric": 0.6, "polarization": 0.6,
-                             "md": 0.6},
+                             "md": 0.6, "magnetic": 0.8, "hubbard": 0.8, "defects": 0.6, "migration": 0.6,
+                             "optics": 1.5, "transport": 1.0},
     },
     "parameter_schema": [
         {"key": "cutoff", "label": "Density cutoff", "program_key": "CUTOFF", "type": "float", "unit": "Ry",
@@ -91,10 +94,11 @@ PROGRAM = {
          "applies_to": ["band_structure"], "advanced": True,
          "description": "Number of k-points per reciprocal ångström along the high-symmetry path."},
         {"key": "dos_kpoint_density", "label": "DOS k-point density", "program_key": "KPOINTS", "type": "int",
-         "unit": "k-points/Å⁻³", "min": 50, "max": 3000, "default": 300, "recommended": 500, "applies_to": ["dos"],
-         "advanced": True, "description": "Denser uniform mesh used for the DOS calculation."},
+         "unit": "k-points/Å⁻³", "min": 50, "max": 3000, "default": 300, "recommended": 500,
+         "applies_to": ["dos", "transport"], "advanced": True,
+         "description": "Denser uniform mesh used for the DOS calculation and the transport band energies."},
         *_shared("eos_points", "eos_strain", "elastic_strain"),
-        _applies(_shared("reference_box")[0], "formation_energy", "surfaces"),
+        _applies(_shared("reference_box")[0], "formation_energy", "surfaces", "point_defects"),
         {"key": "gamma_min_length", "label": "Γ-point supercell width", "program_key": None, "type": "float",
          "unit": "Å", "min": 8, "max": 30, "default": 12, "recommended": 15, "applies_to": GAMMA_SUPERCELL,
          "advanced": True, "description": "CP2K's orbital projections, Berry phase and periodic electric field work "
@@ -131,6 +135,12 @@ PROGRAM = {
          "unit": None, "min": 0.0, "max": 0.8, "default": 0.2, "recommended": 0.2,
          "applies_to": ["molecular_dynamics"], "advanced": True,
          "description": "Leading fraction of the trajectory left out of the averages, g(r) and diffusion."},
+        *_shared("defect_min_length", "defect_dopant", "defect_max_interstitials", "defect_charges",
+                 "defect_dielectric", "neb_images", "neb_fmax", "hubbard_u", "hubbard_j", "optics_broadening",
+                 "transport_tau_fs", "transport_t_max"),
+        {"key": "tddfpt_states", "label": "Excited states", "program_key": "NSTATES", "type": "int", "unit": None,
+         "min": 1, "max": 200, "default": 10, "recommended": 20, "applies_to": ["optics"], "advanced": False,
+         "description": "Number of TDDFT excitations computed; the spectrum covers energies up to the highest one."},
     ],
 }
 
@@ -170,6 +180,24 @@ PROPERTIES = [
                  description="Berry-phase electric polarization of an insulator (Γ-point supercell) and the "
                              "polarization quantum."),
     property_doc(PROGRAM_ID, "molecular_dynamics", workflow_implementation="cp2k.dynamics.md"),
+    property_doc(PROGRAM_ID, "magnetism", workflow_implementation="cp2k.magnetism.orderings",
+                 description="Non-magnetic, ferromagnetic and antiferromagnetic configurations (unrestricted "
+                             "Kohn-Sham): energies, moments, magnetic ground state, J₁ estimate and spin density."),
+    property_doc(PROGRAM_ID, "dft_u", workflow_implementation="cp2k.magnetism.hubbard",
+                 description="DFT+U (Dudarev, Mulliken projectors) on the d or f shell against U = 0: band gap and "
+                             "magnetic moments (Γ-point supercell)."),
+    property_doc(PROGRAM_ID, "point_defects", workflow_implementation="cp2k.defects.study",
+                 description="Vacancies, interstitials, substitutions and dopant-vacancy complexes in a Γ-point "
+                             "supercell: formation energies of every charge state with image and alignment "
+                             "corrections, transition and optical levels, Kohn-Sham levels, moments and density "
+                             "differences."),
+    property_doc(PROGRAM_ID, "migration_barrier", workflow_implementation="cp2k.defects.neb"),
+    property_doc(PROGRAM_ID, "optics", workflow_implementation="cp2k.excited.tddfpt",
+                 description="Excitation energies and oscillator strengths from linear-response TDDFT (TDDFPT, Γ-point "
+                             "supercell; hybrids with ADMM), optical gap and the absorption spectrum, refractive "
+                             "index, reflectivity and optical conductivity built from the excitations."),
+    property_doc(PROGRAM_ID, "transport", stages=["transport"], workflow_implementation="cp2k.transport.boltztrap2",
+                 requires=["BoltzTraP2"]),
 ]
 PROPERTIES.sort(key=lambda p: p["order"])
 

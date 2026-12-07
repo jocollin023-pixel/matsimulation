@@ -16,13 +16,17 @@ import numpy as np
 import pytest
 
 from backend.engines.workflow.adapters.cp2k import (
+    defects,
     dynamics,
     electronic,
     energetics,
     engine,
+    excited,
+    magnetism,
     mechanics,
     response,
     surfaces,
+    transport,
     vibrations,
 )
 from backend.engines.workflow.results.normalize import normalize
@@ -79,6 +83,7 @@ class FakeRunner(engine.Cp2kRunner):
         self.edges: dict = {}                                 # gap / band edges added to every EMT result
         self.ion_charges: dict[str, float] = {}
         self.eps_inf = 1.0
+        self.results: dict[str, dict] = {}                    # run name -> fixed result entries
 
     def _field(self, inp) -> np.ndarray:
         if not inp.check("FORCE_EVAL/DFT/PERIODIC_EFIELD"):
@@ -120,7 +125,7 @@ class FakeRunner(engine.Cp2kRunner):
 
     def ground_state(self, input_set, name):
         self.inputs[name] = input_set
-        return self._berry(input_set, self._result(self._atoms(input_set)))
+        return {**self._berry(input_set, self._result(self._atoms(input_set))), **self.results.get(name, {})}
 
     def relax(self, input_set, name):
         from ase.constraints import FixAtoms
@@ -159,7 +164,7 @@ class FakeRunner(engine.Cp2kRunner):
 @pytest.fixture
 def cp2k(tmp_path, monkeypatch):
     fake = FakeRunner()
-    for module in (engine, electronic, surfaces, dynamics):
+    for module in (engine, electronic, surfaces, dynamics, magnetism, excited, transport):
         monkeypatch.setattr(module, "RUNNER", fake)
     work = tmp_path / "job"
     work.mkdir()
@@ -650,3 +655,191 @@ def test_diffusion_coefficient_of_a_random_walk():
     d = md["diffusion"][0]["diffusion_cm2_per_s"]
     assert d == pytest.approx(d_true * dynamics.A2_PER_FS_TO_CM2_PER_S, rel=0.25)
     assert md["rdf"]["pairs"][0]["g"][-1] == pytest.approx(1.0, abs=0.3)                 # ideal gas
+
+
+# --- phase 3: magnetism, DFT+U, defects, migration, TDDFT optics, transport ---------------------------
+
+def _fcc_ni():
+    from pymatgen.core import Lattice, Structure
+    return Structure(Lattice.cubic(3.52), ["Ni"] * 4, [[0, 0, 0], [0.5, 0.5, 0], [0.5, 0, 0.5], [0, 0.5, 0.5]])
+
+
+def _nio():
+    from pymatgen.core import Lattice, Structure
+    return Structure(Lattice.cubic(4.17), ["Ni", "O"], [[0, 0, 0], [0.5, 0.5, 0.5]])
+
+
+def test_magnetic_orderings_with_unrestricted_kohn_sham(cp2k):
+    ni = _fcc_ni()
+    cands = magnetism.orderings(ni)
+    cp2k.results["mag_nm"] = {"energy": -40.0, "magnetization": None}
+    cp2k.results["mag_fm"] = {"energy": -40.4, "magnetization": {
+        "total_mu_b": 2.4, "absolute_mu_b": 2.5, "site_moments_mu_b": [0.6] * 4}}
+    for n, cand in enumerate(cands, start=1):
+        size = len(cand["structure"])
+        cp2k.results[f"mag_afm{n}"] = {"energy": -10.1 * size + 0.01 * size, "magnetization": {
+            "total_mu_b": 0.0, "absolute_mu_b": 0.6 * size, "site_moments_mu_b": [0.6 * x for x in cand["signs"]]}}
+    out = normalize("magnetism", magnetism.cp2k_magnetic.original(ni.as_dict(), SETTINGS))
+    assert out["ground_state"] == "Ferromagnetic" and out["afm_minus_fm_mev_per_magnetic_atom"] == pytest.approx(10)
+    layered = next(e for e in out["exchange"] if "planes" in e["ordering"])
+    assert layered["j1_mev"] == pytest.approx(10 / (8 * 0.09), rel=1e-3)
+    nm, fm = cp2k.inputs["mag_nm"].cp2k_input, cp2k.inputs["mag_fm"].cp2k_input
+    assert not nm["FORCE_EVAL"]["DFT"].get("UKS").values[0] and fm["FORCE_EVAL"]["DFT"].get("UKS").values[0]
+    kinds = [k for k in fm["FORCE_EVAL"]["SUBSYS"].subsections.values() if k.name.upper() == "KIND"]
+    assert {float(k.get("MAGNETIZATION").values[0]) for k in kinds} == {magnetism.START_MOMENT}
+    assert fm.check("FORCE_EVAL/DFT/SCF/SMEAR")
+
+
+def test_dft_plus_u_kinds_and_comparison(cp2k):
+    cp2k.results["dft_u0"] = {"energy": -80.0, "bandgap": 0.5,
+                              "magnetization": {"total_mu_b": 0.0, "absolute_mu_b": 12.8}}
+    cp2k.results["dft_plus_u"] = {"energy": -76.0, "bandgap": 3.0,
+                                  "magnetization": {"total_mu_b": 0.0, "absolute_mu_b": 14.4}}
+    doc = magnetism.cp2k_hubbard.original(_nio().as_dict(), {**SETTINGS, "gamma_min_length": 7.0,
+                                                             "hubbard_u": 6.0, "hubbard_j": 1.0})
+    h = normalize("hubbard", doc)
+    assert h["u_eff_ev"] == 5.0 and h["shells"] == [{"element": "Ni", "l": "d"}] and h["gap_change_ev"] == 2.5
+    assert h["supercell_cells"] == 8 and h["gga_plus_u"]["absolute_magnetization_mu_b"] == pytest.approx(1.8)
+    inp = cp2k.inputs["dft_plus_u"].cp2k_input
+    text = inp.get_str()
+    assert "DFT_PLUS_U" in text and "U_MINUS_J [eV] 5.0" in text and "PLUS_U_METHOD MULLIKEN" in text
+    ni_kinds = [k for k in inp["FORCE_EVAL"]["SUBSYS"].subsections.values()
+                if k.name.upper() == "KIND" and k.get("ELEMENT").values[0] == "Ni"]
+    assert ni_kinds and all(k.check("DFT_PLUS_U") for k in ni_kinds)
+    assert "DFT_PLUS_U" not in cp2k.inputs["dft_u0"].cp2k_input.get_str()
+    with pytest.raises(ValueError, match="d or f"):
+        magnetism.cp2k_hubbard.original(aluminium().as_dict(), SETTINGS)
+
+
+DEFECTS = {**SETTINGS, "defect_min_length": 7.0, "defect_max_interstitials": 1, "defect_dopant": None,
+           "defect_charges": 1, "defect_dielectric": 10.0, "neb_images": 3, "neb_fmax": 0.1, "reference_box": 9.0}
+
+
+def test_charged_defects_with_cp2k(cp2k):
+    cp2k.edges = {"bandgap": 2.0, "vbm": 0.0, "cbm": 2.0}
+    out = normalize("defects", defects.cp2k_defects.original(aluminium().as_dict(), DEFECTS))
+    vac = next(d for d in out["defects"] if d["label"] == "V_Al")
+    assert [s["charge"] for s in vac["charge_states"]] == [0, -1, 1] and out["supercell_atoms"] == 32
+    run = cp2k.inputs["defect_01_q+1"].cp2k_input
+    assert section(run, "FORCE_EVAL/DFT/CHARGE") == 1 and section(run, "GLOBAL/RUN_TYPE") == "GEO_OPT"
+    assert run.check("FORCE_EVAL/DFT/PRINT/V_HARTREE_CUBE") and section(run, "FORCE_EVAL/DFT/PRINT/PDOS/NLUMO") == 8
+    assert not run.check("FORCE_EVAL/SUBSYS/KPOINTS") and not run.check("FORCE_EVAL/DFT/KPOINTS")
+    q = {s["charge"]: s for s in vac["charge_states"]}
+    assert q[1]["formation_energy_vbm_ev"] == pytest.approx(q[0]["formation_energy_vbm_ev"]
+                                                            + q[1]["correction_ev"], abs=2e-4)
+    assert vac["transition_levels"] and any("Γ point" in n for n in out["notes"])
+
+
+def test_band_edges_from_pdos_files(tmp_path):
+    header = "# Projected DOS for atomic kind Si at iteration step i = 0, E(Fermi) =     0.200000 a.u.\n" \
+             "# MO Eigenvalue [a.u.] Occupation s p d\n"
+    rows = [(1, -0.30, 2.0), (2, 0.10, 2.0), (3, 0.20, 2.0), (4, 0.25, 0.0), (5, 0.40, 0.0)]
+    (tmp_path / "CP2K-k1-1.pdos").write_text(header + "\n".join(f"{i} {e} {o} 0.5 0.5 0.0" for i, e, o in rows))
+    edges = defects.edges_from_pdos([tmp_path / "CP2K-k1-1.pdos"])
+    assert edges["vbm"] == pytest.approx(0.20 * engine.HA_EV) and edges["cbm"] == pytest.approx(0.25 * engine.HA_EV)
+    assert edges["bandgap"] == pytest.approx(0.05 * engine.HA_EV)
+    filled = defects.with_edges({"dir_name": str(tmp_path), "energy": 1.0})
+    assert filled["vbm"] == edges["vbm"] and filled["energy"] == 1.0
+
+
+def test_vacancy_migration_with_cp2k_forces(cp2k):
+    out = normalize("migration", defects.cp2k_migration.original(aluminium().as_dict(), DEFECTS))
+    (path,) = out["paths"]
+    assert 0.2 < path["barrier_ev"] < 1.5 and "CP2K" in out["method"]
+    assert not cp2k.inputs["neb1_img1"].cp2k_input.check("FORCE_EVAL/DFT/KPOINTS")
+
+
+TDDFPT_OUTPUT = """
+ R-TDDFPT states of multiplicity 1
+ Transition dipoles calculated using Berry operator formulation
+
+         State    Excitation        Transition dipole (a.u.)        Oscillator
+         number   energy (eV)       x           y           z     strength (a.u.)
+         ------------------------------------------------------------------------
+ TDDFPT|      1       3.20000   1.0000E-03   0.0000E+00   0.0000E+00   1.00000E-06
+ TDDFPT|      2       3.50000   5.0000E-01   1.0000E-01   0.0000E+00   2.10000E-02
+ TDDFPT|      3       4.10000   9.0000E-01   0.0000E+00   0.0000E+00   8.00000E-02
+
+ TDDFPT : CheckSum  =         0.1234567890
+ ENERGY| Total FORCE_EVAL ( QS ) energy [a.u.]:                -15.000000000000000
+ HOMO - LUMO gap [eV] :    2.900000
+"""
+
+
+def test_tddfpt_excitations_and_spectrum(cp2k):
+    cp2k.files["tddfpt"] = {engine.OUTPUT_NAME: TDDFPT_OUTPUT}
+    settings = {**SETTINGS, "gamma_min_length": 7.0, "tddfpt_states": 3, "optics_broadening": 0.1}
+    out = normalize("optics", excited.cp2k_tddfpt.original(st.silicon().as_dict(), settings))
+    assert [e["energy_ev"] for e in out["excitations"]] == [3.2, 3.5, 4.1]
+    assert out["optical_gap_ev"] == 3.5 and out["lowest_excitation_ev"] == 3.2 and out["kohn_sham_gap_ev"] == 2.9
+    energy = np.asarray(out["energy_ev"])
+    eps2 = np.asarray(out["imaginary"])
+    assert energy[np.argmax(eps2)] == pytest.approx(4.1, abs=0.05) and out["real"][0] > 1.0
+    assert out["transitions"]["peaks"] and out["refractive_index"]
+    inp = cp2k.inputs["tddfpt"].cp2k_input
+    assert section(inp, "FORCE_EVAL/PROPERTIES/TDDFPT/NSTATES") == 3 and section(inp, "GLOBAL/RUN_TYPE") == "ENERGY"
+    assert not section(inp, "FORCE_EVAL/DFT/UKS")
+    cp2k.files["tddfpt"] = {engine.OUTPUT_NAME: "no table"}
+    with pytest.raises(RuntimeError, match="TDDFPT"):
+        excited.cp2k_tddfpt.original(st.silicon().as_dict(), settings)
+
+
+def test_lorentz_oscillators_obey_the_f_sum_rule():
+    states = [{"energy_ev": 5.0, "oscillator_strength": 2.0}]
+    volume = 100.0
+    energy, eps1, eps2 = excited.lorentz_dielectric(states, volume, 0.05, 40.0)
+    w = energy / engine.HA_EV
+    integral = np.trapezoid(w * eps2, w)
+    expected = 2 * np.pi ** 2 * 2.0 / (volume / engine.BOHR_A ** 3)                # (π/2) ω_p² with N = Σ f
+    assert integral == pytest.approx(expected, rel=0.03)
+
+
+BANDS_FILE = """# Set 1: 2 special points, 2 k-points, 3 bands
+#  Special point 1      0.00000000    0.00000000    0.00000000  K1
+#  Special point 2      0.50000000    0.00000000    0.00000000  K2
+#  Point 1  Spin 1:     0.00000000    0.00000000    0.00000000   1.00000000
+#   Band    Energy [eV]     Occupation
+       1     -5.00000000      2.00000000
+       2      1.00000000      2.00000000
+       3      3.00000000      0.00000000
+#  Point 2  Spin 1:     0.50000000    0.00000000    0.00000000   1.00000000
+#   Band    Energy [eV]     Occupation
+       1     -4.00000000      2.00000000
+       2      0.50000000      2.00000000
+       3      2.50000000      0.00000000
+"""
+
+
+def test_transport_bands_input_and_missing_boltztrap2(cp2k, tmp_path):
+    (tmp_path / "t.bs").write_text(BANDS_FILE)
+    kpts, bands = transport.read_bands_file(tmp_path / "t.bs")
+    assert kpts.tolist() == [[0, 0, 0], [0.5, 0, 0]] and bands.tolist() == [[-5, -4], [1, 0.5], [3, 2.5]]
+    assert transport.electrons(" Number of electrons:     8\n SCF WAVEFUNCTION OPTIMIZATION\n") == 8.0
+    si = st.silicon()
+    k = transport.irreducible_kpoints(si, [4, 4, 4])
+    assert 5 < len(k) < 64
+    inp = transport.transport_input(si, SETTINGS, k).cp2k_input
+    text = inp.get_str()
+    assert "BAND_STRUCTURE" in text and text.count("SPECIAL_POINT") == len(k) and "NPOINTS 0" in text
+    try:
+        import BoltzTraP2  # noqa: F401
+    except ImportError:
+        with pytest.raises(engine.ToolMissing, match="BoltzTraP2"):
+            transport.cp2k_transport.original(si.as_dict(), SETTINGS)
+        assert "transport" not in cp2k.inputs
+
+
+def test_phase3_properties_plan_and_build(auth_client, catalog, gateway):
+    from shared.enums import UserRole
+    client, _ = auth_client("erin", role=UserRole.EXPERT)
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    props = ["magnetism", "dft_u", "point_defects", "migration_barrier", "optics", "transport"]
+    body = client.post("/api/v1/calculations/plan/", cp2k_req(mid, props), format="json").json()
+    assert body["valid"], body
+    stages = ["relax", "magnetic", "hubbard", "defects", "migration", "optics", "transport"]
+    assert sorted(s["key"] for s in body["plan"]["stages"]) == sorted(stages)
+    assert all(s["core_hours"] > 0 for s in body["plan"]["stages"])
+    resp = submit(client, cp2k_req(mid, props))
+    assert resp.status_code == 201, resp.json()
+    flow, _ = gateway.submissions[0]
+    assert sorted(j.name for j in flow.jobs) == sorted(stages)
