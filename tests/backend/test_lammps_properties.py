@@ -14,6 +14,7 @@ from __future__ import annotations
 import numpy as np
 import pytest
 
+from backend.engines.workflow.adapters.analysis.mechanics import pressure_gpa
 from backend.engines.workflow.adapters.lammps import basic, defects, dynamics, engine
 from backend.engines.workflow.results.normalize import normalize
 
@@ -209,7 +210,7 @@ def test_log_and_dump_of_a_skewed_cell_rotate_back(tmp_path):
     np.testing.assert_allclose(out.lattice.matrix, s.lattice.matrix, atol=1e-8)
     np.testing.assert_allclose(out.cart_coords, s.cart_coords, atol=1e-7)
     assert len(engine.thermo_blocks(tmp_path / engine.LOG_NAME)) == 2
-    assert engine.pressure_gpa(result["stress"]) == pytest.approx(-(0.01 - 0.02 + 0.005) / 3 * 160.21766208)
+    assert pressure_gpa(result["stress"]) == pytest.approx(-(0.01 - 0.02 + 0.005) / 3 * 160.21766208)
 
 
 def test_box_relax_cell_comes_from_the_dump(tmp_path):

@@ -17,6 +17,8 @@ import pytest
 
 from backend.engines.workflow.adapters.analysis import dielectric
 from backend.engines.workflow.adapters.analysis import dynamics as md_analysis
+from backend.engines.workflow.adapters.analysis.mechanics import pressure_gpa
+from backend.engines.workflow.adapters.analysis.structures import supercell_with_count
 from backend.engines.workflow.adapters.cp2k import (
     defects,
     dynamics,
@@ -296,7 +298,7 @@ def test_output_parsers_old_and_new_formats(text, tmp_path):
     else:
         assert r["energy"] == pytest.approx(-10.25 * engine.HA_EV)
         assert r["forces"][1] == pytest.approx([-0.01 * f, 0, 0])
-        assert engine.pressure_gpa(r["stress"]) == pytest.approx(-0.5)               # CP2K: tensile -0.5 GPa
+        assert pressure_gpa(r["stress"]) == pytest.approx(-0.5)               # CP2K: tensile -0.5 GPa
         assert r["efermi"] == pytest.approx(0.1 * engine.HA_EV) and r["bandgap"] is None
         assert r["magnetization"] is None
 
@@ -616,7 +618,7 @@ def _write_md_files(sc, steps: int = 120, dt: float = 2.0, temperature: float = 
 def test_molecular_dynamics_run_and_structure_analysis(cp2k):
     settings = {**SETTINGS, "md_min_length": 7.0, "md_steps": 120, "md_timestep": 2.0, "md_temperature": 300.0,
                 "md_ensemble": "NVT", "md_equilibration": 0.2}
-    sc, _ = engine.gamma_supercell(aluminium(), 7.0)
+    sc, _ = supercell_with_count(aluminium(), 7.0)
     xyz, ener = _write_md_files(sc)
     cp2k.files["md"] = {"CP2K-pos-1.xyz": xyz, "CP2K-1.ener": ener}
     doc = dynamics.cp2k_md.original(aluminium().as_dict(), settings)

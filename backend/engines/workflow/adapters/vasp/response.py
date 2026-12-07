@@ -35,7 +35,7 @@ from backend.engines.workflow.adapters.analysis.dielectric import (
     require_insulator,
     rounded,
 )
-from backend.engines.workflow.adapters.analysis.structures import primitive
+from backend.engines.workflow.adapters.analysis.structures import primitive, structure_dict
 from backend.engines.workflow.adapters.vasp.engine import (
     RUNNER,
     base_document,
@@ -45,7 +45,6 @@ from backend.engines.workflow.adapters.vasp.engine import (
     outcar,
     read_berry,
     read_result,
-    structure_dict,
     vasprun,
 )
 

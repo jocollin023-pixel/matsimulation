@@ -25,7 +25,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+from backend.engines.workflow.adapters.errors import ToolMissing, log_tail
 
 BIN_ENV = "QE_BIN_DIR"
 MPI_ENV = "QE_MPI_COMMAND"
@@ -55,8 +55,8 @@ def run(name: str, input_text: str, stem: str, *, cwd: Path | None = None) -> Pa
         proc = subprocess.run([*prefix, executable(name), "-input", infile.name], cwd=cwd, stdout=log,
                               stderr=subprocess.STDOUT, check=False)
     if proc.returncode != 0 or "JOB DONE" not in outfile.read_text(errors="replace")[-4000:]:
-        tail = "\n".join(outfile.read_text(errors="replace").splitlines()[-LOG_TAIL:])
-        raise RuntimeError(f"{name} failed (exit code {proc.returncode}). End of {outfile.name}:\n{tail}")
+        raise RuntimeError(f"{name} failed (exit code {proc.returncode}). End of {outfile.name}:\n"
+                           f"{log_tail(outfile, LOG_TAIL)}")
     return outfile
 
 

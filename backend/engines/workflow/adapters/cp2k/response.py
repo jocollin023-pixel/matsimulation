@@ -39,15 +39,15 @@ from backend.engines.workflow.adapters.analysis.dielectric import (
     strained,
     wrapped_difference,
 )
-from backend.engines.workflow.adapters.analysis.structures import SYMPREC, ase_atoms, primitive, supercell_matrix
-from backend.engines.workflow.adapters.cp2k.engine import (
-    BOHR_A,
-    _merge,
-    base_document,
+from backend.engines.workflow.adapters.analysis.structures import (
+    SYMPREC,
+    ase_atoms,
     from_ase,
-    gamma_supercell,
-    ground_state,
+    primitive,
+    supercell_matrix,
+    supercell_with_count,
 )
+from backend.engines.workflow.adapters.cp2k.engine import BOHR_A, _merge, base_document, ground_state
 from backend.engines.workflow.adapters.cp2k.vibrations import displaced_forces
 
 EFIELD_AU = 5e-4                       # Ha/(e·Bohr) = 0.026 V/Å
@@ -193,7 +193,7 @@ def cp2k_dielectric(structure: dict, settings: dict) -> dict:
 @job
 def cp2k_polarization(structure: dict, settings: dict) -> dict:
     prim = primitive(structure)
-    sc, n_cells = gamma_supercell(prim, float(settings["gamma_min_length"]))
+    sc, n_cells = supercell_with_count(prim, float(settings["gamma_min_length"]))
     result = ground_state(sc, settings, "berry", **berry_options())
     require_insulator(result, "The Berry-phase polarization")
     d = _dipole(result, "berry")

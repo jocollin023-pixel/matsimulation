@@ -37,8 +37,8 @@ from backend.engines.workflow.adapters.aims.engine import (
     make_input,
     read_result,
 )
+from backend.engines.workflow.adapters.analysis.units import BOHR_A
 
-BOHR_A = 0.529177210903
 DOS_WINDOW_EV = (-30.0, 20.0)
 DOS_POINTS = 5001
 DOS_BROADENING_EV = 0.05

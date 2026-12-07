@@ -22,8 +22,9 @@ from pathlib import Path
 
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.mechanics import EV_PER_A3_TO_GPA
 from backend.engines.workflow.adapters.analysis.structures import MOLECULES, box
-from backend.engines.workflow.adapters.qe.engine import EV_PER_A3_TO_GPA, atoms_of, relax, single_point
+from backend.engines.workflow.adapters.qe.engine import atoms_of, relax, single_point
 
 GAMMA = (1, 1, 1)
 

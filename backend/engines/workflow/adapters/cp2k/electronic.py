@@ -26,6 +26,7 @@ import numpy as np
 from jobflow import job
 
 from backend.engines.workflow.adapters.analysis.fields import field_entry, moment_rows
+from backend.engines.workflow.adapters.analysis.structures import supercell_with_count
 from backend.engines.workflow.adapters.cp2k.engine import (
     BOHR_A,
     HA_EV,
@@ -35,7 +36,6 @@ from backend.engines.workflow.adapters.cp2k.engine import (
     as_structure,
     base_document,
     find_output,
-    gamma_supercell,
     make_input,
     read_result,
 )
@@ -159,7 +159,7 @@ def pdos_document(files: list[Path], n_cells: int) -> tuple[dict, dict, float]:
 @job
 def cp2k_pdos(structure: dict, settings: dict) -> dict:
     s = as_structure(structure)
-    sc, n_cells = gamma_supercell(s, float(settings["gamma_min_length"]))
+    sc, n_cells = supercell_with_count(s, float(settings["gamma_min_length"]))
     inp = make_input(sc, settings, kpoints="gamma",
                      extra={"print_pdos": True, **CHARGE_PRINT},
                      overrides={"FORCE_EVAL": {"DFT": {"PRINT": {"PDOS": {

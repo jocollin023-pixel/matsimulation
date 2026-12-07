@@ -34,12 +34,13 @@ from pathlib import Path
 
 import numpy as np
 
-from backend.engines.workflow.adapters.analysis.structures import as_structure, from_ase  # noqa: F401 - re-exported
-from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+from backend.engines.workflow.adapters.analysis.structures import as_structure
+from backend.engines.workflow.adapters.errors import (
+    ToolMissing,
+    log_tail,
+)
 
-EV_PER_A3_TO_GPA = 160.21766208
 INPUT_CONTROL, INPUT_GEOMETRY, OUTPUT_NAME = "control.in", "geometry.in", "aims.out"
-LOG_TAIL = 40
 DONE_MARK = "Have a nice day"
 ALLOWED_METHOD_KEYS = ("xc", "vdw")
 XC_KEYWORDS = {"pbe": "pbe", "pbesol": "pbesol", "pbe0": "pbe0", "hse06": "hse06 0.11", "scan": "scan",
@@ -289,12 +290,6 @@ def species_root() -> str:
     return str(root)
 
 
-def _tail(path: Path) -> str:
-    if not path.exists():
-        return "(no output)"
-    return "\n".join(path.read_text(errors="replace").splitlines()[-LOG_TAIL:])
-
-
 class AimsRunner:
     """Runs FHI-aims in a sub-directory of the job directory (one per calculation)."""
 
@@ -307,7 +302,7 @@ class AimsRunner:
         done = output.exists() and DONE_MARK in output.read_text(errors="replace")[-3000:]
         if proc.returncode != 0 or not done:
             raise RuntimeError(f"FHI-aims failed in {name} (exit code {proc.returncode}). End of {OUTPUT_NAME}:\n"
-                               f"{_tail(output)}")
+                               f"{log_tail(output)}")
         return work
 
     # results of plain ground states and relaxations (tests replace these two)
@@ -487,24 +482,6 @@ def relax(structure, settings: dict, name: str, *, cell: bool = False, fixed: li
         raise RuntimeError(f"Geometry optimization did not converge for {name} (max force {max_f:.2e} eV/Å > "
                            f"{tol:g}).")
     return relaxed, result, history
-
-
-def pressure_gpa(stress) -> float | None:
-    """Hydrostatic pressure (GPa, positive = compressed) from a stress tensor in eV/Å³."""
-    if stress is None:
-        return None
-    return -float(sum(stress[i][i] for i in range(3)) / 3.0) * EV_PER_A3_TO_GPA
-
-
-def supercell(structure, min_length: float):
-    """(supercell, number of cells): diagonal supercell whose widths reach ``min_length``."""
-    from backend.engines.workflow.adapters.analysis.structures import supercell_matrix
-
-    s = as_structure(structure)
-    matrix = supercell_matrix(s, min_length)
-    sc = s.copy()
-    sc.make_supercell(matrix)
-    return sc, int(round(abs(np.linalg.det(np.array(matrix)))))
 
 
 def base_document(structure, **extra) -> dict:

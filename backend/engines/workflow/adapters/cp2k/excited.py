@@ -23,6 +23,7 @@ import numpy as np
 from jobflow import job
 
 from backend.engines.workflow.adapters.analysis.optics import optical_constants, transitions
+from backend.engines.workflow.adapters.analysis.structures import supercell_with_count
 from backend.engines.workflow.adapters.cp2k.engine import (
     BOHR_A,
     HA_EV,
@@ -30,7 +31,6 @@ from backend.engines.workflow.adapters.cp2k.engine import (
     RUNNER,
     as_structure,
     base_document,
-    gamma_supercell,
     make_input,
     read_result,
 )
@@ -83,7 +83,7 @@ def lorentz_dielectric(states: list[dict], volume_a3: float, width_ev: float, e_
 @job
 def cp2k_tddfpt(structure: dict, settings: dict) -> dict:
     s = as_structure(structure)
-    sc, n_cells = gamma_supercell(s, float(settings["gamma_min_length"]))
+    sc, n_cells = supercell_with_count(s, float(settings["gamma_min_length"]))
     work = Path(RUNNER.cp2k(tddfpt_input(sc, settings), "tddfpt"))
     text = (work / OUTPUT_NAME).read_text(errors="replace")
     states = read_excitations(text)

@@ -23,30 +23,21 @@ from __future__ import annotations
 import numpy as np
 from jobflow import job
 
-from backend.engines.workflow.adapters.analysis.mechanics import elastic_summary, eos_fits, strain_set
+from backend.engines.workflow.adapters.analysis.mechanics import (
+    elastic_summary,
+    enthalpy_curve,
+    eos_fits,
+    pressure_gpa,
+    scaled_cell,
+    strain_set,
+)
 from backend.engines.workflow.adapters.cp2k.engine import (
     EV_PER_A3_TO_GPA,
     as_structure,
     base_document,
     ground_state,
-    pressure_gpa,
     relax,
 )
-
-GPA_A3_TO_EV = 1.0 / EV_PER_A3_TO_GPA
-
-
-def _scaled(structure, volume_factor: float):
-    s = as_structure(structure).copy()
-    s.scale_lattice(s.volume * volume_factor)
-    return s
-
-
-def enthalpy_curve(volumes, energies, pressures) -> dict:
-    """H = E + PV (eV) at the pressure of every sampled cell, ordered by pressure."""
-    rows = sorted((p, e + p * GPA_A3_TO_EV * v, v) for v, e, p in zip(volumes, energies, pressures) if p is not None)
-    return {"pressure_gpa": [round(r[0], 4) for r in rows], "enthalpy_ev": [round(r[1], 6) for r in rows],
-            "volume": [round(r[2], 4) for r in rows]}
 
 
 @job
@@ -55,7 +46,7 @@ def cp2k_eos(structure: dict, settings: dict) -> dict:
     n, span = int(settings["eos_points"]), float(settings["eos_strain"])
     volumes, energies, pressures = [], [], []
     for i, factor in enumerate(np.linspace(1.0 - span, 1.0 + span, n)):
-        relaxed, result, _ = relax(_scaled(s0, float(factor)), settings, f"eos_{i + 1:02d}")
+        relaxed, result, _ = relax(scaled_cell(s0, float(factor)), settings, f"eos_{i + 1:02d}")
         volumes.append(float(as_structure(relaxed).volume))
         energies.append(result["energy"])
         pressures.append(pressure_gpa(result["stress"]))
@@ -63,7 +54,7 @@ def cp2k_eos(structure: dict, settings: dict) -> dict:
     best = fits.get("birch_murnaghan") or {}
     equilibrium, problems = None, []
     if "v0" in best and min(volumes) <= best["v0"] <= max(volumes):
-        relaxed, result, _ = relax(_scaled(s0, best["v0"] / s0.volume), settings, "eos_v0")
+        relaxed, result, _ = relax(scaled_cell(s0, best["v0"] / s0.volume), settings, "eos_v0")
         equilibrium = {"structure": relaxed, "volume": float(as_structure(relaxed).volume),
                        "energy": result["energy"], "pressure_gpa": pressure_gpa(result["stress"])}
     elif "v0" in best:

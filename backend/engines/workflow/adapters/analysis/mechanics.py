@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import numpy as np
 
+from backend.engines.workflow.adapters.analysis.units import EV_PER_A3_TO_GPA, GPA_A3_TO_EV
+
 EOS_FORMS = ("birch_murnaghan", "murnaghan", "vinet", "pourier_tarantola")
 
 
@@ -46,3 +48,25 @@ def elastic_summary(tensor, structure) -> dict:
             "derived_properties": {k_: v for k_, v in derived.items() if v is not None and np.isfinite(v)},
             "mechanical_stability": {"stable": bool(np.all(eig > 0)), "eigenvalues_gpa": eig.tolist(),
                                      "criterion": "Born: every eigenvalue of the 6x6 stiffness matrix is positive."}}
+
+
+def pressure_gpa(stress) -> float | None:
+    """Hydrostatic pressure (GPa, positive = compressed) from a stress tensor in eV/Å³ (physical sign)."""
+    if stress is None:
+        return None
+    return -float(sum(stress[i][i] for i in range(3)) / 3.0) * EV_PER_A3_TO_GPA
+
+
+def scaled_cell(structure, volume_factor: float):
+    """Copy of the structure with the volume scaled by ``volume_factor`` (fractional positions kept)."""
+    from backend.engines.workflow.adapters.analysis.structures import as_structure
+    s = as_structure(structure).copy()
+    s.scale_lattice(s.volume * volume_factor)
+    return s
+
+
+def enthalpy_curve(volumes, energies, pressures) -> dict:
+    """H = E + PV (eV) at the pressure of every sampled cell, ordered by pressure."""
+    rows = sorted((p, e + p * GPA_A3_TO_EV * v, v) for v, e, p in zip(volumes, energies, pressures) if p is not None)
+    return {"pressure_gpa": [round(r[0], 4) for r in rows], "enthalpy_ev": [round(r[1], 6) for r in rows],
+            "volume": [round(r[2], 4) for r in rows]}

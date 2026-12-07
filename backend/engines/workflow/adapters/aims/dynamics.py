@@ -17,15 +17,9 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
-from backend.engines.workflow.adapters.aims.engine import (
-    OUTPUT_NAME,
-    RUNNER,
-    as_structure,
-    base_document,
-    make_input,
-    supercell,
-)
+from backend.engines.workflow.adapters.aims.engine import OUTPUT_NAME, RUNNER, as_structure, base_document, make_input
 from backend.engines.workflow.adapters.analysis.dynamics import md_document
+from backend.engines.workflow.adapters.analysis.structures import supercell_with_count
 
 THERMOSTAT_TAU_PS = 0.1
 ENSEMBLES = {"NVT": "NVT_parrinello", "NVE": "NVE"}
@@ -104,7 +98,7 @@ def aims_md(structure: dict, settings: dict) -> dict:
     from pymatgen.core import Lattice, Structure
 
     s = as_structure(structure)
-    sc, n_cells = supercell(s, float(settings["md_min_length"]))
+    sc, n_cells = supercell_with_count(s, float(settings["md_min_length"]))
     inp = make_input(sc, settings, forces=True, extra=md_keywords(settings))
     work = Path(RUNNER.aims(inp, "md"))
     symbols, positions, frame_cells, energies = read_md(work / OUTPUT_NAME)

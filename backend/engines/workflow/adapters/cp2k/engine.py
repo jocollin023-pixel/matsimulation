@@ -34,16 +34,17 @@ from pathlib import Path
 
 import numpy as np
 
-from backend.engines.workflow.adapters.analysis.structures import as_structure, from_ase  # noqa: F401 - re-exported
-from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+from backend.engines.workflow.adapters.analysis.structures import as_structure
+from backend.engines.workflow.adapters.analysis.units import BOHR_A, EV_PER_A3_TO_GPA
+from backend.engines.workflow.adapters.errors import (
+    ToolMissing,
+    log_tail,
+)
 
 HA_EV = 27.211386245988
-BOHR_A = 0.529177210903
-EV_PER_A3_TO_GPA = 160.21766208
 HA_BOHR_TO_EV_A = HA_EV / BOHR_A
 DEBYE_EA = 0.20819433622              # 1 Debye in e·Å
 INPUT_NAME, OUTPUT_NAME, PROJECT = "cp2k.inp", "cp2k.out", "CP2K"
-LOG_TAIL = 40
 ALLOWED_METHOD_KEYS = ("xc_functionals", "hybrid", "vdw")
 DEFAULT_MAX_FORCE = 4.5e-4                 # Ha/Bohr, CP2K's default geometry convergence
 
@@ -185,12 +186,6 @@ def command() -> list[str]:
     return argv
 
 
-def _tail(path: Path) -> str:
-    if not path.exists():
-        return "(no output)"
-    return "\n".join(path.read_text(errors="replace").splitlines()[-LOG_TAIL:])
-
-
 def find_output(work: Path, pattern: str, *, required: bool = True) -> Path | None:
     """The newest file of ``work`` matching the glob ``pattern`` (e.g. "*-ELECTRON_DENSITY-1_0.cube")."""
     hits = sorted((p for p in Path(work).glob(pattern) if p.is_file()), key=lambda p: (p.stat().st_mtime, p.name))
@@ -212,7 +207,7 @@ class Cp2kRunner:
         done = output.exists() and "PROGRAM ENDED AT" in output.read_text(errors="replace")[-5000:]
         if proc.returncode != 0 or not done:
             raise RuntimeError(f"CP2K failed in {name} (exit code {proc.returncode}). End of {OUTPUT_NAME}:\n"
-                               f"{_tail(output)}")
+                               f"{log_tail(output)}")
         return work
 
     # results of plain ground states and relaxations (tests replace these two with EMT)
@@ -450,24 +445,6 @@ def _merge(a: dict, b: dict) -> dict:
     for k, v in b.items():
         out[k] = _merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
     return out
-
-
-def pressure_gpa(stress) -> float | None:
-    """Hydrostatic pressure (GPa, positive = compressed) from a stress tensor in eV/Å³."""
-    if stress is None:
-        return None
-    return -float(sum(stress[i][i] for i in range(3)) / 3.0) * EV_PER_A3_TO_GPA
-
-
-def gamma_supercell(structure, min_length: float):
-    """(supercell, number of cells): diagonal supercell whose widths reach ``min_length`` for Γ-only runs."""
-    from backend.engines.workflow.adapters.analysis.structures import supercell_matrix
-
-    s = as_structure(structure)
-    matrix = supercell_matrix(s, min_length)
-    sc = s.copy()
-    sc.make_supercell(matrix)
-    return sc, int(round(abs(np.linalg.det(np.array(matrix)))))
 
 
 def base_document(structure, **extra) -> dict:

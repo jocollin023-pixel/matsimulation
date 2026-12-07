@@ -24,13 +24,12 @@ from jobflow import job
 from backend.engines.workflow.adapters.abinit.engine import (
     as_structure,
     base_document,
-    from_ase,
     ground_state,
     isolated_options,
-    pressure_gpa,
     relax,
 )
-from backend.engines.workflow.adapters.analysis.structures import MOLECULES, box
+from backend.engines.workflow.adapters.analysis.mechanics import pressure_gpa
+from backend.engines.workflow.adapters.analysis.structures import MOLECULES, box, from_ase
 
 
 def atom_energy(element: str, settings: dict) -> float:

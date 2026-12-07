@@ -29,6 +29,8 @@ import numpy as np
 from jobflow import job
 
 from backend.engines.workflow.adapters.analysis.dynamics import md_document
+from backend.engines.workflow.adapters.analysis.structures import supercell_with_count
+from backend.engines.workflow.adapters.analysis.units import KB_EV
 from backend.engines.workflow.adapters.lammps.engine import (
     LOG_NAME,
     RUNNER,
@@ -39,12 +41,10 @@ from backend.engines.workflow.adapters.lammps.engine import (
     frame_structure,
     make_job,
     read_dump,
-    supercell,
     thermo,
     thermo_blocks,
 )
 
-KB_EV = 8.617333262e-5
 GK_UNIT_W_MK = 1.602176634e3           # eV/(Å·ps·K) -> W/(m·K)
 BAR_PER_GPA = 1e4
 HEAT_FLUX_FILE = "heatflux.dat"
@@ -95,7 +95,7 @@ def md_energies(table: dict[str, list[float]]) -> dict:
 @job
 def lammps_md(structure: dict, settings: dict) -> dict:
     s = as_structure(structure)
-    sc, n_cells = supercell(s, float(settings["md_min_length"]))
+    sc, n_cells = supercell_with_count(s, float(settings["md_min_length"]))
     job_ = md_job(sc, settings)
     work = Path(RUNNER.lammps(job_, "md"))
     frames = read_dump(work / TRAJ_DUMP)
@@ -170,7 +170,7 @@ def read_heat_flux(path: Path) -> np.ndarray:
 
 
 def _green_kubo_document(s, settings: dict) -> dict:
-    sc, n_cells = supercell(s, float(settings["gk_min_length"]))
+    sc, n_cells = supercell_with_count(s, float(settings["gk_min_length"]))
     work = Path(RUNNER.lammps(heat_flux_job(sc, settings), "heat_flux"))
     flux = read_heat_flux(work / HEAT_FLUX_FILE)
     blocks = thermo_blocks(work / LOG_NAME)

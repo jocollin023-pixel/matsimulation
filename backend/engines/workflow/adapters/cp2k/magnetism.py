@@ -29,14 +29,9 @@ from backend.engines.workflow.adapters.analysis.magnetism import (
     magnetic_state,
     orderings,
 )
+from backend.engines.workflow.adapters.analysis.structures import supercell_with_count
 from backend.engines.workflow.adapters.cp2k.electronic import CUBES
-from backend.engines.workflow.adapters.cp2k.engine import (
-    RUNNER,
-    as_structure,
-    base_document,
-    gamma_supercell,
-    make_input,
-)
+from backend.engines.workflow.adapters.cp2k.engine import RUNNER, as_structure, base_document, make_input
 
 START_MOMENT = 3.0                  # μB on magnetic sites
 SPIN_CUBE = {"print_e_density": True}
@@ -150,7 +145,7 @@ def cp2k_hubbard(structure: dict, settings: dict) -> dict:
         raise ValueError("DFT+U applies to d or f elements; the structure has none (" +
                          ", ".join(sorted({site.specie.symbol for site in s})) + ").")
     u, j = float(settings["hubbard_u"]), float(settings["hubbard_j"])
-    sc, n_cells = gamma_supercell(s, float(settings["gamma_min_length"]))
+    sc, n_cells = supercell_with_count(s, float(settings["gamma_min_length"]))
     idx = set(magnetic_indices(sc))
     options = {"kpoints": "gamma", **spin_options([START_MOMENT if i in idx else 0.0 for i in range(len(sc))])}
     plain = RUNNER.ground_state(make_input(sc, settings, **options), "dft_u0")

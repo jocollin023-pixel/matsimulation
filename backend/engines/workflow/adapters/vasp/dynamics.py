@@ -23,17 +23,17 @@ import numpy as np
 from jobflow import job
 
 from backend.engines.workflow.adapters.analysis.dynamics import md_document
+from backend.engines.workflow.adapters.analysis.structures import supercell_with_count
+from backend.engines.workflow.adapters.analysis.units import KB_EV
 from backend.engines.workflow.adapters.vasp.engine import (
     RUNNER,
     as_structure,
     base_document,
     make_input,
     species_groups,
-    supercell,
     vasprun,
 )
 
-KB_EV = 8.617333262e-5
 LANGEVIN_GAMMA = 10.0                 # ps⁻¹
 NPT_ENCUT_FACTOR = 1.3
 GPA_TO_KBAR = 10.0
@@ -93,7 +93,7 @@ def vasp_md(structure: dict, settings: dict) -> dict:
     from pymatgen.core import Lattice, Structure
 
     s = as_structure(structure)
-    sc, n_cells = supercell(s, float(settings["md_min_length"]))
+    sc, n_cells = supercell_with_count(s, float(settings["md_min_length"]))
     work = RUNNER.vasp(make_input(sc, settings, extra=md_tags(sc, settings)), "md")
     symbols, positions, cells, energies = read_md(work)
     dt = float(settings["md_timestep"])

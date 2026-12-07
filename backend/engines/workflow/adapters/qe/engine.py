@@ -24,7 +24,6 @@ from pathlib import Path
 
 from backend.engines.workflow.adapters.qe import inputs, qepy_runner
 
-EV_PER_A3_TO_GPA = 160.21766208
 MAX_SPECIES_LABELS = 10           # ASE names species of one element with different moments Fe, Fe1, Fe2, ...
 
 
@@ -164,13 +163,6 @@ def relax(atoms, settings: dict, name: str, *, cell: bool = False, fmax: float |
         release(work.calc)
     work.calc = None
     return work, result, history
-
-
-def pressure_gpa(stress) -> float | None:
-    """Hydrostatic pressure (GPa, positive = compressed) from an ASE stress tensor in eV/Å³."""
-    if stress is None:
-        return None
-    return -float(sum(stress[i][i] for i in range(3)) / 3.0) * EV_PER_A3_TO_GPA
 
 
 _TOTAL_MAG = re.compile(r"total magnetization\s*=\s*(-?\d+\.\d+)")

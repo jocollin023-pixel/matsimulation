@@ -21,10 +21,13 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from backend.engines.workflow.adapters.analysis.structures import as_structure  # noqa: F401 - re-exported
-
-EV_PER_A3_TO_GPA = 160.21766208
-GPA_A3_TO_EV = 1.0 / EV_PER_A3_TO_GPA
+from backend.engines.workflow.adapters.analysis.mechanics import (
+    enthalpy_curve,
+    pressure_gpa,
+    scaled_cell,
+)
+from backend.engines.workflow.adapters.analysis.structures import as_structure
+from backend.engines.workflow.adapters.analysis.units import EV_PER_A3_TO_GPA
 
 
 @dataclass
@@ -41,25 +44,7 @@ class Ops:
     notes: str = ""
 
 
-def pressure_gpa(stress) -> float | None:
-    if stress is None:
-        return None
-    return -float(sum(stress[i][i] for i in range(3)) / 3.0) * EV_PER_A3_TO_GPA
-
-
 # --- equation of state and elastic constants ----------------------------------------------------------
-
-def _scaled(structure, volume_factor: float):
-    s = as_structure(structure).copy()
-    s.scale_lattice(s.volume * volume_factor)
-    return s
-
-
-def enthalpy_curve(volumes, energies, pressures) -> dict:
-    """H = E + PV (eV) at the pressure of every sampled cell, ordered by pressure."""
-    rows = sorted((p, e + p * GPA_A3_TO_EV * v, v) for v, e, p in zip(volumes, energies, pressures) if p is not None)
-    return {"pressure_gpa": [round(r[0], 4) for r in rows], "enthalpy_ev": [round(r[1], 6) for r in rows],
-            "volume": [round(r[2], 4) for r in rows]}
 
 
 def eos_document(ops: Ops, structure, settings: dict) -> dict:
@@ -70,7 +55,7 @@ def eos_document(ops: Ops, structure, settings: dict) -> dict:
     n, span = int(settings["eos_points"]), float(settings["eos_strain"])
     volumes, energies, pressures = [], [], []
     for i, factor in enumerate(np.linspace(1.0 - span, 1.0 + span, n)):
-        relaxed, result, _ = ops.relax(_scaled(s0, float(factor)), f"eos_{i + 1:02d}")
+        relaxed, result, _ = ops.relax(scaled_cell(s0, float(factor)), f"eos_{i + 1:02d}")
         volumes.append(float(as_structure(relaxed).volume))
         energies.append(result["energy"])
         pressures.append(pressure_gpa(result["stress"]))
@@ -78,7 +63,7 @@ def eos_document(ops: Ops, structure, settings: dict) -> dict:
     best = fits.get("birch_murnaghan") or {}
     equilibrium, problems = None, []
     if "v0" in best and min(volumes) <= best["v0"] <= max(volumes):
-        relaxed, result, _ = ops.relax(_scaled(s0, best["v0"] / s0.volume), "eos_v0")
+        relaxed, result, _ = ops.relax(scaled_cell(s0, best["v0"] / s0.volume), "eos_v0")
         equilibrium = {"structure": relaxed, "volume": float(as_structure(relaxed).volume),
                        "energy": result["energy"], "pressure_gpa": pressure_gpa(result["stress"])}
     elif "v0" in best:

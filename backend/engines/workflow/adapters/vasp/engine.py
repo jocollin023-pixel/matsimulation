@@ -31,12 +31,14 @@ from pathlib import Path
 
 import numpy as np
 
-from backend.engines.workflow.adapters.analysis.structures import as_structure, structure_dict  # noqa: F401 - re-exported
-from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+from backend.engines.workflow.adapters.analysis.structures import as_structure
+from backend.engines.workflow.adapters.analysis.units import EV_PER_A3_TO_GPA
+from backend.engines.workflow.adapters.errors import (
+    ToolMissing,
+    log_tail,
+)
 
-EV_PER_A3_TO_GPA = 160.21766208
 KBAR_TO_EV_PER_A3 = 0.1 / EV_PER_A3_TO_GPA
-LOG_TAIL = 40
 OUTPUT_LOG = "vasp.out"
 RELAX_NSW = 100
 POTCAR_FUNCTIONAL = "PBE_54"
@@ -307,12 +309,6 @@ def command(ncl: bool = False) -> str:
     return cmd
 
 
-def _tail(path: Path) -> str:
-    if not path.exists():
-        return "(no output)"
-    return "\n".join(path.read_text(errors="replace").splitlines()[-LOG_TAIL:])
-
-
 def finished(work: Path) -> bool:
     path = Path(work) / "vasprun.xml"
     if not path.exists():
@@ -338,7 +334,7 @@ class VaspRunner:
                                   check=False)
         if proc.returncode != 0 or not finished(work):
             raise RuntimeError(f"VASP failed in {name} (exit code {proc.returncode}). End of {OUTPUT_LOG}:\n"
-                               f"{_tail(work / OUTPUT_LOG)}\nEnd of OUTCAR:\n{_tail(work / 'OUTCAR')}")
+                               f"{log_tail(work / OUTPUT_LOG)}\nEnd of OUTCAR:\n{log_tail(work / 'OUTCAR')}")
         return work
 
     # results of plain ground states and relaxations (tests replace these two)
@@ -472,17 +468,6 @@ def relax(structure, settings: dict, name: str, *, cell: bool = False, fixed: li
         raise RuntimeError(f"Geometry optimization did not converge for {name} (max force {max_f:.2e} eV/Å > "
                            f"{tol:g}).")
     return relaxed, result, history
-
-
-def supercell(structure, min_length: float):
-    """(supercell, number of cells): diagonal supercell whose widths reach ``min_length``."""
-    from backend.engines.workflow.adapters.analysis.structures import supercell_matrix
-
-    s = as_structure(structure)
-    matrix = supercell_matrix(s, min_length)
-    sc = s.copy()
-    sc.make_supercell(matrix)
-    return sc, int(round(abs(np.linalg.det(np.array(matrix)))))
 
 
 def base_document(structure, **extra) -> dict:

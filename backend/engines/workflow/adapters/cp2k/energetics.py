@@ -21,15 +21,9 @@ from collections import Counter
 
 from jobflow import job
 
-from backend.engines.workflow.adapters.analysis.structures import MOLECULES, box
-from backend.engines.workflow.adapters.cp2k.engine import (
-    as_structure,
-    base_document,
-    from_ase,
-    ground_state,
-    pressure_gpa,
-    relax,
-)
+from backend.engines.workflow.adapters.analysis.mechanics import pressure_gpa
+from backend.engines.workflow.adapters.analysis.structures import MOLECULES, box, from_ase
+from backend.engines.workflow.adapters.cp2k.engine import as_structure, base_document, ground_state, relax
 
 
 def hund_multiplicity(element: str) -> int:

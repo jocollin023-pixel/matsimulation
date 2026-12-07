@@ -26,8 +26,8 @@ from backend.engines.workflow.adapters.analysis.phonons import (
     phonon_document,
     qha_document,
 )
-from backend.engines.workflow.adapters.analysis.structures import ase_atoms, primitive
-from backend.engines.workflow.adapters.cp2k.engine import as_structure, from_ase, ground_state, relax
+from backend.engines.workflow.adapters.analysis.structures import ase_atoms, from_ase, primitive
+from backend.engines.workflow.adapters.cp2k.engine import as_structure, ground_state, relax
 
 
 def displaced_forces(cells, settings: dict, prefix: str, **options) -> np.ndarray:

@@ -24,10 +24,10 @@ import numpy as np
 from jobflow import job
 
 from backend.engines.workflow.adapters.analysis.fields import planar_average
+from backend.engines.workflow.adapters.analysis.units import BOHR_A
 from backend.engines.workflow.adapters.qe import inputs, outputs, tools
 from backend.engines.workflow.adapters.qe.engine import atoms_of, pseudopotential_map
 
-BOHR = 0.529177210903                       # Å
 RY_TO_EV = 13.605693122994
 ATOM_DENSITY_RADIUS = 8.0                   # bohr: beyond this the free-atom density is negligible
 
@@ -161,7 +161,7 @@ def atomic_superposition(atoms, shape: tuple[int, int, int], radial: dict) -> np
     frac = np.stack([g.ravel() for g in grids], axis=1)
     points = frac @ cell                                    # Å
     out = np.zeros(frac.shape[0])
-    rmax_a = ATOM_DENSITY_RADIUS * BOHR
+    rmax_a = ATOM_DENSITY_RADIUS * BOHR_A
     recip = np.linalg.norm(np.linalg.inv(cell).T, axis=1)  # 1/plane spacing
     reps = [int(np.ceil(rmax_a * r)) for r in recip]
     shifts = np.array([[i, j, k] for i in range(-reps[0], reps[0] + 1) for j in range(-reps[1], reps[1] + 1)
@@ -174,7 +174,7 @@ def atomic_superposition(atoms, shape: tuple[int, int, int], radial: dict) -> np
         safe = np.maximum(r_tab, 1e-6)
         dens = rho4 / (4 * np.pi * safe ** 2)
         for shift in shifts:
-            d = np.linalg.norm(points - (atom.position + shift), axis=1) / BOHR
+            d = np.linalg.norm(points - (atom.position + shift), axis=1) / BOHR_A
             mask = d < ATOM_DENSITY_RADIUS
             if mask.any():
                 out[mask] += np.interp(d[mask], r_tab, dens, right=0.0)

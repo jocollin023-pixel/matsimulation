@@ -22,13 +22,13 @@ import numpy as np
 from jobflow import job
 
 from backend.engines.workflow.adapters.analysis.dynamics import md_document
+from backend.engines.workflow.adapters.analysis.structures import supercell_with_count
 from backend.engines.workflow.adapters.cp2k.engine import (
     PROJECT,
     RUNNER,
     as_structure,
     base_document,
     find_output,
-    gamma_supercell,
     make_input,
     read_cells,
     read_frames,
@@ -68,7 +68,7 @@ def cp2k_md(structure: dict, settings: dict) -> dict:
     from pymatgen.core import Lattice, Structure
 
     s = as_structure(structure)
-    sc, n_cells = gamma_supercell(s, float(settings["md_min_length"]))
+    sc, n_cells = supercell_with_count(s, float(settings["md_min_length"]))
     work = Path(RUNNER.cp2k(md_input(sc, settings), "md"))
     frames = read_frames(find_output(work, f"{PROJECT}-pos-1.xyz"))
     energies = read_energies(find_output(work, f"{PROJECT}-1.ener"))

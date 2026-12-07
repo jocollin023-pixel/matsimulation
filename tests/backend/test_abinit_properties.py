@@ -29,6 +29,7 @@ from backend.engines.workflow.adapters.abinit import (
     surfaces,
 )
 from backend.engines.workflow.adapters.analysis import defects as defect_analysis
+from backend.engines.workflow.adapters.analysis.mechanics import pressure_gpa
 from backend.engines.workflow.results.normalize import normalize
 
 from . import structures as st
@@ -183,7 +184,7 @@ def test_relax_passes_abinit_variables(abinit):
     relaxed, result, _ = engine.relax(aluminium(4.0), SETTINGS, "cell", cell=True)
     inp = abinit.inputs["cell"]
     assert inp["ionmov"] == 22 and inp["optcell"] == 2 and inp["ecutsm"] == 0.5
-    assert abs(engine.pressure_gpa(result["stress"])) < 0.5
+    assert abs(pressure_gpa(result["stress"])) < 0.5
     engine.relax(ni3al(), SETTINGS, "fixed", fixed=[0, 1])
     assert abinit.inputs["fixed"]["iatfix"] == [1, 2] and abinit.inputs["fixed"]["natfix"] == 2
 

@@ -35,7 +35,7 @@ from backend.engines.workflow.adapters.abinit.engine import (
     read_ground_state,
     valences,
 )
-from backend.engines.workflow.adapters.analysis.fields import planar_average
+from backend.engines.workflow.adapters.analysis.fields import field_entry, moment_rows
 
 DOS_STEP_EV, DOS_WIDTH_EV = 0.02, 0.1
 L_NAMES = "spdfg"
@@ -125,22 +125,6 @@ def raw_field(path: Path, *, potential: bool) -> np.ndarray:
     return data * HA_EV if potential else data
 
 
-def _write_cube(name: str, structure, data: np.ndarray) -> str:
-    from ase.io.cube import write_cube
-    from pymatgen.io.ase import AseAtomsAdaptor
-
-    with open(name, "w") as fd:
-        write_cube(fd, AseAtomsAdaptor.get_atoms(as_structure(structure)), data=data)
-    return name
-
-
-def field_entry(name: str, data: np.ndarray, structure, unit: str) -> dict:
-    cell = as_structure(structure).lattice.matrix
-    return {"unit": unit, "min": float(data.min()), "max": float(data.max()),
-            "planar": {"abc"[ax]: planar_average(data, cell, ax) for ax in range(3)},
-            "cube": _write_cube(f"{name}.cube", structure, data)}
-
-
 def read_fields(work: Path, structure, problems: list[str]) -> dict[str, np.ndarray]:
     """Arrays of every field ABINIT wrote in ``work`` (missing ones are reported in ``problems``)."""
     arrays: dict[str, np.ndarray] = {}
@@ -204,9 +188,3 @@ def abinit_charge(structure: dict, settings: dict) -> dict:
                          {"moments": moment_rows(gs["magnetization"], s)})
 
 
-def moment_rows(mag: dict, structure) -> dict:
-    s = as_structure(structure)
-    moments = mag.get("site_moments_mu_b") or []
-    return {"total_mu_b": mag["total_mu_b"], "absolute_mu_b": mag.get("absolute_mu_b"),
-            "sites": [{"site": i + 1, "species": s[i].specie.symbol, "moment_mu_b": round(m, 4)}
-                      for i, m in enumerate(moments) if i < len(s)]}

@@ -36,14 +36,18 @@ from pathlib import Path
 
 import numpy as np
 
-from backend.engines.workflow.adapters.analysis.structures import as_structure  # noqa: F401 - re-exported
-from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+from backend.engines.workflow.adapters.analysis.structures import (
+    as_structure,
+    )
+from backend.engines.workflow.adapters.analysis.units import EV_PER_A3_TO_GPA
+from backend.engines.workflow.adapters.errors import (
+    ToolMissing,
+    log_tail,
+)
 
-EV_PER_A3_TO_GPA = 160.21766208
 BAR_TO_EV_A3 = 1e-4 / EV_PER_A3_TO_GPA
 DATA_NAME, INPUT_NAME, LOG_NAME, FINAL_DUMP, TRAJ_DUMP = "data.lmp", "in.lammps", "log.lammps", "final.dump", \
     "traj.dump"
-LOG_TAIL = 40
 PAIR_STYLES = ("eam", "eam/alloy", "eam/fs", "tersoff", "sw")
 ALLOWED_METHOD_KEYS = ("pair_style", "potential_file", "elements")
 ISOLATED_BOX = 30.0                      # Å: free atoms and molecules in a periodic box this wide
@@ -236,12 +240,6 @@ def check_potential(settings: dict) -> None:
                           "(LAMMPS_POTENTIALS).")
 
 
-def _tail(path: Path) -> str:
-    if not path.exists():
-        return "(no output)"
-    return "\n".join(path.read_text(errors="replace").splitlines()[-LOG_TAIL:])
-
-
 class LammpsRunner:
     """Runs LAMMPS in a sub-directory of the job directory (one per calculation)."""
 
@@ -256,7 +254,7 @@ class LammpsRunner:
         done = log.exists() and "Total wall time" in log.read_text(errors="replace")[-3000:]
         if proc.returncode != 0 or not done:
             raise RuntimeError(f"LAMMPS failed in {name} (exit code {proc.returncode}). End of {LOG_NAME}:\n"
-                               f"{_tail(log)}")
+                               f"{log_tail(log)}")
         return work
 
     # results of single points and minimizations (tests replace these two)
@@ -400,22 +398,6 @@ def relax(structure, settings: dict, name: str, *, cell: bool = False, fixed: li
     if max_f > max(10 * job.max_force, 0.05):
         raise RuntimeError(f"Minimization did not converge for {name} (max force {max_f:.2e} eV/Å).")
     return relaxed, result, history
-
-
-def pressure_gpa(stress) -> float | None:
-    if stress is None:
-        return None
-    return -float(sum(stress[i][i] for i in range(3)) / 3.0) * EV_PER_A3_TO_GPA
-
-
-def supercell(structure, min_length: float):
-    from backend.engines.workflow.adapters.analysis.structures import supercell_matrix
-
-    s = as_structure(structure)
-    matrix = supercell_matrix(s, min_length)
-    sc = s.copy()
-    sc.make_supercell(matrix)
-    return sc, int(round(abs(np.linalg.det(np.array(matrix)))))
 
 
 def base_document(structure, **extra) -> dict:

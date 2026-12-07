@@ -38,7 +38,7 @@ from backend.engines.workflow.adapters.analysis.magnetism import (
     magnetic_state,
     orderings,
 )
-from backend.engines.workflow.adapters.analysis.structures import primitive
+from backend.engines.workflow.adapters.analysis.structures import primitive, structure_dict
 from backend.engines.workflow.adapters.vasp.engine import (
     MAGNETIC_START,
     RUNNER,
@@ -49,7 +49,6 @@ from backend.engines.workflow.adapters.vasp.engine import (
     occupied_bands,
     read_result,
     species_groups,
-    structure_dict,
     vasprun,
 )
 

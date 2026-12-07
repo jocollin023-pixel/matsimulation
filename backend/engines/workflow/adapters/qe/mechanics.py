@@ -22,15 +22,14 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
-from backend.engines.workflow.adapters.analysis.mechanics import elastic_summary, eos_fits, strain_set
-from backend.engines.workflow.adapters.qe.engine import (
+from backend.engines.workflow.adapters.analysis.mechanics import (
     EV_PER_A3_TO_GPA,
-    atoms_of,
+    elastic_summary,
+    eos_fits,
     pressure_gpa,
-    relax,
-    single_point,
-    structure_of,
+    strain_set,
 )
+from backend.engines.workflow.adapters.qe.engine import atoms_of, relax, single_point, structure_of
 
 
 def _scaled(atoms, volume_factor: float):

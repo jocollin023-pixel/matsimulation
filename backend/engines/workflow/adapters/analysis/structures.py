@@ -137,3 +137,13 @@ def box(atoms, size: float):
     atoms.center()
     atoms.pbc = True
     return atoms
+
+
+def supercell_with_count(structure, min_length: float):
+    """(supercell, number of cells): the diagonal supercell whose widths all reach ``min_length``."""
+    import numpy as np
+    s = as_structure(structure)
+    matrix = supercell_matrix(s, min_length)
+    sc = s.copy()
+    sc.make_supercell(matrix)
+    return sc, int(round(abs(np.linalg.det(np.array(matrix)))))

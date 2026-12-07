@@ -20,9 +20,10 @@ import numpy as np
 from jobflow import job
 
 from backend.engines.workflow.adapters.analysis.defects import DefectBackend, defect_study, vacancy_migration
+from backend.engines.workflow.adapters.analysis.structures import structure_dict
 from backend.engines.workflow.adapters.property_kit import reference_energy
 from backend.engines.workflow.adapters.vasp.basic import vasp_ops
-from backend.engines.workflow.adapters.vasp.engine import base_document, ground_state, relax, structure_dict
+from backend.engines.workflow.adapters.vasp.engine import base_document, ground_state, relax
 
 FIELD_TAGS = {"LVHAR": True, "LCHARG": True}
 

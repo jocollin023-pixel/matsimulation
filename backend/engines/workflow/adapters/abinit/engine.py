@@ -33,19 +33,20 @@ from pathlib import Path
 
 import numpy as np
 
-from backend.engines.workflow.adapters.analysis.structures import as_structure, from_ase  # noqa: F401 - re-exported
-from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+from backend.engines.workflow.adapters.analysis.structures import as_structure
+from backend.engines.workflow.adapters.analysis.units import BOHR_A, EV_PER_A3_TO_GPA
+from backend.engines.workflow.adapters.errors import (
+    ToolMissing,
+    log_tail,
+)
 
 HA_EV = 27.211386245988
-BOHR_A = 0.529177210903
-EV_PER_A3_TO_GPA = 160.21766208
 EV_A_TO_HA_BOHR = BOHR_A / HA_EV            # force conversion eV/Å -> Ha/Bohr
 DEFAULT_PSEUDOS = "ONCVPSP-PBE-SR-PDv0.4:standard"
 OUTDIR, INDIR, TMPDIR = "outdata", "indata", "tmpdata"
 PREFIXES = {"indata_prefix": f'"{INDIR}/in"', "outdata_prefix": f'"{OUTDIR}/out"',
             "tmpdata_prefix": f'"{TMPDIR}/tmp"'}
 INPUT_NAME, LOG_NAME, OUTPUT_NAME = "run.abi", "run.log", "run.abo"
-LOG_TAIL = 40
 MAGNETIC_SPINAT = 3.0                       # μB starting moment of magnetic elements in spin-polarized runs
 DEFAULT_SPINAT = 0.2                        # μB starting moment of the other elements
 
@@ -250,11 +251,6 @@ def input_text(inp) -> str:
 
 # --- running ---------------------------------------------------------------------------------------------
 
-def _tail(path: Path) -> str:
-    if not path.exists():
-        return "(no output)"
-    return "\n".join(path.read_text(errors="replace").splitlines()[-LOG_TAIL:])
-
 
 def find_output(work: Path, suffix: str, *, required: bool = True) -> Path | None:
     """The newest file of ``work`` (recursively) whose name ends with ``suffix`` (e.g. "_GSR.nc", "_DDB")."""
@@ -292,7 +288,7 @@ class AbinitRunner:
         done = abo.exists() and "Calculation completed" in abo.read_text(errors="replace")[-20000:]
         if proc.returncode != 0 or not done:
             raise RuntimeError(f"ABINIT failed in {name} (exit code {proc.returncode}). End of {LOG_NAME}:\n"
-                               f"{_tail(work / LOG_NAME)}")
+                               f"{log_tail(work / LOG_NAME)}")
         return work
 
     def mrgddb(self, ddbs: list[Path], name: str) -> Path:
@@ -308,7 +304,7 @@ class AbinitRunner:
             proc = subprocess.run(command("mrgddb"), cwd=work, stdin=stdin, stdout=log, stderr=subprocess.STDOUT,
                                   check=False)
         if proc.returncode != 0 or not out.exists():
-            raise RuntimeError(f"mrgddb failed (exit code {proc.returncode}):\n{_tail(work / 'mrgddb.log')}")
+            raise RuntimeError(f"mrgddb failed (exit code {proc.returncode}):\n{log_tail(work / 'mrgddb.log')}")
         return out
 
     def anaddb(self, anaddb_inp, ddb: Path, name: str) -> Path:
@@ -324,7 +320,7 @@ class AbinitRunner:
             proc = subprocess.run(command("anaddb"), cwd=work, stdin=stdin, stdout=log, stderr=subprocess.STDOUT,
                                   check=False)
         if proc.returncode != 0:
-            raise RuntimeError(f"anaddb failed (exit code {proc.returncode}):\n{_tail(work / 'anaddb.log')}")
+            raise RuntimeError(f"anaddb failed (exit code {proc.returncode}):\n{log_tail(work / 'anaddb.log')}")
         return work
 
     def optic(self, optic_text: str, name: str) -> Path:
@@ -338,7 +334,7 @@ class AbinitRunner:
             proc = subprocess.run([*mpi_prefix(), *command("optic")], cwd=work, stdin=stdin, stdout=log,
                                   stderr=subprocess.STDOUT, check=False)
         if proc.returncode != 0:
-            raise RuntimeError(f"optic failed (exit code {proc.returncode}):\n{_tail(work / 'optic.log')}")
+            raise RuntimeError(f"optic failed (exit code {proc.returncode}):\n{log_tail(work / 'optic.log')}")
         return work
 
     # results of plain ground-state runs and relaxations (tests replace these two with EMT)
@@ -461,13 +457,6 @@ def relax(structure, settings: dict, name: str, *, cell: bool = False, fixed: li
         raise RuntimeError(f"Geometry optimization did not converge: {settings['ntime']} ionic steps reached "
                            f"(max force {max_force * EV_A_TO_HA_BOHR:.2e} Ha/Bohr > tolmxf {tol:g}) for {name}.")
     return relaxed, result, history
-
-
-def pressure_gpa(stress) -> float | None:
-    """Hydrostatic pressure (GPa, positive = compressed) from a stress tensor in eV/Å³."""
-    if stress is None:
-        return None
-    return -float(sum(stress[i][i] for i in range(3)) / 3.0) * EV_PER_A3_TO_GPA
 
 
 GAMMA_ONLY = {"ngkpt": [1, 1, 1], "nshiftk": 1, "shiftk": [[0.0, 0.0, 0.0]]}

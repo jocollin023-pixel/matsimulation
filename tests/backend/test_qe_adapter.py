@@ -14,6 +14,7 @@ import pytest
 
 from backend.common.db import collection
 from backend.engines.workflow.adapters.qe import inputs, jobs, outputs, qepy_runner
+from backend.engines.workflow.adapters.qe.engine import atoms_of
 from backend.engines.workflow.adapters.qe.inputs import PseudopotentialError
 from backend.engines.workflow.results.normalize import normalize
 from backend.integrations.mongodb.collections import CALCULATIONS
@@ -87,7 +88,7 @@ def test_pseudopotentials_are_matched_by_element(pseudo_root):
 
 
 def test_pw_input_with_explicit_band_path(tmp_path, pseudo_root):
-    atoms = jobs._atoms(st.silicon().as_dict())
+    atoms = atoms_of(st.silicon().as_dict())
     data = inputs.input_data(SETTINGS, "bands", pseudo_directory=pseudo_root, nbnd=16)
     path = inputs.write_pw_input(tmp_path / "pw.in", atoms, data, {"Si": "si_pbe_v1.uspp.F.UPF"},
                                  explicit_kpoints=[[0, 0, 0], [0.5, 0, 0.5]])

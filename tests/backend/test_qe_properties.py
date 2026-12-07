@@ -10,6 +10,7 @@ import re
 import numpy as np
 import pytest
 
+from backend.engines.workflow.adapters.analysis.mechanics import pressure_gpa
 from backend.engines.workflow.adapters.qe import energetics, engine, inputs, mechanics, qepy_runner
 from backend.engines.workflow.results.geometry import analyze
 from backend.engines.workflow.results.normalize import normalize
@@ -117,7 +118,7 @@ def test_formation_and_cohesive_energy(pw):
     assert out["formation_energy_ev_per_atom"] is not None and abs(out["formation_energy_ev_per_atom"]) < 0.5
     assert {r["element"] for r in out["references"]} == {"Au", "Cu"}
     assert all(r["reference"] == "fcc crystal" for r in out["references"])
-    assert out["pressure_gpa"] == pytest.approx(engine.pressure_gpa(single["stress"]), rel=1e-6)
+    assert out["pressure_gpa"] == pytest.approx(pressure_gpa(single["stress"]), rel=1e-6)
 
 
 def test_formation_energy_of_an_element_is_zero(pw):
