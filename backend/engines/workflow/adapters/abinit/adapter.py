@@ -221,7 +221,8 @@ class AbinitAdapter(StagedAdapter):
             sites, nk = facts.n_sites * multiple, max(1, round(nk / multiple))
         cost = self.scaled_cost(model, base_key, request, sites=sites, kpoints=nk,
                                 basis_ratio=params["ecut"] / model["reference_ecut"],
-                                spin=params.get("spin_mode") == "polarized" or key in ("magnetic", "defects", "hubbard"))
+                                spin=(params.get("spin_mode") == "polarized"
+                                      or key in ("magnetic", "defects", "hubbard")))
         if key == "soc_bands":
             cost *= SOC_FACTOR / 2                 # spinor runs (half of the stage is scalar-relativistic)
         return cost * self.calculations_per_stage(key, request), 1

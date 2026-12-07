@@ -110,7 +110,8 @@ def platform_stats(days: int) -> dict:
         },
         "now": {
             "pending_approvals": _count(c.CALCULATIONS, {"status": str(WorkflowStatus.PENDING_APPROVAL)}),
-            "running": _count(c.CALCULATIONS, {"status": {"$in": [str(s) for s in DASHBOARD_STATUS_GROUPS["running"]]}}),
+            "running": _count(c.CALCULATIONS,
+                              {"status": {"$in": [str(s) for s in DASHBOARD_STATUS_GROUPS["running"]]}}),
             "queued": _count(c.CALCULATIONS, {"status": {"$in": [str(s) for s in DASHBOARD_STATUS_GROUPS["queued"]]}}),
         },
         "totals": {

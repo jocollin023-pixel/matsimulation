@@ -53,8 +53,8 @@ from shared.enums import TERMINAL_STATUSES, ScientificOutcome, WorkflowStatus
 logger = logging.getLogger(__name__)
 
 MAX_SUBMISSION_ATTEMPTS = 3
-CANCELLABLE = {WorkflowStatus.PENDING_APPROVAL, WorkflowStatus.SUBMITTED, WorkflowStatus.VALIDATING, WorkflowStatus.QUEUED, WorkflowStatus.RUNNING,
-               WorkflowStatus.RECOVERY_REQUIRED}
+CANCELLABLE = {WorkflowStatus.PENDING_APPROVAL, WorkflowStatus.SUBMITTED, WorkflowStatus.VALIDATING,
+               WorkflowStatus.QUEUED, WorkflowStatus.RUNNING, WorkflowStatus.RECOVERY_REQUIRED}
 RETRYABLE = {WorkflowStatus.FAILED, WorkflowStatus.PARTIALLY_COMPLETED}
 NOT_RETRYABLE_OUTCOMES = {ScientificOutcome.INPUT_ERROR}
 TERMINAL = {str(s) for s in TERMINAL_STATUSES}

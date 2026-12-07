@@ -256,7 +256,8 @@ def catalog(is_open, query, offset, data, busy):
         if not current or outdated:
             action = dbc.Button("Update" if outdated else "Install", id={"type": "lab-pkg-install", "name": p["name"]},
                                 color="primary", size="sm", n_clicks=0, disabled=bool(reason),
-                                title=reason or f"Install the newest version of {p['name']} that suits this environment")
+                                title=reason
+                                or f"Install the newest version of {p['name']} that suits this environment")
         rows.append(html.Div([
             html.Div([
                 html.Div([html.Strong(p["name"]), html.Span(p.get("latest") or "", className="font-monospace "

@@ -517,7 +517,8 @@ def main(argv: list[str] | None = None) -> int:
         changed = any(changes.values())
         if args.check:
             log(f"{'stale' if changed else 'up to date'}: {n_projects} projects "
-                f"({len(changes['added'])} added, {len(changes['removed'])} removed, {len(changes['changed'])} changed)")
+                f"({len(changes['added'])} added, {len(changes['removed'])} removed, "
+                f"{len(changes['changed'])} changed)")
             return 1 if changed else 0
         if args.dry_run:
             for kind in ("added", "removed", "changed"):

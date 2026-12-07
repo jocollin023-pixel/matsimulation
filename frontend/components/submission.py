@@ -250,7 +250,8 @@ def estimate_view(body: dict) -> html.Div:
         return html.Div([p for p in parts if p])
     rows = [html.Tr([
         html.Td(s["label"]), html.Td(", ".join(p.replace("_", " ") for p in s["properties"])),
-        html.Td(s["jobs"]), html.Td(f"{s['nodes']} × {s['cores'] // max(1, s['nodes'])}" if s["cores"] > 1 else "1 core"),
+        html.Td(s["jobs"]),
+        html.Td(f"{s['nodes']} × {s['cores'] // max(1, s['nodes'])}" if s["cores"] > 1 else "1 core"),
         html.Td(f"{s['walltime_hours_per_job']:g} h"), html.Td(f"{s['core_hours']:g}"),
         html.Td(", ".join(s["depends_on"]) or "—"),
     ]) for s in est["stages"]]

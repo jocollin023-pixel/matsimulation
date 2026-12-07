@@ -220,7 +220,8 @@ def files_view(listing: dict, notebook_id: str) -> html.Div:
         if folder:
             tree.append(html.Div(f"⌄ {folder}", className="msp-lab-folder"))
         for name, f in groups[folder]:
-            detail = f"{f['rows']} rows · {f['columns']} columns" if f.get("rows") is not None else _fmt_bytes(f["size"])
+            detail = (f"{f['rows']} rows · {f['columns']} columns" if f.get("rows") is not None
+                      else _fmt_bytes(f["size"]))
             tree.append(html.Div([
                 html.Div([html.Div(name, className="font-monospace small"),
                           html.Div(detail, className="small text-muted")]),

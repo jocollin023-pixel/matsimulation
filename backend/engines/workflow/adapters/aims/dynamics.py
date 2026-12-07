@@ -30,7 +30,8 @@ def md_keywords(settings: dict) -> dict:
     ensemble = str(settings["md_ensemble"]).upper()
     if ensemble not in ENSEMBLES:
         raise ValueError(f"FHI-aims molecular dynamics supports NVT and NVE, not {ensemble}.")
-    t, steps, dt_ps = float(settings["md_temperature"]), int(settings["md_steps"]), float(settings["md_timestep"]) / 1000
+    t, steps = float(settings["md_temperature"]), int(settings["md_steps"])
+    dt_ps = float(settings["md_timestep"]) / 1000
     run = f"{steps * dt_ps:.6f} {ENSEMBLES[ensemble]}"
     if ensemble == "NVT":
         run += f" {t:g} {THERMOSTAT_TAU_PS:g}"

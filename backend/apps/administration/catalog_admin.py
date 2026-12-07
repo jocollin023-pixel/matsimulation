@@ -263,10 +263,11 @@ def _schema_changes(program: dict, value, errors: dict) -> list[dict] | None:
             errors[f"parameter_schema.{key}"] = ["min must not exceed max."]
         for attr in ("default", "recommended"):
             v = spec.get(attr)
-            if spec.get("type") in ("float", "int") and isinstance(v, (int, float)) and not isinstance(v, bool):
-                if (spec.get("min") is not None and v < spec["min"]) or (spec.get("max") is not None
-                                                                          and v > spec["max"]):
-                    errors[f"parameter_schema.{key}.{attr}"] = ["Outside the allowed range."]
+            numeric = spec.get("type") in ("float", "int") and isinstance(v, (int, float)) and not isinstance(v, bool)
+            below = spec.get("min") is not None and numeric and v < spec["min"]
+            above = spec.get("max") is not None and numeric and v > spec["max"]
+            if below or above:
+                errors[f"parameter_schema.{key}.{attr}"] = ["Outside the allowed range."]
     problems = validate_schema(schema)
     if problems:
         errors["parameter_schema"] = problems

@@ -7,14 +7,15 @@ Writes both platforms into one folder, ``requirements/wheels/linux/`` (see requi
 wheels are shared, and each compiled package has its manylinux and its win_amd64 wheel side by side, so pip picks
 the right one on each machine. Contents per platform:
 
-* linux   - head node and HPC workers (x86_64, glibc >= 2.28: RHEL/Rocky 8+, Ubuntu 20.04+): backend.lock, frontend.lock,
-            worker.txt, dev.txt, jupyter-singleuser.txt, jupyter-hub.txt, plus gunicorn (the Linux WSGI server, not in
-            the Windows-made locks)
+* linux   - head node and HPC workers (x86_64, glibc >= 2.28: RHEL/Rocky 8+, Ubuntu 20.04+): backend.lock,
+            frontend.lock, worker.txt, dev.txt, jupyter-singleuser.txt, jupyter-hub.txt, plus gunicorn (the Linux
+            WSGI server, not in the Windows-made locks)
 * windows - Windows backend/frontend (win_amd64): backend.lock, frontend.lock, dev.txt, jupyter-singleuser.txt,
             jupyter-hub.txt, plus waitress
 
 mpp-jupyterlab and mpp-jupyterhub are this repository's own packages: pip takes them from the bundle folder (the
-committed copies) or from requirements/wheels/_built after a rebuild (docs/jupyterlab-extensions.md, jupyter/hub/README.md).
+committed copies) or from requirements/wheels/_built after a rebuild (docs/jupyterlab-extensions.md,
+jupyter/hub/README.md).
 
 All for CPython 3.12 (the version of the environments and the cluster). Packages published only as
 source are built here once as wheels (pure-Python ones work on every platform) and offered to pip

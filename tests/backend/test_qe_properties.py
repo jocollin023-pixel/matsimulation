@@ -264,7 +264,8 @@ def test_missing_qe_program_is_named(monkeypatch, tmp_path):
     monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(tools.ToolMissing, match="projwfc.x was not found"):
         tools.executable("projwfc.x")
-    assert tools.namelist("X", {"a": "mp", "b": True, "c": 0.5, "d": None}) == "&X\n  a = 'mp'\n  b = .true.\n  c = 0.5\n/\n"
+    text = tools.namelist("X", {"a": "mp", "b": True, "c": 0.5, "d": None})
+    assert text == "&X\n  a = 'mp'\n  b = .true.\n  c = 0.5\n/\n"
 
 
 # --- phase 2: magnetism -----------------------------------------------------------------------

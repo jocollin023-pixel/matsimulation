@@ -59,7 +59,8 @@ def test_catalog_marks_installed_and_outdated_packages(expert, fake_api):  # noq
     rows, count, pages, prev_off, next_off, total, hint = cb.catalog(True, "", 0, WITH_ENV, False)
     text = _render(rows)
     assert "installed 1.16.0" in text and "Update" in text                     # six is outdated
-    assert '"name": "PyYAML", "type": "lab-pkg-install"' in text or '"type": "lab-pkg-install", "name": "PyYAML"' in text
+    assert ('"name": "PyYAML", "type": "lab-pkg-install"' in text
+            or '"type": "lab-pkg-install", "name": "PyYAML"' in text)
     assert count == "1–20 of 45 on the private index" and pages == "Page 1 of 3"
     assert prev_off and not next_off and total == 45 and hint is None
     assert http.calls[-1][2]["params"] == {"q": "", "offset": 0, "limit": cb.PAGE_SIZE}

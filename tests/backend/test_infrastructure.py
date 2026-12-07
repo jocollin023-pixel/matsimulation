@@ -53,7 +53,8 @@ def test_health(api):
 
 def test_no_sql_database_and_no_orm_apps():
     assert settings.DATABASES == {} or set(settings.DATABASES["default"].get("ENGINE", "dummy").split(".")) & {"dummy"}
-    for app in ("django.contrib.auth", "django.contrib.admin", "django.contrib.sessions", "django.contrib.contenttypes"):
+    for app in ("django.contrib.auth", "django.contrib.admin", "django.contrib.sessions",
+                "django.contrib.contenttypes"):
         assert app not in settings.INSTALLED_APPS
 
 
@@ -61,8 +62,8 @@ def _import_settings(env: dict) -> subprocess.CompletedProcess:
     clean = {k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "MONGODB_", "JWT_", "APP_ENV"))}
     clean.update(env)
     # Block .env loading so a developer's local .env cannot influence the result.
-    code = ("import sys, dotenv; dotenv.load_dotenv = lambda *a, **k: False; sys.path.insert(0, r'%s'); "
-            "import backend.config.settings" % ROOT)
+    code = (f"import sys, dotenv; dotenv.load_dotenv = lambda *a, **k: False; sys.path.insert(0, r'{ROOT}'); "
+            "import backend.config.settings")
     return subprocess.run([sys.executable, "-c", code], env=clean, capture_output=True, text=True, cwd=ROOT / "tests")
 
 

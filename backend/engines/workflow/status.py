@@ -90,8 +90,8 @@ class DerivedStatus:
     errors: list[str] = field(default_factory=list)
 
 
-def derive_status(*, flow_state: str | None, jobs_by_stage: dict[str, list[dict]], property_stages: dict[str, list[str]],
-                  cancellation_requested: bool) -> DerivedStatus:
+def derive_status(*, flow_state: str | None, jobs_by_stage: dict[str, list[dict]],
+                  property_stages: dict[str, list[str]], cancellation_requested: bool) -> DerivedStatus:
     """``jobs_by_stage`` maps stage key -> job dicts with at least ``state`` and ``error``."""
     stage_states = {key: aggregate_stage_state([j["state"] for j in jobs]) for key, jobs in jobs_by_stage.items()}
     completed_props = [p for p, keys in property_stages.items()

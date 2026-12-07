@@ -125,7 +125,8 @@ class PackageIndex:
         out = []
         for version, files in self.project(name)["versions"].items():
             usable = [f for f in files if _python_ok(f.get("requires_python"), python_version)
-                      and (f["packagetype"] == "sdist" or any(t in tags for w in f["wheel_tags"] for t in parse_tag(w)))]
+                      and (f["packagetype"] == "sdist"
+                           or any(t in tags for w in f["wheel_tags"] for t in parse_tag(w)))]
             out.append({"version": version, "installable": bool(usable),
                         "kinds": sorted({f["packagetype"] for f in usable}),
                         "requires_python": next((f.get("requires_python") for f in files if f.get("requires_python")),

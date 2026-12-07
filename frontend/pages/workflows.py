@@ -3,8 +3,8 @@
 The editor shows one card per step. A step has a program, hand-edited input files (prefilled
 from the program's template, with placeholders such as {{ATOMIC_POSITIONS}} filled on the
 compute node), the outputs it takes from earlier steps, and its resources. Choosing or uploading a material
-imports its structure (species, cell, atomic positions) into every QE step (pw.in) and VASP step (POSCAR). ``/workflows/new``
-starts an empty workflow. Every save creates a new version; runs record the version they used.
+imports its structure (species, cell, atomic positions) into every QE step (pw.in) and VASP step (POSCAR).
+``/workflows/new`` starts an empty workflow. Every save creates a new version; runs record the version they used.
 Experts and administrators also get "+ Add step": a generic step (``run.sh`` plus a blank input file)
 for any program installed on the cluster; the backend refuses generic steps from other users.
 """

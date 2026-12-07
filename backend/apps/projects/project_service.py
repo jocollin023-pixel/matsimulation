@@ -11,6 +11,7 @@ Rules:
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import re
 import uuid
@@ -85,10 +86,8 @@ def ensure_default(owner_id: str) -> dict:
     name = DEFAULT_NAME
     if repo.by_name(owner_id, _normalize(name)):          # a user project already took the name
         name = f"{DEFAULT_NAME} ({uuid.uuid4().hex[:4]})"
-    try:
+    with contextlib.suppress(DuplicateKeyError):          # else created by a concurrent request
         repo.insert(_new_doc(owner_id, name, "Calculations submitted without a project.", is_default=True))
-    except DuplicateKeyError:
-        pass                                               # created by a concurrent request
     return repo.default_for(owner_id)
 
 

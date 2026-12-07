@@ -16,6 +16,7 @@ bounded (energy windows, point caps), because results are cached in MongoDB.
 
 from __future__ import annotations
 
+import contextlib
 import math
 from typing import Any
 
@@ -269,14 +270,10 @@ def dos(doc: dict) -> dict:
                 for sp, d in obj.densities.items()}
     result["at_fermi"] = {**{k: round(v, 5) for k, v in at_fermi.items()}, "total": round(sum(at_fermi.values()), 5)}
     if isinstance(obj, CompleteDos):
-        try:
+        with contextlib.suppress(Exception):     # projections are optional
             result["elements"] = {str(el): spins(d) for el, d in obj.get_element_dos().items()}
-        except Exception:  # noqa: BLE001  (projections are optional)
-            pass
-        try:
+        with contextlib.suppress(Exception):
             result["orbitals"] = {str(orb): spins(d) for orb, d in obj.get_spd_dos().items()}
-        except Exception:  # noqa: BLE001
-            pass
     elif isinstance(doc.get("dos_projections"), dict):
         # element / angular-momentum projections on their own energy mesh (ABINIT FATBANDS through abipy)
         proj = doc["dos_projections"]

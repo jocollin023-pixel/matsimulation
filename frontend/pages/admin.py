@@ -28,8 +28,8 @@ LEADS = {"approvals": "Calculations waiting for an administrator's decision.",
          "policies": "Limits and rules that apply to submissions.",
          "cluster": "Nodes, partitions and jobs on the HPC cluster.",
          "audit": "Who did what, and when."}
-STATUSES = ["pending_approval", "rejected", "queued", "submitted", "running", "completed", "partially_completed", "failed", "cancelled",
-            "recovery_required", "pending", "submitting", "cancelling"]
+STATUSES = ["pending_approval", "rejected", "queued", "submitted", "running", "completed", "partially_completed",
+            "failed", "cancelled", "recovery_required", "pending", "submitting", "cancelling"]
 
 
 def is_admin() -> bool:
@@ -181,7 +181,8 @@ def calculations_layout(**_):
                      dbc.Col(dcc.Dropdown(id="admin-calc-program", placeholder="Program"), md=2),
                      dbc.Col(dbc.Input(id="admin-calc-property", placeholder="Property id", debounce=True), md=2),
                      dbc.Col(dcc.Dropdown(id="admin-calc-status", placeholder="Status",
-                                          options=[{"label": s.replace("_", " "), "value": s} for s in STATUSES]), md=2),
+                                          options=[{"label": s.replace("_", " "), "value": s} for s in STATUSES]),
+                                          md=2),
                      dbc.Col(dcc.DatePickerRange(id="admin-calc-dates", display_format="YYYY-MM-DD",
                                                  max_date_allowed=today + timedelta(days=1), clearable=True), md=4),
                  ], className="g-2 mb-2"),

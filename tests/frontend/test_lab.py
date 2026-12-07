@@ -102,7 +102,8 @@ def test_environment_card():
     view, python = cb.environment(ENV)
     out = _render(view)
     assert python == "Python 3.12.10" and "IPython 9.18.1 kernel" in out and "ipykernel" in out
-    assert "not enforced" not in out and "not enforced" in _render(cb.environment({**ENV, "memory_limit_enforced": False})[0])
+    assert "not enforced" not in out
+    assert "not enforced" in _render(cb.environment({**ENV, "memory_limit_enforced": False})[0])
 
 
 def test_empty_state_when_there_are_no_notebooks(expert, fake_api):

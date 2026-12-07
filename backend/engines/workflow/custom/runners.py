@@ -15,6 +15,7 @@ The generic runner runs a user's own ``run.sh``; see :class:`GenericScriptRunner
 
 from __future__ import annotations
 
+import contextlib
 import re
 import shutil
 import warnings
@@ -192,10 +193,8 @@ K_POINTS automatic
             atoms.calc = qepy_runner.calculator(path, log)
             energy = float(atoms.get_potential_energy())
         efermi = None
-        try:
+        with contextlib.suppress(Exception):     # the Fermi level is optional
             efermi = float(qepy_runner.read_log(log).calc.get_fermi_level())
-        except Exception:  # noqa: BLE001 - optional
-            pass
         return outputs.task_document(structure=structure, energy=energy, forces=None, stress=None, efermi=efermi,
                                      dir_name=str(workdir))
 

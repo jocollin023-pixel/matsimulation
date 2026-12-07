@@ -17,6 +17,7 @@ nearest to zero and the polarization quantum.
 
 from __future__ import annotations
 
+import contextlib
 import math
 from pathlib import Path
 
@@ -58,10 +59,8 @@ def read_dfpt(work: Path, n_atoms: int) -> dict:
     if out is None:
         raise RuntimeError("OUTCAR of the DFPT run is missing.")
     out.read_lepsilon()
-    try:
+    with contextlib.suppress(Exception):     # the ionic tensor is recomputed from the modes anyway
         out.read_lepsilon_ionic()
-    except Exception:  # noqa: BLE001 - the ionic tensor is recomputed from the modes anyway
-        pass
     fc = getattr(vr, "force_constants", None)
     if fc is None:
         raise RuntimeError("vasprun.xml has no Hessian (IBRION = 8 with LEPSILON).")

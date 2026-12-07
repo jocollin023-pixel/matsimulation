@@ -176,7 +176,8 @@ def build_vasp_flow(request: CalculationRequest, stage_keys: list[str], structur
                                     ).make(current_structure, prev_dir=prev_dir)
         parts.jobs.append(elastic_flow)
         for job in elastic_flow.jobs:
-            parts.job_stages[job.uuid] = "elastic_analysis" if job.name == ELASTIC_ANALYSIS_JOB else "elastic_deformation"
+            parts.job_stages[job.uuid] = ("elastic_analysis" if job.name == ELASTIC_ANALYSIS_JOB
+                                          else "elastic_deformation")
         parts.dynamic_filters["elastic_deformation"] = ELASTIC_DEFORMATION_JOB
 
     if "eos_deformation" in stages:

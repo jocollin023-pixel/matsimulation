@@ -1,6 +1,7 @@
 """Point defects and migration barriers with CP2K (compute nodes).
 
-The analysis is shared by all defect engines (:func:`analysis.defects.defect_study`, :func:`analysis.defects.vacancy_migration`):
+The analysis is shared by all defect engines (:func:`analysis.defects.defect_study`,
+:func:`analysis.defects.vacancy_migration`):
 vacancies, self-interstitials, dopant substitutions/interstitials and dopant-vacancy complexes in a supercell at
 least ``defect_min_length`` wide, relaxed at fixed lattice, spin-polarized; for insulators the charge states
 −``defect_charges`` … +``defect_charges`` (CP2K ``CHARGE`` with a neutralizing background), point-charge image

@@ -303,7 +303,8 @@ class ApiClient:
         return self._request("GET", f"calculations/{calculation_id}/share/")["shared_with"]
 
     def share_calculation(self, calculation_id: str, usernames: list[str]) -> list[dict]:
-        return self._request("POST", f"calculations/{calculation_id}/share/", json={"usernames": usernames})["shared_with"]
+        return self._request("POST", f"calculations/{calculation_id}/share/",
+                             json={"usernames": usernames})["shared_with"]
 
     def unshare_calculation(self, calculation_id: str, usernames: list[str]) -> list[dict]:
         return self._request("DELETE", f"calculations/{calculation_id}/share/",
@@ -554,7 +555,8 @@ class ApiClient:
                              timeout=self.RESULTS_TIMEOUT)["calculation"]
 
     def admin_reject(self, calculation_id: str, reason: str) -> dict:
-        return self._request("POST", f"admin/approvals/{calculation_id}/reject/", json={"reason": reason})["calculation"]
+        return self._request("POST", f"admin/approvals/{calculation_id}/reject/",
+                             json={"reason": reason})["calculation"]
 
     def admin_reconcile(self) -> dict:
         return self._request("POST", "admin/calculations/reconcile/", timeout=self.RESULTS_TIMEOUT)

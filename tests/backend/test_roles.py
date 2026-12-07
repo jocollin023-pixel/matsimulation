@@ -40,7 +40,8 @@ def test_owner_shares_with_expert_who_can_view_but_not_act(setup, auth_client):
     assert expert.post(f"{url}cancel/").status_code == 404
     assert expert.post(share_url(calc["calculation_id"]), {"usernames": ["erin"]}, format="json").status_code == 404
     assert other.get(url).status_code == 404
-    assert calc["calculation_id"] in [c["calculation_id"] for c in expert.get("/api/v1/calculations/").json()["results"]]
+    listed = expert.get("/api/v1/calculations/").json()["results"]
+    assert calc["calculation_id"] in [c["calculation_id"] for c in listed]
 
     resp = client.delete(share_url(calc["calculation_id"]), {"usernames": ["erin"]}, format="json")
     assert resp.status_code == 200 and resp.json()["shared_with"] == []

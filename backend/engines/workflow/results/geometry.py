@@ -80,7 +80,8 @@ def analyze(structure) -> dict:
     for triplet, values in sorted(angles.items()):
         distinct = sorted({round(v, 1) for v in values})
         angle_rows.append({"triplet": triplet, "count": len(values),
-                           "values": distinct[:MAX_ANGLES_PER_TRIPLET], "more": max(0, len(distinct) - MAX_ANGLES_PER_TRIPLET)})
+                           "values": distinct[:MAX_ANGLES_PER_TRIPLET],
+                           "more": max(0, len(distinct) - MAX_ANGLES_PER_TRIPLET)})
     sites = [{"index": i + 1, "species": site.specie.symbol, "wyckoff": wyckoff.get(i),
               "frac": [round(float(x), 6) for x in site.frac_coords],
               "cart": [round(float(x), 5) for x in site.coords]} for i, site in enumerate(s)][:MAX_SITES]

@@ -23,7 +23,8 @@ def _render(component) -> str:
 
 
 def test_nav_from_services_sorts_and_dedupes():
-    services_list = SERVICES["services"] + [{"id": "dup", "nav": [{"label": "Again", "path": "/dashboard", "order": 1}]}]
+    duplicate = {"id": "dup", "nav": [{"label": "Again", "path": "/dashboard", "order": 1}]}
+    services_list = [*SERVICES["services"], duplicate]
     paths = [e["path"] for e in services.nav_from_services(services_list)]
     assert paths == ["/dashboard", "/submit", "/tools"]
 

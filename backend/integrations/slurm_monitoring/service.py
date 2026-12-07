@@ -52,7 +52,8 @@ class ClusterMonitor:
     def summary(self) -> dict:
         """Aggregated view for every user: node states, CPUs, memory per partition, queue counts."""
         def compute():
-            return {**parsers.summarize_nodes(self.nodes()), "queue": parsers.parse_squeue(self.run["squeue"](self.config))}
+            return {**parsers.summarize_nodes(self.nodes()),
+                    "queue": parsers.parse_squeue(self.run["squeue"](self.config))}
         return self._cached("summary", compute)
 
     def node_details(self) -> dict:
@@ -68,7 +69,8 @@ class ClusterMonitor:
 
     # --- administrators only (webapp.md 5.7) ------------------------------------------------
     def queue_jobs(self) -> dict:
-        return self._cached("queue_jobs", lambda: {"jobs": parsers.parse_squeue_jobs(self.run["squeue_jobs"](self.config))})
+        return self._cached("queue_jobs",
+                            lambda: {"jobs": parsers.parse_squeue_jobs(self.run["squeue_jobs"](self.config))})
 
     def utilization(self, start: str, end: str) -> dict:
         return self._cached(f"sreport:{start}:{end}",

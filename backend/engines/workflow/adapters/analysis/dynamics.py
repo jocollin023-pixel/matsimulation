@@ -177,7 +177,8 @@ def md_document(symbols: list[str], positions: np.ndarray, cells: np.ndarray, en
         "volume_a3": _series(volumes, MAX_SERIES_POINTS, 3),
         "volume_time_ps": _series(np.arange(n_frames) * dt_fs / 1000.0, MAX_SERIES_POINTS, 5),
         "averages": {
-            "temperature_k": round(float(temps[prod].mean()), 2), "temperature_std_k": round(float(temps[prod].std()), 2),
+            "temperature_k": round(float(temps[prod].mean()), 2),
+            "temperature_std_k": round(float(temps[prod].std()), 2),
             "potential_energy_ev": round(float(potential[prod].mean()), 5),
             "potential_energy_std_ev": round(float(potential[prod].std()), 5),
             "volume_a3": round(float(volumes[start:].mean()), 4),

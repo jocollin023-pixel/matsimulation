@@ -49,7 +49,8 @@ sys.path.insert(0, str(ROOT))
 # Packages whose versions must match between the backend and the worker environment:
 # the backend serializes atomate2 flows that the workers deserialize and run.
 SHARED_PACKAGES = ["atomate2", "jobflow", "jobflow-remote", "pymatgen", "phonopy", "custodian", "maggma", "monty"]
-BACKEND_PACKAGES = ["django", "djangorestframework", "pymongo", "argon2-cffi", "python-dotenv", "PyJWT", *SHARED_PACKAGES]
+BACKEND_PACKAGES = ["django", "djangorestframework", "pymongo", "argon2-cffi", "python-dotenv", "PyJWT",
+                    *SHARED_PACKAGES]
 FORCEFIELD_MODULES = {"MACE-MP-0": "mace", "CHGNet": "chgnet", "M3GNet": "matgl"}
 PROGRAM_COMMANDS = {"vasp": "ATOMATE2_VASP_CMD", "cp2k": "ATOMATE2_CP2K_CMD", "aims": "ATOMATE2_AIMS_CMD",
                     "abinit": "ATOMATE2_ABINIT_CMD", "lammps": "ATOMATE2_LAMMPS_CMD"}
@@ -122,7 +123,8 @@ def check_host(r: Report, remote: bool = False) -> None:
         r.warn("Python", sys.version.split()[0], "The lock files were made for Python 3.12.")
     user = getpass.getuser()
     if os.name == "posix" and os.geteuid() == 0:
-        r.fail("Service account", "running as root", "Run the platform and this check as the unprivileged service account.")
+        r.fail("Service account", "running as root",
+               "Run the platform and this check as the unprivileged service account.")
     else:
         r.ok("Service account", user)
     venv = os.environ.get("VIRTUAL_ENV") or sys.prefix
@@ -184,7 +186,8 @@ def load_backend_settings(r: Report):
     if s.ALLOWED_HOSTS:
         r.ok("DJANGO_ALLOWED_HOSTS", ",".join(s.ALLOWED_HOSTS))
     else:
-        r.fail("DJANGO_ALLOWED_HOSTS", "empty", "Set the host name(s) the reverse proxy forwards, e.g. materials.example.org.")
+        r.fail("DJANGO_ALLOWED_HOSTS", "empty",
+               "Set the host name(s) the reverse proxy forwards, e.g. materials.example.org.")
     for name, value in (("DJANGO_SECRET_KEY", s.SECRET_KEY), ("JWT_SIGNING_KEY", s.JWT["SIGNING_KEY"])):
         if "insecure" in value or len(value) < 40:
             r.fail(name, "weak or development value",
@@ -214,7 +217,8 @@ def check_frontend_settings(r: Report, backend_settings) -> None:
         r.fail("FRONTEND_SECRET_KEY", "weak or development value", "Generate a separate random value.")
     else:
         r.ok("FRONTEND_SECRET_KEY", f"set ({len(f.secret_key)} characters)")
-    if backend_settings is not None and f.secret_key in (backend_settings.SECRET_KEY, backend_settings.JWT["SIGNING_KEY"]):
+    if backend_settings is not None and f.secret_key in (backend_settings.SECRET_KEY,
+                                                         backend_settings.JWT["SIGNING_KEY"]):
         r.fail("FRONTEND_SECRET_KEY", "same as a backend key", "Use three different secrets.")
     r.ok("BACKEND_API_URL", f.backend_api_url)
     if f.is_production and not f.allowed_origins:
@@ -269,7 +273,8 @@ def check_mongodb(r: Report, s) -> dict | None:
     validated = [x for x in properties if x.get("validation_status") == "validated" and x.get("enabled")]
     if programs and not validated:
         r.warn("Validated properties", "none",
-               "Users see nothing until properties are marked 'validated' (after the tests in docs/hpc-connection.md 10).")
+               "Users see nothing until properties are marked 'validated' "
+               "(after the tests in docs/hpc-connection.md 10).")
     elif validated:
         r.ok("Validated properties", str(len(validated)))
     admins = db[p + names.USERS].count_documents({"role": "admin", "status": "active"})
@@ -439,7 +444,8 @@ def check_queue_and_store(r: Report, project) -> None:
     if db_name.endswith("_dev"):
         r.fail("Queue database", f"{db_name} ends in _dev", "Use a production database.")
     elif "jf_auxiliary" not in collections and project.queue.auxiliary_collection not in collections:
-        r.fail("Queue database", f"{db_name} not initialized", "jf admin reset   (first time only, on an empty database)")
+        r.fail("Queue database", f"{db_name} not initialized",
+               "jf admin reset   (first time only, on an empty database)")
     else:
         r.ok("Queue database", db_name)
     try:
@@ -505,7 +511,8 @@ def check_slurm(r: Report, s, partition: str | None, account: str | None, worker
     if os.environ.get("SBATCH_ACCOUNT"):
         r.ok("SBATCH_ACCOUNT", os.environ["SBATCH_ACCOUNT"])
     else:
-        r.warn("SBATCH_ACCOUNT", "not set in this shell", "Set it in the Runner's environment if your site requires accounts.")
+        r.warn("SBATCH_ACCOUNT", "not set in this shell",
+               "Set it in the Runner's environment if your site requires accounts.")
     args = [str(bin_dir / "sinfo"), "-h", "-o", "%P|%c|%l|%D|%a"] + (["-p", partition] if partition else [])
     rows = [line.split("|") for line in run(args).stdout.splitlines() if line.count("|") == 4]
     if partition and not rows:
@@ -667,8 +674,9 @@ def check_programs(r: Report, project, catalog: dict | None, worker_python: str 
             for model, module in FORCEFIELD_MODULES.items():
                 if worker_python:
                     ok = _worker_has_module(worker_python, module)
+                    dist = "mace-torch" if module == "mace" else module
                     (r.ok if ok else r.warn)(f"{model} ({module}) in worker env", "installed" if ok else "missing",
-                                             f"pip install {module if module != 'mace' else 'mace-torch'} in the worker env.")
+                                             f"pip install {dist} in the worker env.")
                 else:
                     r.skip(f"{model} ({module})", "worker environment unknown")
 
@@ -757,11 +765,13 @@ def check_worker_env(r: Report, python: str | None, backend_versions: dict) -> N
         r.fail("Worker python", _short(exc))
         return
     r.ok("Worker python", python)
-    (r.ok if versions.pop("jf") else r.fail)("jf command in worker env", "", "pip install jobflow-remote in the worker env.")
+    (r.ok if versions.pop("jf") else r.fail)("jf command in worker env", "",
+                                             "pip install jobflow-remote in the worker env.")
     for dist, v in versions.items():
         want = backend_versions.get(dist) or _version(dist)
         if v is None:
-            r.fail(dist, "not installed in the worker env", "pip install -r requirements/backend.lock in the worker env.")
+            r.fail(dist, "not installed in the worker env",
+                   "pip install -r requirements/backend.lock in the worker env.")
         elif want and v != want:
             r.fail(dist, f"worker {v} != backend {want}", "Install the same versions in both environments.")
         else:
@@ -779,7 +789,8 @@ def check_result_files(r: Report, s, worker_roots: list[str]) -> None:
         if p.is_dir() and os.access(p, os.R_OK | os.X_OK):
             r.ok("Readable", root)
         else:
-            r.fail("Readable", f"{root} not readable", "The backend must run as (or read files of) the Runner's account.")
+            r.fail("Readable", f"{root} not readable",
+                   "The backend must run as (or read files of) the Runner's account.")
     deny = [d.lower() for d in s.RESULTS["FILE_DENY_PATTERNS"]]
     (r.ok if "potcar*" in deny else r.fail)("POTCAR files blocked", "", "Keep POTCAR* in RESULTS_FILE_DENY_PATTERNS.")
 

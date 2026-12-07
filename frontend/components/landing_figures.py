@@ -186,7 +186,8 @@ def _band_lines(fig: go.Figure, dist, values, colors, width=1.6, names=None, uni
 
 
 def _k_axes(fig: go.Figure, ticks, labels, ytitle: str | None, yrange, height: int, *, compact=False) -> go.Figure:
-    fig.update_layout(template=TEMPLATE, height=height, showlegend=False, hovermode="x unified" if not compact else False,
+    fig.update_layout(template=TEMPLATE, height=height, showlegend=False,
+                      hovermode="x unified" if not compact else False,
                       margin={"l": 8 if compact else 44, "r": 8, "t": 8, "b": 8 if compact else 30})
     fig.update_xaxes(tickvals=ticks, ticktext=labels, range=[ticks[0], ticks[-1]], showgrid=not compact,
                      gridcolor=GRID, zeroline=False, visible=not compact, showspikes=False)

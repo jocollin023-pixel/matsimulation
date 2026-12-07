@@ -162,7 +162,8 @@ def test_program_update_is_validated_and_audited(admin):
     assert doc["execution"]["exec_config"] == "vasp_6.4" and doc["estimation_model"]["stage_core_hours"]["relax"] == 5.0
     assert doc["estimation_model"]["stage_core_hours"]["static"] == 1.0      # other stages untouched
     bad = client.patch(url, {"credits_per_core_hour": -1, "exec_config": "x; rm -rf /",
-                             "estimation_model": {"stage_core_hours": {"made_up": 1}}, "workflow_implementation": "cp2k",
+                             "estimation_model": {"stage_core_hours": {"made_up": 1}},
+                             "workflow_implementation": "cp2k",
                              "parameter_schema": [{"key": "new_param", "default": 1}]}, format="json")
     assert bad.status_code == 400
     assert set(bad.json()["error"]["details"]) >= {"credits_per_core_hour", "exec_config", "workflow_implementation",
@@ -204,7 +205,8 @@ def test_property_publication_and_stages(admin):
 def test_method_and_profile_updates(admin):
     client, _ = admin
     m = f"{ADMIN}/catalog/programs/vasp/methods/hse06/"
-    assert client.patch(m, {"cost_factor": 30, "supported_properties": ["static", "dos"]}, format="json").status_code == 200
+    assert client.patch(m, {"cost_factor": 30, "supported_properties": ["static", "dos"]},
+                        format="json").status_code == 200
     assert client.patch(m, {"supported_properties": ["teleportation"]}, format="json").status_code == 400
     assert client.patch(m, {"program_settings": {"LHFCALC": False}}, format="json").status_code == 400
     p = f"{ADMIN}/catalog/programs/vasp/profiles/standard/"
@@ -230,7 +232,8 @@ def test_workflow_overview(admin):
     body = client.get(f"{ADMIN}/workflows/").json()
     vasp = next(w for w in body["workflows"] if w["implementation"] == "vasp")
     stages = {s["key"]: s for s in vasp["stages"]}
-    assert stages["nscf_line"]["depends_on"] == ["static"] and stages["nscf_line"]["results"] == ["band_structure", "band_analysis"]
+    assert stages["nscf_line"]["depends_on"] == ["static"]
+    assert stages["nscf_line"]["results"] == ["band_structure", "band_analysis"]
     assert vasp["workflow_version"].startswith("vasp-atomate2") and vasp["programs"][0]["program_id"] == "vasp"
     assert any(p["property_id"] == "phonons" for p in vasp["properties"])
 

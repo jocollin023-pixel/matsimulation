@@ -146,7 +146,8 @@ def submit(user, data: dict, idempotency_key: str | None) -> tuple[dict, bool]:
     if existing is None:
         report = validate(user, cfg, ids)
         if not report["valid"]:
-            bad = [f"{i['name'] or i['material_id']}: {'; '.join(i['errors'])}" for i in report["items"] if not i["valid"]]
+            bad = [f"{i['name'] or i['material_id']}: {'; '.join(i['errors'])}"
+                   for i in report["items"] if not i["valid"]]
             raise ValidationError({"material_ids": bad})
         _check_policies(user, len(ids), report["items"])
         doc = {"batch_id": "batch-" + uuid.uuid4().hex[:12], "owner_id": user.id,

@@ -53,7 +53,8 @@ def _pip_fraction(lines: list[str], live: dict | None) -> tuple:
     start = max((i for i, line in enumerate(lines) if line.startswith("$ ") and " pip install" in line), default=-1)
     lines = [line.strip() for line in lines[start + 1:]]
     collected = [line[len("Collecting "):] for line in lines if line.startswith("Collecting ")]
-    fetched = [line for line in lines if line.startswith(("Downloading ", "Using cached ", "File was already downloaded"))]
+    fetched = [line for line in lines if line.startswith(("Downloading ", "Using cached ",
+                                                          "File was already downloaded"))]
     if any(line.startswith("Successfully installed") for line in lines):
         return 1.0, "Installed"
     installing = next((line for line in reversed(lines) if line.startswith("Installing collected packages:")), None)
@@ -414,7 +415,8 @@ class ProjectEnv:
                         encoding="utf-8")
 
     def _write_lock(self) -> None:
-        lines = ["# Exact environment (sha256 of every file on the private index). Rebuild with Package Manager > Sync."]
+        lines = ["# Exact environment (sha256 of every file on the private index). "
+                 "Rebuild with Package Manager > Sync."]
         for pkg in sorted(self.installed(), key=lambda p: normalize(p["name"])):
             hashes = self.index.hashes(pkg["name"], pkg["version"])
             pin = f"{pkg['name']}=={pkg['version']}"

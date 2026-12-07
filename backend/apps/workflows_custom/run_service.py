@@ -108,7 +108,8 @@ def _record(user, workflow, version, steps, material, plan, calc_id, key, awaiti
         "cancellation_requested": False, "retry_count": 0,
         "diagnostics": {"errors": [], "failed_stage": None}, "completed_properties": [],
         "submitted_at": now, "started_at": None, "completed_at": None, "updated_at": now, "synced_at": None,
-        "history": [{"at": now, "event": "created"}] + ([{"at": now, "event": "awaiting_approval"}] if awaiting else []),
+        "history": [{"at": now, "event": "created"},
+                    *([{"at": now, "event": "awaiting_approval"}] if awaiting else [])],
     }
 
 

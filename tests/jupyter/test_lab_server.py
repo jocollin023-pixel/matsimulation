@@ -172,7 +172,8 @@ def test_plain_pip_points_at_the_private_index():
     assert environ == {"PATH": "x", "PIP_INDEX_URL": "http://pypi.lab:8080/simple/", "PIP_TRUSTED_HOST": "pypi.lab"}
     assert pip_environment("https://pypi.lab/simple/", {}) == {"PIP_INDEX_URL": "https://pypi.lab/simple/"}
     text = pip_config_text("http://pypi.lab:8080/simple/")
-    assert "[global]" in text and "index-url = http://pypi.lab:8080/simple/" in text and "trusted-host = pypi.lab" in text
+    assert "[global]" in text and "index-url = http://pypi.lab:8080/simple/" in text
+    assert "trusted-host = pypi.lab" in text
 
 
 def test_install_progress_estimate():

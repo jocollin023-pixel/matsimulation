@@ -282,7 +282,8 @@ def test_import_structure_endpoint_and_run_check(expert, auth_client):
                                                    "files": QE.template()}, format="json")
     assert resp.status_code == 200, resp.json()
     body = resp.json()
-    assert body["material"]["species"] == [{"element": "Si", "count": 8}] and "Si 0.0000000000" in body["files"]["pw.in"]
+    assert body["material"]["species"] == [{"element": "Si", "count": 8}]
+    assert "Si 0.0000000000" in body["files"]["pw.in"]
     assert client.post(f"{W}/import-structure/", {"program_id": "generic", "material_id": mid, "files": {}},
                        format="json").status_code == 400
     assert client.post(f"{W}/import-structure/", {"program_id": "qe", "material_id": "mat-nope", "files": {}},

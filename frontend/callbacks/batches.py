@@ -203,8 +203,8 @@ def load_batch(_n, _version, batch_id):
                   dbc.Button("Retry failed", id="batch-retry", color="outline-primary", size="sm", n_clicks=0,
                              disabled=not can_retry)]),
     ], className="d-flex justify-content-between align-items-start mb-2")
-    body = html.Div([progress(batch), html.Div(f"{batch['done']} of {batch['count']} finished", className="small "
-                                                                                                         "text-muted mb-2"),
+    body = html.Div([progress(batch),
+                     html.Div(f"{batch['done']} of {batch['count']} finished", className="small text-muted mb-2"),
                      calculation_table(batch["children"])])
     return header, body, batch["status"] in ("completed", "failed", "cancelled", "rejected", "partially_completed")
 

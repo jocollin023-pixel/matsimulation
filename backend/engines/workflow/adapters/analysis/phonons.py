@@ -64,7 +64,8 @@ def gamma_modes(phonon) -> list[dict]:
         while j + 1 < len(freqs) and abs(freqs[j + 1] - freqs[i]) < 1e-3 * max(1.0, abs(freqs[i])) + 1e-3:
             j += 1
         modes.append({"modes": f"{i + 1}" if i == j else f"{i + 1}-{j + 1}", "degeneracy": j - i + 1,
-                      "frequency_thz": round(float(freqs[i]), 4), "frequency_cm-1": round(float(freqs[i]) * THZ_TO_CM, 2),
+                      "frequency_thz": round(float(freqs[i]), 4),
+                      "frequency_cm-1": round(float(freqs[i]) * THZ_TO_CM, 2),
                       "kind": "acoustic" if j < 3 else "optical"})
         i = j + 1
     return modes

@@ -98,7 +98,8 @@ def render(stats: dict) -> html.Div:
               "tone-green" if rate is not None and rate >= 80 else ("tone-red" if rate is not None else "")),
         _tile("Awaiting approval", _num(now["pending_approvals"]), "right now",
               "tone-amber" if now["pending_approvals"] else ""),
-        _tile("On the cluster", _num(now["running"] + now["queued"]), f"{now['running']} running · {now['queued']} queued"),
+        _tile("On the cluster", _num(now["running"] + now["queued"]),
+              f"{now['running']} running · {now['queued']} queued"),
         _tile("Credits", _num(calcs["credits"]["consumed"] or calcs["credits"]["estimated"]),
               "consumed" if calcs["credits"]["consumed"] else "estimated"),
         _tile("Average runtime", "—" if runtime is None else (f"{runtime:.0f} min" if runtime < 120
@@ -123,7 +124,8 @@ def render(stats: dict) -> html.Div:
 
     roles = users.get("by_role") or {}
     totals_list = html.Div([
-        html.Div([html.Span(label, className="text-muted"), html.Span(value if isinstance(value, str) else f"{value:,}", className="fw-semibold")],
+        html.Div([html.Span(label, className="text-muted"),
+                  html.Span(value if isinstance(value, str) else f"{value:,}", className="fw-semibold")],
                  className="d-flex justify-content-between py-1 border-bottom")
         for label, value in (("Calculations (all time)", totals["calculations"]), ("Materials", totals["materials"]),
                              ("Projects", totals["projects"]), ("Batches", totals["batches"]),

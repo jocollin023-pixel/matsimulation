@@ -63,7 +63,8 @@ def test_users_and_audit_callbacks(app, fake_api):
                           "role": "user", "status": "disabled", "calculations": 3, "last_login_at": None}],
              "count": 1}
     audit = {"results": [{"at": "2026-11-22T10:00:00+00:00", "action": "user.disabled", "actor": "root",
-                          "target_type": "user", "target": "bob", "details": {"sessions_revoked": 2}, "ip": "10.0.0.1"}],
+                          "target_type": "user", "target": "bob", "details": {"sessions_revoked": 2},
+                          "ip": "10.0.0.1"}],
              "count": 1, "page": 1, "page_size": 50, "actions": ["user.disabled"]}
     fake_api({("GET", "/admin/users/"): (200, users), ("GET", "/admin/audit-logs/"): (200, audit)}, cb)
     with app.server.test_request_context("/admin/users"):

@@ -17,8 +17,8 @@ HIDDEN = {"display": "none"}
 SHOWN: dict = {}
 KIND_ORDER = ("energetics", "structure_analysis", "convergence", "band_structure", "band_analysis", "spin_orbit", "dos",
               "charges", "charge_density", "magnetism", "phonons", "thermal", "thermal_conductivity",
-              "vibrational_spectra", "md", "elastic", "eos", "dielectric", "optics", "transport", "defects", "migration",
-              "surface", "gw", "excitons", "hubbard")
+              "vibrational_spectra", "md", "elastic", "eos", "dielectric", "optics", "transport", "defects",
+              "migration", "surface", "gw", "excitons", "hubbard")
 KIND_TITLES = {"convergence": "Geometry optimization convergence", "band_structure": "Electronic band structure",
                "dos": "Density of states", "phonons": "Phonons", "elastic": "Elastic properties",
                "eos": "Equation of state", "dielectric": "Dielectric and piezoelectric response",
@@ -31,7 +31,8 @@ KIND_TITLES = {"convergence": "Geometry optimization convergence", "band_structu
                "defects": "Point defects", "migration": "Migration barriers",
                "surface": "Surface energy, work function and adsorption",
                "spin_orbit": "Spin-orbit coupling", "gw": "Quasiparticle energies (G₀W₀)",
-               "excitons": "Excitons and optical absorption (Bethe-Salpeter)", "hubbard": "DFT+U", "md": "Molecular dynamics"}
+               "excitons": "Excitons and optical absorption (Bethe-Salpeter)", "hubbard": "DFT+U",
+               "md": "Molecular dynamics"}
 
 
 @callback(

@@ -90,7 +90,8 @@ def load_user(user_id, _version):
     controls = html.Div([
         html.Div([html.Span("Role: ", className="small text-muted me-1"), dbc.ButtonGroup([
             dbc.Button(role, id={"type": "admin-user-action", "action": f"role-{role}"}, size="sm", n_clicks=0,
-                       color="dark" if u["role"] == role else "outline-dark", disabled=u["id"] == me or u["role"] == role)
+                       color="dark" if u["role"] == role else "outline-dark",
+                       disabled=u["id"] == me or u["role"] == role)
             for role in ROLES], size="sm")], className="mb-2"),
         dbc.Button("Disable account" if u["status"] == "active" else "Enable account",
                    id={"type": "admin-user-action", "action": "status"}, size="sm",
@@ -179,7 +180,8 @@ def hpc_account(user_id, _v, _uv):
             return note
     if account and account["state"] in ("active", "locked"):
         locked = account["state"] == "locked"
-        rows = [("Unix name", html.Code(account["unix_username"])), ("UID / GID", f"{account['uid']} / {account['gid']}"),
+        rows = [("Unix name", html.Code(account["unix_username"])),
+                ("UID / GID", f"{account['uid']} / {account['gid']}"),
                 ("Home", html.Code(account.get("home") or "—")), ("Created", fmt_time(account.get("created_at"))),
                 ("JupyterLab tokens", data.get("active_tokens", 0))]
         if locked and account.get("locked_reason"):
@@ -317,11 +319,11 @@ def render_catalog(data, program_id):
     opts = data["options"]
     f = lambda name: {"type": "prog-field", "field": name}  # noqa: E731
     model = program.get("estimation_model") or {}
+    implementation = (f" · workflow implementation {program.get('workflow_implementation')}"
+                      f"{'' if program.get('adapter_registered') else ' (NOT REGISTERED)'}")
     program_card = dbc.Card([dbc.CardHeader([html.Span(f"{program['name']} ", className="fw-semibold"),
                                              html.Code(program["program_id"]),
-                                             html.Small(f" · workflow implementation {program.get('workflow_implementation')}"
-                                                        f"{'' if program.get('adapter_registered') else ' (NOT REGISTERED)'}",
-                                                        className="text-muted")]),
+                                             html.Small(implementation, className="text-muted")]),
                              dbc.CardBody([dbc.Row([
                                  _field("Name", dbc.Input(id=f("name"), value=program.get("name"))),
                                  _field("Enabled", dbc.Switch(id=f("enabled"), value=program.get("enabled", True)), 2),
@@ -331,7 +333,8 @@ def render_catalog(data, program_id):
                                  _field("Max. atoms", dbc.Input(id=f("max_sites"), type="number", min=1,
                                                                 value=(program.get("resource_constraints") or {})
                                                                 .get("max_sites")), 3),
-                                 _field("Description", dbc.Textarea(id=f("description"), value=program.get("description"),
+                                 _field("Description", dbc.Textarea(id=f("description"),
+                                                                    value=program.get("description"),
                                                                     rows=2), 6),
                                  _field("Installed version information", dbc.Textarea(
                                      id=f("version_info"), value=program.get("version_info"), rows=2), 6),
@@ -702,7 +705,8 @@ def cluster(tab, _n, start, end):
         return err
     if section != "health" and not data.get("available", True):
         return dbc.Alert(f"Cluster data unavailable: {data.get('reason')}", color="secondary")
-    return {"health": health_view, "nodes": nodes_view, "queue": queue_view, "utilization": utilization_view}[section](data)
+    return {"health": health_view, "nodes": nodes_view, "queue": queue_view,
+            "utilization": utilization_view}[section](data)
 
 
 def health_view(h: dict):
@@ -767,7 +771,8 @@ def usage_view(data: dict):
                 html.Td(_num(g.get("memory_gb_hours")))]) for g in groups])])
 
     low = _table(["Job", "Calculation", "User", "Program", "CPUs", "CPU-hours", "Efficiency", "Max. memory"], [html.Tr([
-        html.Td(j["job_id"]), html.Td(dcc.Link(html.Code(j["calculation_id"]), href=f"/calculations/{j['calculation_id']}")),
+        html.Td(j["job_id"]), html.Td(dcc.Link(html.Code(j["calculation_id"]),
+                                               href=f"/calculations/{j['calculation_id']}")),
         html.Td(j.get("user")), html.Td(j.get("program")), html.Td(j.get("allocated_cpus")),
         html.Td(_num(j.get("cpu_hours"))), html.Td(f"{j['cpu_efficiency'] * 100:.0f} %"),
         html.Td(human_size(j.get("max_rss_bytes")))]) for j in data.get("low_efficiency_jobs") or []])
@@ -791,7 +796,7 @@ def cluster_controls(tab):
     return {} if tab in ("usage", "utilization") else {"visibility": "hidden", "height": 0, "overflow": "hidden"}
 
 
-# --- audit log ----------------------------------------------------------------------------------------------------------
+# --- audit log ---------------------------------------------------------------------------------------------------
 
 @callback(
     Output("admin-audit-body", "children"),
@@ -807,7 +812,8 @@ def cluster_controls(tab):
 )
 def audit(action, actor, target, start, end, page, _n):
     data, err = _call(lambda c: c.admin_audit_logs(action=action, actor=actor, target=target, page=page or 1,
-                                                   page_size=50, **{"from": (start or "")[:10], "to": (end or "")[:10]}))
+                                                   page_size=50,
+                                                   **{"from": (start or "")[:10], "to": (end or "")[:10]}))
     if err:
         return err, no_update, no_update
     rows = [html.Tr([html.Td(fmt_time(r["at"]), **ROW), html.Td(html.Code(r["action"])), html.Td(r.get("actor")),

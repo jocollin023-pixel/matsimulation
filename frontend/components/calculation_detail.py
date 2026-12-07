@@ -152,7 +152,8 @@ def detail_view(calc: dict, usage: dict | None = None) -> html.Div:
                       html.Small(f" · {j['worker']}" if j.get("worker") else "", className="text-muted")])
             for j in jobs[:12]
         ] + ([html.Small(f"… and {len(jobs) - 12} more", className="text-muted")] if len(jobs) > 12 else []))
-        stage_rows.append(html.Tr([html.Td(s["label"]), html.Td(", ".join(p.replace("_", " ") for p in s["properties"])),
+        properties = ", ".join(p.replace("_", " ") for p in s["properties"])
+        stage_rows.append(html.Tr([html.Td(s["label"]), html.Td(properties),
                                    html.Td(_stage_badge(s.get("state", "pending"))), html.Td(job_text)]))
     stages = dbc.Card([dbc.CardHeader("Stages"), dbc.CardBody(dbc.Table(
         [html.Thead(html.Tr([html.Th(h) for h in ("Stage", "For", "Status", "Jobs")])), html.Tbody(stage_rows)],

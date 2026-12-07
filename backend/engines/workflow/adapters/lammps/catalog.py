@@ -76,7 +76,8 @@ PROGRAM = {
          "recommended": "green_kubo", "applies_to": ["thermal_conductivity"], "advanced": False,
          "description": "Green-Kubo includes all anharmonic orders at one temperature; the Boltzmann equation gives "
                         "κ(T) over a range from third-order force constants (no quantum statistics in Green-Kubo)."},
-        *[applies_to(p, "thermal_conductivity") for p in shared_parameters("kappa_min_length", "kappa_mesh", sources=("qe",))],
+        *[applies_to(p, "thermal_conductivity")
+          for p in shared_parameters("kappa_min_length", "kappa_mesh", sources=("qe",))],
         {"key": "gk_steps", "label": "Green-Kubo production steps", "program_key": "run", "type": "int",
          "unit": None, "min": 10000, "max": 5000000, "default": 500000, "recommended": 1000000,
          "applies_to": ["thermal_conductivity"], "advanced": False,

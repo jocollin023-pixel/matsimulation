@@ -161,7 +161,8 @@ def test_invalid_selections(user_with_si, payload_changes, field):
 
 def test_unknown_program(user_with_si):
     client, mid = user_with_si
-    body = client.post("/api/v1/calculations/validate/", {**req(mid), "program_id": "nonexistent"}, format="json").json()
+    body = client.post("/api/v1/calculations/validate/", {**req(mid), "program_id": "nonexistent"},
+                       format="json").json()
     assert body["valid"] is False and fields(body) == {"program_id"}
 
 

@@ -1,6 +1,7 @@
 """Phase 4: result normalization (real atomate2 outputs + pymatgen-built DFT documents), result
 retrieval and caching through the API, and the job file browser."""
 
+import contextlib
 import gzip
 import json
 from pathlib import Path
@@ -198,10 +199,8 @@ def run_dirs(tmp_path, gateway, monkeypatch):
     (run / ".hidden").write_text("x")
     outside = tmp_path / "secret.txt"
     outside.write_text("do not serve")
-    try:
+    with contextlib.suppress(OSError):           # symlinks may need privileges on Windows
         (run / "escape.txt").symlink_to(outside)
-    except OSError:
-        pass                                     # symlinks may need privileges on Windows
     gateway.roots = [str(root)]
     monkeypatch.setitem(settings.RESULTS, "FILE_ROOTS", [])
     return run

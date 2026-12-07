@@ -31,7 +31,8 @@ def test_experts_and_admins_only(auth_client, lab_root):
 def test_notebooks_are_ipynb_files_on_the_jupyter_server(expert, lab_root, auth_client):
     client, user = expert
     nb = new_notebook(client)
-    assert nb["name"] == "silicon_dos_analysis.ipynb" and nb["path"].endswith("/silicon-study/silicon_dos_analysis.ipynb")
+    assert nb["name"] == "silicon_dos_analysis.ipynb"
+    assert nb["path"].endswith("/silicon-study/silicon_dos_analysis.ipynb")
     on_disk = json.loads((lab_root / "projects" / nb["path"]).read_text(encoding="utf-8"))
     assert on_disk["nbformat"] == 4 and [c["cell_type"] for c in on_disk["cells"]] == ["markdown", "code"]
     dup = client.post(f"{LAB}/notebooks/", {"name": "silicon_dos_analysis.ipynb", "project": "Silicon study"},

@@ -197,9 +197,9 @@ def mount_of(path: str, mounts: list[dict[str, str]]) -> dict[str, str] | None:
     best = None
     for m in mounts:
         target = m["target"].rstrip("/") or "/"
-        if path == target or path.startswith(target.rstrip("/") + "/") or target == "/":
-            if best is None or len(target) > len(best["target"]):
-                best = m
+        contains = path == target or path.startswith(target.rstrip("/") + "/") or target == "/"
+        if contains and (best is None or len(target) > len(best["target"])):
+            best = m
     return best
 
 
@@ -274,7 +274,8 @@ def check_slurm(args) -> None:
         constrain = dict(l.split("=", 1) for l in cgroup.splitlines() if "=" in l and
                                        l.strip().startswith("Constrain"))
         record("cgroup", {k.strip(): v.strip() for k, v in constrain.items()})
-        say("INFO", "cgroup", ", ".join(f"{k.strip()}={v.strip()}" for k, v in constrain.items()) or "no Constrain* keys")
+        keys = ", ".join(f"{k.strip()}={v.strip()}" for k, v in constrain.items())
+        say("INFO", "cgroup", keys or "no Constrain* keys")
     qos = run(["sacctmgr", "-nP", "show", "qos", "format=Name,MaxWall,MaxTRESPU,MaxJobsPU,GrpTRES"])
     if qos and qos.returncode == 0:
         record("qos", [l for l in qos.stdout.splitlines() if l])
@@ -360,7 +361,8 @@ def check_storage(args) -> None:
     if home_mount:
         shared = home_mount["fstype"] in shared_types
         record("home_mount", home_mount)
-        say("PASS" if shared else "WARN", "Home directory", f"{home} on {home_mount['fstype']} ({home_mount['target']})",
+        say("PASS" if shared else "WARN", "Home directory",
+            f"{home} on {home_mount['fstype']} ({home_mount['target']})",
             hint="homes must be shared with the compute nodes, or another shared path chosen for user areas")
     for path in args.path:
         m = mount_of(os.path.abspath(path), mounts)

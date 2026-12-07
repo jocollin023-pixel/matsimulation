@@ -235,7 +235,8 @@ def test_charges_charge_density_and_magnetism_views():
                                       {"direction": "[111]", "theta_deg": 54.7356, "phi_deg": 45,
                                        "relative_mev_per_magnetic_atom": 0.0412}],
                        "easy_axis": "[001]", "hard_axis": "[111]", "mae_mev_per_magnetic_atom": 0.0412},
-        "moments": {"total_mu_b": 2.2, "absolute_mu_b": 2.3, "sites": [{"site": 1, "species": "Fe", "moment_mu_b": 2.2}]}}
+        "moments": {"total_mu_b": 2.2, "absolute_mu_b": 2.3,
+                    "sites": [{"site": 1, "species": "Fe", "moment_mu_b": 2.2}]}}
     out = _render(rv.magnetism_view(mag))
     for text in ("Ferromagnetic", "120.50 meV", "AFM, alternating planes along c", "ferrimagnetic", "Easy axis",
                  "[111]", "0.041 meV", "Fe1", "2.200"):

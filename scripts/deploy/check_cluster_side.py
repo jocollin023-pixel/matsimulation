@@ -77,7 +77,8 @@ def check_host() -> None:
     if not jf:
         say("FAIL", "jf on PATH", "not found", f"export PATH={Path(sys.executable).parent}:$PATH (deploy/runner.env)")
     elif Path(jf).resolve() != mine.resolve():
-        say("WARN", "jf on PATH", jf, f"Not this environment's jf ({mine}); the Runner must use the worker environment.")
+        say("WARN", "jf on PATH", jf,
+            f"Not this environment's jf ({mine}); the Runner must use the worker environment.")
     else:
         say("PASS", "jf on PATH", jf)
 
@@ -165,7 +166,8 @@ def check_databases(project) -> None:
         jc = JobController.from_project(project)
         names = jc.db.list_collection_names()
     except Exception as exc:  # noqa: BLE001
-        say("FAIL", "Queue database", short(exc), "Check queue.store (host, port, user, password) and that mongod runs.")
+        say("FAIL", "Queue database", short(exc),
+            "Check queue.store (host, port, user, password) and that mongod runs.")
         return
     if jc.db.name.endswith("_dev"):
         say("FAIL", "Queue database", f"{jc.db.name} ends in _dev", "Use a production database name.")

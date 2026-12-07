@@ -39,7 +39,8 @@ def parse_sinfo_nodes(text: str) -> list[dict]:
         rows.append({"node": name, "partition": partition.rstrip("*"), "default_partition": partition.endswith("*"),
                      "state": state, "state_group": _node_group(state), "cpus_allocated": alloc,
                      "cpus_idle": idle, "cpus_other": other, "cpus_total": total, "memory_mb": _int(memory),
-                     "free_memory_mb": _int(free_mem), "cpu_load": float(load) if re.match(r"^[\d.]+$", load) else None})
+                     "free_memory_mb": _int(free_mem),
+                     "cpu_load": float(load) if re.match(r"^[\d.]+$", load) else None})
     return rows
 
 

@@ -220,10 +220,12 @@ def phonon_view(ph: dict) -> html.Div:
         parts.append(_graph(t, 340))
     stability = ph.get("stability")
     if stability:
+        matrix = ph.get("supercell_matrix")
+        supercell = " · supercell " + "x".join(str(r[i]) for i, r in enumerate(matrix)) if matrix else ""
         parts.insert(0, html.Div(
             f"{'Dynamically stable' if stability.get('dynamically_stable') else 'Dynamically unstable'} · lowest "
             f"frequency {stability.get('min_frequency_thz', 0):.3f} THz (tolerance {stability.get('tolerance_thz')}"
-            f" THz){' · supercell ' + 'x'.join(str(r[i]) for i, r in enumerate(ph['supercell_matrix'])) if ph.get('supercell_matrix') else ''}",
+            f" THz){supercell}",
             className="small text-muted mb-1"))
     facts = []
     if ph.get("zero_point_energy_ev") is not None:
@@ -640,7 +642,8 @@ def thermal_view(t: dict) -> html.Div:
         _stat(f"α (linear) at {temps[-1]:.0f} K", f"{alpha[-1] * 1e6:.2f} ×10⁻⁶ K⁻¹"
               if alpha and alpha[-1] is not None else "—"),
         _stat(f"Volume at {temps[-1]:.0f} K", _fmt(at["volume_a3"], 3, "Å³"), f"{t.get('n_atoms')} atoms"),
-        _stat(f"B at {temps[-1]:.0f} K", _fmt(at["bulk_modulus_gpa"], 1, "GPa"), f"{t['bulk_modulus_gpa'][0]:.1f} GPa at 0 K"
+        _stat(f"B at {temps[-1]:.0f} K", _fmt(at["bulk_modulus_gpa"], 1, "GPa"),
+              f"{t['bulk_modulus_gpa'][0]:.1f} GPa at 0 K"
               if t.get("bulk_modulus_gpa") else None),
         _stat(f"Cp at {temps[-1]:.0f} K", _fmt(at["heat_capacity_p"], 2, "J/(K·mol)")),
     ], className="g-2 mb-2")

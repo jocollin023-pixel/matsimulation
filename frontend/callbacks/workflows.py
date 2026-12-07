@@ -138,7 +138,8 @@ def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc
             ]) if generic else None,
             *[html.Div([dbc.Label(name, className="small mb-0 fw-semibold"),
                         dbc.Textarea(id={"type": "wf-file", "index": index, "file": name}, value=text,
-                                     className="font-monospace small", style={"minHeight": "320px" if name in ("pw.in", "POSCAR") else "180px"},
+                                     className="font-monospace small",
+                                     style={"minHeight": "320px" if name in ("pw.in", "POSCAR") else "180px"},
                                      spellCheck=False)], className="mb-2")
               for name, text in files.items()],
             html.Div(["Filled in on the compute node: ", *[html.Code("{{" + p + "}}", className="me-1")
@@ -335,7 +336,8 @@ def choose_material(material_id, steps, *states):
     sg = (material.get("spacegroup") or {}).get("symbol")
     info = html.Div([
         html.Div([html.Span(material.get("formula") or material.get("name"), className="fw-semibold"),
-                  html.Span(f" · {material.get('n_sites')} atoms" + (f" · {sg}" if sg else ""), className="text-muted")]),
+                  html.Span(f" · {material.get('n_sites')} atoms" + (f" · {sg}" if sg else ""),
+                            className="text-muted")]),
         html.Div(f"Structure imported into {len(targets) - len(problems)} "
                  f"step{'s' if len(targets) - len(problems) != 1 else ''}." if targets else
                  "QE and VASP steps you add get this structure written in.", className="text-muted mt-1"),

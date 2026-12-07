@@ -130,7 +130,10 @@ def add_hubbard(input_set, shells: dict[str, int], u_eff: float):
 
 def _summary(result: dict, n_cells: int) -> dict:
     mag = result.get("magnetization") or {}
-    per_cell = (lambda v: None if v is None else v / n_cells)
+
+    def per_cell(v):
+        return None if v is None else v / n_cells
+
     return {"energy_ev": round(result["energy"] / n_cells, 6), "bandgap_ev": result.get("bandgap"),
             "total_magnetization_mu_b": per_cell(mag.get("total_mu_b")),
             "absolute_magnetization_mu_b": per_cell(mag.get("absolute_mu_b")),

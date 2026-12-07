@@ -93,7 +93,8 @@ class ProjectsHandler(MppHandler):
             self.mpp.audit_event("project.create", {"project": created["slug"], "template": created["template"]})
             self.set_status(201)
             rel = self.mpp.projects_dir_rel
-            start = "/".join(p for p in (rel, created["slug"], "notebooks", "start.ipynb") if p) if rel is not None else ""
+            parts = (rel, created["slug"], "notebooks", "start.ipynb")
+            start = "/".join(p for p in parts if p) if rel is not None else ""
             self.finish(json.dumps({"project": created, "open": start}))
 
 

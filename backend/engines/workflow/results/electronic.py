@@ -104,7 +104,8 @@ def band_analysis(bs) -> dict:
         widths[f"{name}_band_width_ev"] = round(float(band.max() - band.min()), 4)
     return {
         "is_metal": False,
-        "band_gap_ev": round(float(gap["energy"]), 4), "direct": bool(gap["direct"]), "transition": gap.get("transition"),
+        "band_gap_ev": round(float(gap["energy"]), 4), "direct": bool(gap["direct"]),
+        "transition": gap.get("transition"),
         "direct_gap_ev": round(float(d["value"]), 4),
         "direct_gap_kpoint": _kpoint_info(bs, d["kpoint_index"]),
         "vbm": {"energy_ev": round(float(vbm["energy"]), 4), **_kpoint_info(bs, vbm["kpoint_index"][0])},
