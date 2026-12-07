@@ -9,8 +9,22 @@ Energies are in Hartree, as in ABINIT. Every property starts as "testing".
 """
 
 from backend.engines.workflow.adapters.catalog_common import property_doc, relax_first_param, standard_profiles
+from backend.engines.workflow.adapters.qe.catalog import PROGRAM as _QE
 
 PROGRAM_ID = "abinit"
+
+
+def _shared(*keys: str) -> list[dict]:
+    """Program-independent parameters (no program keyword), defined once in the Quantum ESPRESSO catalog."""
+    by_key = {p["key"]: p for p in _QE["parameter_schema"]}
+    return [dict(by_key[k]) for k in keys]
+
+
+def _applies(param: dict, *properties: str) -> dict:
+    return {**param, "applies_to": list(properties)}
+
+
+RELAX_FIRST = ["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density"]
 
 PROGRAM = {
     "program_id": PROGRAM_ID,
@@ -32,7 +46,10 @@ PROGRAM = {
         "reference_kpoints": 64,
         "spin_polarized_factor": 1.6,
         "walltime_safety_factor": 1.5,
-        "stage_core_hours": {"relax": 5.0, "static": 1.2, "nscf_line": 1.5, "nscf_uniform": 2.0},
+        # engines: cost of one SCF of their cell, multiplied by their number of calculations (adapter)
+        "stage_core_hours": {"relax": 5.0, "static": 1.2, "nscf_line": 1.5, "nscf_uniform": 2.0,
+                             "eos": 1.2, "elastic": 1.2, "energetics": 0.4, "pdos": 2.0, "charge": 1.4,
+                             "surface": 1.2},
     },
     "parameter_schema": [
         {"key": "ecut", "label": "Plane-wave cutoff", "program_key": "ecut", "type": "float", "unit": "Ha",
@@ -55,22 +72,46 @@ PROGRAM = {
         {"key": "tolmxf", "label": "Force convergence", "program_key": "tolmxf", "type": "float", "unit": "Ha/Bohr",
          "min": 1e-6, "max": 1e-3, "default": 5e-5, "recommended": 2e-5, "applies_to": ["*"], "advanced": True,
          "description": "Geometry optimization stops when all forces are below this value."},
-        relax_first_param(["static", "band_structure", "dos"]),
+        {"key": "relax_steps", "label": "Maximum relaxation steps", "program_key": "ntime", "type": "int",
+         "unit": None, "min": 10, "max": 1000, "default": 100, "recommended": 150, "applies_to": ["*"],
+         "advanced": True, "description": "Upper limit on ionic steps of the relaxations inside property engines."},
+        relax_first_param(RELAX_FIRST),
         {"key": "band_ndivsm", "label": "Band path divisions", "program_key": "ndivsm", "type": "int", "unit": None,
          "min": 5, "max": 50, "default": 15, "recommended": 20, "applies_to": ["band_structure"], "advanced": True,
          "description": "Number of divisions of the smallest segment of the high-symmetry path."},
         {"key": "dos_kppa", "label": "DOS k-points per atom", "program_key": "kppa", "type": "int", "unit": None,
-         "min": 500, "max": 50000, "default": 3000, "recommended": 5000, "applies_to": ["dos"], "advanced": True,
+         "min": 500, "max": 50000, "default": 3000, "recommended": 5000, "applies_to": ["dos", "pdos"], "advanced": True,
          "description": "Denser uniform mesh used for the DOS calculation."},
+        *_shared("eos_points", "eos_strain", "elastic_strain"),
+        _applies(_shared("reference_box")[0], "formation_energy", "surfaces"),
+        *_shared("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate"),
     ],
 }
 
+# in catalog order (PROPERTY_INFO "order"), as the API lists them
 PROPERTIES = [
     property_doc(PROGRAM_ID, "relaxation"),
     property_doc(PROGRAM_ID, "static"),
     property_doc(PROGRAM_ID, "band_structure"),
     property_doc(PROGRAM_ID, "dos"),
+    property_doc(PROGRAM_ID, "eos", stages=["eos"], workflow_implementation="abinit.mechanics.eos",
+                 description="Energy-volume curve with positions relaxed at each volume; equilibrium volume, "
+                             "lattice parameters and structure, bulk modulus B₀ and B₀′, pressure and enthalpy "
+                             "H = E + PV at every volume."),
+    property_doc(PROGRAM_ID, "elastic", stages=["elastic"], workflow_implementation="abinit.mechanics.elastic",
+                 description="Elastic constants Cij from stress-strain (relaxed ions); bulk, shear and Young's "
+                             "moduli, Poisson's ratio, anisotropy index and the Born mechanical-stability test."),
+    property_doc(PROGRAM_ID, "formation_energy", stages=["energetics"], workflow_implementation="abinit.energetics"),
+    property_doc(PROGRAM_ID, "pdos", stages=["pdos"], workflow_implementation="abinit.electronic.pdos",
+                 description="Density of states projected on elements and angular momenta (s, p, d, f) from "
+                             "ABINIT's atomic-sphere projections (prtdos 3, abipy), electrons in atomic spheres."),
+    property_doc(PROGRAM_ID, "charge_density", stages=["charge"], workflow_implementation="abinit.electronic.charge",
+                 description="Electron density, spin density, electrostatic (Hartree + local) and Kohn-Sham "
+                             "potentials and the electron localization function (cube files and planar "
+                             "averages, abipy), electrons in atomic spheres."),
+    property_doc(PROGRAM_ID, "surfaces", workflow_implementation="abinit.surfaces.slab"),
 ]
+PROPERTIES.sort(key=lambda p: p["order"])
 
 METHODS = [
     {"program_id": PROGRAM_ID, "method_id": "pbe", "name": "PBE", "category": "GGA", "enabled": True,

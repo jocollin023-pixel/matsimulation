@@ -80,28 +80,28 @@ def abinit_settings(parameters: dict, method_settings: dict) -> dict:
         "band_ndivsm": _opt(p, "band_ndivsm", 15, int), "dos_kppa": _opt(p, "dos_kppa", 3000, int),
         # structural / thermodynamic engines
         "eos_points": _opt(p, "eos_points", 7, int), "eos_strain": _opt(p, "eos_strain", 0.06),
-        "reference_box": _opt(p, "reference_box", 12.0),
+        "reference_box": _opt(p, "reference_box", 12.0), "elastic_strain": _opt(p, "elastic_strain", 0.01),
         # surfaces (shared choice lists with QE)
         "surface_miller": p.get("surface_miller") or "1 1 1",
         "slab_thickness": _opt(p, "slab_thickness", 10.0), "slab_vacuum": _opt(p, "slab_vacuum", 15.0),
         "adsorbate": none_if(p.get("adsorbate")),
-        # DFPT, thermodynamics (phase 2)
+        # DFPT, thermodynamics
         "ph_ngqpt": _opt(p, "ph_ngqpt", 4, int), "thermal_t_max": _opt(p, "thermal_t_max", 1000.0),
         "qha_points": _opt(p, "qha_points", 5, int), "qha_strain": _opt(p, "qha_strain", 0.03),
-        # optics, transport (phase 3)
+        # optics, transport
         "optics_nband_factor": _opt(p, "optics_nband_factor", 3.0),
         "optics_broadening": _opt(p, "optics_broadening", 0.1),
         "optics_max_energy": _opt(p, "optics_max_energy", 20.0),
         "transport_tau": _opt(p, "transport_tau_fs", 10.0) * 1e-15,
         "transport_t_max": _opt(p, "transport_t_max", 800.0),
-        # defects (phase 4)
+        # defects
         "defect_min_length": _opt(p, "defect_min_length", 8.0),
         "defect_dopant": none_if(p.get("defect_dopant")),
         "defect_max_interstitials": _opt(p, "defect_max_interstitials", 1, int),
         "defect_charges": _opt(p, "defect_charges", 2, int),
         "defect_dielectric": _opt(p, "defect_dielectric", 10.0),
         "neb_images": _opt(p, "neb_images", 5, int), "neb_fmax": _opt(p, "neb_fmax", 0.05),
-        # excited states and correlation (phase 5)
+        # excited states and correlation
         "gw_nband_factor": _opt(p, "gw_nband_factor", 4.0), "gw_ecuteps": _opt(p, "gw_ecuteps", 6.0),
         "gw_ecutsigx": _opt(p, "gw_ecutsigx", 0.0),
         "bse_nband_above": _opt(p, "bse_nband_above", 4, int), "bse_nband_below": _opt(p, "bse_nband_below", 4, int),
@@ -179,6 +179,16 @@ def pseudos_for(settings: dict, key: str = "pseudos", what: str | None = None):
     return pseudo_table(spec)
 
 
+def valences(structure, settings: dict, pseudo_key: str = "pseudos") -> dict[str, float | None]:
+    """Valence charge (Z_val) of each element's pseudopotential."""
+    table = pseudos_for(settings, pseudo_key)
+    out = {}
+    for el in sorted({site.specie.symbol for site in as_structure(structure)}):
+        found = table.pseudos_with_symbols([el])
+        out[el] = float(found[0].Z_val) if found else None
+    return out
+
+
 # --- inputs ----------------------------------------------------------------------------------------------
 
 def as_structure(structure):
@@ -204,16 +214,16 @@ def make_input(structure, settings: dict, *, kppa: int | None = None, charge: fl
 
     ``extra`` sets further ABINIT variables (a None value removes one). ``moments`` are starting moments (μB,
     collinear along z) for magnetic orderings; ``charge`` is the extra charge of the cell (+1 = one electron
-    removed)."""
+    removed). Output files are netCDF (``iomode 3``) so that abipy can read them."""
     from abipy.abio.factories import scf_input
 
-    s = as_structure(structure)
+    s = as_structure(structure).copy()            # abipy rebinds the __class__ of the structure it is given
     spin = spin_mode or ("polarized" if moments is not None else settings["spin_mode"])
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         inp = scf_input(s, pseudos_for(settings, pseudo_key), kppa=kppa or settings["kppa"], ecut=settings["ecut"],
                         nband=nband, spin_mode=spin, smearing=smearing or settings["smearing"], charge=charge)
-    inp.set_vars(tolvrs=settings["tolvrs"], nstep=settings["nstep"], **PREFIXES)
+    inp.set_vars(tolvrs=settings["tolvrs"], nstep=settings["nstep"], iomode=3, **PREFIXES)
     spinat = seed_moments(s, {**settings, "spin_mode": spin}, moments)
     if spinat is not None and spin == "polarized":
         inp.set_vars(spinat=spinat)
@@ -229,14 +239,18 @@ def multi_input(inputs: list):
     """A multi-dataset input from single-dataset AbinitInputs (same structure and pseudopotentials)."""
     from abipy.abio.inputs import MultiDataset
 
-    multi = MultiDataset.from_inputs(inputs)
-    return multi
+    return MultiDataset.from_inputs(inputs)
 
 
 def input_text(inp) -> str:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return inp.to_string(with_pseudos=True)
+        if hasattr(inp, "to_string"):
+            try:
+                return inp.to_string(with_pseudos=True)
+            except TypeError:                             # AnaddbInput / OpticInput take no pseudos
+                return inp.to_string()
+        return str(inp)
 
 
 # --- running ---------------------------------------------------------------------------------------------
@@ -249,7 +263,8 @@ def _tail(path: Path) -> str:
 
 def find_output(work: Path, suffix: str, *, required: bool = True) -> Path | None:
     """The newest file of ``work`` (recursively) whose name ends with ``suffix`` (e.g. "_GSR.nc", "_DDB")."""
-    hits = sorted((p for p in work.rglob(f"*{suffix}") if p.is_file()), key=lambda p: p.stat().st_mtime)
+    hits = sorted((p for p in Path(work).rglob(f"*{suffix}") if p.is_file()),
+                  key=lambda p: (p.stat().st_mtime, p.name))
     if not hits and required:
         raise FileNotFoundError(f"No such file: ABINIT produced no *{suffix} file in {work}.")
     return hits[-1] if hits else None
@@ -355,6 +370,8 @@ def abiopen(path):
 def gap_of(ebands) -> float | None:
     """Fundamental gap (eV) of abipy ElectronBands: 0 for metals."""
     try:
+        if ebands.is_metal:                       # bands cross the Fermi level (abipy)
+            return 0.0
         gaps = [float(t.energy) for t in ebands.fundamental_gaps]
     except Exception:  # noqa: BLE001
         return None
@@ -447,6 +464,21 @@ def pressure_gpa(stress) -> float | None:
     if stress is None:
         return None
     return -float(sum(stress[i][i] for i in range(3)) / 3.0) * EV_PER_A3_TO_GPA
+
+
+GAMMA_ONLY = {"ngkpt": [1, 1, 1], "nshiftk": 1, "shiftk": [[0.0, 0.0, 0.0]]}
+
+
+def isolated_options(moments=None) -> dict:
+    """make_input options for an atom or a molecule in a box: Γ only, spin-polarized, small Gaussian smearing,
+    no symmetry (so that the spin state may break it)."""
+    return {"kppa": 1, "spin_mode": "polarized", "smearing": "gaussian:0.05 eV", "moments": moments,
+            "extra": {**GAMMA_ONLY, "nsym": 1, "chksymbreak": 0}}
+
+
+def from_ase(atoms):
+    from pymatgen.io.ase import AseAtomsAdaptor
+    return AseAtomsAdaptor.get_structure(atoms)
 
 
 def base_document(structure, **extra) -> dict:

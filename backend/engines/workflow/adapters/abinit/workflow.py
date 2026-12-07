@@ -7,6 +7,19 @@
 | nscf_line    | ``LineNonSCFMaker`` from the SCF density (``prev_outputs``)               |
 | nscf_uniform | ``UniformNonSCFMaker`` from the SCF density                               |
 
+Property engines (jobflow jobs in this package that run ABINIT directly and read the results with abipy):
+
+| stage        | job                                                                       |
+|--------------|---------------------------------------------------------------------------|
+| eos          | ``abinit_eos``: fixed-volume relaxations, EOS fits, enthalpy (mechanics)   |
+| elastic      | ``abinit_elastic``: strained cells, stress-strain fit (mechanics)          |
+| energetics   | ``abinit_energetics``: material, isolated atoms, references (energetics)   |
+| pdos         | ``abinit_pdos``: prtdos 3 on the dense mesh, FATBANDS.nc (electronic)      |
+| charge       | ``abinit_charge``: DEN/VHA/VPSP/POT/ELF fields (electronic)                |
+| surface      | ``abinit_surface``: surface energy, work function, adsorption (surfaces)   |
+
+Every engine starts from the relaxed structure (atomate2's relax output) when the relax stage is planned.
+
 Settings reach ABINIT through the abipy input factories (``scf_input``,
 ``ion_ioncell_relax_input``, ``ebands_from_gsinput``, ``dos_from_gsinput``) as
 factory keyword arguments; only the keys below are passed.
@@ -38,8 +51,16 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
         )
         from jobflow import Flow
 
+    from backend.engines.workflow.adapters.abinit.electronic import abinit_charge, abinit_pdos
+    from backend.engines.workflow.adapters.abinit.energetics import abinit_energetics
+    from backend.engines.workflow.adapters.abinit.engine import abinit_settings
+    from backend.engines.workflow.adapters.abinit.mechanics import abinit_elastic, abinit_eos
+    from backend.engines.workflow.adapters.abinit.surfaces import abinit_surface
+
     params = request.parameters
-    pseudos = (request.method.get("program_settings") or {}).get("pseudos", DEFAULT_PSEUDOS)
+    method_settings = request.method.get("program_settings") or {}
+    pseudos = method_settings.get("pseudos", DEFAULT_PSEUDOS)
+    settings = abinit_settings(params, method_settings)
     stages = set(stage_keys)
     jobs, job_stages, compute_jobs = [], {}, {}
 
@@ -57,6 +78,11 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
             factory_kwargs=gs_factory_kwargs(params))).make(structure=structure), "relax")
         current = relax.output.structure
 
+    for key, engine in (("eos", abinit_eos), ("elastic", abinit_elastic), ("energetics", abinit_energetics),
+                        ("pdos", abinit_pdos), ("charge", abinit_charge), ("surface", abinit_surface)):
+        if key in stages:
+            add(engine(current, settings), key)
+
     static = None
     if "static" in stages:
         static = add(StaticMaker(input_set_generator=StaticSetGenerator(
@@ -72,4 +98,5 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
             factory_kwargs={"kppa": params["dos_kppa"]})).make(prev_outputs=static.output.dir_name),
             "nscf_uniform")
 
-    return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs)
+    return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
+                         dynamic_filters={})

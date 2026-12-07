@@ -277,6 +277,23 @@ def dos(doc: dict) -> dict:
             result["orbitals"] = {str(orb): spins(d) for orb, d in obj.get_spd_dos().items()}
         except Exception:  # noqa: BLE001
             pass
+    elif isinstance(doc.get("dos_projections"), dict):
+        # element / angular-momentum projections on their own energy mesh (ABINIT FATBANDS through abipy)
+        proj = doc["dos_projections"]
+        mesh = np.asarray(proj.get("energies_ev") or [], dtype=float)
+        targets = energies[idx] + efermi
+
+        def on_grid(per_spin: dict) -> dict:
+            out = {sp: _round_list(np.interp(targets, mesh, np.asarray(v, dtype=float), left=0.0, right=0.0), 5)
+                   for sp, v in per_spin.items() if sp in ("up", "down")}
+            if "down" in out:
+                out["down"] = [-x for x in out["down"]]
+            return out
+
+        if mesh.size:
+            result["elements"] = {k: on_grid(v) for k, v in (proj.get("elements") or {}).items()}
+            result["orbitals"] = {k: on_grid(v) for k, v in (proj.get("orbitals") or {}).items()}
+            result["projection_method"] = proj.get("method")
     return result
 
 
@@ -388,6 +405,9 @@ def eos(doc: dict) -> dict:
                                  "lattice": lattice_summary(as_dict(eq["structure"]))}
     if doc.get("n_atoms"):
         result["n_atoms"] = int(doc["n_atoms"])
+    enthalpy = doc.get("enthalpy")
+    if isinstance(enthalpy, dict) and enthalpy.get("pressure_gpa"):
+        result["enthalpy"] = {k: enthalpy.get(k) for k in ("pressure_gpa", "enthalpy_ev", "volume")}
     result["warnings"] = list(doc.get("warnings") or [])
     return result
 

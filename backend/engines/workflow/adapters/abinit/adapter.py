@@ -3,35 +3,77 @@
 Core-hours per stage::
 
     base(stage) x (atoms/ref)^size_exponent x (ecut/ref)^basis_exponent x (k-points/ref) x spin x method factor
+                x number of ABINIT calculations in the stage
 
-where k-points = kppa / atoms (k-points per reciprocal atom).
+where k-points = kppa / atoms (k-points per reciprocal atom). The atomate2 stages (relax, static, nscf_line,
+nscf_uniform) are one calculation each; the property engines (abinit/*.py) run all their ABINIT calculations
+in one job, so their cost is the cost of one SCF of their cell times ``calculations_per_stage``.
 """
 
 from __future__ import annotations
 
 from backend.engines.workflow.adapters.base import CalculationRequest, Issue
-from backend.engines.workflow.adapters.staged import COMMON_STAGE_LABELS, MAGNETIC_ELEMENTS, StagedAdapter
+from backend.engines.workflow.adapters.staged import (
+    COMMON_STAGE_LABELS,
+    MAGNETIC_ELEMENTS,
+    RESULT_SOURCES,
+    StagedAdapter,
+)
 
-STAGE_LABELS = {k: COMMON_STAGE_LABELS[k] for k in ("relax", "static", "nscf_line", "nscf_uniform")}
+STAGE_LABELS = {
+    **{k: COMMON_STAGE_LABELS[k] for k in ("relax", "static", "nscf_line", "nscf_uniform")},
+    "eos": "Energy-volume curve (fixed-volume relaxations)",
+    "elastic": "Strained cells (stress-strain fit)",
+    "energetics": "Material, isolated atoms and elemental references",
+    "pdos": "Projected DOS (FATBANDS, abipy)",
+    "charge": "Density, potentials and ELF (abipy)",
+    "surface": "Slab: surface energy, work function, adsorption",
+}
+STAGE_DEPENDENCIES = {
+    "relax": [], "static": ["relax"], "nscf_line": ["static"], "nscf_uniform": ["static"],
+    "eos": ["relax"], "elastic": ["relax"], "energetics": ["relax"], "pdos": ["relax"], "charge": ["relax"],
+    "surface": ["relax"],
+}
 _ELEC = ("ecut", "kppa", "spin_mode", "smearing")
 STAGE_PARAMETERS = {
     "relax": (*_ELEC, "tolmxf"),
     "static": _ELEC,
     "nscf_line": ("ecut", "spin_mode", "smearing", "band_ndivsm"),
     "nscf_uniform": ("ecut", "spin_mode", "smearing", "dos_kppa"),
+    "eos": (*_ELEC, "tolmxf", "eos_points", "eos_strain"),
+    "elastic": (*_ELEC, "tolmxf", "elastic_strain"),
+    "energetics": (*_ELEC, "tolmxf", "reference_box"),
+    "pdos": (*_ELEC, "dos_kppa"),
+    "charge": _ELEC,
+    "surface": (*_ELEC, "tolmxf", "surface_miller", "slab_thickness", "slab_vacuum", "adsorbate", "reference_box"),
 }
+ABINIT_RESULT_SOURCES = {
+    "eos": (("eos",), None),
+    "elastic": (("elastic",), None),
+    "energetics": (("energetics",), None),
+    "pdos": (("dos", "charges", "magnetism"), None),
+    "charge": (("charge_density", "charges", "magnetism"), None),
+    "surface": (("surface",), None),
+}
+RELAX_STEPS_PER_POINT = 4          # typical ionic steps of a fixed-cell relaxation, for the estimate
+ELASTIC_DEFORMATIONS = 24          # 6 independent strains x 4 magnitudes
+SLAB_SIZE_FACTOR = 4               # slab atoms relative to the bulk cell (thickness + vacuum), for the estimate
 
 
 class AbinitAdapter(StagedAdapter):
     program_id = "abinit"
     program_label = "ABINIT"
-    workflow_version = "abinit-atomate2-0.1.7/1"
+    workflow_version = "abinit-atomate2-0.1.7/2"
     stage_labels = STAGE_LABELS
+    stage_dependencies = STAGE_DEPENDENCIES
     stage_parameter_keys = STAGE_PARAMETERS
 
     def build_workflow(self, request, stage_keys, structure, name):
         from backend.engines.workflow.adapters.abinit.workflow import build_abinit_flow
         return build_abinit_flow(request, stage_keys, structure, name)
+
+    def result_sources(self):
+        return {**{k: v for k, v in RESULT_SOURCES.items() if k in self.stage_labels}, **ABINIT_RESULT_SOURCES}
 
     def extra_checks(self, request, stages, errors, warnings):
         if request.parameters.get("spin_mode") == "unpolarized" and \
@@ -39,13 +81,31 @@ class AbinitAdapter(StagedAdapter):
             warnings.append(Issue("parameters.spin_mode", "The structure contains elements that are often magnetic; "
                                                           "consider a spin-polarized calculation."))
 
+    def calculations_per_stage(self, key: str, request: CalculationRequest) -> float:
+        params = request.parameters
+        if key == "eos":
+            return (int(params.get("eos_points") or 7) + 1) * RELAX_STEPS_PER_POINT
+        if key == "elastic":
+            return (ELASTIC_DEFORMATIONS + 1) * RELAX_STEPS_PER_POINT
+        if key == "energetics":
+            # material + per element: atom in a box and a relaxed reference crystal or molecule
+            return 1 + len(set(request.structure.elements)) * (1 + 2 * RELAX_STEPS_PER_POINT)
+        if key == "surface":
+            extra = 3 * RELAX_STEPS_PER_POINT * 2 if params.get("adsorbate") not in (None, "none") else 0
+            return 1 + RELAX_STEPS_PER_POINT * 2 + 1 + extra
+        return 1
+
     def stage_cost(self, key: str, request: CalculationRequest) -> tuple[float, int]:
         model = request.program["estimation_model"]
         params, facts = request.parameters, request.structure
         if key == "nscf_line":
             nk = max(1, round(params["band_ndivsm"] * 8))
         else:
-            kppa = params["dos_kppa"] if key == "nscf_uniform" else params["kppa"]
-            nk = max(1, round(kppa / facts.n_sites))
-        return self.scaled_cost(model, key, request, kpoints=nk, basis_ratio=params["ecut"] / model["reference_ecut"],
-                                spin=params.get("spin_mode") == "polarized"), 1
+            kppa = params.get("dos_kppa") if key in ("nscf_uniform", "pdos") else params["kppa"]
+            nk = max(1, round(float(kppa or params["kppa"]) / facts.n_sites))
+        base_key = key if key in model["stage_core_hours"] else "static"
+        sites = facts.n_sites * SLAB_SIZE_FACTOR if key == "surface" else None
+        cost = self.scaled_cost(model, base_key, request, sites=sites, kpoints=nk,
+                                basis_ratio=params["ecut"] / model["reference_ecut"],
+                                spin=params.get("spin_mode") == "polarized")
+        return cost * self.calculations_per_stage(key, request), 1

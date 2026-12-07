@@ -518,7 +518,8 @@ def charges_view(c: dict) -> html.Div:
 
 FIELD_TITLES = {"density": "Electron density", "density_difference": "Charge-density difference",
                 "potential": "Electrostatic potential", "elf": "Electron localization function",
-                "spin_density": "Spin density"}
+                "spin_density": "Spin density", "hartree_potential": "Hartree potential",
+                "ks_potential": "Kohn-Sham potential", "local_pseudopotential": "Local pseudopotential"}
 
 
 def charge_density_view(cd: dict) -> html.Div:
