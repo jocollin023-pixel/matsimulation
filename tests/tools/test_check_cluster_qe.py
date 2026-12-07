@@ -101,3 +101,33 @@ def test_cp2k_section_skipped_when_not_offered(capsys):
     check = _module()
     check.check_cp2k(SimpleNamespace(exec_config={}))
     assert capsys.readouterr().out == ""
+
+
+def test_aims_section_reports_executable_species_and_packages(tmp_path, capsys, monkeypatch):
+    import pytest
+    from atomate2 import SETTINGS
+    from pymatgen.core import SETTINGS as PMG
+    species = tmp_path / "species_defaults"
+    (species / "defaults_2020" / "light").mkdir(parents=True)
+    (species / "tight").mkdir()
+    monkeypatch.setitem(PMG, "AIMS_SPECIES_DIR", str(species))
+    check = _module()
+    monkeypatch.setattr(SETTINGS, "AIMS_CMD", "srun aims.x > aims.out", raising=False)
+    monkeypatch.setattr(check.shutil, "which", lambda name: "/opt/aims/bin/aims.x" if "aims" in name else None)
+    monkeypatch.setattr(check, "run", lambda *a, **k: pytest.fail("FHI-aims must not be started"))
+    check.check_aims(SimpleNamespace(exec_config={"aims": SimpleNamespace(export={})}))
+    out = capsys.readouterr().out
+    assert "[PASS] FHI-aims: /opt/aims/bin/aims.x" in out
+    assert "[PASS] species defaults: light" in out and "[WARN] species defaults: intermediate" in out
+    assert "[PASS] species defaults: tight" in out and "phonopy" in out
+
+
+def test_aims_section_fails_without_species_and_skips_when_not_offered(capsys, monkeypatch):
+    from pymatgen.core import SETTINGS as PMG
+    monkeypatch.delitem(PMG, "AIMS_SPECIES_DIR", raising=False)
+    monkeypatch.delenv("AIMS_SPECIES_DIR", raising=False)
+    check = _module()
+    check.check_aims(SimpleNamespace(exec_config={"aims": SimpleNamespace(export={})}))
+    assert "[FAIL] AIMS_SPECIES_DIR: not set" in capsys.readouterr().out
+    check.check_aims(SimpleNamespace(exec_config={}))
+    assert capsys.readouterr().out == ""

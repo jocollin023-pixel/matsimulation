@@ -11,10 +11,29 @@
 | elastic_analysis    | ``ElasticMaker``'s ``fit_elastic_tensor`` job                     |
 | eos_deformation     | ``AimsEosMaker`` fixed-cell relaxations at six volumes            |
 | eos_analysis        | ``AimsEosMaker``'s post-processing                                |
+| dos                 | ``aims_dos``: total and projected DOS, charges (electronic)       |
+| charge              | ``aims_charge``: density, Hartree potential, ELF cubes (electronic)|
+| energetics          | ``aims_energetics``: atoms, references, formation energy (basic)  |
+| surface             | ``aims_surface``: surface energy, work function, adsorption (basic)|
+| qha                 | ``aims_qha``: phonons at several volumes, phonopy QHA (basic)     |
+| dielectric          | ``aims_dielectric``: DFPT ε∞, Born charges, IR, ε0, piezo         |
+| polarization        | ``aims_polarization``: Berry-phase polarization (response)        |
+| md                  | ``aims_md``: molecular dynamics, g(r), MSD, diffusion (dynamics)  |
+| magnetic            | ``aims_magnetic``: NM/FM/AFM orderings, J₁ (correlated)           |
+| hubbard             | ``aims_hubbard``: DFT+U against U = 0 (correlated)                |
+| defects             | ``aims_defects``: charged point defects and levels (defects)      |
+| migration           | ``aims_migration``: CI-NEB vacancy hops (defects)                 |
+| optics              | ``aims_optics``: independent-particle ε(ω) (response)             |
+| transport           | ``aims_transport``: dense-mesh eigenvalues, BoltzTraP2            |
+| soc_bands           | ``aims_soc_bands``: spin-orbit bands, second variation            |
+| gw                  | ``aims_gw``: periodic G₀W₀ quasiparticle bands (correlated)       |
 
 The species defaults level (light/intermediate/tight) is passed as the relative
 ``species_dir``; the root comes from ``AIMS_SPECIES_DIR`` on the HPC. atomate2's
-own initial relaxations are disabled because the relax stage is shared.
+own initial relaxations are disabled because the relax stage is shared. The method's
+functional (including the PBE0/HSE06 hybrids) and dispersion correction (TS, MBD) reach
+both the atomate2 stages and the engines; only the keys of ``aims_settings`` reach the
+engines' control.in.
 """
 
 from __future__ import annotations
@@ -23,7 +42,7 @@ import warnings
 
 from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
 
-ALLOWED_METHOD_KEYS = {"xc"}
+ALLOWED_METHOD_KEYS = {"xc", "vdw"}
 RELATIVISTIC = "atomic_zora scalar"
 PHONON_DISPLACEMENT_JOB = "phonon static aims"
 ELASTIC_DEFORMATION_JOB = "elastic relax"
@@ -37,7 +56,15 @@ def user_params(params: dict, method: dict, **extra) -> dict:
         "sc_accuracy_rho": params["sc_accuracy_rho"],
         "spin": params["spin"],
     }
-    settings.update({k: v for k, v in (method.get("program_settings") or {}).items() if k in ALLOWED_METHOD_KEYS})
+    from backend.engines.workflow.adapters.aims.engine import VDW_KEYWORDS, XC_KEYWORDS
+
+    program = {k: v for k, v in (method.get("program_settings") or {}).items() if k in ALLOWED_METHOD_KEYS}
+    xc = str(program.get("xc") or "pbe").lower()
+    settings["xc"] = XC_KEYWORDS.get(xc, xc)
+    if xc == "hse06":
+        settings["hse_unit"] = "bohr-1"
+    if program.get("vdw") in VDW_KEYWORDS:
+        settings[VDW_KEYWORDS[program["vdw"]]] = True if program["vdw"] == "ts" else ""
     settings.update(extra)
     return settings
 
@@ -127,6 +154,24 @@ def build_aims_flow(request: CalculationRequest, stage_keys: list[str], structur
                                 ).make(current, prev_dir=prev_dir)
         jobs.append(eos_flow)
         assign_eos_jobs(eos_flow, job_stages, compute_jobs)
+
+    from backend.engines.workflow.adapters.aims.basic import aims_energetics, aims_qha, aims_surface
+    from backend.engines.workflow.adapters.aims.correlated import aims_gw, aims_hubbard, aims_magnetic
+    from backend.engines.workflow.adapters.aims.defects import aims_defects, aims_migration
+    from backend.engines.workflow.adapters.aims.dynamics import aims_md
+    from backend.engines.workflow.adapters.aims.electronic import aims_charge, aims_dos, aims_soc_bands, aims_transport
+    from backend.engines.workflow.adapters.aims.engine import aims_settings
+    from backend.engines.workflow.adapters.aims.response import aims_dielectric, aims_optics, aims_polarization
+
+    engine_settings = aims_settings(params, method.get("program_settings") or {})
+    for key, engine in (("dos", aims_dos), ("charge", aims_charge), ("energetics", aims_energetics),
+                        ("surface", aims_surface), ("qha", aims_qha), ("dielectric", aims_dielectric),
+                        ("polarization", aims_polarization), ("md", aims_md), ("magnetic", aims_magnetic),
+                        ("hubbard", aims_hubbard), ("defects", aims_defects), ("migration", aims_migration),
+                        ("optics", aims_optics), ("transport", aims_transport), ("soc_bands", aims_soc_bands),
+                        ("gw", aims_gw)):
+        if key in stages:
+            add(engine(current, engine_settings), key)
 
     return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
                          dynamic_filters=dynamic_filters)

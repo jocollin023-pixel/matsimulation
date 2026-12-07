@@ -418,6 +418,51 @@ def check_cp2k(project) -> None:
             f"pip install {package.lower()} in the worker environment (only if the properties are offered).")
 
 
+AIMS_PACKAGES = {"phonopy": "quasi-harmonic thermodynamics", "BoltzTraP2": "electronic transport"}
+AIMS_LEVELS = ("light", "intermediate", "tight")
+
+
+def check_aims(project) -> None:
+    """FHI-aims property engines: read-only checks (executable, species defaults, optional packages)."""
+    ec = project.exec_config if project else {}
+    if "aims" not in ec:
+        return
+    import importlib.util
+    import shlex
+    section("FHI-aims property engines")
+    try:
+        from atomate2 import SETTINGS as a2
+    except Exception:  # noqa: BLE001
+        a2 = None
+    cmd = getattr(a2, "AIMS_CMD", None) or "aims.x > aims.out"
+    argv = shlex.split(cmd.split(">")[0]) or ["aims.x"]
+    exe = next((a for a in reversed(argv) if "aims" in Path(a).name.lower()), argv[-1])
+    path = exe if Path(exe).is_file() else shutil.which(exe)
+    say("PASS" if path else "FAIL", "FHI-aims", str(path) if path else f"{exe} not found",
+        "Set AIMS_CMD in the atomate2 settings (e.g. 'srun aims.x > aims.out') or add FHI-aims to PATH. This "
+        "checks the head node; compute nodes must see the same path. FHI-aims is not started here.")
+    root = None
+    try:
+        from pymatgen.core import SETTINGS as pmg
+        root = pmg.get("AIMS_SPECIES_DIR")
+    except Exception:  # noqa: BLE001
+        pass
+    root = root or os.environ.get("AIMS_SPECIES_DIR")
+    if root and Path(root).is_dir():
+        for level in AIMS_LEVELS:
+            found = (Path(root) / level).is_dir() or (Path(root) / "defaults_2020" / level).is_dir()
+            say("PASS" if found else "WARN", f"species defaults: {level}", "present" if found else "missing",
+                f"{root}/{level} (or defaults_2020/{level}) holds the <ZZ>_<El>_default files")
+    else:
+        say("FAIL", "AIMS_SPECIES_DIR", root or "not set",
+            "Set AIMS_SPECIES_DIR (pymatgen settings or the job environment) to the species_defaults root of the "
+            "FHI-aims installation.")
+    for package, used_for in AIMS_PACKAGES.items():
+        ok = importlib.util.find_spec(package) is not None
+        say("PASS" if ok else "WARN", package, "installed" if ok else f"missing (needed for {used_for})",
+            f"pip install {package.lower()} in the worker environment (only if the properties are offered).")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--project", default=os.environ.get("JFREMOTE_PROJECT"), help="default: $JFREMOTE_PROJECT")
@@ -439,6 +484,7 @@ def main() -> int:
     check_qe(project)
     check_abinit(project)
     check_cp2k(project)
+    check_aims(project)
 
     print(f"\nSummary: {COUNTS['PASS']} passed, {COUNTS['WARN']} warnings, {COUNTS['FAIL']} failed, "
           f"{COUNTS['SKIP']} skipped")

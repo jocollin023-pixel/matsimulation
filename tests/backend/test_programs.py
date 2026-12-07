@@ -28,7 +28,10 @@ EXPECTED_PROPERTIES = {
                "thermal_expansion", "elastic", "eos", "formation_energy", "magnetism", "magnetic_anisotropy",
                "spin_orbit_bands", "optics", "dielectric", "transport", "polarization", "point_defects",
                "migration_barrier", "surfaces", "gw", "bse", "dft_u"],
-    "aims": ["relaxation", "static", "band_structure", "phonons", "elastic", "eos"],
+    "aims": ["relaxation", "static", "band_structure", "dos", "pdos", "charge_density", "phonons", "thermal_expansion",
+             "molecular_dynamics", "elastic", "eos", "formation_energy", "magnetism", "spin_orbit_bands", "optics",
+             "dielectric", "transport", "polarization", "point_defects", "migration_barrier", "surfaces", "gw",
+             "dft_u"],
     "forcefields": ["relaxation", "static", "phonons", "elastic", "eos"],
 }
 LIMITS = ClusterLimits(cores_per_node=32, max_nodes=8, max_concurrent_jobs=8, max_walltime_hours=48,
