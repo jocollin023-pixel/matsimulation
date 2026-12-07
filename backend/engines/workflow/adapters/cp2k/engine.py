@@ -38,6 +38,7 @@ HA_EV = 27.211386245988
 BOHR_A = 0.529177210903
 EV_PER_A3_TO_GPA = 160.21766208
 HA_BOHR_TO_EV_A = HA_EV / BOHR_A
+DEBYE_EA = 0.20819433622              # 1 Debye in e·Å
 INPUT_NAME, OUTPUT_NAME, PROJECT = "cp2k.inp", "cp2k.out", "CP2K"
 LOG_TAIL = 40
 ALLOWED_METHOD_KEYS = ("xc_functionals", "hybrid", "vdw")
@@ -79,14 +80,14 @@ def cp2k_settings(parameters: dict, method_settings: dict) -> dict:
         "slab_thickness": _opt(p, "slab_thickness", 10.0), "slab_vacuum": _opt(p, "slab_vacuum", 15.0),
         "adsorbate": none_if(p.get("adsorbate")),
         # phonons, thermodynamics, molecular dynamics
-        "phonon_min_length": _opt(p, "phonon_min_length", 10.0), "phonon_displacement": 0.01,
+        "phonon_min_length": _opt(p, "phonon_min_length", 10.0),
+        "phonon_displacement": _opt(p, "phonon_displacement", 0.01),
         "thermal_t_max": _opt(p, "thermal_t_max", 1000.0),
         "qha_points": _opt(p, "qha_points", 5, int), "qha_strain": _opt(p, "qha_strain", 0.03),
         "md_ensemble": p.get("md_ensemble") or "NVT", "md_temperature": _opt(p, "md_temperature", 300.0),
         "md_steps": _opt(p, "md_steps", 2000, int), "md_timestep": _opt(p, "md_timestep", 1.0),
-        "md_pressure": _opt(p, "md_pressure", 0.0),
-        # response
-        "field_displacement": _opt(p, "field_displacement", 0.01),
+        "md_pressure": _opt(p, "md_pressure", 0.0), "md_min_length": _opt(p, "md_min_length", 10.0),
+        "md_equilibration": _opt(p, "md_equilibration", 0.2),
         # defects
         "defect_min_length": _opt(p, "defect_min_length", 10.0),
         "defect_dopant": none_if(p.get("defect_dopant")),
@@ -324,6 +325,15 @@ def _table(text: str, header: str, stop: str) -> list[list[str]]:
     return rows
 
 
+_DIPOLE = re.compile(r"Dipole moment \[Debye\]\s*\n\s*X=\s*" + _NUM + r"\s+Y=\s*" + _NUM + r"\s+Z=\s*" + _NUM)
+
+
+def read_dipole(text: str) -> list[float] | None:
+    """Last cell dipole (MOMENTS print; Berry phase with PERIODIC) in e·Å; defined modulo e·(lattice vector)."""
+    hits = _DIPOLE.findall(text)
+    return [_float(v) * DEBYE_EA for v in hits[-1]] if hits else None
+
+
 def read_charges(text: str) -> dict:
     """Mulliken and Hirshfeld net charges (e) and spin moments (μB) per atom of the last SCF."""
     out: dict = {}
@@ -358,7 +368,7 @@ def read_result(work: Path, structure) -> dict:
     forces = read_forces(text, len(s))
     return {"energy": read_energy(text), "forces": forces if forces is not None else [[0.0] * 3] * len(s),
             "stress": read_stress(text), "n_atoms": len(s), **read_band_edges(text),
-            "charges": charges, "magnetization": magnetization(charges),
+            "charges": charges, "magnetization": magnetization(charges), "dipole": read_dipole(text),
             "structure": s.as_dict(), "dir_name": str(work)}
 
 

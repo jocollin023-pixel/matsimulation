@@ -82,8 +82,11 @@ def displaced_forces(cells, settings: dict, prefix: str) -> np.ndarray:
     return np.asarray([np.zeros((n_atoms, 3)) if f is None else f for f in out])
 
 
-def force_constants(structure, settings: dict, prefix: str = "ph"):
-    """(phonopy object with force constants, supercell matrix, number of displacements)."""
+def force_constants(structure, settings: dict, prefix: str = "ph", forces=None):
+    """(phonopy object with force constants, supercell matrix, number of displacements).
+
+    ``forces(cells, settings, prefix)`` computes the forces of the displaced supercells (default: pw.x); the
+    other programs' engines pass their own."""
     from phonopy import Phonopy
     from pymatgen.io.phonopy import get_phonopy_structure
 
@@ -92,7 +95,7 @@ def force_constants(structure, settings: dict, prefix: str = "ph"):
                      symprec=SYMPREC)
     phonon.generate_displacements(distance=float(settings["phonon_displacement"]))
     cells = phonon.supercells_with_displacements
-    phonon.forces = displaced_forces(cells, settings, prefix)
+    phonon.forces = (forces or displaced_forces)(cells, settings, prefix)
     phonon.produce_force_constants()
     phonon.symmetrize_force_constants()
     return phonon, matrix, len(cells)
@@ -123,14 +126,19 @@ def gamma_modes(phonon) -> list[dict]:
 
 @job
 def qe_phonons(structure: dict, settings: dict) -> dict:
-    from pymatgen.io.phonopy import get_phonon_band_structure_symm_line_from_fc, get_phonon_dos_from_fc
-
     prim = primitive(structure)
     phonon, matrix, n_disp = force_constants(prim, settings)
+    return phonon_document(prim, phonon, matrix, n_disp, float(settings["thermal_t_max"]), "qe")
+
+
+def phonon_document(prim, phonon, matrix, n_disp: int, t_max: float, program: str) -> dict:
+    """atomate2 PhononBSDOSDoc-shaped result of finite-displacement force constants."""
+    from pymatgen.io.phonopy import get_phonon_band_structure_symm_line_from_fc, get_phonon_dos_from_fc
+
     fc = phonon.force_constants
     bs = get_phonon_band_structure_symm_line_from_fc(prim, matrix, fc, line_density=LINE_DENSITY, symprec=SYMPREC)
     dos = get_phonon_dos_from_fc(prim, matrix, fc, mesh_density=DOS_MESH_DENSITY)
-    thermo = harmonic_thermo(phonon, float(settings["thermal_t_max"]))
+    thermo = harmonic_thermo(phonon, t_max)
     bands = np.asarray(bs.bands, dtype=float)
     lowest = float(bands.min())
     imaginary = bool(bs.has_imaginary_freq(tol=IMAGINARY_TOLERANCE_THZ))
@@ -147,13 +155,12 @@ def qe_phonons(structure: dict, settings: dict) -> dict:
         "stability": {"dynamically_stable": not imaginary, "min_frequency_thz": round(lowest, 4),
                       "tolerance_thz": IMAGINARY_TOLERANCE_THZ},
         "supercell_matrix": matrix, "n_displacements": n_disp, "n_atoms_primitive": len(prim),
-        "structure": prim.as_dict(), "program": "qe", "dir_name": str(Path.cwd()),
+        "structure": prim.as_dict(), "program": program, "dir_name": str(Path.cwd()),
     }
 
 
 @job
 def qe_qha(structure: dict, settings: dict) -> dict:
-    from phonopy import PhonopyQHA
     from pymatgen.core import Structure
 
     prim = primitive(structure)
@@ -174,6 +181,14 @@ def qe_qha(structure: dict, settings: dict) -> dict:
         cv.append(thermo["heat_capacity"])
         entropy.append(thermo["entropy"])
         temps = np.asarray(thermo["temperatures"], dtype=float)
+    return qha_document(prim, volumes, energies, free, cv, entropy, temps, n, span, t_max, "qe")
+
+
+def qha_document(prim, volumes, energies, free, cv, entropy, temps, n: int, span: float, t_max: float,
+                 program: str) -> dict:
+    """phonopy QHA (Vinet) at P = 0 from the harmonic thermodynamics at each volume."""
+    from phonopy import PhonopyQHA
+
     qha = PhonopyQHA(volumes=volumes, electronic_energies=energies, temperatures=temps,
                      free_energy=np.asarray(free).T, cv=np.asarray(cv).T, entropy=np.asarray(entropy).T,
                      eos="vinet", t_max=t_max)
@@ -197,7 +212,7 @@ def qe_qha(structure: dict, settings: dict) -> dict:
         "units": {"gibbs_free_energy": "eV/cell", "heat_capacity_p": "J/(K·mol)", "volume": "Å³/cell"},
         "method": f"Quasi-harmonic approximation (phonopy, Vinet EOS) from {n} volumes within ±{span:.0%} of the "
                   "relaxed volume, positions relaxed at each.",
-    }, "structure": prim.as_dict(), "program": "qe", "dir_name": str(Path.cwd())}
+    }, "structure": prim.as_dict(), "program": program, "dir_name": str(Path.cwd())}
 
 
 def _phono3py():

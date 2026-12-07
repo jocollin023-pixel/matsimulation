@@ -364,6 +364,9 @@ def dielectric_view(d: dict) -> dbc.Row:
             html.Div("Berry-phase polarization (C/m²): " + ", ".join(f"{v:.5f}" for v in p), className="fw-semibold"),
             html.Div("Polarization quantum along a, b, c (C/m²): " + ", ".join(f"{v:.4f}" for v in q),
                      className="small text-muted")]))
+    if d.get("piezo_note"):
+        extra.append(html.Div(d["piezo_note"], className="small text-muted"))
+    extra += [dbc.Alert(w, color="warning", className="py-1 small mt-2") for w in d.get("warnings") or []]
     if d.get("method"):
         extra.append(html.Div(d["method"], className="small text-muted mt-2"))
     return dbc.Row([*cols, dbc.Col(extra, width=12)])
@@ -970,4 +973,77 @@ def hubbard_view(h: dict) -> html.Div:
                          for i, m in enumerate(moments_b)])]
     if h.get("method"):
         parts.append(html.Div(h["method"], className="small text-muted mt-2"))
+    return html.Div(parts)
+
+
+def _sci(value) -> str:
+    return "—" if value is None else f"{value:.3e}"
+
+
+def md_view(m: dict) -> html.Div:
+    """Molecular dynamics: thermodynamic traces, g(r), mean-square displacements and diffusion coefficients."""
+    avg = m.get("averages") or {}
+    drift = avg.get("conserved_drift_mev_per_atom_ps")
+    parts = [dbc.Row([
+        _stat("Simulated time", _fmt(m.get("simulated_time_ps"), 2, "ps"),
+              f"{m.get('n_steps', 0)} steps of {m.get('timestep_fs', 0):g} fs · {m.get('n_atoms', 0)} atoms"),
+        _stat("Temperature", _fmt(avg.get("temperature_k"), 1, "K"),
+              f"± {avg.get('temperature_std_k', 0):.1f} K · target {m.get('target_temperature_k', 0):g} K"),
+        _stat("Ensemble", m.get("ensemble") or "—",
+              None if m.get("target_pressure_gpa") is None else f"P = {m['target_pressure_gpa']:g} GPa"),
+        _stat("Density", _fmt(avg.get("density_g_cm3"), 4, "g/cm³"), f"V = {avg.get('volume_a3', 0):.2f} Å³"),
+        _stat("Conserved-energy drift", _fmt(drift, 3, "meV/atom/ps")),
+    ], className="g-2 mb-2")]
+    eq = m.get("equilibration_ps")
+    t = go.Figure(go.Scatter(x=m["time_ps"], y=m.get("temperature_k"), mode="lines", name="temperature",
+                             line={"color": PALETTE[0], "width": 2}))
+    t.add_hline(y=m.get("target_temperature_k"), line={"color": "rgba(128,128,128,0.6)", "dash": "dot", "width": 1})
+    if eq:
+        t.add_vrect(x0=0, x1=eq, fillcolor="rgba(128,128,128,0.12)", line_width=0,
+                    annotation_text="equilibration", annotation_position="top left")
+    t.update_xaxes(title_text="Time (ps)")
+    t.update_yaxes(title_text="Temperature (K)")
+    parts.append(_graph(t, 300))
+    e = go.Figure()
+    for i, (key, label) in enumerate((("potential_energy_ev", "potential energy"),
+                                      ("conserved_energy_ev", "conserved quantity"))):
+        if m.get(key):
+            e.add_trace(go.Scatter(x=m["time_ps"], y=m[key], mode="lines", name=label,
+                                   line={"color": PALETTE[i + 1], "width": 2}))
+    e.update_xaxes(title_text="Time (ps)")
+    e.update_yaxes(title_text="Energy (eV)")
+    parts.append(_graph(e, 300))
+    if m.get("ensemble") == "NPT_I" and m.get("volume_a3"):
+        v = go.Figure(go.Scatter(x=m.get("volume_time_ps"), y=m["volume_a3"], mode="lines", name="volume",
+                                 line={"color": PALETTE[3], "width": 2}))
+        v.update_xaxes(title_text="Time (ps)")
+        v.update_yaxes(title_text="Cell volume (Å³)")
+        parts.append(_graph(v, 280))
+    rdf = m.get("rdf") or {}
+    if rdf.get("pairs"):
+        g = go.Figure()
+        for i, pair in enumerate(rdf["pairs"]):
+            g.add_trace(go.Scatter(x=rdf["r_a"], y=pair["g"], mode="lines", name=pair["pair"],
+                                   line={"color": PALETTE[i % len(PALETTE)], "width": 2},
+                                   visible=True if pair["pair"] != "all" or len(rdf["pairs"]) == 1 else "legendonly"))
+        g.update_xaxes(title_text="r (Å)")
+        g.update_yaxes(title_text="g(r)")
+        parts += [html.Div("Radial distribution functions", className="fw-semibold small mt-2 mb-1"), _graph(g, 340),
+                  _rows(["Pair", "First peak (Å)", "First minimum (Å)", "Coordination"],
+                        [[p["pair"], _num(p.get("first_peak_a")), _num(p.get("first_minimum_a")),
+                          _num(p.get("coordination"), 2)] for p in rdf["pairs"]])]
+    if m.get("msd"):
+        d = go.Figure()
+        for i, (element, series) in enumerate(sorted(m["msd"].items())):
+            d.add_trace(go.Scatter(x=series["time_ps"], y=series["msd_a2"], mode="lines", name=element,
+                                   line={"color": PALETTE[i % len(PALETTE)], "width": 2}))
+        d.update_xaxes(title_text="Lag time (ps)")
+        d.update_yaxes(title_text="Mean-square displacement (Å²)")
+        parts += [html.Div("Mean-square displacement and self-diffusion", className="fw-semibold small mt-2 mb-1"),
+                  _graph(d, 320),
+                  _rows(["Element", "Atoms", "D (cm²/s)", "Fit R²", "MSD at the longest lag (Å²)"],
+                        [[r["element"], r["count"], _sci(r.get("diffusion_cm2_per_s")), _num(r.get("fit_r2"), 3),
+                          _num(r.get("msd_final_a2"), 3)] for r in m.get("diffusion") or []])]
+    if m.get("method"):
+        parts.append(html.Div(m["method"], className="small text-muted mt-2"))
     return html.Div(parts)

@@ -622,6 +622,7 @@ NORMALIZERS = {
     "gw": lambda doc: _section(doc, "gw", "qp_gap_ev", "quasiparticle energies"),
     "excitons": lambda doc: _section(doc, "excitons", "energy_ev", "excitonic dielectric function"),
     "hubbard": lambda doc: _section(doc, "hubbard", "gga_plus_u", "DFT+U ground state"),
+    "md": lambda doc: _section(doc, "md", "time_ps", "molecular dynamics trajectory"),
 }
 
 

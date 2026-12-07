@@ -87,6 +87,14 @@ PROPERTY_INFO = {
                     "relaxation-time approximation).",
         expected_outputs=["lattice_thermal_conductivity"],
         visualization_types=["line"], base_credits=20.0, order=57),
+    "molecular_dynamics": dict(
+        name="Molecular dynamics", category="vibrational",
+        description="Ab initio molecular dynamics at a set temperature (NVT, NPT or NVE): temperature and energy "
+                    "traces, radial distribution functions, coordination numbers, mean-square displacements and "
+                    "self-diffusion coefficients.",
+        expected_outputs=["trajectory", "radial_distribution_function", "mean_square_displacement",
+                          "diffusion_coefficient"],
+        visualization_types=["line", "table"], base_credits=15.0, order=59),
     "optics": dict(
         name="Optical properties", category="optical",
         description="Dielectric function, absorption, reflectivity, refractive index, extinction coefficient, "
@@ -178,6 +186,7 @@ STANDARD_STAGES = {
     "magnetic_anisotropy": (["magnetic_anisotropy"], "optional"),
     "thermal_expansion": (["qha"], "always"),
     "thermal_conductivity": (["thermal_conductivity"], "always"),
+    "molecular_dynamics": (["md"], "optional"),
     "optics": (["optics"], "optional"),
     "raman_ir": (["dfpt"], "always"),
     "dielectric": (["dielectric"], "always"),

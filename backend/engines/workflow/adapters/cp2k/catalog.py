@@ -28,7 +28,10 @@ def _applies(param: dict, *properties: str) -> dict:
     return {**param, "applies_to": list(properties)}
 
 
-RELAX_FIRST = ["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density"]
+RELAX_FIRST = ["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density", "polarization",
+               "molecular_dynamics"]
+GAMMA_SUPERCELL = ["pdos", "dielectric", "polarization"]
+MD_ENSEMBLES = (("NVT", "NVT (CSVR thermostat)"), ("NPT_I", "NPT, isotropic cell"), ("NVE", "NVE (no thermostat)"))
 
 PROGRAM = {
     "program_id": PROGRAM_ID,
@@ -54,7 +57,8 @@ PROGRAM = {
         # engines: cost of one SCF of their cell, multiplied by their number of calculations (adapter)
         "stage_core_hours": {"relax": 3.0, "static": 0.6, "nscf_line": 1.0, "nscf_uniform": 1.2,
                              "eos": 0.6, "elastic": 0.6, "energetics": 0.3, "pdos": 0.6, "charge": 0.8,
-                             "surface": 0.6},
+                             "surface": 0.6, "phonons": 0.6, "qha": 0.6, "dielectric": 0.6, "polarization": 0.6,
+                             "md": 0.6},
     },
     "parameter_schema": [
         {"key": "cutoff", "label": "Density cutoff", "program_key": "CUTOFF", "type": "float", "unit": "Ry",
@@ -92,13 +96,41 @@ PROGRAM = {
         *_shared("eos_points", "eos_strain", "elastic_strain"),
         _applies(_shared("reference_box")[0], "formation_energy", "surfaces"),
         {"key": "gamma_min_length", "label": "Γ-point supercell width", "program_key": None, "type": "float",
-         "unit": "Å", "min": 8, "max": 30, "default": 12, "recommended": 15, "applies_to": ["pdos"],
-         "advanced": True, "description": "CP2K projects the orbitals at the Γ point only: the projected DOS runs "
-                                          "in a supercell at least this wide."},
+         "unit": "Å", "min": 8, "max": 30, "default": 12, "recommended": 15, "applies_to": GAMMA_SUPERCELL,
+         "advanced": True, "description": "CP2K's orbital projections, Berry phase and periodic electric field work "
+                                          "at the Γ point only: these properties run in a supercell at least this "
+                                          "wide."},
         {"key": "pdos_nlumo", "label": "Empty states per cell", "program_key": "NLUMO", "type": "int",
          "unit": None, "min": 0, "max": 200, "default": 20, "recommended": 20, "applies_to": ["pdos"],
          "advanced": True, "description": "Unoccupied orbitals (per cell of the structure) in the projected DOS."},
         *_shared("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate"),
+        _applies(_shared("phonon_min_length")[0], "phonons", "thermal_expansion"),
+        _applies(_shared("phonon_displacement")[0], "phonons", "thermal_expansion", "dielectric"),
+        _applies(_shared("thermal_t_max")[0], "phonons", "thermal_expansion"),
+        *[_applies(p, "thermal_expansion") for p in _shared("qha_points", "qha_strain")],
+        {"key": "md_ensemble", "label": "Ensemble", "program_key": "ENSEMBLE", "type": "choice",
+         "choices": [{"value": v, "label": label} for v, label in MD_ENSEMBLES], "default": "NVT",
+         "recommended": "NVT", "applies_to": ["molecular_dynamics"], "advanced": False,
+         "description": "Thermodynamic ensemble of the molecular dynamics run."},
+        {"key": "md_temperature", "label": "Temperature", "program_key": "TEMPERATURE", "type": "float", "unit": "K",
+         "min": 10, "max": 5000, "default": 300, "recommended": 300, "applies_to": ["molecular_dynamics"],
+         "advanced": False, "description": "Target temperature (and of the initial velocities)."},
+        {"key": "md_steps", "label": "Steps", "program_key": "STEPS", "type": "int", "unit": None, "min": 100,
+         "max": 100000, "default": 2000, "recommended": 5000, "applies_to": ["molecular_dynamics"],
+         "advanced": False, "description": "Number of MD steps; each costs about one SCF."},
+        {"key": "md_timestep", "label": "Time step", "program_key": "TIMESTEP", "type": "float", "unit": "fs",
+         "min": 0.1, "max": 5.0, "default": 1.0, "recommended": 1.0, "applies_to": ["molecular_dynamics"],
+         "advanced": False, "description": "Integration time step; use 0.5 fs with hydrogen."},
+        {"key": "md_pressure", "label": "Pressure (NPT)", "program_key": "PRESSURE", "type": "float", "unit": "GPa",
+         "min": -10, "max": 500, "default": 0.0, "recommended": 0.0, "applies_to": ["molecular_dynamics"],
+         "advanced": True, "description": "Target pressure of the NPT ensemble."},
+        {"key": "md_min_length", "label": "MD supercell width", "program_key": None, "type": "float", "unit": "Å",
+         "min": 6, "max": 30, "default": 10, "recommended": 12, "applies_to": ["molecular_dynamics"],
+         "advanced": True, "description": "The run uses a Γ-point supercell at least this wide."},
+        {"key": "md_equilibration", "label": "Equilibration fraction", "program_key": None, "type": "float",
+         "unit": None, "min": 0.0, "max": 0.8, "default": 0.2, "recommended": 0.2,
+         "applies_to": ["molecular_dynamics"], "advanced": True,
+         "description": "Leading fraction of the trajectory left out of the averages, g(r) and diffusion."},
     ],
 }
 
@@ -124,6 +156,20 @@ PROPERTIES = [
                  description="Electron and spin density, Hartree potential and electron localization function "
                              "(cube files and planar averages), Hirshfeld charges and charge transfer."),
     property_doc(PROGRAM_ID, "surfaces", workflow_implementation="cp2k.surfaces.slab"),
+    property_doc(PROGRAM_ID, "phonons", stages=["phonons"], workflow_implementation="cp2k.vibrations.phonons",
+                 description="Phonon dispersion and DOS from finite displacements (phonopy) with CP2K forces, Γ "
+                             "frequencies, dynamical stability and the harmonic F, S, Cv and U."),
+    property_doc(PROGRAM_ID, "thermal_expansion", workflow_implementation="cp2k.vibrations.qha",
+                 description="Quasi-harmonic G(T), V(T), thermal expansion, bulk modulus B(T) and Cp from phonons "
+                             "at several volumes (phonopy QHA)."),
+    property_doc(PROGRAM_ID, "dielectric", workflow_implementation="cp2k.response.dielectric",
+                 description="ε∞ and Born effective charges from finite periodic electric fields (Berry phase), Γ "
+                             "phonons and infrared intensities, ionic and static dielectric tensors ε0 and the "
+                             "relaxed-ion piezoelectric tensor (finite differences in a Γ-point supercell)."),
+    property_doc(PROGRAM_ID, "polarization", workflow_implementation="cp2k.response.berry",
+                 description="Berry-phase electric polarization of an insulator (Γ-point supercell) and the "
+                             "polarization quantum."),
+    property_doc(PROGRAM_ID, "molecular_dynamics", workflow_implementation="cp2k.dynamics.md"),
 ]
 PROPERTIES.sort(key=lambda p: p["order"])
 

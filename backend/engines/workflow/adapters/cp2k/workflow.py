@@ -12,6 +12,11 @@
 | pdos         | ``cp2k_pdos``: Γ-point supercell PDOS, charges (electronic)                |
 | charge       | ``cp2k_charge``: density, Hartree potential, ELF cubes (electronic)        |
 | surface      | ``cp2k_surface``: surface energy, work function, adsorption (surfaces)     |
+| phonons      | ``cp2k_phonons``: finite displacements, phonopy (vibrations)               |
+| qha          | ``cp2k_qha``: phonons at several volumes, phonopy QHA (vibrations)         |
+| dielectric   | ``cp2k_dielectric``: ε∞, Born charges, IR, ε0, piezo (response)            |
+| polarization | ``cp2k_polarization``: Berry-phase polarization (response)                 |
+| md           | ``cp2k_md``: molecular dynamics, g(r), MSD, diffusion (dynamics)           |
 
 Every engine starts from the relaxed structure when the relax stage is planned. The method's functional,
 dispersion correction and hybrid settings reach both the atomate2 stages and the engines (``generator_settings``);
@@ -45,11 +50,14 @@ def build_cp2k_flow(request: CalculationRequest, stage_keys: list[str], structur
         )
         from jobflow import Flow
 
+    from backend.engines.workflow.adapters.cp2k.dynamics import cp2k_md
     from backend.engines.workflow.adapters.cp2k.electronic import cp2k_charge, cp2k_pdos
     from backend.engines.workflow.adapters.cp2k.energetics import cp2k_energetics
     from backend.engines.workflow.adapters.cp2k.engine import cp2k_settings
     from backend.engines.workflow.adapters.cp2k.mechanics import cp2k_elastic, cp2k_eos
+    from backend.engines.workflow.adapters.cp2k.response import cp2k_dielectric, cp2k_polarization
     from backend.engines.workflow.adapters.cp2k.surfaces import cp2k_surface
+    from backend.engines.workflow.adapters.cp2k.vibrations import cp2k_phonons, cp2k_qha
 
     params, method = request.parameters, request.method
     stages = set(stage_keys)
@@ -76,7 +84,9 @@ def build_cp2k_flow(request: CalculationRequest, stage_keys: list[str], structur
         current, prev_dir = relax.output.structure, relax.output.dir_name
 
     for key, engine in (("eos", cp2k_eos), ("elastic", cp2k_elastic), ("energetics", cp2k_energetics),
-                        ("pdos", cp2k_pdos), ("charge", cp2k_charge), ("surface", cp2k_surface)):
+                        ("pdos", cp2k_pdos), ("charge", cp2k_charge), ("surface", cp2k_surface),
+                        ("phonons", cp2k_phonons), ("qha", cp2k_qha), ("dielectric", cp2k_dielectric),
+                        ("polarization", cp2k_polarization), ("md", cp2k_md)):
         if key in stages:
             add(engine(current, engine_settings), key)
 

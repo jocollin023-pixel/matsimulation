@@ -108,7 +108,7 @@ PROGRAM = {
          "applies_to": ["phonons", "thermal_expansion", "thermal_conductivity"], "advanced": False,
          "description": "Thermodynamic properties are reported from 0 K up to this temperature."},
         {"key": "qha_points", "label": "Volumes", "program_key": None, "type": "int", "unit": None,
-         "min": 4, "max": 11, "default": 5, "recommended": 7, "applies_to": ["thermal_expansion"], "advanced": False,
+         "min": 5, "max": 11, "default": 5, "recommended": 7, "applies_to": ["thermal_expansion"], "advanced": False,
          "description": "Cell volumes at which phonons are computed for the quasi-harmonic approximation."},
         {"key": "qha_strain", "label": "Volume range", "program_key": None, "type": "float", "unit": "±fraction",
          "min": 0.01, "max": 0.08, "default": 0.03, "recommended": 0.03, "applies_to": ["thermal_expansion"],

@@ -406,3 +406,32 @@ def test_abinit_excited_state_views_render():
     assert "5.00 eV" in out and "Ni d" in out and "2.500 eV" in out and "1.600" in out
     for kind in ("gw", "excitons", "hubbard"):
         assert kind in cb.KIND_ORDER and cb.KIND_TITLES[kind]
+
+
+def test_molecular_dynamics_view():
+    md = {"ensemble": "NPT_I", "target_temperature_k": 600.0, "target_pressure_gpa": 1.5, "timestep_fs": 1.0,
+          "n_steps": 1000, "n_atoms": 32, "simulated_time_ps": 1.0, "equilibration_ps": 0.2,
+          "time_ps": [0, 0.5, 1.0], "temperature_k": [600, 590, 610], "potential_energy_ev": [-100, -99, -99.5],
+          "conserved_energy_ev": [-90, -90, -90], "volume_a3": [530, 532, 531], "volume_time_ps": [0, 0.5, 1.0],
+          "averages": {"temperature_k": 601.2, "temperature_std_k": 12.3, "density_g_cm3": 2.6871,
+                       "volume_a3": 531.0, "conserved_drift_mev_per_atom_ps": 0.012},
+          "rdf": {"r_a": [2.0, 2.9, 3.5], "pairs": [
+              {"pair": "Al-Al", "g": [0, 3.1, 0.4], "first_peak_a": 2.9, "first_minimum_a": 3.5, "coordination": 11.8},
+              {"pair": "all", "g": [0, 3.1, 0.4], "first_peak_a": 2.9, "first_minimum_a": 3.5, "coordination": 11.8}]},
+          "msd": {"Al": {"time_ps": [0.1, 0.2], "msd_a2": [0.1, 0.2]}},
+          "diffusion": [{"element": "Al", "count": 32, "diffusion_cm2_per_s": 1.23e-5, "fit_r2": 0.991,
+                         "msd_final_a2": 0.2}],
+          "method": "Born-Oppenheimer MD"}
+    out = _render(rv.md_view(md))
+    assert "601.2 K" in out and "± 12.3 K" in out and "P = 1.5 GPa" in out and "2.6871 g/cm³" in out
+    assert "11.80" in out and "1.230e-05" in out and "Cell volume" in out and "Born-Oppenheimer MD" in out
+    assert "md" in cb.KIND_ORDER and cb.KIND_TITLES["md"] == "Molecular dynamics"
+    no_npt = _render(rv.md_view({**md, "ensemble": "NVT", "target_pressure_gpa": None}))
+    assert "Cell volume" not in no_npt
+
+
+def test_dielectric_view_shows_warnings_and_piezo_note():
+    d = {"epsilon_electronic": [[4, 0, 0], [0, 4, 0], [0, 0, 4]], "piezo_note": "Centrosymmetric structure",
+         "warnings": ["Γ mode 4 is unstable"]}
+    out = _render(rv.dielectric_view(d))
+    assert "Centrosymmetric structure" in out and "Γ mode 4 is unstable" in out

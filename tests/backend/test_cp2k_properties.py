@@ -15,7 +15,16 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from backend.engines.workflow.adapters.cp2k import electronic, energetics, engine, mechanics, surfaces
+from backend.engines.workflow.adapters.cp2k import (
+    dynamics,
+    electronic,
+    energetics,
+    engine,
+    mechanics,
+    response,
+    surfaces,
+    vibrations,
+)
 from backend.engines.workflow.results.normalize import normalize
 
 from . import structures as st
@@ -58,12 +67,39 @@ def section(inp, path: str):
 
 
 class FakeRunner(engine.Cp2kRunner):
-    """EMT in place of CP2K for ground states and relaxations; prepared files for everything else."""
+    """EMT in place of CP2K for ground states and relaxations; prepared files for everything else.
+
+    Berry-phase runs (MOMENTS) get the dipole of rigid point ions (``ion_charges``, e per element) plus an
+    electronic response that gives ε∞ = ``eps_inf``, folded into the branch [-½, ½) of the cell like CP2K; a
+    periodic field adds the forces qE on the ions (Born charges = the point charges)."""
 
     def __init__(self):
         self.inputs: dict[str, object] = {}
         self.files: dict[str, dict[str, Path | str]] = {}     # run name -> {file name: source path or text}
         self.edges: dict = {}                                 # gap / band edges added to every EMT result
+        self.ion_charges: dict[str, float] = {}
+        self.eps_inf = 1.0
+
+    def _field(self, inp) -> np.ndarray:
+        if not inp.check("FORCE_EVAL/DFT/PERIODIC_EFIELD"):
+            return np.zeros(3)
+        sec = inp["FORCE_EVAL"]["DFT"]["PERIODIC_EFIELD"]
+        direction = np.array([float(x) for v in sec.get("POLARISATION").values for x in str(v).split()])
+        return float(sec.get("INTENSITY").values[0]) * direction / np.linalg.norm(direction)
+
+    def _berry(self, input_set, result: dict) -> dict:
+        inp = input_set.cp2k_input
+        if not inp.check("FORCE_EVAL/DFT/PRINT/MOMENTS"):
+            return result
+        s = inp.structure
+        field_au = self._field(inp)
+        q = np.array([self.ion_charges.get(site.specie.symbol, 0.0) for site in s])
+        d = (q[:, None] * s.cart_coords).sum(axis=0)
+        d = d + (self.eps_inf - 1) * s.volume * field_au / (4 * np.pi * engine.BOHR_A ** 2)
+        frac = d @ np.linalg.inv(s.lattice.matrix)
+        frac -= np.floor(frac + 0.5)
+        forces = np.asarray(result["forces"]) + np.outer(q, field_au * response.AU_FIELD_V_PER_A)
+        return {**result, "dipole": (frac @ s.lattice.matrix).tolist(), "forces": forces.tolist()}
 
     @staticmethod
     def _atoms(input_set):
@@ -84,7 +120,7 @@ class FakeRunner(engine.Cp2kRunner):
 
     def ground_state(self, input_set, name):
         self.inputs[name] = input_set
-        return self._result(self._atoms(input_set))
+        return self._berry(input_set, self._result(self._atoms(input_set)))
 
     def relax(self, input_set, name):
         from ase.constraints import FixAtoms
@@ -123,7 +159,7 @@ class FakeRunner(engine.Cp2kRunner):
 @pytest.fixture
 def cp2k(tmp_path, monkeypatch):
     fake = FakeRunner()
-    for module in (engine, electronic, surfaces):
+    for module in (engine, electronic, surfaces, dynamics):
         monkeypatch.setattr(module, "RUNNER", fake)
     work = tmp_path / "job"
     work.mkdir()
@@ -433,3 +469,184 @@ def test_hybrid_method_plan_warns_and_runs_at_gamma(auth_client, catalog, gatewa
     gen = static.function.__self__.input_set_generator
     assert gen.user_kpoints_settings is None and gen.user_input_settings["activate_hybrid"] == {
         "hybrid_functional": "HSE06"}
+
+
+def test_phase2_properties_plan_and_build(auth_client, catalog, gateway):
+    from shared.enums import UserRole
+    client, _ = auth_client("erin", role=UserRole.EXPERT)
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    props = ["phonons", "thermal_expansion", "dielectric", "polarization", "molecular_dynamics"]
+    body = client.post("/api/v1/calculations/plan/", cp2k_req(mid, props), format="json").json()
+    assert body["valid"], body
+    stages = ["relax", "phonons", "qha", "dielectric", "polarization", "md"]
+    assert [s["key"] for s in body["plan"]["stages"]] == stages
+    assert all(s["core_hours"] > 0 for s in body["plan"]["stages"])
+    resp = submit(client, cp2k_req(mid, props))
+    assert resp.status_code == 201, resp.json()
+    flow, _ = gateway.submissions[0]
+    assert [j.name for j in flow.jobs] == stages
+
+
+# --- phase 2: phonons, quasi-harmonic, dielectric response, polarization, molecular dynamics -----------
+
+def nial(shift: float = 0.0):
+    """B2 (CsCl) NiAl; ``shift`` moves Al along z (fractional) to break inversion."""
+    from pymatgen.core import Lattice, Structure
+    return Structure(Lattice.cubic(2.887), ["Ni", "Al"], [[0, 0, 0], [0.5, 0.5, 0.5 + shift]])
+
+
+def test_phonons_from_cp2k_forces(cp2k):
+    doc = vibrations.cp2k_phonons.original(aluminium().as_dict(), {**SETTINGS, "phonon_min_length": 7.0})
+    out = normalize("phonons", doc)
+    assert doc["program"] == "cp2k" and doc["stability"]["dynamically_stable"]
+    assert doc["n_displacements"] == 1 and doc["n_atoms_primitive"] == 1
+    assert 5 < max(max(b) for b in doc["phonon_bandstructure"]["bands"]) < 12          # THz, EMT aluminium
+    assert out is not None and "finite displacements" in doc["method"].lower()
+    run = cp2k.inputs["ph_0001"].cp2k_input
+    assert section(run, "GLOBAL/RUN_TYPE") == "ENERGY_FORCE"
+
+
+def test_quasi_harmonic_thermal_expansion(cp2k):
+    settings = {**SETTINGS, "phonon_min_length": 7.0, "qha_points": 5, "qha_strain": 0.03, "thermal_t_max": 400.0}
+    doc = vibrations.cp2k_qha.original(aluminium().as_dict(), settings)
+    thermal = normalize("thermal", doc)
+    t = np.asarray(thermal["temperature_k"])
+    alpha = np.asarray(thermal["thermal_expansion_per_k"])
+    assert alpha[np.argmin(abs(t - 300))] > 0 and len(thermal["volumes_a3"]) == 5
+    assert section(cp2k.inputs["qha_v1"].cp2k_input, "GLOBAL/RUN_TYPE") == "GEO_OPT"
+
+
+def test_dielectric_born_charges_ir_and_static_epsilon(cp2k):
+    cp2k.edges = {"bandgap": 1.0}
+    cp2k.ion_charges = {"Ni": -1.0, "Al": 1.0}
+    cp2k.eps_inf = 4.0
+    doc = response.cp2k_dielectric.original(nial().as_dict(), {**SETTINGS, "gamma_min_length": 5.0})
+    d = normalize("dielectric", doc)
+    eps_inf = np.asarray(d["epsilon_electronic"])
+    assert np.allclose(eps_inf, 4.0 * np.eye(3), atol=1e-3)
+    born = {site["species"][0]["element"]: np.asarray(z)
+            for site, z in zip(doc["structure"]["sites"], d["born_charges"])}
+    assert np.allclose(born["Al"], np.eye(3), atol=1e-3) and np.allclose(born["Ni"], -np.eye(3), atol=1e-3)
+    modes = normalize("vibrational_spectra", doc)["modes"]
+    optical = [m for m in modes if not m["acoustic"]]
+    assert len(optical) == 3 and all(m["ir_active"] for m in optical)
+    assert all(abs(m["frequency_thz"]) < 0.5 for m in modes if m["acoustic"])
+    # one triply degenerate optical mode: ε_ion = (e²/ε₀Ω) Z²/(μ ω²)
+    w2 = (optical[0]["frequency_thz"] / response.VASP_THZ) ** 2
+    mu = 58.6934 * 26.9815385 / (58.6934 + 26.9815385)
+    expected = response.E2_OVER_EPS0_A / nial().volume / (mu * w2)
+    assert np.allclose(d["epsilon_ionic"], expected * np.eye(3), rtol=0.02, atol=1e-3)
+    assert d["epsilon_total"][0][0] == pytest.approx(4.0 + expected, rel=0.02)
+    assert "piezo_note" in d and "piezo_c_per_m2" not in d
+    probe = cp2k.inputs["dielectric_probe"].cp2k_input
+    assert probe.check("FORCE_EVAL/DFT/PRINT/MOMENTS") and not probe.check("FORCE_EVAL/SUBSYS/KPOINTS")
+    field = cp2k.inputs["efield_yp"].cp2k_input["FORCE_EVAL"]["DFT"]["PERIODIC_EFIELD"]
+    assert float(field.get("INTENSITY").values[0]) == response.EFIELD_AU
+
+
+def test_piezoelectric_tensor_of_a_polar_distortion(cp2k):
+    cp2k.edges = {"bandgap": 1.0}
+    cp2k.ion_charges = {"Ni": -1.0, "Al": 1.0}
+    cp2k.eps_inf = 3.0
+    doc = response.cp2k_dielectric.original(nial(0.03).as_dict(), {**SETTINGS, "gamma_min_length": 5.0})
+    d = normalize("dielectric", doc)
+    e = np.asarray(d["piezo_c_per_m2"])
+    assert e.shape == (3, 6) and np.allclose(d["piezo_clamped_c_per_m2"], 0.0, atol=1e-4)     # rigid ions
+    assert abs(e[2, 2]) > 1e-3                                                            # P ∥ z responds to ε_zz
+    assert np.allclose(e[0, :3], 0.0, atol=1e-4) and np.allclose(e[1, :3], 0.0, atol=1e-4)
+
+
+def test_metal_is_refused_for_the_dielectric_response(cp2k):
+    with pytest.raises(RuntimeError, match="metallic"):
+        response.cp2k_dielectric.original(nial().as_dict(), {**SETTINGS, "gamma_min_length": 5.0})
+
+
+def test_berry_phase_polarization_modulo_the_quantum(cp2k):
+    cp2k.edges = {"bandgap": 1.0}
+    cp2k.ion_charges = {"Ni": -1.0, "Al": 1.0}
+    settings = {**SETTINGS, "gamma_min_length": 5.0}
+    polar = normalize("dielectric", response.cp2k_polarization.original(nial(0.02).as_dict(), settings))
+    centro = normalize("dielectric", response.cp2k_polarization.original(nial().as_dict(), settings))
+    quantum = polar["polarization_quantum_c_per_m2"][2]
+    delta = polar["polarization_c_per_m2"][2] - centro["polarization_c_per_m2"][2]
+    expected = 0.02 * 2.887 / nial().volume * response.EA2_TO_C_M2             # q·δ/Ω
+    assert (delta - expected) / quantum == pytest.approx(round((delta - expected) / quantum), abs=1e-4)
+    assert section(cp2k.inputs["berry"].cp2k_input, "FORCE_EVAL/DFT/PRINT/MOMENTS/PERIODIC") is True
+
+
+def test_dipole_parser_and_branch_unwrapping():
+    text = " Dipole moment [Debye]\n    X=    1.00000000 Y=   -2.00000000 Z=    0.50000000     Total=  2.29\n"
+    assert engine.read_dipole(text) == pytest.approx([engine.DEBYE_EA, -2 * engine.DEBYE_EA, 0.5 * engine.DEBYE_EA])
+    assert engine.read_dipole("no moments") is None
+    lattice = np.eye(3) * 5.0
+    assert response.wrapped_difference([4.9, 0, 0], [-0.05, 0, 0], lattice) == pytest.approx([-0.05, 0, 0])
+
+
+def _write_md_files(sc, steps: int = 120, dt: float = 2.0, temperature: float = 300.0):
+    """CP2K-style trajectory and energy files of an EMT Langevin run of ``sc``."""
+    from ase import units
+    from ase.calculators.emt import EMT
+    from ase.md.langevin import Langevin
+    from ase.md.velocitydistribution import MaxwellBoltzmannDistribution
+    from pymatgen.io.ase import AseAtomsAdaptor
+
+    atoms = AseAtomsAdaptor.get_atoms(sc)
+    atoms.calc = EMT()
+    MaxwellBoltzmannDistribution(atoms, temperature_K=temperature, rng=np.random.default_rng(1))
+    dyn = Langevin(atoms, dt * units.fs, temperature_K=temperature, friction=0.02, rng=np.random.default_rng(2))
+    xyz, ener = [], []
+    for i in range(steps + 1):
+        if i:
+            dyn.run(1)
+        e_pot, e_kin = atoms.get_potential_energy(), atoms.get_kinetic_energy()
+        xyz.append(f"{len(atoms)}\n i = {i}, time = {i * dt:.3f}, E = {e_pot / engine.HA_EV:.10f}")
+        xyz += [f"{a.symbol} {a.position[0]:.6f} {a.position[1]:.6f} {a.position[2]:.6f}" for a in atoms]
+        ener.append(f"{i} {i * dt:.3f} {e_kin / engine.HA_EV:.10f} {atoms.get_temperature():.3f} "
+                    f"{e_pot / engine.HA_EV:.10f} {(e_pot + e_kin) / engine.HA_EV:.10f} 0.1")
+    return "\n".join(xyz) + "\n", "# Step Nr. Time[fs] Kin.[a.u.] Temp[K] Pot.[a.u.] Cons Qty[a.u.] UsedTime[s]\n" \
+        + "\n".join(ener) + "\n"
+
+
+def test_molecular_dynamics_run_and_structure_analysis(cp2k):
+    settings = {**SETTINGS, "md_min_length": 7.0, "md_steps": 120, "md_timestep": 2.0, "md_temperature": 300.0,
+                "md_ensemble": "NVT", "md_equilibration": 0.2}
+    sc, _ = engine.gamma_supercell(aluminium(), 7.0)
+    xyz, ener = _write_md_files(sc)
+    cp2k.files["md"] = {"CP2K-pos-1.xyz": xyz, "CP2K-1.ener": ener}
+    doc = dynamics.cp2k_md.original(aluminium().as_dict(), settings)
+    md = normalize("md", doc)
+    al = next(p for p in md["rdf"]["pairs"] if p["pair"] == "Al-Al")
+    assert al["first_peak_a"] == pytest.approx(2.86, abs=0.15) and al["coordination"] == pytest.approx(12, abs=1.5)
+    assert 100 < md["averages"]["temperature_k"] < 500 and md["n_atoms"] == 32
+    assert md["averages"]["density_g_cm3"] == pytest.approx(4 * 26.98 / 4.05 ** 3 / 0.6022, rel=0.01)
+    assert md["simulated_time_ps"] == pytest.approx(0.24) and md["equilibration_ps"] > 0
+    assert md["diffusion"][0]["element"] == "Al" and md["diffusion"][0]["msd_final_a2"] < 0.5   # a solid
+    inp = cp2k.inputs["md"].cp2k_input
+    assert section(inp, "GLOBAL/RUN_TYPE") == "MD" and section(inp, "MOTION/MD/ENSEMBLE") == "NVT"
+    assert section(inp, "MOTION/MD/THERMOSTAT/TYPE") == "CSVR"
+    assert not inp.check("FORCE_EVAL/SUBSYS/KPOINTS") and not inp.check("FORCE_EVAL/DFT/KPOINTS")
+    assert len(doc["structure"]["sites"]) == 32
+
+
+def test_npt_input_sets_the_barostat():
+    settings = {**SETTINGS, "md_ensemble": "NPT_I", "md_pressure": 2.0}
+    inp = dynamics.md_input(aluminium(), settings).cp2k_input
+    assert section(inp, "MOTION/MD/BAROSTAT/PRESSURE") == pytest.approx(2.0e4)
+    assert section(inp, "FORCE_EVAL/STRESS_TENSOR") == "ANALYTICAL"
+
+
+def test_diffusion_coefficient_of_a_random_walk():
+    rng = np.random.default_rng(3)
+    n, steps, dt, d_true = 24, 3000, 1.0, 2e-3                         # Å²/fs
+    box = np.eye(3) * 10.0
+    walk = np.cumsum(rng.normal(0, np.sqrt(2 * d_true * dt), (steps, n, 3)), axis=0) + rng.uniform(0, 10, (n, 3))
+    wrapped = walk % 10.0
+    cells = np.repeat(box[None], steps, axis=0)
+    energies = {"step": np.arange(steps), "time_fs": np.arange(steps) * dt, "kinetic_ev": np.zeros(steps),
+                "temperature_k": np.full(steps, 300.0), "potential_ev": np.zeros(steps),
+                "conserved_ev": np.zeros(steps)}
+    settings = {"md_equilibration": 0.0, "md_ensemble": "NVT", "md_temperature": 300.0, "md_pressure": 0.0}
+    md = dynamics.md_document(["Ar"] * n, wrapped, cells, energies, dt, settings)
+    d = md["diffusion"][0]["diffusion_cm2_per_s"]
+    assert d == pytest.approx(d_true * dynamics.A2_PER_FS_TO_CM2_PER_S, rel=0.25)
+    assert md["rdf"]["pairs"][0]["g"][-1] == pytest.approx(1.0, abs=0.3)                 # ideal gas

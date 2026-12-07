@@ -33,11 +33,17 @@ STAGE_LABELS = {
     "pdos": "Projected DOS (Γ-point supercell)",
     "charge": "Density, Hartree potential, ELF and charges",
     "surface": "Slab: surface energy, work function, adsorption",
+    "phonons": "Displaced supercells (phonopy)",
+    "qha": "Phonons at several volumes (quasi-harmonic)",
+    "dielectric": "Finite fields, displacements and strains (Γ supercell)",
+    "polarization": "Berry-phase polarization (Γ supercell)",
+    "md": "Molecular dynamics (Γ supercell)",
 }
 STAGE_DEPENDENCIES = {
     "relax": [], "static": ["relax"], "nscf_line": ["static"], "nscf_uniform": ["static"],
     "eos": ["relax"], "elastic": ["relax"], "energetics": ["relax"], "pdos": ["relax"], "charge": ["relax"],
-    "surface": ["relax"],
+    "surface": ["relax"], "phonons": ["relax"], "qha": ["relax"], "dielectric": ["relax"], "polarization": ["relax"],
+    "md": ["relax"],
 }
 _ELEC = ("cutoff", "rel_cutoff", "eps_scf", "kpoint_density", "smearing")
 STAGE_PARAMETERS = {
@@ -52,6 +58,13 @@ STAGE_PARAMETERS = {
     "charge": _ELEC,
     "surface": (*_ELEC, "max_force", "surface_miller", "slab_thickness", "slab_vacuum", "adsorbate",
                 "reference_box"),
+    "phonons": (*_ELEC, "phonon_min_length", "phonon_displacement", "thermal_t_max"),
+    "qha": (*_ELEC, "max_force", "phonon_min_length", "phonon_displacement", "thermal_t_max", "qha_points",
+            "qha_strain"),
+    "dielectric": ("cutoff", "rel_cutoff", "eps_scf", "gamma_min_length", "phonon_displacement"),
+    "polarization": ("cutoff", "rel_cutoff", "eps_scf", "gamma_min_length"),
+    "md": ("cutoff", "rel_cutoff", "eps_scf", "smearing", "md_ensemble", "md_temperature", "md_steps",
+           "md_timestep", "md_pressure", "md_min_length", "md_equilibration"),
 }
 CP2K_RESULT_SOURCES = {
     "eos": (("eos",), None),
@@ -60,12 +73,20 @@ CP2K_RESULT_SOURCES = {
     "pdos": (("dos", "charges"), None),
     "charge": (("charge_density", "charges", "magnetism"), None),
     "surface": (("surface",), None),
+    "phonons": (("phonons",), None),
+    "qha": (("thermal",), None),
+    "dielectric": (("dielectric", "vibrational_spectra"), None),
+    "polarization": (("dielectric",), None),
+    "md": (("md",), None),
 }
 METALLIC_HINT = frozenset({"Li", "Na", "K", "Mg", "Al", "Cu", "Ag", "Au", "Fe", "Ni", "Co", "Pt", "Pd", "Zn"})
 RELAX_STEPS = 6                    # typical optimizer steps of a fixed-cell relaxation, for the estimate
 ELASTIC_DEFORMATIONS = 24          # 6 independent strains x 4 magnitudes
 SLAB_SIZE_FACTOR = 4
 HYBRID_MIN_WIDTH = 10.0            # Å: Γ-only hybrids need cells at least this wide
+MD_STEP_FRACTION = 0.3             # one MD step ≈ this fraction of an SCF (extrapolated wavefunctions)
+GAMMA_STAGES = {"pdos": "gamma_min_length", "dielectric": "gamma_min_length", "polarization": "gamma_min_length",
+                "md": "md_min_length", "phonons": "phonon_min_length", "qha": "phonon_min_length"}
 
 
 def supercell_multiple(facts, min_length: float) -> int:
@@ -111,6 +132,15 @@ class Cp2kAdapter(StagedAdapter):
         if key == "surface":
             extra = 3 * RELAX_STEPS * 2 if params.get("adsorbate") not in (None, "none") else 0
             return 1 + RELAX_STEPS * 2 + 1 + extra
+        n_disp = 3 * request.structure.n_sites          # upper bound: phonopy uses symmetry to need fewer
+        if key == "phonons":
+            return n_disp
+        if key == "qha":
+            return int(params.get("qha_points") or 5) * (RELAX_STEPS + n_disp)
+        if key == "dielectric":
+            return 1 + 6 + n_disp + 12                  # probe, ±fields, displacements, ±strains
+        if key == "md":
+            return int(params.get("md_steps") or 2000) * MD_STEP_FRACTION
         return 1
 
     def stage_cost(self, key: str, request: CalculationRequest) -> tuple[float, int]:
@@ -122,9 +152,11 @@ class Cp2kAdapter(StagedAdapter):
         else:
             nk = kpoints_from_reciprocal_density(facts.volume, density)
         sites = None
-        if key == "pdos":
-            multiple = supercell_multiple(facts, float(params.get("gamma_min_length") or 12))
-            sites, nk = facts.n_sites * multiple, 1
+        if key in GAMMA_STAGES:
+            default = 10.0 if key in ("md", "phonons", "qha") else 12.0
+            multiple = supercell_multiple(facts, float(params.get(GAMMA_STAGES[key]) or default))
+            sites = facts.n_sites * multiple
+            nk = max(1, round(nk / multiple)) if key in ("phonons", "qha") else 1
         elif key == "surface":
             sites, nk = facts.n_sites * SLAB_SIZE_FACTOR, max(1, round(nk / SLAB_SIZE_FACTOR))
         if (request.method.get("program_settings") or {}).get("hybrid"):
