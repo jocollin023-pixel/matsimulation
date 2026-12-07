@@ -53,6 +53,7 @@ def test_submit_page_layout(logged_in, fake_api):
                 "method-select", "profile-select", "parameter-form", "estimate-button", "submit-button"):
         assert cid in rendered
     assert "Fd-3m" in rendered and '"value": "vasp"' in rendered  # single program preselected
+    assert "msp-submit-page" in rendered      # scopes the coloured card headers (20-modern.css) to this page
 
 
 def test_decode_upload():

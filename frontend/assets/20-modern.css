@@ -601,17 +601,18 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 /* submit page: steps side by side in one row have equal height */
 .msp-step-row > [class*="col"] > .card { height: calc(100% - 1rem); }
 
-/* coloured card headers: a soft accent → cyan tint (both themes), the dark "ink" panels excepted */
-.card > .card-header {
+/* coloured card headers on the submit page only (.msp-submit-page, pages/submit.py): a soft accent → cyan tint
+   (both themes), the step numbers as accent badges */
+.msp-submit-page .card > .card-header {
   background: linear-gradient(90deg, var(--msp-accent-soft),
                               color-mix(in srgb, var(--msp-accent-2) 10%, var(--msp-surface)));
   border-bottom: 1px solid color-mix(in srgb, var(--msp-accent) 22%, var(--msp-border));
   color: var(--msp-text);
 }
-.card > .card-header:first-child { border-radius: calc(var(--msp-radius) - 1px) calc(var(--msp-radius) - 1px) 0 0; }
-.msp-ink > .card-header { background: transparent; border-bottom-color: var(--msp-ink-line); color: var(--msp-ink-text); }
-.card-header .msp-step-num { display: inline-flex; align-items: center; justify-content: center; align-self: center;
-  min-width: 2rem; height: 1.6rem; padding: 0 .45rem; border-radius: 999px; font-size: .8rem;
+.msp-submit-page .card > .card-header:first-child {
+  border-radius: calc(var(--msp-radius) - 1px) calc(var(--msp-radius) - 1px) 0 0; }
+.msp-submit-page .card-header .msp-step-num { display: inline-flex; align-items: center; justify-content: center;
+  align-self: center; min-width: 2rem; height: 1.6rem; padding: 0 .45rem; border-radius: 999px; font-size: .8rem;
   color: #fff; background: linear-gradient(135deg, var(--msp-accent), var(--msp-accent-2)); }
 
 /* --- landing page pictures (design/ images, assets/figures) -------------------------------------------- */

@@ -126,4 +126,4 @@ def layout(project: str | None = None, **_):
     picker = project_picker(projects, project) if projects else dcc.Store(id="submit-project")
     # steps 4 and 5 side by side (stacked on narrow screens)
     steps45 = dbc.Row([dbc.Col(step4, lg=6), dbc.Col(step5, lg=6)], className="g-3 msp-step-row")
-    return html.Div([header, picker, step1, step2, step3, steps45, step6, step7])
+    return html.Div([header, picker, step1, step2, step3, steps45, step6, step7], className="msp-submit-page")
