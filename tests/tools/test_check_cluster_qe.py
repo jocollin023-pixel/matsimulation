@@ -157,3 +157,30 @@ def test_lammps_section_fails_without_potentials_and_skips_when_not_offered(caps
     assert "[FAIL] LAMMPS_POTENTIALS: not set" in out and "MPI launcher" not in out
     check.check_lammps(SimpleNamespace(exec_config={}))
     assert capsys.readouterr().out == ""
+
+
+def test_vasp_section_reports_executables_checkout_and_packages(tmp_path, capsys, monkeypatch):
+    import pytest
+    check = _module()
+    (tmp_path / "backend" / "engines").mkdir(parents=True)
+    monkeypatch.setattr(check.shutil, "which",
+                        lambda name: "/opt/vasp/bin/vasp_std" if name == "vasp_std" else None)
+    monkeypatch.setattr(check, "run", lambda *a, **k: pytest.fail("VASP must not be started"))
+    export = {"ATOMATE2_VASP_CMD": "srun vasp_std", "ATOMATE2_VASP_NCL_CMD": "srun vasp_ncl",
+              "PYTHONPATH": str(tmp_path)}
+    check.check_vasp(SimpleNamespace(exec_config={"vasp": SimpleNamespace(export=export)}))
+    out = capsys.readouterr().out
+    assert "[PASS] VASP (vasp_std): /opt/vasp/bin/vasp_std" in out
+    assert "[WARN] VASP (vasp_ncl): vasp_ncl not found" in out
+    assert f"[PASS] Platform checkout (PYTHONPATH): {tmp_path}" in out
+    assert "[WARN] bader" in out and "BoltzTraP2" in out
+
+
+def test_vasp_section_fails_without_checkout_and_skips_when_not_offered(capsys, monkeypatch):
+    check = _module()
+    monkeypatch.setattr(check.shutil, "which", lambda name: None)
+    check.check_vasp(SimpleNamespace(exec_config={"vasp": SimpleNamespace(export={})}))
+    out = capsys.readouterr().out
+    assert "[FAIL] VASP (vasp_std)" in out and "[FAIL] Platform checkout (PYTHONPATH): not set" in out
+    check.check_vasp(SimpleNamespace(exec_config={}))
+    assert capsys.readouterr().out == ""

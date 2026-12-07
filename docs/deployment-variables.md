@@ -26,7 +26,7 @@ run the check script:
 |---|---|---|---|---|
 | H1 | Head node host name | `hpc-login01` | (where you install) | |
 | H2 | Service account (Unix user that submits all jobs) | `mpplatform` | owner of everything below | |
-| H3 | Installation directory | `/opt/mpplatform/app` | project checkout | |
+| H3 | Installation directory | `/opt/mpplatform/app` | project checkout; project file: `exec_config.{vasp,qe,lammps}.export.PYTHONPATH` (the property engines are Python jobs of the platform) | |
 | H4 | Shared work directory, visible from compute nodes | `/scratch/mpplatform/jobs` | project file: `workers.*.work_dir` | |
 | H5 | SLURM partition | `materials` | `SBATCH_PARTITION` (Runner environment) | |
 | H6 | SLURM account (if required) | `mpplatform` | `SBATCH_ACCOUNT` (Runner environment) | |
@@ -45,6 +45,7 @@ run the check script:
 |---|---|---|---|---|
 | P1 | VASP modules to load | `intel/2023.2 vasp/6.4.2` | project file: `exec_config.vasp.modules` | |
 | P2 | VASP run command | `srun vasp_std` | project file: `exec_config.vasp.export.ATOMATE2_VASP_CMD` | |
+| P2b | VASP non-collinear run command (spin-orbit bands, magnetic anisotropy) | `srun vasp_ncl` | project file: `exec_config.vasp.export.ATOMATE2_VASP_NCL_CMD` | |
 | P3 | VASP POTCAR directory, with the **PBE_54** set (`potpaw_PBE.54`) | `/opt/vasp/potcars` | `.pmgrc.yaml`: `PMG_VASP_PSP_DIR` (pymatgen layout, must contain `POT_GGA_PAW_PBE_54/`) | |
 | P4 | CP2K modules and run command | `cp2k/2024.1`, `srun cp2k.psmp` | project file: `exec_config.cp2k` (`ATOMATE2_CP2K_CMD`) | |
 | P5 | CP2K data directory (basis sets, potentials) | `/opt/cp2k/data` | `.pmgrc.yaml`: `PMG_CP2K_DATA_DIR` | |

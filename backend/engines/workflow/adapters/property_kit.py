@@ -1,4 +1,4 @@
-"""Program-independent property analyses shared by the FHI-aims and LAMMPS engines (compute nodes).
+"""Program-independent property analyses shared by the FHI-aims, LAMMPS and VASP engines (compute nodes).
 
 The analyses are those of the Quantum ESPRESSO, ABINIT and CP2K engines (same fits, same documents, same
 platform normalizers); only *how one calculation runs* changes between programs. An :class:`Ops` bundles that:
@@ -240,6 +240,42 @@ def qha_document(ops: Ops, structure, settings: dict, **options) -> dict:
         entropy.append(thermo["entropy"])
         temps = np.asarray(thermo["temperatures"], dtype=float)
     return document(prim, volumes, energies, free, cv, entropy, temps, n, span, t_max, ops.program)
+
+
+def bte_document(ops: Ops, structure, settings: dict, missing: Exception) -> dict:
+    """κ(T) from the phonon Boltzmann equation (phono3py, relaxation-time approximation) with second- and
+    third-order force constants from ``ops.ground_state`` forces. ``missing`` is raised without phono3py."""
+    from pymatgen.io.phonopy import get_phonopy_structure
+
+    from backend.engines.workflow.adapters.qe.phonons import SYMPREC, _phono3py, primitive, supercell_matrix
+
+    try:
+        Phono3py = _phono3py()
+    except Exception as exc:  # noqa: BLE001 - the QE helper's ToolMissing, named for the calling program
+        raise missing from exc
+    prim = primitive(as_structure(structure).as_dict())
+    matrix = supercell_matrix(prim, float(settings["kappa_min_length"]))
+    ph3 = Phono3py(get_phonopy_structure(prim), supercell_matrix=matrix, primitive_matrix="P", symprec=SYMPREC)
+    ph3.generate_displacements(distance=float(settings["phonon_displacement"]) * 3)
+    cells = ph3.supercells_with_displacements
+    ph3.forces = displaced_forces_fn(ops)(cells, settings, "ph3")
+    ph3.produce_fc3()
+    ph3.produce_fc2()
+    mesh = int(settings["kappa_mesh"])
+    ph3.mesh_numbers = [mesh, mesh, mesh]
+    ph3.init_phph_interaction()
+    temps = np.arange(100.0, float(settings["thermal_t_max"]) + 1e-6, 50.0)
+    ph3.run_thermal_conductivity(temperatures=temps)
+    kappa = np.asarray(ph3.thermal_conductivity.kappa, dtype=float)[0]      # (temperatures, 6), W/(m·K)
+    return {"thermal_conductivity": {
+        "temperature_k": temps.tolist(),
+        "kappa_w_per_mk": [[round(float(x), 4) for x in row] for row in kappa],
+        "kappa_average_w_per_mk": [round(float(row[:3].mean()), 4) for row in kappa],
+        "components": ["xx", "yy", "zz", "yz", "xz", "xy"],
+        "supercell_matrix": matrix, "q_mesh": [mesh] * 3, "n_displacements": len(cells),
+        "method": "Phonon Boltzmann equation in the relaxation-time approximation (phono3py) with second- and "
+                  f"third-order force constants from {ops.label} forces."},
+        "structure": prim.as_dict()}
 
 
 # --- surfaces ---------------------------------------------------------------------------------------

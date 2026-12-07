@@ -16,6 +16,24 @@ Stage to atomate2 maker:
 | elastic_analysis    | ``ElasticMaker``'s ``fit_elastic_tensor`` job                   |
 | eos_deformation     | ``EosMaker`` fixed-cell relaxations at six volumes             |
 | eos_analysis        | ``EosMaker``'s post-processing (Birch-Murnaghan fits)          |
+| pdos                | ``vasp_pdos``: LORBIT = 11 projected DOS, Bader (electronic)    |
+| charge              | ``vasp_charge``: CHGCAR, LOCPOT, ELFCAR fields (electronic)     |
+| energetics          | ``vasp_energetics``: atoms, references, formation (basic)       |
+| surface             | ``vasp_surface``: surface energy, work function (basic)         |
+| qha                 | ``vasp_qha``: phonons at several volumes, phonopy QHA (basic)   |
+| thermal_conductivity| ``vasp_thermal_conductivity``: phono3py BTE (basic)             |
+| dfpt                | ``vasp_dfpt``: IBRION = 8 modes, IR, Raman (response)           |
+| md                  | ``vasp_md``: NVT/NPT/NVE MD, g(r), MSD, diffusion (dynamics)    |
+| magnetic            | ``vasp_magnetic``: NM/FM/AFM orderings, J₁ (correlated)         |
+| magnetic_anisotropy | ``vasp_magnetic_anisotropy``: force-theorem MAE (correlated)    |
+| hubbard             | ``vasp_hubbard``: DFT+U against U = 0 (correlated)              |
+| defects             | ``vasp_defects``: charged point defects and levels (defects)    |
+| migration           | ``vasp_migration``: CI-NEB vacancy hops (defects)               |
+| transport           | ``vasp_transport``: dense-mesh eigenvalues, BoltzTraP2          |
+| soc_bands           | ``vasp_soc_bands``: bands with and without SOC (electronic)     |
+| polarization        | ``vasp_polarization``: LCALCPOL Berry phase (response)          |
+| gw                  | ``vasp_gw``: SCF, exact diagonalization, EVGW0 (correlated)     |
+| bse                 | ``vasp_bse``: G₀W₀ then ALGO = BSE (correlated)                 |
 
 Shared stages are built once: band structure, DOS and optics start from the same
 static job; phonons, elastic, EOS and dielectric start from the same relaxation
@@ -23,6 +41,10 @@ static job; phonons, elastic, EOS and dielectric start from the same relaxation
 
 Jobs that write explicit KPOINTS (phonon, elastic, EOS displacements) get the
 KSPACING value translated into the equivalent reciprocal density.
+
+The property engines (one job each, every VASP run of the property inside it) get the
+request's INCAR settings through ``vasp_settings``; only the tags of ``inputs.base_incar``
+and the engine's own run options reach their INCAR.
 
 Phonon limitation: ``born_maker`` is disabled, so no Born charges and no LO-TO
 splitting. Polar materials need that added and validated before the property is
@@ -42,6 +64,17 @@ PHONON_DISPLACEMENT_JOB = "phonon static"  # atomate2 PhononDisplacementMaker de
 ELASTIC_DEFORMATION_JOB = "elastic relax"  # atomate2 ElasticRelaxMaker name ("elastic relax i/n")
 ELASTIC_ANALYSIS_JOB = "fit_elastic_tensor"
 EOS_POINTS = 6
+ENGINE_JOBS = {
+    "pdos": ("electronic", "vasp_pdos"), "charge": ("electronic", "vasp_charge"),
+    "energetics": ("basic", "vasp_energetics"), "surface": ("basic", "vasp_surface"), "qha": ("basic", "vasp_qha"),
+    "thermal_conductivity": ("basic", "vasp_thermal_conductivity"), "dfpt": ("response", "vasp_dfpt"),
+    "md": ("dynamics", "vasp_md"), "magnetic": ("correlated", "vasp_magnetic"),
+    "magnetic_anisotropy": ("correlated", "vasp_magnetic_anisotropy"), "hubbard": ("correlated", "vasp_hubbard"),
+    "defects": ("defects", "vasp_defects"), "migration": ("defects", "vasp_migration"),
+    "transport": ("electronic", "vasp_transport"), "soc_bands": ("electronic", "vasp_soc_bands"),
+    "polarization": ("response", "vasp_polarization"), "gw": ("correlated", "vasp_gw"),
+    "bse": ("correlated", "vasp_bse"),
+}
 
 
 def _explicit_kpoints_generator(generator, params, method, extra_incar=None):
@@ -171,6 +204,16 @@ def build_vasp_flow(request: CalculationRequest, stage_keys: list[str], structur
                             ).make(current_structure, prev_dir=prev_dir)
         jobs.append(eos_flow)
         assign_eos_jobs(eos_flow, job_stages, compute_jobs)
+
+    engines = [key for key in ENGINE_JOBS if key in stages]
+    if engines:
+        from backend.engines.workflow.adapters.vasp.engine import vasp_settings
+        settings = vasp_settings(params, method.get("program_settings") or {})
+        for key in engines:
+            module, function = ENGINE_JOBS[key]
+            engine = getattr(__import__(f"backend.engines.workflow.adapters.vasp.{module}", fromlist=[function]),
+                             function)
+            add(engine(current_structure, settings), key, key)
 
     return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
                          dynamic_filters=dynamic_filters)

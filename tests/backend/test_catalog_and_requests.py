@@ -79,8 +79,8 @@ def test_program_and_property_listing(auth_client, catalog):
     assert [p["program_id"] for p in programs] == ["vasp", "qe", "cp2k", "abinit", "aims", "forcefields", "lammps"]
     assert "estimation_model" not in programs[0] and "parameter_schema" not in programs[0]
     props = client.get("/api/v1/modeling-programs/vasp/properties/").json()["results"]
-    assert [p["property_id"] for p in props] == ["relaxation", "static", "band_structure", "dos", "phonons",
-                                                 "elastic", "eos", "dielectric", "optics"]
+    assert [p["property_id"] for p in props][:4] == ["relaxation", "static", "band_structure", "dos"]
+    assert len(props) == 27 and {"gw", "bse", "raman_ir", "magnetic_anisotropy"} <= {p["property_id"] for p in props}
     assert all(p["validated"] is False for p in props)
 
 

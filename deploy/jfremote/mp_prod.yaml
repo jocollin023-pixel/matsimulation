@@ -61,7 +61,9 @@ exec_config:
     export:
       ATOMATE2_VASP_CMD: "srun vasp_std"                   # CHANGE (P2)
       ATOMATE2_VASP_GAMMA_CMD: "srun vasp_gam"             # custodian switches to it for Gamma-only k-points
-      ATOMATE2_VASP_NCL_CMD: "srun vasp_ncl"
+      ATOMATE2_VASP_NCL_CMD: "srun vasp_ncl"               # spin-orbit runs (atomate2 and the property engines)
+      # The VASP property engines (docs/vasp-properties.md) are Python jobs of this platform.
+      PYTHONPATH: /opt/mpplatform/app                      # CHANGE (H3): the platform checkout
       OMP_NUM_THREADS: 1
   cp2k:
     modules: [cp2k/2024.1]                                 # CHANGE (P4)

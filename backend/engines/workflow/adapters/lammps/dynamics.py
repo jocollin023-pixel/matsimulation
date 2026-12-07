@@ -196,41 +196,16 @@ def _green_kubo_document(s, settings: dict) -> dict:
 
 
 def _bte_document(s, settings: dict) -> dict:
-    from pymatgen.io.phonopy import get_phonopy_structure
-
     from backend.engines.workflow.adapters import property_kit as kit
     from backend.engines.workflow.adapters.lammps.basic import lammps_ops
-    from backend.engines.workflow.adapters.qe.phonons import SYMPREC, _phono3py, primitive, supercell_matrix
 
-    try:
-        Phono3py = _phono3py()
-    except Exception as exc:  # noqa: BLE001 - ToolMissing of the QE helper, named for LAMMPS
-        raise ToolMissing("The phonon Boltzmann method needs phono3py, which is not installed in the worker "
-                          "environment (see docs/lammps-properties.md).") from exc
-    prim = primitive(s.as_dict())
-    matrix = supercell_matrix(prim, float(settings["kappa_min_length"]))
-    ph3 = Phono3py(get_phonopy_structure(prim), supercell_matrix=matrix, primitive_matrix="P", symprec=SYMPREC)
-    ph3.generate_displacements(distance=float(settings["phonon_displacement"]) * 3)
-    cells = ph3.supercells_with_displacements
-    ph3.forces = kit.displaced_forces_fn(lammps_ops(settings))(cells, settings, "ph3")
-    ph3.produce_fc3()
-    ph3.produce_fc2()
-    mesh = int(settings["kappa_mesh"])
-    ph3.mesh_numbers = [mesh, mesh, mesh]
-    ph3.init_phph_interaction()
-    temps = np.arange(100.0, float(settings["thermal_t_max"]) + 1e-6, 50.0)
-    ph3.run_thermal_conductivity(temperatures=temps)
-    kappa = np.asarray(ph3.thermal_conductivity.kappa, dtype=float)[0]
-    return {"thermal_conductivity": {
-        "temperature_k": temps.tolist(),
-        "kappa_w_per_mk": [[round(float(x), 4) for x in row] for row in kappa],
-        "kappa_average_w_per_mk": [round(float(row[:3].mean()), 4) for row in kappa],
-        "components": ["xx", "yy", "zz", "yz", "xz", "xy"],
-        "supercell_matrix": matrix, "q_mesh": [mesh] * 3, "n_displacements": len(cells),
-        "method": "Phonon Boltzmann equation in the relaxation-time approximation (phono3py) with second- and "
-                  f"third-order force constants from LAMMPS forces ({settings['pair_style']} "
-                  f"{settings['potential_file']})."},
-        "structure": prim.as_dict()}
+    doc = kit.bte_document(lammps_ops(settings), s, settings,
+                           ToolMissing("The phonon Boltzmann method needs phono3py, which is not installed in the "
+                                       "worker environment (see docs/lammps-properties.md)."))
+    doc["thermal_conductivity"]["method"] = (
+        "Phonon Boltzmann equation in the relaxation-time approximation (phono3py) with second- and third-order "
+        f"force constants from LAMMPS forces ({settings['pair_style']} {settings['potential_file']}).")
+    return doc
 
 
 @job

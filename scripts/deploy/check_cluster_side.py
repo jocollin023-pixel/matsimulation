@@ -510,6 +510,52 @@ def check_lammps(project) -> None:
             f"pip install {package} in the worker environment (only if the properties are offered).")
 
 
+VASP_PACKAGES = {"phonopy": "phonons, quasi-harmonic thermodynamics, infrared/Raman mode analysis",
+                 "phono3py": "lattice thermal conductivity", "BoltzTraP2": "electronic transport"}
+
+
+def _vasp_executable(cmd: str, default: str) -> tuple[str, str | None]:
+    import shlex
+    argv = shlex.split(cmd.split(">")[0]) or [default]
+    exe = next((a for a in reversed(argv) if "vasp" in Path(a).name.lower()), argv[-1])
+    return exe, exe if Path(exe).is_file() else shutil.which(exe)
+
+
+def check_vasp(project) -> None:
+    """VASP property engines: read-only checks (vasp_std/vasp_ncl, platform checkout, bader, packages)."""
+    ec = project.exec_config if project else {}
+    if "vasp" not in ec:
+        return
+    import importlib.util
+    section("VASP property engines")
+    export = ec["vasp"].export or {}
+    try:
+        from atomate2 import SETTINGS as a2
+    except Exception:  # noqa: BLE001
+        a2 = None
+    for key, default, used_for in (("VASP_CMD", "vasp_std", "every VASP run"),
+                                   ("VASP_NCL_CMD", "vasp_ncl", "spin-orbit bands and magnetic anisotropy")):
+        cmd = str(export.get(f"ATOMATE2_{key}") or getattr(a2, key, None) or default)
+        exe, path = _vasp_executable(cmd, default)
+        say("PASS" if path else ("FAIL" if key == "VASP_CMD" else "WARN"), f"VASP ({default})",
+            str(path) if path else f"{exe} not found (needed for {used_for})",
+            f"Set ATOMATE2_{key} in exec_config.vasp (e.g. 'srun {default}') or load the VASP module. This checks "
+            "the head node; compute nodes must see the same path. VASP is not started here.")
+    checkout = str(export.get("PYTHONPATH") or "")
+    found = any((Path(p) / "backend" / "engines").is_dir() for p in checkout.split(os.pathsep) if p)
+    say("PASS" if found else "FAIL", "Platform checkout (PYTHONPATH)",
+        checkout or "not set in exec_config.vasp",
+        "The VASP property engines are Python jobs of this platform: set PYTHONPATH in exec_config.vasp.export "
+        "to the platform checkout (the directory that contains backend/).")
+    bader = shutil.which("bader")
+    say("PASS" if bader else "WARN", "bader", bader or "not found (optional: Bader charges of pdos/charge_density)",
+        "Install the Henkelman group's 'bader' program on the compute nodes' PATH to get Bader charges.")
+    for package, used_for in VASP_PACKAGES.items():
+        ok = importlib.util.find_spec(package) is not None
+        say("PASS" if ok else "WARN", package, "installed" if ok else f"missing (needed for {used_for})",
+            f"pip install {package.lower()} in the worker environment (only if the properties are offered).")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--project", default=os.environ.get("JFREMOTE_PROJECT"), help="default: $JFREMOTE_PROJECT")
@@ -533,6 +579,7 @@ def main() -> int:
     check_cp2k(project)
     check_aims(project)
     check_lammps(project)
+    check_vasp(project)
 
     print(f"\nSummary: {COUNTS['PASS']} passed, {COUNTS['WARN']} warnings, {COUNTS['FAIL']} failed, "
           f"{COUNTS['SKIP']} skipped")

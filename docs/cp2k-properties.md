@@ -89,14 +89,14 @@ come from the Γ-point eigenvalues and occupations in the `.pdos` files.
 ### Not available with CP2K
 
 - **GW and BSE.** CP2K's GW is implemented for molecules and for periodic systems at the Γ point with
-  resolution-of-identity basis sets that atomate2 does not provide. Use the ABINIT gw and bse properties.
+  resolution-of-identity basis sets that atomate2 does not provide. Use the ABINIT or VASP gw and bse properties.
 - **Magnetic anisotropy and spin-orbit bands.** CP2K's GPW method has no spin-orbit coupling for periodic
-  systems. Use ABINIT.
+  systems. Use ABINIT or VASP.
 - **DMFT.** Not in CP2K.
 - **NMR and EPR.** These need all-electron GAPW basis sets and localized orbitals, which are outside the
   pseudopotential setup used here. Not offered.
 - **Raman intensities.** These need polarizability derivatives (finite fields at displaced geometries,
-  hundreds of runs). Not computed.
+  hundreds of runs). Not computed; use the VASP `raman_ir` property.
 
 ## What the administrator provides
 
