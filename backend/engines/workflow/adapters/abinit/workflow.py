@@ -26,6 +26,8 @@ Property engines (jobflow jobs in this package that run ABINIT directly and read
 | magnetic     | ``abinit_magnetic``: orderings, J₁ by energy mapping (magnetism)           |
 | magnetic_anisotropy | ``abinit_magnetic_anisotropy``: SOC along four directions (magnetism) |
 | soc_bands    | ``abinit_soc_bands``: spinor band structure vs scalar-relativistic         |
+| defects      | ``abinit_defects``: charged defects, corrections, levels, binding (defects) |
+| migration    | ``abinit_migration``: climbing-image NEB with ABINIT forces (defects)      |
 
 Every engine starts from the relaxed structure (atomate2's relax output) when the relax stage is planned.
 
@@ -66,6 +68,7 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
         abinit_polarization,
         abinit_qha,
     )
+    from backend.engines.workflow.adapters.abinit.defects import abinit_defects, abinit_migration
     from backend.engines.workflow.adapters.abinit.electronic import abinit_charge, abinit_pdos
     from backend.engines.workflow.adapters.abinit.energetics import abinit_energetics
     from backend.engines.workflow.adapters.abinit.magnetism import (
@@ -104,7 +107,8 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
                         ("phonons", abinit_phonons), ("dielectric", abinit_dielectric),
                         ("polarization", abinit_polarization), ("qha", abinit_qha), ("optics", abinit_optics),
                         ("transport", abinit_transport), ("magnetic", abinit_magnetic),
-                        ("magnetic_anisotropy", abinit_magnetic_anisotropy), ("soc_bands", abinit_soc_bands)):
+                        ("magnetic_anisotropy", abinit_magnetic_anisotropy), ("soc_bands", abinit_soc_bands),
+                        ("defects", abinit_defects), ("migration", abinit_migration)):
         if key in stages:
             add(engine(current, settings), key)
 

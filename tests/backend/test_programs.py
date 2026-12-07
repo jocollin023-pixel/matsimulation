@@ -24,7 +24,8 @@ EXPECTED_PROPERTIES = {
     "cp2k": ["relaxation", "static", "band_structure", "dos"],
     "abinit": ["relaxation", "static", "band_structure", "dos", "pdos", "charge_density", "phonons",
                "thermal_expansion", "elastic", "eos", "formation_energy", "magnetism", "magnetic_anisotropy",
-               "spin_orbit_bands", "optics", "dielectric", "transport", "polarization", "surfaces"],
+               "spin_orbit_bands", "optics", "dielectric", "transport", "polarization", "point_defects",
+               "migration_barrier", "surfaces"],
     "aims": ["relaxation", "static", "band_structure", "phonons", "elastic", "eos"],
     "forcefields": ["relaxation", "static", "phonons", "elastic", "eos"],
 }

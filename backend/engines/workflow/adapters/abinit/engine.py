@@ -378,6 +378,14 @@ def gap_of(ebands) -> float | None:
     return max(0.0, min(gaps)) if gaps else None
 
 
+def band_edges(ebands) -> dict:
+    """Highest occupied and lowest empty Kohn-Sham levels (eV, both spins) of abipy ElectronBands."""
+    try:
+        return {"vbm": float(max(h.eig for h in ebands.homos)), "cbm": float(min(lu.eig for lu in ebands.lumos))}
+    except Exception:  # noqa: BLE001 - e.g. not enough bands for a LUMO
+        return {"vbm": None, "cbm": None}
+
+
 def site_moments(den_path: Path | None) -> dict | None:
     """Total/absolute magnetization (μB/cell) and per-site moments (μB, abipy sphere integration of DEN.nc)."""
     if den_path is None or not Path(den_path).exists():
@@ -407,7 +415,8 @@ def read_ground_state(work: Path) -> dict:
         result = {"energy": float(g.energy), "forces": np.asarray(g.cart_forces, dtype=float).tolist(),
                   "stress": stress.tolist(), "n_atoms": len(g.structure), "efermi": float(g.ebands.fermie),
                   "bandgap": gap_of(g.ebands), "nelect": float(g.nelect), "nsppol": int(g.nsppol),
-                  "structure": g.structure.as_dict(), "dir_name": str(work), "gsr": str(gsr)}
+                  "structure": g.structure.as_dict(), "dir_name": str(work), "gsr": str(gsr),
+                  **band_edges(g.ebands)}
     result["magnetization"] = site_moments(find_output(work, "_DEN.nc", required=False)) \
         if result["nsppol"] == 2 else None
     return result

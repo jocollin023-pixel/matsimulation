@@ -37,13 +37,15 @@ STAGE_LABELS = {
     "magnetic": "Magnetic orderings and exchange couplings",
     "magnetic_anisotropy": "Spin-orbit runs along four directions",
     "soc_bands": "Spin-orbit band structure",
+    "defects": "Point defects: charge states, corrections, levels",
+    "migration": "Vacancy migration (nudged elastic band)",
 }
 STAGE_DEPENDENCIES = {
     "relax": [], "static": ["relax"], "nscf_line": ["static"], "nscf_uniform": ["static"],
     "eos": ["relax"], "elastic": ["relax"], "energetics": ["relax"], "pdos": ["relax"], "charge": ["relax"],
     "surface": ["relax"], "phonons": ["relax"], "dielectric": ["relax"], "polarization": ["relax"],
     "qha": ["relax"], "optics": ["relax"], "transport": ["relax"], "magnetic": ["relax"],
-    "magnetic_anisotropy": ["relax"], "soc_bands": ["relax"],
+    "magnetic_anisotropy": ["relax"], "soc_bands": ["relax"], "defects": ["relax"], "migration": ["relax"],
 }
 _ELEC = ("ecut", "kppa", "spin_mode", "smearing")
 STAGE_PARAMETERS = {
@@ -66,6 +68,9 @@ STAGE_PARAMETERS = {
     "magnetic": _ELEC,
     "magnetic_anisotropy": _ELEC,
     "soc_bands": (*_ELEC, "band_ndivsm"),
+    "defects": (*_ELEC, "tolmxf", "defect_min_length", "defect_dopant", "defect_max_interstitials",
+                "defect_charges", "defect_dielectric", "reference_box"),
+    "migration": (*_ELEC, "tolmxf", "defect_min_length", "neb_images", "neb_fmax"),
 }
 ABINIT_RESULT_SOURCES = {
     "eos": (("eos",), None),
@@ -83,12 +88,15 @@ ABINIT_RESULT_SOURCES = {
     "magnetic": (("magnetism",), None),
     "magnetic_anisotropy": (("magnetism",), None),
     "soc_bands": (("band_structure", "band_analysis", "spin_orbit"), None),
+    "defects": (("defects",), None),
+    "migration": (("migration",), None),
 }
 RELAX_STEPS_PER_POINT = 4          # typical ionic steps of a fixed-cell relaxation, for the estimate
 ELASTIC_DEFORMATIONS = 24          # 6 independent strains x 4 magnitudes
 SLAB_SIZE_FACTOR = 4
 MAGNETIC_RUNS = 6                  # non-magnetic, ferromagnetic and up to four orderings (some in doubled cells)
 SOC_FACTOR = 6.0                   # non-collinear spin-orbit SCF relative to a collinear one
+NEB_ITERATIONS = 40                # typical climbing-image NEB optimizer steps
 ANISOTROPY_DIRECTIONS = 4               # slab atoms relative to the bulk cell (thickness + vacuum), for the estimate
 
 
@@ -98,6 +106,22 @@ def dfpt_counts(facts, ngqpt: int) -> tuple[int, int]:
     import math
     reduction = 8 if facts.spacegroup_number >= 195 else 4 if facts.spacegroup_number >= 75 else 2
     return max(1, math.ceil(ngqpt ** 3 / reduction)), 3 * facts.n_inequivalent_sites
+
+
+def defect_runs(request: CalculationRequest) -> float:
+    """ABINIT calculations of the defects stage: a relaxation per defect and charge state (charge states only
+    count for insulators, unknown before the run, so the estimate assumes all of them), vertical transitions,
+    dopant-vacancy complexes, the host and the elemental references."""
+    params, facts = request.parameters, request.structure
+    dopant = params.get("defect_dopant") not in (None, "", "none")
+    sites = min(facts.n_inequivalent_sites, 6)
+    elements = len(set(facts.elements)) + (1 if dopant else 0)
+    charged = sites * (2 if dopant else 1) + int(params.get("defect_max_interstitials") or 1) * elements
+    states = 2 * int(params.get("defect_charges") if params.get("defect_charges") is not None else 2) + 1
+    relaxations = charged * states + (sites if dopant else 0)
+    vertical = charged * max(0, states - 1)
+    references = elements * (1 + 2 * RELAX_STEPS_PER_POINT) / 8      # small cells
+    return 1 + relaxations * RELAX_STEPS_PER_POINT + vertical + references
 
 
 class AbinitAdapter(StagedAdapter):
@@ -151,6 +175,10 @@ class AbinitAdapter(StagedAdapter):
             return ANISOTROPY_DIRECTIONS * SOC_FACTOR
         if key == "soc_bands":
             return 2 * (1 + 1.5)                   # SOC and scalar-relativistic: SCF + band path each
+        if key == "defects":
+            return defect_runs(request)
+        if key == "migration":
+            return 2 * (2 * RELAX_STEPS_PER_POINT + int(params.get("neb_images") or 5) * NEB_ITERATIONS)
         if key == "surface":
             extra = 3 * RELAX_STEPS_PER_POINT * 2 if params.get("adsorbate") not in (None, "none") else 0
             return 1 + RELAX_STEPS_PER_POINT * 2 + 1 + extra
@@ -166,9 +194,13 @@ class AbinitAdapter(StagedAdapter):
             nk = max(1, round(float(kppa or params["kppa"]) / facts.n_sites))
         base_key = key if key in model["stage_core_hours"] else "static"
         sites = facts.n_sites * SLAB_SIZE_FACTOR if key == "surface" else None
+        if key in ("defects", "migration"):
+            from backend.engines.workflow.adapters.qe.adapter import supercell_multiple
+            multiple = supercell_multiple(facts.reciprocal_abc, float(params.get("defect_min_length") or 8))
+            sites, nk = facts.n_sites * multiple, max(1, round(nk / multiple))
         cost = self.scaled_cost(model, base_key, request, sites=sites, kpoints=nk,
                                 basis_ratio=params["ecut"] / model["reference_ecut"],
-                                spin=params.get("spin_mode") == "polarized" or key == "magnetic")
+                                spin=params.get("spin_mode") == "polarized" or key in ("magnetic", "defects"))
         if key == "soc_bands":
             cost *= SOC_FACTOR / 2                 # spinor runs (half of the stage is scalar-relativistic)
         return cost * self.calculations_per_stage(key, request), 1

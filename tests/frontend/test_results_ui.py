@@ -358,3 +358,27 @@ def test_abinit_phase3_views_render():
     opt = {"energy_ev": [1, 2], "real": [10, 9], "imaginary": [0, 1], "eels": [0.0, 0.012]}
     assert "EELS" in _render(rv.optics_view(opt))
     assert "spin_orbit" in cb.KIND_ORDER and cb.KIND_TITLES["spin_orbit"]
+
+
+def test_abinit_charged_defects_render():
+    states = [{"charge": 0, "formation_energy_vbm_ev": 2.0, "correction_ev": 0.0, "alignment_ev": 0.0,
+               "relaxation_energy_ev": 0.1, "kohn_sham_levels_ev": {"highest_occupied": 0.4, "lowest_empty": 1.6},
+               "levels_in_gap": True, "density_difference": {"cube": "defect_01_density_difference.cube"}},
+              {"charge": 1, "formation_energy_vbm_ev": 1.0, "correction_ev": 0.25, "alignment_ev": -0.05,
+               "relaxation_energy_ev": 0.2}]
+    vacancy = {"label": "V_Ga", "type": "vacancy", "wyckoff": "4a", "formation_energy_ev": 2.0,
+               "relaxation_energy_ev": 0.1, "n_atoms": 63, "magnetic_moment_mu_b": 1.0, "charge_states": states,
+               "vs_fermi": {"fermi_ev": [0, 1, 2], "formation_energy_ev": [1.0, 2.0, 2.0], "stable_charge": [1, 0, 0]},
+               "transition_levels": [{"charges": [1, 0], "label": "ε(+1/+0)", "level_ev": 1.0}],
+               "optical_transitions": [{"from_charge": 1, "to_charge": 0, "optical_level_ev": 1.3,
+                                        "thermodynamic_level_ev": 1.0, "franck_condon_shift_ev": 0.3}]}
+    pair = {"label": "Zn_Ga+V_As", "type": "complex", "parts": ["Zn_Ga", "V_As"], "formation_energy_ev": 3.0,
+            "relaxation_energy_ev": 0.3, "n_atoms": 63, "binding_energy_ev": 0.42,
+            "charge_states": [{"charge": 0, "formation_energy_vbm_ev": 3.0, "correction_ev": 0.0,
+                               "alignment_ev": 0.0}]}
+    d = {"defects": [vacancy, pair], "supercell_atoms": 64, "host_gap_ev": 2.0, "dielectric_constant": 12.9,
+         "chemical_potentials": [], "warnings": ["no potential alignment"], "notes": ["Charged defects: ..."]}
+    out = _render(rv.defects_view(d))
+    for text in ("Charge states", "ε(+1/+0)", "Franck-Condon", "0.300", "Dopant-vacancy pair", "0.420",
+                 "Moment (μB)", "ε = 12.9", "no potential alignment", "V_Ga"):
+        assert text in out, text

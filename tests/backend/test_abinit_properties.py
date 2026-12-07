@@ -16,6 +16,7 @@ import numpy as np
 import pytest
 
 from backend.engines.workflow.adapters.abinit import (
+    defects,
     dfpt,
     electronic,
     energetics,
@@ -63,6 +64,7 @@ class FakeRunner(engine.AbinitRunner):
         self.anaddb_files: dict[str, dict[str, Path]] = {}   # anaddb run name -> {file name: reference file}
         self.results: dict[str, dict] = {}                # ground-state name -> synthetic result (no EMT)
         self.relax_gsr: dict[str, Path] = {}              # relaxation name -> reference GSR.nc
+        self.edges: dict = {}                             # band gap / VBM / CBM added to every EMT result
 
     @staticmethod
     def _atoms(inp):
@@ -85,7 +87,7 @@ class FakeRunner(engine.AbinitRunner):
         self.inputs[name] = inp
         if name in self.results:
             return {**self._blank(inp), **self.results[name]}
-        return self._result(self._atoms(inp))
+        return {**self._result(self._atoms(inp)), **self.edges}
 
     @staticmethod
     def _blank(inp) -> dict:
@@ -122,7 +124,7 @@ class FakeRunner(engine.AbinitRunner):
             opt = BFGS(target, logfile=None)
             opt.attach(lambda: history.append({"energy": float(atoms.get_potential_energy()), "forces": None}))
             opt.run(fmax=float(inp["tolmxf"]) / engine.EV_A_TO_HA_BOHR * 0.5, steps=500)
-        result = self._result(atoms)
+        result = {**self._result(atoms), **self.edges}
         return result["structure"], result, history
 
     def optic(self, text, name):
@@ -568,6 +570,99 @@ def test_phase3_properties_plan_and_build(auth_client, catalog, gateway):
     body = client.post("/api/v1/calculations/plan/", abinit_req(mid, props), format="json").json()
     assert body["valid"], body
     stages = ["relax", "optics", "transport", "magnetic", "magnetic_anisotropy", "soc_bands"]
+    assert [s["key"] for s in body["plan"]["stages"]] == stages
+    resp = submit(client, abinit_req(mid, props))
+    assert resp.status_code == 201, resp.json()
+    flow, _ = gateway.submissions[0]
+    assert [j.name for j in flow.jobs] == stages
+
+
+# --- phase 4: defects ----------------------------------------------------------------------------
+
+DEFECTS = {**SETTINGS, "defect_min_length": 7.0, "defect_max_interstitials": 1, "defect_dopant": None,
+           "defect_charges": 1, "defect_dielectric": 10.0, "neb_images": 3, "neb_fmax": 0.1}
+
+
+def test_madelung_energy_and_image_correction():
+    from pymatgen.core import Lattice
+    lattice = Lattice.cubic(10.0)
+    # simple cubic point charges in a neutralizing background: −α/(2L) e²/(4πε₀), α = 2.8373
+    assert defects.madelung_energy(lattice) == pytest.approx(-2.837297 / 20 * defects.COULOMB_EV_A, rel=1e-3)
+    s = aluminium()
+    assert defects.image_correction(s, 0, 10) == 0.0
+    assert defects.image_correction(s, 2, 10) == pytest.approx(4 * defects.image_correction(s, 1, 10))
+    assert defects.image_correction(s, 1, 10) > 0
+    assert defects.image_correction(s, -1, 5) == pytest.approx(2 * defects.image_correction(s, 1, 10))
+
+
+def test_envelope_and_transition_levels():
+    states = [{"charge": 0, "formation_energy_vbm_ev": 2.0}, {"charge": 1, "formation_energy_vbm_ev": 1.0},
+              {"charge": -1, "formation_energy_vbm_ev": 3.5}]
+    env = defects.envelope(states, 2.0)
+    assert env["stable_charge"][0] == 1 and env["stable_charge"][-1] == -1
+    assert [lv["label"] for lv in env["transition_levels"]] == ["ε(+1/+0)", "ε(+0/-1)"]
+    assert [lv["level_ev"] for lv in env["transition_levels"]] == [1.0, 1.5]
+    assert env["formation_energy_ev"][0] == 1.0 and env["formation_energy_ev"][-1] == pytest.approx(1.5, abs=1e-3)
+
+
+def test_charged_defects_in_an_insulating_host(abinit):
+    abinit.edges = {"bandgap": 2.0, "vbm": 0.0, "cbm": 2.0}     # EMT energies, band edges of an insulator
+    doc = defects.abinit_defects.original(aluminium().as_dict(), DEFECTS)
+    out = normalize("defects", doc)
+    by = {d["label"]: d for d in out["defects"]}
+    assert set(by) == {"V_Al", "Al_i1"} and out["supercell_atoms"] == 32 and out["host_gap_ev"] == 2.0
+    vac = by["V_Al"]
+    assert [s["charge"] for s in vac["charge_states"]] == [0, -1, 1]
+    assert abinit.inputs["defect_01_q+1"]["charge"] == 1 and abinit.inputs["defect_01_q-1"]["charge"] == -1
+    assert abinit.inputs["defect_01_q+0"]["nsppol"] == 2                       # spin-polarized defect cells
+    q = {s["charge"]: s for s in vac["charge_states"]}
+    corr = q[1]["correction_ev"]
+    assert corr > 0 and q[-1]["correction_ev"] == corr
+    # EMT ignores the charge: E_f(±1) = E_f(0) + correction at E_F = VBM = 0
+    assert q[1]["formation_energy_vbm_ev"] == pytest.approx(q[0]["formation_energy_vbm_ev"] + corr, abs=2e-4)
+    (level,) = vac["transition_levels"]
+    assert level["charges"] == [0, -1] and level["level_ev"] == pytest.approx(corr, abs=2e-4)
+    (optical,) = vac["optical_transitions"]
+    assert optical["franck_condon_shift_ev"] == pytest.approx(0, abs=2e-4)     # same geometry, same EMT energy
+    assert "defect_01_q-1_at_q+0" in abinit.inputs
+    assert len(vac["vs_fermi"]["fermi_ev"]) == defects.FERMI_POINTS
+    assert q[0]["kohn_sham_levels_ev"] == {"highest_occupied": 0.0, "lowest_empty": 2.0}
+    assert any("potential alignment" in w for w in out["warnings"])            # no VHA files from EMT
+    assert out["dielectric_constant"] == 10.0 and any("image correction" in n for n in out["notes"])
+
+
+def test_neutral_defects_dopant_complexes_and_binding(abinit):
+    doc = defects.abinit_defects.original(aluminium().as_dict(), {**DEFECTS, "defect_dopant": "Ni"})
+    out = normalize("defects", doc)
+    by = {d["label"]: d for d in out["defects"]}
+    assert set(by) == {"V_Al", "Ni_Al", "Al_i1", "Ni_i1", "Ni_Al+V_Al"}
+    assert all(len(d["charge_states"]) == 1 for d in by.values())                # metal: neutral only
+    assert any("metallic" in n for n in out["notes"])
+    pair = by["Ni_Al+V_Al"]
+    assert pair["n_atoms"] == 31 and pair["type"] == "complex"
+    assert pair["binding_energy_ev"] == pytest.approx(by["V_Al"]["formation_energy_ev"] + by["Ni_Al"][
+        "formation_energy_ev"] - pair["formation_energy_ev"], abs=1e-3)
+    assert 0.3 < by["V_Al"]["formation_energy_ev"] < 1.5                       # EMT Al vacancy ~0.7 eV
+    assert {m["element"] for m in out["chemical_potentials"]} == {"Al", "Ni"}
+
+
+def test_vacancy_migration_with_abinit_forces(abinit):
+    out = normalize("migration", defects.abinit_migration.original(aluminium().as_dict(), DEFECTS))
+    (path,) = out["paths"]
+    assert path["species"] == "Al" and 0.2 < path["barrier_ev"] < 1.5
+    assert len(path["energies_ev"]) == 5 and path["energies_ev"][0] == 0.0
+    assert path["reverse_barrier_ev"] == pytest.approx(path["barrier_ev"], abs=0.05)
+    assert "neb1_img1" in abinit.inputs and "ABINIT" in out["method"]
+
+
+def test_phase4_properties_plan_and_build(auth_client, catalog, gateway):
+    from shared.enums import UserRole
+    client, _ = auth_client("erin", role=UserRole.EXPERT)
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    props = ["point_defects", "migration_barrier"]
+    body = client.post("/api/v1/calculations/plan/", abinit_req(mid, props), format="json").json()
+    assert body["valid"], body
+    stages = ["relax", "defects", "migration"]
     assert [s["key"] for s in body["plan"]["stages"]] == stages
     resp = submit(client, abinit_req(mid, props))
     assert resp.status_code == 201, resp.json()

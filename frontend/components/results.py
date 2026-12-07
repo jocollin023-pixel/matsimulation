@@ -691,22 +691,99 @@ def spectra_view(v: dict) -> html.Div:
 
 # --- defects, surfaces and transport -------------------------------------------------------------
 
-DEFECT_TYPES = {"vacancy": "Vacancy", "interstitial": "Interstitial", "substitution": "Substitution"}
+DEFECT_TYPES = {"vacancy": "Vacancy", "interstitial": "Interstitial", "substitution": "Substitution",
+                "complex": "Dopant-vacancy pair"}
+
+
+def _num(value, digits: int = 3) -> str:
+    return "—" if value is None else f"{value:.{digits}f}"
+
+
+def _defect_fermi_figure(defects: list[dict], gap: float | None) -> go.Figure | None:
+    """Lowest formation energy versus the Fermi level (VBM = 0) for every defect computed in charge states."""
+    charged = [r for r in defects if r.get("vs_fermi")]
+    if not charged:
+        return None
+    fig = go.Figure()
+    for i, r in enumerate(charged):
+        v = r["vs_fermi"]
+        fig.add_trace(go.Scatter(x=v["fermi_ev"], y=v["formation_energy_ev"], mode="lines", name=r["label"],
+                                 line={"color": PALETTE[i % len(PALETTE)], "width": 2},
+                                 customdata=v["stable_charge"],
+                                 hovertemplate="E_F %{x:.2f} eV<br>E_f %{y:.3f} eV<br>q = %{customdata:+d}"
+                                               "<extra>" + r["label"] + "</extra>"))
+        for lv in r.get("transition_levels") or []:
+            q = lv["charges"][0]
+            e_vbm = next(st["formation_energy_vbm_ev"] for st in r["charge_states"] if st["charge"] == q)
+            y = e_vbm + q * lv["level_ev"]
+            fig.add_trace(go.Scatter(x=[lv["level_ev"]], y=[y], mode="markers", showlegend=False,
+                                     marker={"size": 8, "color": PALETTE[i % len(PALETTE)]},
+                                     hovertemplate=lv["label"] + " = %{x:.3f} eV<extra>" + r["label"] + "</extra>"))
+    fig.update_xaxes(title_text="Fermi level above the VBM (eV)", range=[0, gap] if gap else None)
+    fig.update_yaxes(title_text="Formation energy (eV)")
+    return fig
 
 
 def defects_view(d: dict) -> html.Div:
+    defects = d.get("defects") or []
+    magnetic = any(r.get("magnetic_moment_mu_b") for r in defects)
+    header = ["Defect", "Type", "Site", "Formation energy (eV)", "Relaxation (eV)", "Atoms",
+              *(["Moment (μB)"] if magnetic else [])]
     rows = [[r["label"], DEFECT_TYPES.get(r["type"], r["type"]), r.get("wyckoff") or (
         "(" + ", ".join(f"{x:g}" for x in r["position_frac"]) + ")" if r.get("position_frac") else "—"),
-             f"{r['formation_energy_ev']:.3f}", f"{r['relaxation_energy_ev']:.3f}", r["n_atoms"]]
-            for r in sorted(d.get("defects") or [], key=lambda r: r["formation_energy_ev"])]
+             f"{r['formation_energy_ev']:.3f}", f"{r['relaxation_energy_ev']:.3f}", r["n_atoms"],
+             *([_num(r.get("magnetic_moment_mu_b"), 2)] if magnetic else [])]
+            for r in sorted(defects, key=lambda r: r["formation_energy_ev"])]
     mu = _rows(["Element", "μ (eV/atom)", "Reference"],
                [[m["element"], f"{m['mu_ev_per_atom']:.4f}", m.get("reference") or "—"]
                 for m in d.get("chemical_potentials") or []])
-    return html.Div([
-        html.Div(f"Supercell of {d.get('supercell_atoms')} atoms", className="small text-muted mb-1"),
-        _rows(["Defect", "Type", "Site", "Formation energy (eV)", "Relaxation (eV)", "Atoms"], rows, numeric_from=3),
-        html.Div("Chemical potentials", className="fw-semibold small mt-3 mb-1"), mu,
-        *[html.Div(n, className="small text-muted mt-2") for n in d.get("notes") or []]])
+    hint = f"Supercell of {d.get('supercell_atoms')} atoms"
+    if d.get("host_gap_ev") is not None:
+        hint += f" · host gap {d['host_gap_ev']:.2f} eV"
+    if d.get("dielectric_constant"):
+        hint += f" · ε = {d['dielectric_constant']:g} (image correction)"
+    parts = [html.Div(hint, className="small text-muted mb-1"),
+             _rows(header, rows, numeric_from=3)]
+    states = [(r, s) for r in defects if len(r.get("charge_states") or []) > 1 for s in r["charge_states"]]
+    if states:
+        parts += [html.Div("Charge states (E_F at the VBM)", className="fw-semibold small mt-3 mb-1"),
+                  _rows(["Defect", "q", "Formation energy (eV)", "Correction (eV)", "Alignment (eV)",
+                         "Highest occupied level (eV)", "Defect level in gap"],
+                        [[r["label"], f"{s['charge']:+d}", f"{s['formation_energy_vbm_ev']:.3f}",
+                          f"{s['correction_ev']:.3f}", f"{s['alignment_ev']:.3f}",
+                          _num((s.get("kohn_sham_levels_ev") or {}).get("highest_occupied")),
+                          "yes" if s.get("levels_in_gap") else "no"] for r, s in states], numeric_from=1)]
+    fig = _defect_fermi_figure(defects, d.get("host_gap_ev"))
+    if fig is not None:
+        parts.append(_graph(fig, 340))
+    levels = [(r, lv) for r in defects for lv in r.get("transition_levels") or []]
+    if levels:
+        parts += [html.Div("Charge-transition levels", className="fw-semibold small mt-3 mb-1"),
+                  _rows(["Defect", "Level", "Above the VBM (eV)"],
+                        [[r["label"], lv["label"], f"{lv['level_ev']:.3f}"] for r, lv in levels], numeric_from=2)]
+    optical = [(r, o) for r in defects for o in r.get("optical_transitions") or []]
+    if optical:
+        parts += [html.Div("Optical (vertical) transition levels", className="fw-semibold small mt-3 mb-1"),
+                  _rows(["Defect", "Transition", "Optical level (eV)", "Thermodynamic level (eV)",
+                         "Franck-Condon shift (eV)"],
+                        [[r["label"], f"{o['from_charge']:+d} → {o['to_charge']:+d}", f"{o['optical_level_ev']:.3f}",
+                          f"{o['thermodynamic_level_ev']:.3f}", f"{o['franck_condon_shift_ev']:.3f}"]
+                         for r, o in optical], numeric_from=2)]
+    bound = [r for r in defects if r.get("binding_energy_ev") is not None]
+    if bound:
+        parts += [html.Div("Binding energies (positive: bound)", className="fw-semibold small mt-3 mb-1"),
+                  _rows(["Complex", "Parts", "Binding energy (eV)"],
+                        [[r["label"], " + ".join(r.get("parts") or []), f"{r['binding_energy_ev']:.3f}"]
+                         for r in bound], numeric_from=2)]
+    cubes = [r["label"] for r in defects for s in r.get("charge_states") or []
+             if s["charge"] == 0 and s.get("density_difference")]
+    if cubes:
+        parts.append(html.Div("Density difference ρ(defect) − ρ(host) written as cube files for: " +
+                              ", ".join(cubes), className="small text-muted mt-2"))
+    parts += [html.Div("Chemical potentials", className="fw-semibold small mt-3 mb-1"), mu]
+    parts += [dbc.Alert(w, color="warning", className="py-1 small mt-2") for w in d.get("warnings") or []]
+    parts += [html.Div(n, className="small text-muted mt-2") for n in d.get("notes") or []]
+    return html.Div(parts)
 
 
 def migration_view(m: dict) -> html.Div:

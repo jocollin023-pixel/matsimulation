@@ -52,7 +52,8 @@ PROGRAM = {
                              "eos": 1.2, "elastic": 1.2, "energetics": 0.4, "pdos": 2.0, "charge": 1.4,
                              "surface": 1.2, "phonons": 1.2, "dielectric": 1.2, "polarization": 1.2,
                              "qha": 1.2, "optics": 1.2, "transport": 1.2, "magnetic": 1.2,
-                             "magnetic_anisotropy": 1.2, "soc_bands": 1.2},
+                             "magnetic_anisotropy": 1.2, "soc_bands": 1.2, "defects": 1.2,
+                             "migration": 1.2},
     },
     "parameter_schema": [
         {"key": "ecut", "label": "Plane-wave cutoff", "program_key": "ecut", "type": "float", "unit": "Ha",
@@ -86,7 +87,7 @@ PROGRAM = {
          "min": 500, "max": 50000, "default": 3000, "recommended": 5000, "applies_to": ["dos", "pdos", "optics", "transport"], "advanced": True,
          "description": "Denser uniform mesh used for the DOS calculation."},
         *_shared("eos_points", "eos_strain", "elastic_strain"),
-        _applies(_shared("reference_box")[0], "formation_energy", "surfaces"),
+        _applies(_shared("reference_box")[0], "formation_energy", "surfaces", "point_defects"),
         *_shared("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate"),
         {"key": "ph_ngqpt", "label": "Phonon q-mesh", "program_key": "ngqpt", "type": "int", "unit": "n x n x n",
          "min": 2, "max": 12, "default": 4, "recommended": 6,
@@ -99,6 +100,17 @@ PROGRAM = {
          "unit": None, "min": 1.5, "max": 6, "default": 3, "recommended": 3, "applies_to": ["optics"],
          "advanced": True, "description": "Empty bands for the transitions: this multiple of the occupied bands."},
         *_shared("optics_broadening", "optics_max_energy", "transport_tau_fs", "transport_t_max"),
+        *_shared("defect_min_length", "defect_dopant", "defect_max_interstitials"),
+        {"key": "defect_charges", "label": "Defect charge states", "program_key": "charge", "type": "int",
+         "unit": "±q", "min": 0, "max": 3, "default": 2, "recommended": 2, "applies_to": ["point_defects"],
+         "advanced": False, "description": "Charge states −q … +q of every defect in an insulating host (metals: "
+                                           "neutral only). Each charge state is one more relaxation per defect."},
+        {"key": "defect_dielectric", "label": "Dielectric constant (corrections)", "program_key": None,
+         "type": "float", "unit": None, "min": 1, "max": 100, "default": 10, "recommended": 10,
+         "applies_to": ["point_defects"], "advanced": True,
+         "description": "Static dielectric constant ε0 of the host for the point-charge image correction of charged "
+                        "defects (take it from the dielectric property)."},
+        *_shared("neb_images", "neb_fmax"),
     ],
 }
 
@@ -146,6 +158,15 @@ PROPERTIES = [
                  requires=["fully relativistic pseudopotentials (method setting fr_pseudos)"]),
     property_doc(PROGRAM_ID, "spin_orbit_bands", workflow_implementation="abinit.magnetism.soc_bands",
                  requires=["fully relativistic pseudopotentials (method setting fr_pseudos)"]),
+    property_doc(PROGRAM_ID, "point_defects", workflow_implementation="abinit.defects.charged",
+                 description="Vacancies, interstitials, substitutional dopants and dopant-vacancy complexes in a "
+                             "supercell (relaxed, spin-polarized): formation energies of the charge states with "
+                             "image-charge and potential-alignment corrections, formation energy versus Fermi "
+                             "level, charge-transition and optical (vertical) levels, Kohn-Sham defect states, "
+                             "magnetic moments, defect density difference and binding energies.",
+                 expected_outputs=["formation_energy", "transition_levels", "optical_levels", "defect_states",
+                                   "binding_energy"]),
+    property_doc(PROGRAM_ID, "migration_barrier", workflow_implementation="abinit.defects.neb"),
 ]
 PROPERTIES.sort(key=lambda p: p["order"])
 
