@@ -21,7 +21,8 @@ from .test_materials import upload
 CATALOGS = [vasp_catalog, cp2k_catalog, abinit_catalog, aims_catalog, forcefields_catalog]
 EXPECTED_PROPERTIES = {
     "vasp": ["relaxation", "static", "band_structure", "dos", "phonons", "elastic", "eos", "dielectric", "optics"],
-    "cp2k": ["relaxation", "static", "band_structure", "dos"],
+    "cp2k": ["relaxation", "static", "band_structure", "dos", "pdos", "charge_density", "elastic", "eos",
+             "formation_energy", "surfaces"],
     "abinit": ["relaxation", "static", "band_structure", "dos", "pdos", "charge_density", "phonons",
                "thermal_expansion", "elastic", "eos", "formation_energy", "magnetism", "magnetic_anisotropy",
                "spin_orbit_bands", "optics", "dielectric", "transport", "polarization", "point_defects",

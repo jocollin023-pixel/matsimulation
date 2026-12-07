@@ -35,7 +35,7 @@ def test_seed_is_idempotent_and_keeps_admin_edits(catalog):
     from backend.apps.administration.management.commands.seed_catalog import CATALOGS
     assert collection(MODELING_PROGRAMS).count_documents({}) == 6
     assert collection(PROPERTIES).count_documents({}) == sum(len(m.PROPERTIES) for m in CATALOGS)
-    assert collection(METHODS).count_documents({}) == 15
+    assert collection(METHODS).count_documents({}) == sum(len(m.METHODS) for m in CATALOGS)
     assert collection(PROFILES).count_documents({}) == 30
     collection(MODELING_PROGRAMS).update_one({"program_id": "vasp"}, {"$set": {"pricing.credits_per_core_hour": 3}})
     out = StringIO()

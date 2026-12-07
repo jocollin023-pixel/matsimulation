@@ -1,14 +1,22 @@
-"""Build atomate2 CP2K flows from planned stages (verified against atomate2 0.1.7).
+"""Build CP2K flows from planned stages (verified against atomate2 0.1.7).
 
-| stage        | atomate2                                                          |
-|--------------|-------------------------------------------------------------------|
-| relax        | ``CellOptMaker`` (CELL_OPT: positions and lattice)                |
-| static       | ``StaticMaker`` on the relaxed structure (``prev_dir`` = relax)   |
-| nscf_line    | ``NonSCFMaker(mode="line")`` from the static run                  |
-| nscf_uniform | ``NonSCFMaker(mode="uniform")`` from the static run               |
+| stage        | job                                                                       |
+|--------------|---------------------------------------------------------------------------|
+| relax        | atomate2 ``CellOptMaker`` (CELL_OPT: positions and lattice)               |
+| static       | atomate2 ``StaticMaker`` on the relaxed structure (``prev_dir`` = relax)  |
+| nscf_line    | atomate2 ``NonSCFMaker(mode="line")`` from the static run                 |
+| nscf_uniform | atomate2 ``NonSCFMaker(mode="uniform")`` from the static run              |
+| eos          | ``cp2k_eos``: fixed-volume relaxations, EOS fits, enthalpy (mechanics)     |
+| elastic      | ``cp2k_elastic``: strained cells, stress-strain fit (mechanics)            |
+| energetics   | ``cp2k_energetics``: material, isolated atoms, references (energetics)     |
+| pdos         | ``cp2k_pdos``: Γ-point supercell PDOS, charges (electronic)                |
+| charge       | ``cp2k_charge``: density, Hartree potential, ELF cubes (electronic)        |
+| surface      | ``cp2k_surface``: surface energy, work function, adsorption (surfaces)     |
 
-Only the keys below reach the CP2K input (``DftSet`` arguments); users cannot
-inject arbitrary sections.
+Every engine starts from the relaxed structure when the relax stage is planned. The method's functional,
+dispersion correction and hybrid settings reach both the atomate2 stages and the engines (``generator_settings``);
+hybrids run at the Γ point. Only the keys of ``cp2k_settings`` reach the CP2K input; users cannot inject
+arbitrary sections.
 """
 
 from __future__ import annotations
@@ -17,31 +25,41 @@ import warnings
 
 from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
 
-ALLOWED_METHOD_KEYS = {"xc_functionals"}
-
 
 def input_settings(params: dict, method: dict) -> dict:
-    settings = {
-        "cutoff": params["cutoff"],
-        "rel_cutoff": params["rel_cutoff"],
-        "eps_scf": params["eps_scf"],
-        "smearing": bool(params.get("smearing", False)),
-    }
-    settings.update({k: v for k, v in (method.get("program_settings") or {}).items() if k in ALLOWED_METHOD_KEYS})
-    return settings
+    """``user_input_settings`` of the atomate2 CP2K stages."""
+    from backend.engines.workflow.adapters.cp2k.engine import cp2k_settings, generator_settings
+    return generator_settings(cp2k_settings(params, method.get("program_settings") or {}))
 
 
 def build_cp2k_flow(request: CalculationRequest, stage_keys: list[str], structure, name: str) -> BuiltWorkflow:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         from atomate2.cp2k.jobs.core import CellOptMaker, NonSCFMaker, StaticMaker
-        from atomate2.cp2k.sets.core import CellOptSetGenerator, NonSCFSetGenerator, StaticSetGenerator
+        from atomate2.cp2k.sets.core import (
+            CellOptSetGenerator,
+            HybridCellOptSetGenerator,
+            HybridStaticSetGenerator,
+            NonSCFSetGenerator,
+            StaticSetGenerator,
+        )
         from jobflow import Flow
+
+    from backend.engines.workflow.adapters.cp2k.electronic import cp2k_charge, cp2k_pdos
+    from backend.engines.workflow.adapters.cp2k.energetics import cp2k_energetics
+    from backend.engines.workflow.adapters.cp2k.engine import cp2k_settings
+    from backend.engines.workflow.adapters.cp2k.mechanics import cp2k_elastic, cp2k_eos
+    from backend.engines.workflow.adapters.cp2k.surfaces import cp2k_surface
 
     params, method = request.parameters, request.method
     stages = set(stage_keys)
     settings = input_settings(params, method)
-    kpoints = {"reciprocal_density": params["kpoint_density"]}
+    engine_settings = cp2k_settings(params, method.get("program_settings") or {})
+    hybrid = bool(engine_settings.get("hybrid"))
+    kpoints = None if hybrid else {"reciprocal_density": params["kpoint_density"]}
+    # the hybrid generators size the truncated Coulomb operator from the (relaxed) structure at run time
+    cell_opt_set, static_set = ((HybridCellOptSetGenerator, HybridStaticSetGenerator) if hybrid else
+                                (CellOptSetGenerator, StaticSetGenerator))
     jobs, job_stages, compute_jobs = [], {}, {}
 
     def add(job, stage: str):
@@ -53,13 +71,18 @@ def build_cp2k_flow(request: CalculationRequest, stage_keys: list[str], structur
 
     current, prev_dir = structure, None
     if "relax" in stages:
-        relax = add(CellOptMaker(input_set_generator=CellOptSetGenerator(
+        relax = add(CellOptMaker(input_set_generator=cell_opt_set(
             user_input_settings=settings, user_kpoints_settings=kpoints)).make(structure), "relax")
         current, prev_dir = relax.output.structure, relax.output.dir_name
 
+    for key, engine in (("eos", cp2k_eos), ("elastic", cp2k_elastic), ("energetics", cp2k_energetics),
+                        ("pdos", cp2k_pdos), ("charge", cp2k_charge), ("surface", cp2k_surface)):
+        if key in stages:
+            add(engine(current, engine_settings), key)
+
     static = None
     if "static" in stages:
-        static = add(StaticMaker(input_set_generator=StaticSetGenerator(
+        static = add(StaticMaker(input_set_generator=static_set(
             user_input_settings=settings, user_kpoints_settings=kpoints)).make(current, prev_dir=prev_dir), "static")
 
     if "nscf_line" in stages:
@@ -72,4 +95,5 @@ def build_cp2k_flow(request: CalculationRequest, stage_keys: list[str], structur
             mode="uniform", reciprocal_density=params["dos_kpoint_density"], user_input_settings=settings))
         add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="uniform"), "nscf_uniform")
 
-    return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs)
+    return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
+                         dynamic_filters={})
