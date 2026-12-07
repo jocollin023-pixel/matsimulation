@@ -14,6 +14,8 @@ Only the jobflow-remote/atomate2 packages are needed (no Django, no .env). It ch
 - the atomate2 and pymatgen settings the jobs use
 - Quantum ESPRESSO (when offered): QEpy, the pseudopotential root, the post-processing programs and the
   optional packages of the property engines (docs/qe-properties.md)
+- ABINIT and CP2K (when offered): executables, data files and the optional packages of the property engines
+  (docs/abinit-properties.md, docs/cp2k-properties.md)
 
 It changes nothing. `sbatch --test-only` validates a job request without submitting it, and a
 temporary empty file is created and removed in each work_dir.
@@ -364,6 +366,58 @@ def check_abinit(project) -> None:
         "bands need fr_pseudos, DFT+U needs paw_pseudos); see docs/abinit-properties.md")
 
 
+CP2K_PACKAGES = {"phonopy": "phonons, quasi-harmonic thermodynamics, dielectric response",
+                 "BoltzTraP2": "electronic transport"}
+CP2K_FEATURES = {"libint": "hybrid functionals (PBE0, HSE06) and hybrid TDDFT", "libxc": "extra functionals"}
+MPI_LAUNCHERS = {"srun", "mpirun", "mpiexec", "aprun", "ibrun"}
+
+
+def check_cp2k(project) -> None:
+    """CP2K property engines: read-only checks (executable and its build flags, D3 data, optional packages)."""
+    ec = project.exec_config if project else {}
+    if "cp2k" not in ec:
+        return
+    import importlib.util
+    import shlex
+    section("CP2K property engines")
+    try:
+        from atomate2 import SETTINGS as a2
+    except Exception:  # noqa: BLE001
+        a2 = None
+    argv = shlex.split(getattr(a2, "CP2K_CMD", None) or "cp2k.psmp")
+    exe = next((a for a in argv if "cp2k" in Path(a).name), argv[-1])
+    path = exe if Path(exe).is_file() else shutil.which(exe)
+    say("PASS" if path else "FAIL", "CP2K", str(path) if path else f"{exe} not found",
+        "Set CP2K_CMD in the atomate2 settings (e.g. 'srun cp2k.psmp') or add CP2K to PATH. This checks the head "
+        "node; compute nodes must see the same path.")
+    if path and not MPI_LAUNCHERS & {Path(a).name for a in argv}:
+        try:
+            out = run([str(path), "--version"], timeout=30).stdout
+            version = next((ln.strip() for ln in out.splitlines() if "CP2K version" in ln), "version not printed")
+            say("PASS", "CP2K version", version)
+            flags = " ".join(ln for ln in out.splitlines() if "cp2kflags" in ln.lower())
+            for feature, used_for in CP2K_FEATURES.items():
+                if flags:
+                    ok = feature in flags.lower()
+                    say("PASS" if ok else "WARN", f"CP2K built with {feature}", "yes" if ok else "no",
+                        f"needed for {used_for}")
+        except Exception as exc:  # noqa: BLE001
+            say("SKIP", "CP2K version", short(exc))
+    else:
+        say("SKIP", "CP2K version", "CP2K_CMD starts an MPI launcher: not run on the head node")
+    data_dir = os.environ.get("CP2K_DATA_DIR")
+    if data_dir and (Path(data_dir) / "dftd3.dat").exists():
+        say("PASS", "CP2K_DATA_DIR", f"{data_dir} (dftd3.dat present)")
+    else:
+        say("WARN", "CP2K_DATA_DIR", f"{data_dir or 'not set'}: dftd3.dat not found (needed for PBE-D3)",
+            "CP2K usually finds its data directory by itself; set CP2K_DATA_DIR in the job environment if the "
+            "D3 method fails.")
+    for package, used_for in CP2K_PACKAGES.items():
+        ok = importlib.util.find_spec(package) is not None
+        say("PASS" if ok else "WARN", package, "installed" if ok else f"missing (needed for {used_for})",
+            f"pip install {package.lower()} in the worker environment (only if the properties are offered).")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--project", default=os.environ.get("JFREMOTE_PROJECT"), help="default: $JFREMOTE_PROJECT")
@@ -384,6 +438,7 @@ def main() -> int:
     check_job_settings(project)
     check_qe(project)
     check_abinit(project)
+    check_cp2k(project)
 
     print(f"\nSummary: {COUNTS['PASS']} passed, {COUNTS['WARN']} warnings, {COUNTS['FAIL']} failed, "
           f"{COUNTS['SKIP']} skipped")

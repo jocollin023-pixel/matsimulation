@@ -58,3 +58,46 @@ def test_abinit_section_skipped_when_not_offered(capsys):
     check = _module()
     check.check_abinit(SimpleNamespace(exec_config={}))
     assert capsys.readouterr().out == ""
+
+
+def test_cp2k_section_reports_executable_build_flags_and_packages(tmp_path, capsys, monkeypatch):
+    check = _module()
+    exe = tmp_path / "cp2k.psmp"
+    exe.write_text("")
+    data = tmp_path / "data"
+    data.mkdir()
+    monkeypatch.setattr(check.shutil, "which", lambda name: str(exe) if "cp2k" in name else None)
+    monkeypatch.setenv("CP2K_DATA_DIR", str(data))
+    calls = []
+
+    def fake_run(cmd, timeout=30):
+        calls.append(cmd)
+        return SimpleNamespace(stdout=" CP2K version 2024.1\n cp2kflags: omp fftw3 libint libxc\n", stderr="")
+
+    monkeypatch.setattr(check, "run", fake_run)
+    from atomate2 import SETTINGS
+    monkeypatch.setattr(SETTINGS, "CP2K_CMD", "cp2k.psmp", raising=False)
+    check.check_cp2k(SimpleNamespace(exec_config={"cp2k": SimpleNamespace(export={})}))
+    out = capsys.readouterr().out
+    assert "CP2K property engines" in out and f"[PASS] CP2K: {exe}" in out and "CP2K version 2024.1" in out
+    assert "[PASS] CP2K built with libint: yes" in out and "dftd3.dat not found" in out
+    assert "phonopy" in out and "BoltzTraP2" in out
+    assert calls == [[str(exe), "--version"]]
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["cp2k.psmp", "data"]          # nothing written
+
+
+def test_cp2k_section_does_not_start_mpi_launchers(capsys, monkeypatch):
+    check = _module()
+    monkeypatch.setattr(check.shutil, "which", lambda name: "/opt/cp2k/bin/cp2k.psmp" if "cp2k" in name else None)
+    monkeypatch.setattr(check, "run", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not run")))
+    from atomate2 import SETTINGS
+    monkeypatch.setattr(SETTINGS, "CP2K_CMD", "srun cp2k.psmp", raising=False)
+    check.check_cp2k(SimpleNamespace(exec_config={"cp2k": SimpleNamespace(export={})}))
+    out = capsys.readouterr().out
+    assert "[PASS] CP2K: /opt/cp2k/bin/cp2k.psmp" in out and "MPI launcher" in out
+
+
+def test_cp2k_section_skipped_when_not_offered(capsys):
+    check = _module()
+    check.check_cp2k(SimpleNamespace(exec_config={}))
+    assert capsys.readouterr().out == ""
