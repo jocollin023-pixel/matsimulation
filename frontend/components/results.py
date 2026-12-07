@@ -225,6 +225,15 @@ def phonon_view(ph: dict) -> html.Div:
             f"frequency {stability.get('min_frequency_thz', 0):.3f} THz (tolerance {stability.get('tolerance_thz')}"
             f" THz){' · supercell ' + 'x'.join(str(r[i]) for i, r in enumerate(ph['supercell_matrix'])) if ph.get('supercell_matrix') else ''}",
             className="small text-muted mb-1"))
+    facts = []
+    if ph.get("zero_point_energy_ev") is not None:
+        facts.append(f"Zero-point energy {ph['zero_point_energy_ev']:.4f} eV/cell")
+    if ph.get("q_mesh"):
+        facts.append(f"DFPT q-mesh {'x'.join(map(str, ph['q_mesh']))}")
+    if ph.get("method"):
+        facts.append(ph["method"])
+    if facts:
+        parts.append(html.Div(" · ".join(facts), className="small text-muted mt-1"))
     if ph.get("gamma_modes"):
         parts.append(html.H6("Modes at Γ", className="mt-3"))
         parts.append(_rows(["Modes", "Degeneracy", "Frequency (THz)", "Frequency (cm⁻¹)", "Kind"],
@@ -349,6 +358,14 @@ def dielectric_view(d: dict) -> dbc.Row:
                                              enumerate(d["born_charges"])])]))
     if d.get("piezo_c_per_m2"):
         extra.append(_tensor_table("Piezoelectric tensor (C/m²)", d["piezo_c_per_m2"]))
+    if d.get("polarization_c_per_m2"):
+        p, q = d["polarization_c_per_m2"], d.get("polarization_quantum_c_per_m2") or []
+        extra.append(html.Div([
+            html.Div("Berry-phase polarization (C/m²): " + ", ".join(f"{v:.5f}" for v in p), className="fw-semibold"),
+            html.Div("Polarization quantum along a, b, c (C/m²): " + ", ".join(f"{v:.4f}" for v in q),
+                     className="small text-muted")]))
+    if d.get("method"):
+        extra.append(html.Div(d["method"], className="small text-muted mt-2"))
     return dbc.Row([*cols, dbc.Col(extra, width=12)])
 
 
@@ -593,7 +610,8 @@ def thermal_view(t: dict) -> html.Div:
     alpha = t.get("linear_thermal_expansion_per_k") or []
     at = {k: (t.get(k) or [None])[-1] for k in ("volume_a3", "bulk_modulus_gpa", "heat_capacity_p")}
     tiles = dbc.Row([
-        _stat(f"α (linear) at {temps[-1]:.0f} K", f"{alpha[-1] * 1e6:.2f} ×10⁻⁶ K⁻¹" if alpha else "—"),
+        _stat(f"α (linear) at {temps[-1]:.0f} K", f"{alpha[-1] * 1e6:.2f} ×10⁻⁶ K⁻¹"
+              if alpha and alpha[-1] is not None else "—"),
         _stat(f"Volume at {temps[-1]:.0f} K", _fmt(at["volume_a3"], 3, "Å³"), f"{t.get('n_atoms')} atoms"),
         _stat(f"B at {temps[-1]:.0f} K", _fmt(at["bulk_modulus_gpa"], 1, "GPa"), f"{t['bulk_modulus_gpa'][0]:.1f} GPa at 0 K"
               if t.get("bulk_modulus_gpa") else None),
@@ -603,9 +621,12 @@ def thermal_view(t: dict) -> html.Div:
     for key, title, scale in (("gibbs_free_energy_ev", "Gibbs free energy G (eV/cell)", 1),
                               ("linear_thermal_expansion_per_k", "Linear thermal expansion (10⁻⁶ K⁻¹)", 1e6),
                               ("volume_a3", "Volume (Å³/cell)", 1), ("bulk_modulus_gpa", "Bulk modulus (GPa)", 1),
-                              ("heat_capacity_p", "Cp (J/(K·mol))", 1)):
+                              ("heat_capacity_p", "Cp (J/(K·mol))", 1), ("heat_capacity_v", "Cv (J/(K·mol))", 1),
+                              ("entropy_j_per_kmol", "Entropy S (J/(K·mol))", 1),
+                              ("enthalpy_ev", "Enthalpy H (eV/cell)", 1)):
         if t.get(key):
-            f = go.Figure(go.Scatter(x=temps, y=[v * scale for v in t[key]], line={"color": UP, "width": 2}))
+            f = go.Figure(go.Scatter(x=temps, y=[None if v is None else v * scale for v in t[key]],
+                                     line={"color": UP, "width": 2}))
             f.update_xaxes(title_text="Temperature (K)")
             f.update_yaxes(title_text=title)
             figs.append(dbc.Col(_graph(f, 280), lg=6))

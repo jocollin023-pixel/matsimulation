@@ -328,3 +328,19 @@ def test_phase4_views():
     assert "2e+05 S/m" in out and "-55.5 μV/K" in out and "150 cm²/(V·s)" in out and "τ = 10 fs" in out
     for kind in ("transport", "defects", "migration", "surface"):
         assert kind in cb.KIND_ORDER and kind in cb.KIND_TITLES
+
+
+def test_abinit_dfpt_fields_render():
+    """ABINIT DFPT results: polarization, zero-point energy, QHA curves with missing end points."""
+    diel = {"epsilon_electronic": [[9.2, 0, 0], [0, 9.2, 0], [0, 0, 9.2]], "polarization_c_per_m2": [0.1234, 0, 0],
+            "polarization_quantum_c_per_m2": [0.85, 0.85, 0.85], "method": "DFPT (ABINIT)"}
+    out = _render(rv.dielectric_view(diel))
+    assert "0.12340" in out and "0.8500" in out and "DFPT (ABINIT)" in out
+    th = {"temperature_k": [10, 20, 30], "volume_a3": [40.0, 40.1, 40.2], "bulk_modulus_gpa": [90, 89, 88],
+          "heat_capacity_p": [1.0, 2.0, 3.0], "heat_capacity_v": [1.0, 1.9, 2.8], "entropy_j_per_kmol": [0.1, 0.5, 1],
+          "enthalpy_ev": [-10.8, -10.79, None], "linear_thermal_expansion_per_k": [None, 1e-6, None], "n_atoms": 2}
+    out = _render(rv.thermal_view(th))
+    assert "Entropy S" in out and "Enthalpy H" in out and "Cv (J/(K·mol))" in out
+    ph = {"dos": {"frequencies": [0, 5, 10], "densities": [0, 1, 0]}, "zero_point_energy_ev": 0.1044,
+          "q_mesh": [4, 4, 4]}
+    assert "Zero-point energy 0.1044 eV/cell" in _render(rv.phonon_view(ph))

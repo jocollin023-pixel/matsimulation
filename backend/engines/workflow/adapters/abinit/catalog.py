@@ -24,7 +24,7 @@ def _applies(param: dict, *properties: str) -> dict:
     return {**param, "applies_to": list(properties)}
 
 
-RELAX_FIRST = ["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density"]
+RELAX_FIRST = ["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density", "polarization"]
 
 PROGRAM = {
     "program_id": PROGRAM_ID,
@@ -49,7 +49,8 @@ PROGRAM = {
         # engines: cost of one SCF of their cell, multiplied by their number of calculations (adapter)
         "stage_core_hours": {"relax": 5.0, "static": 1.2, "nscf_line": 1.5, "nscf_uniform": 2.0,
                              "eos": 1.2, "elastic": 1.2, "energetics": 0.4, "pdos": 2.0, "charge": 1.4,
-                             "surface": 1.2},
+                             "surface": 1.2, "phonons": 1.2, "dielectric": 1.2, "polarization": 1.2,
+                             "qha": 1.2},
     },
     "parameter_schema": [
         {"key": "ecut", "label": "Plane-wave cutoff", "program_key": "ecut", "type": "float", "unit": "Ha",
@@ -85,6 +86,13 @@ PROGRAM = {
         *_shared("eos_points", "eos_strain", "elastic_strain"),
         _applies(_shared("reference_box")[0], "formation_energy", "surfaces"),
         *_shared("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate"),
+        {"key": "ph_ngqpt", "label": "Phonon q-mesh", "program_key": "ngqpt", "type": "int", "unit": "n x n x n",
+         "min": 2, "max": 12, "default": 4, "recommended": 6,
+         "applies_to": ["phonons", "thermal_expansion", "dielectric"], "advanced": False,
+         "description": "Γ-centred q-point mesh of the DFPT calculations; force constants are Fourier "
+                        "interpolated from it. The cost grows with the number of irreducible q-points."},
+        _applies(_shared("thermal_t_max")[0], "phonons", "thermal_expansion"),
+        *[_applies(p, "thermal_expansion") for p in _shared("qha_points", "qha_strain")],
     ],
 }
 
@@ -110,6 +118,15 @@ PROPERTIES = [
                              "potentials and the electron localization function (cube files and planar "
                              "averages, abipy), electrons in atomic spheres."),
     property_doc(PROGRAM_ID, "surfaces", workflow_implementation="abinit.surfaces.slab"),
+    property_doc(PROGRAM_ID, "phonons", stages=["phonons"], workflow_implementation="abinit.dfpt.phonons",
+                 description="Phonon dispersion and DOS from density-functional perturbation theory (DFPT, "
+                             "anaddb), frequencies and eigenvectors at Γ, LO-TO splitting of polar insulators, "
+                             "dynamical stability, zero-point energy and the harmonic F, S, Cv and U."),
+    property_doc(PROGRAM_ID, "thermal_expansion", workflow_implementation="abinit.dfpt.qha",
+                 description="Quasi-harmonic G(T), H(T), S(T), V(T), thermal expansion, bulk modulus B(T), Cv and "
+                             "Cp from DFPT phonon DOS at several volumes (abipy QHA)."),
+    property_doc(PROGRAM_ID, "dielectric", workflow_implementation="abinit.dfpt.dielectric"),
+    property_doc(PROGRAM_ID, "polarization", workflow_implementation="abinit.dfpt.berry"),
 ]
 PROPERTIES.sort(key=lambda p: p["order"])
 

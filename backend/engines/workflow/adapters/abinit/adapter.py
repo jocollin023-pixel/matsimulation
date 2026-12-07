@@ -28,11 +28,16 @@ STAGE_LABELS = {
     "pdos": "Projected DOS (FATBANDS, abipy)",
     "charge": "Density, potentials and ELF (abipy)",
     "surface": "Slab: surface energy, work function, adsorption",
+    "phonons": "DFPT phonons on a q-mesh (anaddb, abipy)",
+    "dielectric": "DFPT: electric field, strain, Born charges (anaddb)",
+    "polarization": "Berry-phase polarization",
+    "qha": "DFPT phonons at several volumes, quasi-harmonic (abipy QHA)",
 }
 STAGE_DEPENDENCIES = {
     "relax": [], "static": ["relax"], "nscf_line": ["static"], "nscf_uniform": ["static"],
     "eos": ["relax"], "elastic": ["relax"], "energetics": ["relax"], "pdos": ["relax"], "charge": ["relax"],
-    "surface": ["relax"],
+    "surface": ["relax"], "phonons": ["relax"], "dielectric": ["relax"], "polarization": ["relax"],
+    "qha": ["relax"],
 }
 _ELEC = ("ecut", "kppa", "spin_mode", "smearing")
 STAGE_PARAMETERS = {
@@ -46,6 +51,10 @@ STAGE_PARAMETERS = {
     "pdos": (*_ELEC, "dos_kppa"),
     "charge": _ELEC,
     "surface": (*_ELEC, "tolmxf", "surface_miller", "slab_thickness", "slab_vacuum", "adsorbate", "reference_box"),
+    "phonons": (*_ELEC, "ph_ngqpt", "thermal_t_max"),
+    "dielectric": (*_ELEC, "ph_ngqpt"),
+    "polarization": _ELEC,
+    "qha": (*_ELEC, "tolmxf", "ph_ngqpt", "thermal_t_max", "qha_points", "qha_strain"),
 }
 ABINIT_RESULT_SOURCES = {
     "eos": (("eos",), None),
@@ -54,10 +63,22 @@ ABINIT_RESULT_SOURCES = {
     "pdos": (("dos", "charges", "magnetism"), None),
     "charge": (("charge_density", "charges", "magnetism"), None),
     "surface": (("surface",), None),
+    "phonons": (("phonons",), None),
+    "dielectric": (("dielectric", "vibrational_spectra", "elastic"), None),
+    "polarization": (("dielectric",), None),
+    "qha": (("thermal",), None),
 }
 RELAX_STEPS_PER_POINT = 4          # typical ionic steps of a fixed-cell relaxation, for the estimate
 ELASTIC_DEFORMATIONS = 24          # 6 independent strains x 4 magnitudes
 SLAB_SIZE_FACTOR = 4               # slab atoms relative to the bulk cell (thickness + vacuum), for the estimate
+
+
+def dfpt_counts(facts, ngqpt: int) -> tuple[int, int]:
+    """(irreducible q-points, irreducible atomic perturbations per q), rough symmetry reduction: each
+    perturbation costs about one SCF of the cell."""
+    import math
+    reduction = 8 if facts.spacegroup_number >= 195 else 4 if facts.spacegroup_number >= 75 else 2
+    return max(1, math.ceil(ngqpt ** 3 / reduction)), 3 * facts.n_inequivalent_sites
 
 
 class AbinitAdapter(StagedAdapter):
@@ -90,6 +111,16 @@ class AbinitAdapter(StagedAdapter):
         if key == "energetics":
             # material + per element: atom in a box and a relaxed reference crystal or molecule
             return 1 + len(set(request.structure.elements)) * (1 + 2 * RELAX_STEPS_PER_POINT)
+        nq, perts = dfpt_counts(request.structure, int(params.get("ph_ngqpt") or 4))
+        per_volume = 2 + nq * (1 + perts)          # probe + GS, then per q a non-SCF run and the perturbations
+        if key == "phonons":
+            return per_volume
+        if key == "dielectric":
+            return per_volume + 1 + 3 + 6           # DDK, electric field and strain at Γ
+        if key == "polarization":
+            return 2 * 3                            # probe + three Berry-phase directions
+        if key == "qha":
+            return int(params.get("qha_points") or 5) * (RELAX_STEPS_PER_POINT + per_volume)
         if key == "surface":
             extra = 3 * RELAX_STEPS_PER_POINT * 2 if params.get("adsorbate") not in (None, "none") else 0
             return 1 + RELAX_STEPS_PER_POINT * 2 + 1 + extra

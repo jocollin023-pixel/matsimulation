@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from backend.engines.workflow.adapters.abinit import electronic, energetics, engine, mechanics, surfaces
+from backend.engines.workflow.adapters.abinit import dfpt, electronic, energetics, engine, mechanics, surfaces
 from backend.engines.workflow.results.normalize import normalize
 
 from . import structures as st
@@ -31,7 +31,7 @@ SETTINGS = engine.abinit_settings(
     {"ecut": 20, "kppa": 200, "tolmxf": 2e-4, "relax_steps": 200, "eos_points": 7, "eos_strain": 0.06,
      "elastic_strain": 0.01, "reference_box": 9.0, "slab_thickness": 6.0, "slab_vacuum": 10.0,
      "surface_miller": "1 1 1"},
-    {"pseudos": [str(PSEUDO_DIR / "Al.oncvpsp"), str(PSEUDO_DIR / "Ni-sp.psp8")]})
+    {"pseudos": [str(PSEUDO_DIR / name) for name in ("Al.oncvpsp", "Ni-sp.psp8", "Si.oncvpsp", "33as.pspnc")]})
 
 
 def aluminium(a: float = 4.05):
@@ -50,7 +50,10 @@ class FakeRunner(engine.AbinitRunner):
 
     def __init__(self):
         self.inputs: dict[str, object] = {}
-        self.files: dict[str, dict[str, Path]] = {}       # run name -> {suffix: reference file}
+        self.files: dict[str, dict[str, Path]] = {}       # abinit run name -> {suffix: reference file}
+        self.anaddb_files: dict[str, dict[str, Path]] = {}   # anaddb run name -> {file name: reference file}
+        self.results: dict[str, dict] = {}                # ground-state name -> synthetic result (no EMT)
+        self.relax_gsr: dict[str, Path] = {}              # relaxation name -> reference GSR.nc
 
     @staticmethod
     def _atoms(inp):
@@ -71,7 +74,23 @@ class FakeRunner(engine.AbinitRunner):
 
     def ground_state(self, inp, name):
         self.inputs[name] = inp
+        if name in self.results:
+            return {**self._blank(inp), **self.results[name]}
         return self._result(self._atoms(inp))
+
+    @staticmethod
+    def _blank(inp) -> dict:
+        return {"energy": 0.0, "forces": [[0.0] * 3] * len(inp.structure), "stress": [[0.0] * 3] * 3,
+                "n_atoms": len(inp.structure), "efermi": 0.0, "bandgap": 0.0, "nsppol": 1, "magnetization": None,
+                "structure": inp.structure.as_dict()}
+
+    def anaddb(self, anaddb_inp, ddb, name):
+        self.inputs[name] = anaddb_inp
+        work = Path.cwd() / name
+        (work / engine.OUTDIR).mkdir(parents=True, exist_ok=True)
+        for target, source in self.anaddb_files[name].items():
+            shutil.copy(source, work / target)
+        return work
 
     def relax(self, inp, name):
         from ase.constraints import FixAtoms
@@ -79,6 +98,11 @@ class FakeRunner(engine.AbinitRunner):
         from ase.optimize import BFGS
 
         self.inputs[name] = inp
+        if name in self.relax_gsr:
+            work = Path.cwd() / name / engine.OUTDIR
+            work.mkdir(parents=True, exist_ok=True)
+            shutil.copy(self.relax_gsr[name], work / "out_GSR.nc")
+            return engine.read_relaxation(work.parent)
         atoms = self._atoms(inp)
         fixed = [i - 1 for i in (inp.get("iatfix") or [])]
         if fixed:
@@ -106,7 +130,7 @@ class FakeRunner(engine.AbinitRunner):
 @pytest.fixture
 def abinit(tmp_path, monkeypatch):
     fake = FakeRunner()
-    for module in (engine, electronic, surfaces):
+    for module in (engine, electronic, surfaces, dfpt):
         monkeypatch.setattr(module, "RUNNER", fake)
     work = tmp_path / "job"
     work.mkdir()
@@ -257,6 +281,135 @@ def test_surface_energy_of_al111(abinit):
     assert slab_inp["ngkpt"][2] == 1 and slab_inp["ionmov"] == 22
 
 
+# --- DFPT: phonons, dielectric, polarization, quasi-harmonic -----------------------------------------
+
+ALAS = REFS / "alas_phonons"
+ALAS_DTE = REFS / "alas_nl_dfpt"
+SI_QHA = REFS / "si_qha"
+
+
+def _phbst_structure(path):
+    with engine.abiopen(path) as f:
+        return f.structure.as_dict()
+
+
+def test_dfpt_multi_dataset_input():
+    si = st.silicon()
+    prim = dfpt.primitive(si.as_dict())
+    multi, ddb = dfpt.dfpt_input(prim, SETTINGS, insulator=True, ngqpt=2, strain=True)
+    qpts = dfpt.irreducible_qpoints(prim, 2)
+    assert [0.0, 0.0, 0.0] in qpts and len(qpts) == 3                 # Γ, L and X of the 2x2x2 mesh
+    assert multi.ndtset == 3 + 2 * (len(qpts) - 1) and ddb == [3, 5, 7]
+    gs, ddk, gamma = multi[0], multi[1], multi[2]
+    assert gs.get("occopt", 1) == 1 and gs["prtwf"] == 1 and gs["tolvrs"] == dfpt.GS_TOLVRS
+    assert ddk["rfelfd"] == 2 and ddk["iscf"] == -3 and "tolvrs" not in ddk and ddk["tolwfr"] == dfpt.NSCF_TOLWFR
+    assert gamma["rfphon"] == 1 and gamma["rfelfd"] == 3 and gamma["getddk"] == 2 and gamma["rfstrs"] == 3
+    assert gamma["rfatpol"] == [1, 2] and gamma["kptopt"] == 2
+    wfq, ph = multi[3], multi[4]
+    assert wfq["iscf"] == -2 and wfq["kptopt"] == 3 and wfq["qpt"] == ph["qpt"] != [0, 0, 0]
+    assert ph["getwfq"] == 4 and ph["getwfk"] == 1 and ph["rfphon"] == 1 and "rfelfd" not in ph
+    assert "ndtset 7" in engine.input_text(multi)
+    metal, ddb = dfpt.dfpt_input(prim, SETTINGS, insulator=False, ngqpt=2)
+    assert "rfelfd" not in metal[1] and metal[1]["rfphon"] == 1 and ddb == [2, 4, 6]
+
+
+def _alas_runs(abinit, name, insulator=True):
+    abinit.results[f"{name}_probe"] = {"bandgap": 1.5 if insulator else 0.0}
+    abinit.files[name] = {"_DS3_DDB": ALAS / "trf2_3_DDB"}
+
+
+def test_phonons_from_anaddb(abinit):
+    structure = _phbst_structure(ALAS / "trf2_5.out_PHBST.nc")
+    _alas_runs(abinit, "phonons")
+    abinit.anaddb_files["phonons_anaddb"] = {"outdata/out_PHBST.nc": ALAS / "trf2_5.out_PHBST.nc",
+                                             "outdata/out_PHDOS.nc": ALAS / "trf2_5.out_PHDOS.nc"}
+    doc = dfpt.abinit_phonons.original(structure, {**SETTINGS, "ph_ngqpt": 4})
+    anaddb_inp = abinit.inputs["phonons_anaddb"]
+    assert anaddb_inp["dipdip"] == 1 and list(anaddb_inp["ngqpt"]) == [4, 4, 4]
+    out = normalize("phonons", doc)
+    assert out["bands"]["segments"] and out["dos"]["frequencies"]
+    assert out["stability"]["dynamically_stable"] and not out["has_imaginary_modes"]
+    optical = [m for m in out["gamma_modes"] if m["kind"] == "optical"]
+    assert optical and 9 < optical[0]["frequency_thz"] < 12                  # AlAs TO ≈ 361 cm⁻¹
+    assert np.linalg.norm(optical[0]["eigendisplacement"]) == pytest.approx(1.0, abs=1e-3)
+    thermo = out["thermo"]
+    cv = thermo["heat_capacity"]
+    assert cv[0] == pytest.approx(0.0, abs=1e-6) and 45 < cv[-1] < 50.5          # Dulong-Petit 6R ≈ 49.9
+    assert doc["zero_point_energy_ev"] > 0 and doc["program"] == "abinit"
+
+
+def test_dielectric_born_charges_and_ir(abinit):
+    structure = _phbst_structure(ALAS / "trf2_5.out_PHBST.nc")
+    _alas_runs(abinit, "dielectric")
+    abinit.anaddb_files["dielectric_anaddb"] = {"anaddb.nc": ALAS_DTE / "AlAs_nl_dte_anaddb.nc"}
+    abinit.anaddb_files["dielectric_phonons"] = {"outdata/out_PHBST.nc": ALAS / "trf2_5.out_PHBST.nc",
+                                                 "outdata/out_PHDOS.nc": ALAS / "trf2_5.out_PHDOS.nc"}
+    doc = dfpt.abinit_dielectric.original(structure, SETTINGS)
+    assert abinit.inputs["dielectric"][2]["rfstrs"] == 3                     # Γ dataset with strain
+    out = normalize("dielectric", doc)
+    assert out["epsilon_electronic"][0][0] == pytest.approx(9.20, abs=0.01)
+    assert out["epsilon_total"][0][0] == pytest.approx(10.96, abs=0.01)
+    assert out["epsilon_ionic"][0][0] == pytest.approx(1.76, abs=0.02)
+    z = np.asarray(out["born_charges"])
+    assert z.shape == (2, 3, 3) and z[0, 0, 0] == pytest.approx(-z[1, 0, 0], abs=0.05) and abs(z[0, 0, 0]) > 1.5
+    ir = normalize("vibrational_spectra", doc)["modes"]
+    active = [m for m in ir if m["ir_active"]]
+    assert len(active) == 3 and all(m["ir_intensity"] == pytest.approx(1.0, abs=0.05) for m in active)
+
+
+def test_dielectric_refuses_metals(abinit):
+    _alas_runs(abinit, "dielectric", insulator=False)
+    with pytest.raises(RuntimeError, match="metallic"):
+        dfpt.abinit_dielectric.original(_phbst_structure(ALAS / "trf2_5.out_PHBST.nc"), SETTINGS)
+
+
+def test_berry_phase_polarization(abinit, monkeypatch):
+    abinit.results["berry_probe"] = {"bandgap": 1.0}
+    abinit.files["berry"] = {}
+
+    def fake(inp, name, *, inputs=None):
+        abinit.inputs[name] = inp
+        work = Path.cwd() / name
+        work.mkdir()
+        (work / "run.abo").write_text(
+            " Polarization in cartesian coordinates (a.u.):\n     Total:  0.1E-02  0.2E-02  0.3E-02\n"
+            " Polarization in cartesian coordinates (C/m^2):\n"
+            "     (the sum of the electronic and ionic Berry phase has been folded into [-1, 1])\n"
+            "     Electronic berry phase:  0.1E+00  0.1E+00  0.1E+00\n"
+            "     Total:   0.12345678E+00  -0.20000000E-01  0.00000000E+00\n")
+        return work
+    monkeypatch.setattr(abinit, "abinit", fake)
+    doc = dfpt.abinit_polarization.original(st.silicon().as_dict(), SETTINGS)
+    assert abinit.inputs["berry"]["berryopt"] == -1 and abinit.inputs["berry"].get("occopt", 1) == 1
+    out = normalize("dielectric", doc)
+    assert out["polarization_c_per_m2"] == [0.123457, -0.02, 0.0]
+    assert all(q > 0 for q in out["polarization_quantum_c_per_m2"])
+
+
+def test_quasi_harmonic_thermodynamics(abinit):
+    names = ["-4", "-2", "+0", "+2", "+4", "+6"]
+    for i, n in enumerate(names, start=1):
+        abinit.relax_gsr[f"qha_v{i}"] = SI_QHA / f"mp-149_{n}_GSR.nc"
+        abinit.results[f"qha_v{i}_dfpt_probe"] = {"bandgap": 0.5}
+        abinit.files[f"qha_v{i}_dfpt"] = {"_DS3_DDB": ALAS / "trf2_3_DDB"}
+        abinit.anaddb_files[f"qha_v{i}_anaddb"] = {"outdata/out_PHDOS.nc": SI_QHA / f"mp-149_{n}_PHDOS.nc"}
+    structure = engine.read_ground_state_structure(SI_QHA / "mp-149_+0_GSR.nc") \
+        if hasattr(engine, "read_ground_state_structure") else None
+    with engine.abiopen(SI_QHA / "mp-149_+0_GSR.nc") as g:
+        structure = g.structure.as_dict()
+    doc = dfpt.abinit_qha.original(structure, {**SETTINGS, "qha_points": 6, "thermal_t_max": 800})
+    out = normalize("thermal", doc)
+    t = np.asarray(out["temperature_k"])
+    i300 = int(np.argmin(np.abs(t - 300)))
+    linear = out["linear_thermal_expansion_per_k"][i300]
+    assert 2e-6 < linear < 5e-6                                   # Si: 2.6e-6 /K at room temperature (GGA: higher)
+    assert out["thermal_expansion_per_k"][i300] == pytest.approx(3 * linear, rel=1e-3)
+    assert out["volume_a3"][-1] > out["volume_a3"][i300]
+    assert out["heat_capacity_p"][i300] > out["heat_capacity_v"][i300] > 15
+    assert 70 < out["bulk_modulus_gpa"][i300] < 100
+    assert out["entropy_j_per_kmol"][i300] > 0 and out["enthalpy_ev"][i300] > out["gibbs_free_energy_ev"][i300]
+
+
 # --- catalog, plan and flow --------------------------------------------------------------------
 
 def abinit_req(mid, properties, **params):
@@ -278,3 +431,19 @@ def test_phase1_properties_plan_and_build(auth_client, catalog, gateway):
     assert resp.status_code == 201, resp.json()
     flow, _ = gateway.submissions[0]
     assert [j.name for j in flow.jobs] == ["relax", "eos", "elastic", "energetics", "pdos", "charge", "surface"]
+
+
+def test_phase2_properties_plan_and_build(auth_client, catalog, gateway):
+    from shared.enums import UserRole
+    client, _ = auth_client("erin", role=UserRole.EXPERT)
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    props = ["phonons", "thermal_expansion", "dielectric", "polarization"]
+    body = client.post("/api/v1/calculations/plan/", abinit_req(mid, props), format="json").json()
+    assert body["valid"], body
+    assert [s["key"] for s in body["plan"]["stages"]] == ["relax", "phonons", "dielectric", "polarization", "qha"]
+    costs = {s["key"]: s["core_hours"] for s in body["plan"]["stages"]}
+    assert costs["qha"] > costs["phonons"] > costs["polarization"]
+    resp = submit(client, abinit_req(mid, props))
+    assert resp.status_code == 201, resp.json()
+    flow, _ = gateway.submissions[0]
+    assert [j.name for j in flow.jobs] == ["relax", "phonons", "dielectric", "polarization", "qha"]

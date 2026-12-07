@@ -17,6 +17,10 @@ Property engines (jobflow jobs in this package that run ABINIT directly and read
 | pdos         | ``abinit_pdos``: prtdos 3 on the dense mesh, FATBANDS.nc (electronic)      |
 | charge       | ``abinit_charge``: DEN/VHA/VPSP/POT/ELF fields (electronic)                |
 | surface      | ``abinit_surface``: surface energy, work function, adsorption (surfaces)   |
+| phonons      | ``abinit_phonons``: DFPT q-mesh, mrgddb, anaddb bands/DOS/thermo (dfpt)    |
+| dielectric   | ``abinit_dielectric``: ε∞, ε0, Born charges, piezo, IR (dfpt)              |
+| polarization | ``abinit_polarization``: Berry phase (dfpt)                                |
+| qha          | ``abinit_qha``: DFPT phonon DOS at several volumes, abipy QHA (dfpt)       |
 
 Every engine starts from the relaxed structure (atomate2's relax output) when the relax stage is planned.
 
@@ -51,6 +55,12 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
         )
         from jobflow import Flow
 
+    from backend.engines.workflow.adapters.abinit.dfpt import (
+        abinit_dielectric,
+        abinit_phonons,
+        abinit_polarization,
+        abinit_qha,
+    )
     from backend.engines.workflow.adapters.abinit.electronic import abinit_charge, abinit_pdos
     from backend.engines.workflow.adapters.abinit.energetics import abinit_energetics
     from backend.engines.workflow.adapters.abinit.engine import abinit_settings
@@ -79,7 +89,9 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
         current = relax.output.structure
 
     for key, engine in (("eos", abinit_eos), ("elastic", abinit_elastic), ("energetics", abinit_energetics),
-                        ("pdos", abinit_pdos), ("charge", abinit_charge), ("surface", abinit_surface)):
+                        ("pdos", abinit_pdos), ("charge", abinit_charge), ("surface", abinit_surface),
+                        ("phonons", abinit_phonons), ("dielectric", abinit_dielectric),
+                        ("polarization", abinit_polarization), ("qha", abinit_qha)):
         if key in stages:
             add(engine(current, settings), key)
 

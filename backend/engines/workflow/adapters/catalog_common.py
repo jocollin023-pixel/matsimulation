@@ -101,6 +101,16 @@ PROPERTY_INFO = {
         expected_outputs=["gamma_modes", "ir_intensities", "raman_activities", "born_charges",
                           "dielectric_tensor"],
         visualization_types=["spectrum", "table"], base_credits=6.0, order=58),
+    "dielectric": dict(
+        name="Dielectric, Born charges and piezoelectricity", category="optical",
+        description="Electronic and static dielectric tensors, Born effective charges, piezoelectric and "
+                    "relaxed-ion elastic tensors and infrared-active modes (density-functional perturbation theory).",
+        expected_outputs=["dielectric_tensor", "born_charges", "piezoelectric_tensor", "ir_intensities"],
+        visualization_types=["tensor", "table"], base_credits=6.0, order=101),
+    "polarization": dict(
+        name="Electric polarization", category="transport",
+        description="Berry-phase electric polarization of an insulator and the polarization quantum.",
+        expected_outputs=["polarization"], visualization_types=["table"], base_credits=2.0, order=106),
     "point_defects": dict(
         name="Point defects", category="defects",
         description="Formation energies of neutral vacancies, interstitials and substitutional dopants in a "
@@ -146,6 +156,8 @@ STANDARD_STAGES = {
     "thermal_conductivity": (["thermal_conductivity"], "always"),
     "optics": (["optics"], "optional"),
     "raman_ir": (["dfpt"], "always"),
+    "dielectric": (["dielectric"], "always"),
+    "polarization": (["polarization"], "optional"),
     "point_defects": (["defects"], "always"),
     "migration_barrier": (["migration"], "always"),
     "surfaces": (["surface"], "always"),

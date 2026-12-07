@@ -334,7 +334,8 @@ def phonons(doc: dict) -> dict:
                                       "heat_capacity": "J/(K·mol)", "internal_energy": "J/mol"}}
     if "bands" not in result and "dos" not in result:
         raise NormalizationError("The phonon document has neither a band structure nor a DOS.")
-    for key in ("gamma_modes", "stability", "supercell_matrix", "n_displacements"):     # QE phonon engine
+    for key in ("gamma_modes", "stability", "supercell_matrix", "n_displacements",      # QE phonon engine
+                "zero_point_energy_ev", "q_mesh", "method"):                             # ABINIT DFPT engine
         if doc.get(key) is not None:
             result[key] = doc[key]
     return result
@@ -344,6 +345,8 @@ def elastic(doc: dict) -> dict:
     """Elastic tensor (Voigt, GPa) and derived moduli from atomate2's ElasticDocument."""
     tensor = doc.get("elastic_tensor") or {}
     voigt = tensor.get("ieee_format") or tensor.get("raw")
+    if voigt is None and isinstance(doc.get("dielectric"), dict):
+        return None                       # DFPT document without the strain response (ABINIT dielectric engine)
     if voigt is None:
         raise NormalizationError("The elastic document has no elastic tensor.")
     arr = np.asarray(voigt, dtype=float)
