@@ -619,6 +619,9 @@ NORMALIZERS = {
     "surface": lambda doc: _section(doc, "surface", "surface_energy_j_per_m2", "surface energy"),
     "transport": lambda doc: _section(doc, "transport", "temperature_k", "transport coefficients"),
     "spin_orbit": lambda doc: _section(doc, "spin_orbit", "bandgap_soc_ev", "spin-orbit band structure"),
+    "gw": lambda doc: _section(doc, "gw", "qp_gap_ev", "quasiparticle energies"),
+    "excitons": lambda doc: _section(doc, "excitons", "energy_ev", "excitonic dielectric function"),
+    "hubbard": lambda doc: _section(doc, "hubbard", "gga_plus_u", "DFT+U ground state"),
 }
 
 

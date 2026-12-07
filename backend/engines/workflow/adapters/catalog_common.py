@@ -142,6 +142,24 @@ PROPERTY_INFO = {
         expected_outputs=["electrical_conductivity", "seebeck_coefficient", "electronic_thermal_conductivity",
                           "mobility"],
         visualization_types=["line"], base_credits=4.0, order=105),
+    "gw": dict(
+        name="Quasiparticle gap (GW)", category="advanced",
+        description="One-shot G₀W₀ quasiparticle energies: corrected band gap, band-edge shifts, renormalization "
+                    "factors and the quasiparticle band structure.",
+        expected_outputs=["quasiparticle_gap", "qp_corrections", "band_structure"],
+        visualization_types=["band_structure", "table"], base_credits=20.0, order=130),
+    "bse": dict(
+        name="Excitons and optical absorption (BSE)", category="advanced",
+        description="Optical absorption with electron-hole interaction from the Bethe-Salpeter equation: "
+                    "excitonic dielectric function, first excitonic peak and exciton binding estimate.",
+        expected_outputs=["excitonic_dielectric_function", "absorption", "exciton_binding_energy"],
+        visualization_types=["spectrum"], base_credits=20.0, order=131),
+    "dft_u": dict(
+        name="DFT+U (Hubbard correction)", category="advanced",
+        description="Ground state with a Hubbard U on the d or f shell compared with plain DFT: band gap, band "
+                    "edges and magnetic moments.",
+        expected_outputs=["band_gap", "magnetic_moments"], visualization_types=["table"], base_credits=4.0,
+        order=132),
 }
 
 # (property, stages, relaxation rule) used by most programs
@@ -169,6 +187,9 @@ STANDARD_STAGES = {
     "migration_barrier": (["migration"], "always"),
     "surfaces": (["surface"], "always"),
     "transport": (["static", "nscf_uniform", "transport"], "optional"),
+    "gw": (["gw"], "optional"),
+    "bse": (["bse"], "optional"),
+    "dft_u": (["hubbard"], "optional"),
 }
 
 

@@ -28,6 +28,9 @@ Property engines (jobflow jobs in this package that run ABINIT directly and read
 | soc_bands    | ``abinit_soc_bands``: spinor band structure vs scalar-relativistic         |
 | defects      | ``abinit_defects``: charged defects, corrections, levels, binding (defects) |
 | migration    | ``abinit_migration``: climbing-image NEB with ABINIT forces (defects)      |
+| gw           | ``abinit_gw``: G₀W₀ plasmon-pole, SIGRES quasiparticles (excited)          |
+| bse          | ``abinit_bse``: Bethe-Salpeter, model dielectric function, MDF (excited)   |
+| hubbard      | ``abinit_hubbard``: PAW DFT+U versus U = 0 (hubbard)                       |
 
 Every engine starts from the relaxed structure (atomate2's relax output) when the relax stage is planned.
 
@@ -69,6 +72,8 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
         abinit_qha,
     )
     from backend.engines.workflow.adapters.abinit.defects import abinit_defects, abinit_migration
+    from backend.engines.workflow.adapters.abinit.excited import abinit_bse, abinit_gw
+    from backend.engines.workflow.adapters.abinit.hubbard import abinit_hubbard
     from backend.engines.workflow.adapters.abinit.electronic import abinit_charge, abinit_pdos
     from backend.engines.workflow.adapters.abinit.energetics import abinit_energetics
     from backend.engines.workflow.adapters.abinit.magnetism import (
@@ -108,7 +113,8 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
                         ("polarization", abinit_polarization), ("qha", abinit_qha), ("optics", abinit_optics),
                         ("transport", abinit_transport), ("magnetic", abinit_magnetic),
                         ("magnetic_anisotropy", abinit_magnetic_anisotropy), ("soc_bands", abinit_soc_bands),
-                        ("defects", abinit_defects), ("migration", abinit_migration)):
+                        ("defects", abinit_defects), ("migration", abinit_migration),
+                        ("gw", abinit_gw), ("bse", abinit_bse), ("hubbard", abinit_hubbard)):
         if key in stages:
             add(engine(current, settings), key)
 

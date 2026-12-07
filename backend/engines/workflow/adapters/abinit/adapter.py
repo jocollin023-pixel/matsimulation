@@ -39,6 +39,9 @@ STAGE_LABELS = {
     "soc_bands": "Spin-orbit band structure",
     "defects": "Point defects: charge states, corrections, levels",
     "migration": "Vacancy migration (nudged elastic band)",
+    "gw": "G₀W₀ quasiparticles (screening + self-energy)",
+    "bse": "Bethe-Salpeter excitonic absorption",
+    "hubbard": "DFT+U and plain DFT (PAW)",
 }
 STAGE_DEPENDENCIES = {
     "relax": [], "static": ["relax"], "nscf_line": ["static"], "nscf_uniform": ["static"],
@@ -46,6 +49,7 @@ STAGE_DEPENDENCIES = {
     "surface": ["relax"], "phonons": ["relax"], "dielectric": ["relax"], "polarization": ["relax"],
     "qha": ["relax"], "optics": ["relax"], "transport": ["relax"], "magnetic": ["relax"],
     "magnetic_anisotropy": ["relax"], "soc_bands": ["relax"], "defects": ["relax"], "migration": ["relax"],
+    "gw": ["relax"], "bse": ["relax"], "hubbard": ["relax"],
 }
 _ELEC = ("ecut", "kppa", "spin_mode", "smearing")
 STAGE_PARAMETERS = {
@@ -71,6 +75,9 @@ STAGE_PARAMETERS = {
     "defects": (*_ELEC, "tolmxf", "defect_min_length", "defect_dopant", "defect_max_interstitials",
                 "defect_charges", "defect_dielectric", "reference_box"),
     "migration": (*_ELEC, "tolmxf", "defect_min_length", "neb_images", "neb_fmax"),
+    "gw": (*_ELEC, "gw_nband_factor", "gw_ecuteps", "gw_ecutsigx"),
+    "bse": (*_ELEC, "gw_ecuteps", "bse_nband_below", "bse_nband_above", "bse_scissor", "bse_epsinf"),
+    "hubbard": (*_ELEC, "hubbard_u", "hubbard_j"),
 }
 ABINIT_RESULT_SOURCES = {
     "eos": (("eos",), None),
@@ -90,12 +97,18 @@ ABINIT_RESULT_SOURCES = {
     "soc_bands": (("band_structure", "band_analysis", "spin_orbit"), None),
     "defects": (("defects",), None),
     "migration": (("migration",), None),
+    "gw": (("gw",), None),
+    "bse": (("excitons",), None),
+    "hubbard": (("hubbard",), None),
 }
 RELAX_STEPS_PER_POINT = 4          # typical ionic steps of a fixed-cell relaxation, for the estimate
 ELASTIC_DEFORMATIONS = 24          # 6 independent strains x 4 magnitudes
 SLAB_SIZE_FACTOR = 4
 MAGNETIC_RUNS = 6                  # non-magnetic, ferromagnetic and up to four orderings (some in doubled cells)
 SOC_FACTOR = 6.0                   # non-collinear spin-orbit SCF relative to a collinear one
+GW_RESPONSE_FACTOR = 6.0           # screening + self-energy relative to one SCF, per multiple of occupied bands
+BSE_FACTOR = 12.0                  # BSE Hamiltonian + Haydock on the shifted mesh relative to one SCF
+PAW_FACTOR = 1.5                   # PAW fine grid relative to norm-conserving
 NEB_ITERATIONS = 40                # typical climbing-image NEB optimizer steps
 ANISOTROPY_DIRECTIONS = 4               # slab atoms relative to the bulk cell (thickness + vacuum), for the estimate
 
@@ -179,6 +192,14 @@ class AbinitAdapter(StagedAdapter):
             return defect_runs(request)
         if key == "migration":
             return 2 * (2 * RELAX_STEPS_PER_POINT + int(params.get("neb_images") or 5) * NEB_ITERATIONS)
+        if key == "gw":
+            # SCF + non-SCF with many empty bands + screening and self-energy (each ~ several SCFs per band set)
+            factor = float(params.get("gw_nband_factor") or 4)
+            return 2 + factor + GW_RESPONSE_FACTOR * factor
+        if key == "bse":
+            return 2 + BSE_FACTOR
+        if key == "hubbard":
+            return 2 * PAW_FACTOR
         if key == "surface":
             extra = 3 * RELAX_STEPS_PER_POINT * 2 if params.get("adsorbate") not in (None, "none") else 0
             return 1 + RELAX_STEPS_PER_POINT * 2 + 1 + extra
@@ -200,7 +221,7 @@ class AbinitAdapter(StagedAdapter):
             sites, nk = facts.n_sites * multiple, max(1, round(nk / multiple))
         cost = self.scaled_cost(model, base_key, request, sites=sites, kpoints=nk,
                                 basis_ratio=params["ecut"] / model["reference_ecut"],
-                                spin=params.get("spin_mode") == "polarized" or key in ("magnetic", "defects"))
+                                spin=params.get("spin_mode") == "polarized" or key in ("magnetic", "defects", "hubbard"))
         if key == "soc_bands":
             cost *= SOC_FACTOR / 2                 # spinor runs (half of the stage is scalar-relativistic)
         return cost * self.calculations_per_stage(key, request), 1

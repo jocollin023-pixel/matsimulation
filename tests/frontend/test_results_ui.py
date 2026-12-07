@@ -382,3 +382,27 @@ def test_abinit_charged_defects_render():
     for text in ("Charge states", "ε(+1/+0)", "Franck-Condon", "0.300", "Dopant-vacancy pair", "0.420",
                  "Moment (μB)", "ε = 12.9", "no potential alignment", "V_Ga"):
         assert text in out, text
+
+
+def test_abinit_excited_state_views_render():
+    gw = {"qp_gap_ev": 1.21, "ks_gap_ev": 0.52, "gap_correction_ev": 0.69, "vbm_shift_ev": -0.3,
+          "cbm_shift_ev": 0.39, "qp_direct_gap_ev": 3.2, "ks_direct_gap_ev": 2.55,
+          "quasiparticles": [{"kpoint": [0, 0, 0], "band": 4, "e_ks_ev": 5.6, "e_qp_ev": 5.3, "correction_ev": -0.3,
+                              "z": 0.78}],
+          "qp_bands": {"distance": [0, 1], "labels": [{"distance": 0, "label": "Γ"}, {"distance": 1, "label": "X"}],
+                       "bands_ev": [[0, -1], [1.2, 1.5]], "first_band": 4, "reference": "quasiparticle VBM"},
+          "warnings": [], "method": "One-shot G₀W₀"}
+    out = _render(rv.gw_view(gw))
+    assert "1.210 eV" in out and "0.690 eV" in out and "+-0.300" not in out and "-0.300" in out
+    bse = {"energy_ev": [1, 2, 3], "imaginary": [0, 5, 1], "first_peak_ev": 3.1, "exciton_binding_ev": 0.08,
+           "eps_static": 12.4, "epsinf_model": 12, "scissor_ev": 0.8, "band_range": [1, 8],
+           "qp_rpa": {"energy_ev": [1, 2], "imaginary": [0, 3]}, "warnings": ["No scissor"]}
+    out = _render(rv.excitons_view(bse))
+    assert "3.100 eV" in out and "0.080 eV" in out and "No scissor" in out and "1–8" in out
+    hu = {"u_ev": 6.0, "j_ev": 1.0, "u_eff_ev": 5.0, "shells": [{"element": "Ni", "l": "d"}],
+          "gga": {"bandgap_ev": 0.4, "site_moments": [1.1, -1.1]},
+          "gga_plus_u": {"bandgap_ev": 2.9, "site_moments": [1.6, -1.6]}, "gap_change_ev": 2.5}
+    out = _render(rv.hubbard_view(hu))
+    assert "5.00 eV" in out and "Ni d" in out and "2.500 eV" in out and "1.600" in out
+    for kind in ("gw", "excitons", "hubbard"):
+        assert kind in cb.KIND_ORDER and cb.KIND_TITLES[kind]

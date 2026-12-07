@@ -25,7 +25,7 @@ def _applies(param: dict, *properties: str) -> dict:
 
 
 RELAX_FIRST = ["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density", "polarization",
-               "optics", "transport", "magnetism", "magnetic_anisotropy", "spin_orbit_bands"]
+               "optics", "transport", "magnetism", "magnetic_anisotropy", "spin_orbit_bands", "gw", "bse", "dft_u"]
 
 PROGRAM = {
     "program_id": PROGRAM_ID,
@@ -53,7 +53,7 @@ PROGRAM = {
                              "surface": 1.2, "phonons": 1.2, "dielectric": 1.2, "polarization": 1.2,
                              "qha": 1.2, "optics": 1.2, "transport": 1.2, "magnetic": 1.2,
                              "magnetic_anisotropy": 1.2, "soc_bands": 1.2, "defects": 1.2,
-                             "migration": 1.2},
+                             "migration": 1.2, "gw": 1.2, "bse": 1.2, "hubbard": 1.2},
     },
     "parameter_schema": [
         {"key": "ecut", "label": "Plane-wave cutoff", "program_key": "ecut", "type": "float", "unit": "Ha",
@@ -111,6 +111,38 @@ PROGRAM = {
          "description": "Static dielectric constant ε0 of the host for the point-charge image correction of charged "
                         "defects (take it from the dielectric property)."},
         *_shared("neb_images", "neb_fmax"),
+        {"key": "gw_nband_factor", "label": "GW bands (x occupied)", "program_key": "nband", "type": "float",
+         "unit": None, "min": 2, "max": 20, "default": 4, "recommended": 6, "applies_to": ["gw"],
+         "advanced": False, "description": "Bands in the screening and the self-energy: this multiple of the "
+                                           "occupied bands. Quasiparticle gaps converge slowly with it."},
+        {"key": "gw_ecuteps", "label": "Screening cutoff", "program_key": "ecuteps", "type": "float", "unit": "Ha",
+         "min": 1, "max": 30, "default": 6, "recommended": 8, "applies_to": ["gw", "bse"], "advanced": False,
+         "description": "Plane-wave cutoff of the dielectric matrix (GW) and of the BSE screened interaction."},
+        {"key": "gw_ecutsigx", "label": "Exchange cutoff", "program_key": "ecutsigx", "type": "float",
+         "unit": "Ha", "min": 0, "max": 120, "default": 0, "recommended": 0, "applies_to": ["gw"],
+         "advanced": True, "description": "Cutoff of the exchange part of the self-energy; 0 = the wavefunction "
+                                          "cutoff."},
+        {"key": "bse_nband_below", "label": "Occupied bands in the e-h basis", "program_key": "bs_loband",
+         "type": "int", "unit": None, "min": 1, "max": 20, "default": 4, "recommended": 4, "applies_to": ["bse"],
+         "advanced": False, "description": "Highest occupied bands included in the electron-hole basis."},
+        {"key": "bse_nband_above", "label": "Empty bands in the e-h basis", "program_key": "nband", "type": "int",
+         "unit": None, "min": 1, "max": 20, "default": 4, "recommended": 6, "applies_to": ["bse"],
+         "advanced": False, "description": "Lowest empty bands included in the electron-hole basis."},
+        {"key": "bse_scissor", "label": "Scissor shift", "program_key": "mbpt_sciss", "type": "float", "unit": "eV",
+         "min": 0, "max": 10, "default": 0, "recommended": 0, "applies_to": ["bse"], "advanced": False,
+         "description": "Opens the Kohn-Sham gap to the quasiparticle gap (take the gap correction of the GW "
+                        "property)."},
+        {"key": "bse_epsinf", "label": "ε∞ of the model screening", "program_key": "mdf_epsinf", "type": "float",
+         "unit": None, "min": 1, "max": 100, "default": 12, "recommended": 12, "applies_to": ["bse"],
+         "advanced": False, "description": "Electronic dielectric constant of the model dielectric function (take "
+                                           "ε∞ from the dielectric property)."},
+        {"key": "hubbard_u", "label": "Hubbard U", "program_key": "upawu", "type": "float", "unit": "eV",
+         "min": 0, "max": 12, "default": 4, "recommended": 4, "applies_to": ["dft_u"], "advanced": False,
+         "description": "On-site Coulomb U on the d shell of transition metals and the f shell of lanthanides "
+                        "and actinides."},
+        {"key": "hubbard_j", "label": "Hund's J", "program_key": "jpawu", "type": "float", "unit": "eV",
+         "min": 0, "max": 3, "default": 0, "recommended": 0, "applies_to": ["dft_u"], "advanced": True,
+         "description": "On-site exchange J (U_eff = U − J)."},
     ],
 }
 
@@ -167,6 +199,10 @@ PROPERTIES = [
                  expected_outputs=["formation_energy", "transition_levels", "optical_levels", "defect_states",
                                    "binding_energy"]),
     property_doc(PROGRAM_ID, "migration_barrier", workflow_implementation="abinit.defects.neb"),
+    property_doc(PROGRAM_ID, "gw", workflow_implementation="abinit.excited.g0w0"),
+    property_doc(PROGRAM_ID, "bse", workflow_implementation="abinit.excited.bse"),
+    property_doc(PROGRAM_ID, "dft_u", workflow_implementation="abinit.hubbard.dftu",
+                 requires=["PAW datasets (method setting paw_pseudos)"]),
 ]
 PROPERTIES.sort(key=lambda p: p["order"])
 

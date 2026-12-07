@@ -21,6 +21,8 @@ from backend.engines.workflow.adapters.abinit import (
     electronic,
     energetics,
     engine,
+    excited,
+    hubbard,
     magnetism,
     mechanics,
     optics,
@@ -148,7 +150,7 @@ class FakeRunner(engine.AbinitRunner):
 @pytest.fixture
 def abinit(tmp_path, monkeypatch):
     fake = FakeRunner()
-    for module in (engine, electronic, surfaces, dfpt, optics, magnetism):
+    for module in (engine, electronic, surfaces, dfpt, optics, magnetism, excited):
         monkeypatch.setattr(module, "RUNNER", fake)
     work = tmp_path / "job"
     work.mkdir()
@@ -664,6 +666,81 @@ def test_phase4_properties_plan_and_build(auth_client, catalog, gateway):
     assert body["valid"], body
     stages = ["relax", "defects", "migration"]
     assert [s["key"] for s in body["plan"]["stages"]] == stages
+    resp = submit(client, abinit_req(mid, props))
+    assert resp.status_code == 201, resp.json()
+    flow, _ = gateway.submissions[0]
+    assert [j.name for j in flow.jobs] == stages
+
+
+# --- phase 5: GW, BSE, DFT+U --------------------------------------------------------------------
+
+def _silicon():
+    from pymatgen.core import Lattice, Structure
+    return Structure(Lattice.from_parameters(3.84, 3.84, 3.84, 60, 60, 60), ["Si", "Si"],
+                     [[0, 0, 0], [0.25, 0.25, 0.25]])
+
+
+SI_SETTINGS = {**SETTINGS, "ecut": 8.0, "kppa": 100, "pseudos": [str(PSEUDO_DIR / "14si.pspnc")]}
+
+
+def test_gw_input_and_quasiparticle_gap(abinit):
+    multi, nband = excited.gw_input(_silicon(), SI_SETTINGS)
+    assert multi.ndtset == 4 and nband == 16                                   # 4 x 4 occupied bands
+    assert [multi[i]["optdriver"] for i in (2, 3)] == [3, 4]
+    assert multi[3]["getscr"] == 3 and multi[3]["ecutsigx"] == 8.0 and multi[1]["getden"] == 1
+    abinit.files["gw"] = {"_DS4_SIGRES.nc": REFS / "si_g0w0" / "si_g0w0ppm_nband30_SIGRES.nc"}
+    out = normalize("gw", excited.abinit_gw.original(_silicon().as_dict(), SI_SETTINGS))
+    assert 0.4 < out["ks_gap_ev"] < out["qp_gap_ev"] < 1.5                     # GW opens the Si gap
+    assert out["gap_correction_ev"] == pytest.approx(out["qp_gap_ev"] - out["ks_gap_ev"], abs=1e-3)
+    assert out["vbm_shift_ev"] < out["cbm_shift_ev"]
+    assert all(0.5 < r["z"] < 1.0 for r in out["quasiparticles"])
+    bands = out["qp_bands"]
+    assert bands and len(bands["bands_ev"][0]) == len(bands["distance"]) and bands["labels"][0]["label"] == "Γ"
+    assert max(max(b) for b in bands["bands_ev"][:4]) == pytest.approx(0.0, abs=1e-3)   # VBM = 0
+
+
+def test_bse_input_and_excitonic_absorption(abinit):
+    settings = {**SI_SETTINGS, "bse_scissor": 0.8, "bse_epsinf": 12.0}
+    multi, lo, hi = excited.bse_input(_silicon(), settings)
+    assert (lo, hi) == (1, 8) and multi[2]["optdriver"] == 99
+    assert multi[2]["getwfk"] == 2 and multi[2]["mbpt_sciss"] == pytest.approx(0.8 / engine.HA_EV)
+    abinit.files["bse"] = {"_DS3_MDF.nc": REFS / "si_bse" / "tbs_4o_DS2_MDF.nc"}
+    out = normalize("excitons", excited.abinit_bse.original(_silicon().as_dict(), settings))
+    assert out["energy_ev"][0] > 0 and len(out["energy_ev"]) == len(out["imaginary"])
+    assert 2.5 < out["first_peak_ev"] < 4.5 and out["eps_static"] > 10
+    assert out["exciton_binding_ev"] >= 0 and out["qp_rpa"]["imaginary"]
+    assert not out["warnings"]
+
+
+def test_dft_plus_u_needs_paw_and_d_elements(abinit):
+    with pytest.raises(engine.PseudopotentialError):
+        hubbard.abinit_hubbard.original(_fcc_ni().as_dict(), SETTINGS)
+    paw = {**SETTINGS, "paw_pseudos": [str(PSEUDO_DIR / "28ni.paw"), str(PSEUDO_DIR / "Al.GGA_PBE-JTH.xml")],
+           "hubbard_u": 6.0, "hubbard_j": 1.0}
+    with pytest.raises(ValueError):
+        hubbard.abinit_hubbard.original(aluminium().as_dict(), paw)
+    out = normalize("hubbard", hubbard.abinit_hubbard.original(ni3al().as_dict(), paw))
+    inp = abinit.inputs["gga_plus_u"]
+    types = hubbard.species_order(ni3al(), paw)
+    assert inp["usepawu"] == 1 and inp["pawecutdg"] == 2 * paw["ecut"] and inp["nsppol"] == 2
+    assert [inp["lpawu"][types.index(el)] for el in ("Ni", "Al")] == [2, -1]
+    assert inp["upawu"][types.index("Ni")] == pytest.approx(6.0 / engine.HA_EV)
+    assert "usepawu" not in abinit.inputs["gga_paw"].to_string()
+    assert out["u_eff_ev"] == 5.0 and out["shells"] == [{"element": "Ni", "l": "d"}]
+    assert out["gga"]["energy_ev"] == out["gga_plus_u"]["energy_ev"]           # EMT ignores U
+
+
+def test_phase5_properties_plan_and_build(auth_client, catalog, gateway):
+    from shared.enums import UserRole
+    client, _ = auth_client("erin", role=UserRole.EXPERT)
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    props = ["gw", "bse"]
+    body = client.post("/api/v1/calculations/plan/", abinit_req(mid, props), format="json").json()
+    assert body["valid"], body
+    stages = ["relax", "gw", "bse"]
+    assert [s["key"] for s in body["plan"]["stages"]] == stages
+    costs = {s["key"]: s["core_hours"] for s in body["plan"]["stages"]}
+    assert costs["gw"] > costs["relax"]
     resp = submit(client, abinit_req(mid, props))
     assert resp.status_code == 201, resp.json()
     flow, _ = gateway.submissions[0]

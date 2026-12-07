@@ -880,3 +880,94 @@ def spin_orbit_view(so: dict) -> html.Div:
     if so.get("method"):
         parts.append(html.Div(so["method"], className="small text-muted"))
     return html.Div(parts)
+
+
+def gw_view(g: dict) -> html.Div:
+    """G₀W₀ quasiparticle gaps, corrections and the interpolated quasiparticle bands (ABINIT SIGRES)."""
+    parts = [dbc.Row([
+        _stat("Quasiparticle gap", _fmt(g.get("qp_gap_ev"), 3, "eV"), "G₀W₀"),
+        _stat("Kohn-Sham gap", _fmt(g.get("ks_gap_ev"), 3, "eV"), "DFT"),
+        _stat("Gap correction", _fmt(g.get("gap_correction_ev"), 3, "eV"),
+              f"VBM {_num(g.get('vbm_shift_ev'))} · CBM {_num(g.get('cbm_shift_ev'))} eV"),
+        *([_stat("Direct QP gap", _fmt(g["qp_direct_gap_ev"], 3, "eV"),
+                 f"Kohn-Sham {_num(g.get('ks_direct_gap_ev'))} eV")] if g.get("qp_direct_gap_ev") is not None
+          else []),
+    ], className="g-2 mb-2")]
+    bands = g.get("qp_bands")
+    if bands:
+        fig = go.Figure()
+        for i, energies in enumerate(bands["bands_ev"]):
+            fig.add_trace(go.Scatter(x=bands["distance"], y=energies, mode="lines", showlegend=i == 0,
+                                     name="quasiparticle bands", line={"color": PALETTE[0], "width": 2},
+                                     hovertemplate="%{y:.3f} eV<extra>band " + str(bands["first_band"] + i)
+                                                   + "</extra>"))
+        for tick in bands.get("labels") or []:
+            fig.add_vline(x=tick["distance"], line={"color": "rgba(128,128,128,0.4)", "width": 1})
+        fig.update_xaxes(tickvals=[t["distance"] for t in bands.get("labels") or []],
+                         ticktext=[t["label"] for t in bands.get("labels") or []], showgrid=False)
+        fig.update_yaxes(title_text=f"E − {bands.get('reference', 'VBM')} (eV)")
+        parts.append(_graph(fig, 380))
+    edge = sorted(g.get("quasiparticles") or [], key=lambda r: (r["kpoint"], r["band"]))
+    if edge:
+        parts += [html.Div("Quasiparticle corrections", className="fw-semibold small mt-2 mb-1"),
+                  _rows(["k-point", "Band", "E_KS (eV)", "E_QP (eV)", "E_QP − E_KS (eV)", "Z"],
+                        [["(" + ", ".join(f"{x:g}" for x in r["kpoint"]) + ")", r["band"], f"{r['e_ks_ev']:.3f}",
+                          f"{r['e_qp_ev']:.3f}", f"{r['correction_ev']:+.3f}", f"{r['z']:.3f}"] for r in edge[:40]],
+                        numeric_from=1)]
+    parts += [dbc.Alert(w, color="warning", className="py-1 small mt-2") for w in g.get("warnings") or []]
+    if g.get("method"):
+        parts.append(html.Div(g["method"], className="small text-muted mt-2"))
+    return html.Div(parts)
+
+
+def excitons_view(x: dict) -> html.Div:
+    """Bethe-Salpeter absorption with and without the electron-hole interaction (ABINIT MDF)."""
+    parts = [dbc.Row([
+        _stat("First excitonic peak", _fmt(x.get("first_peak_ev"), 3, "eV")),
+        _stat("Exciton binding (estimate)", _fmt(x.get("exciton_binding_ev"), 3, "eV"),
+              "red shift of the first peak"),
+        _stat("ε∞ (BSE)", _fmt(x.get("eps_static"), 2), f"model ε∞ {x.get('epsinf_model', 0):g}"),
+        _stat("Scissor", _fmt(x.get("scissor_ev"), 2, "eV"), "bands " + "–".join(str(b) for b in
+                                                                              x.get("band_range") or [])),
+    ], className="g-2 mb-2")]
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(x=x["energy_ev"], y=x["imaginary"], mode="lines", name="with excitons (BSE)",
+                             line={"color": PALETTE[0], "width": 2}))
+    for i, (key, label) in enumerate((("qp_rpa", "without e-h interaction (QP RPA)"),
+                                      ("ks_rpa", "Kohn-Sham RPA")), start=1):
+        if x.get(key):
+            fig.add_trace(go.Scatter(x=x[key]["energy_ev"], y=x[key]["imaginary"], mode="lines", name=label,
+                                     line={"color": PALETTE[i], "width": 2}))
+    fig.update_xaxes(title_text="Photon energy (eV)")
+    fig.update_yaxes(title_text="ε₂ (Im ε)")
+    parts.append(_graph(fig, 360))
+    parts += [dbc.Alert(w, color="warning", className="py-1 small mt-2") for w in x.get("warnings") or []]
+    if x.get("method"):
+        parts.append(html.Div(x["method"], className="small text-muted mt-2"))
+    return html.Div(parts)
+
+
+def hubbard_view(h: dict) -> html.Div:
+    """DFT+U against plain DFT (ABINIT PAW)."""
+    a, b = h.get("gga") or {}, h.get("gga_plus_u") or {}
+    shells = ", ".join(f"{s['element']} {s['l']}" for s in h.get("shells") or [])
+    parts = [dbc.Row([
+        _stat("U_eff", _fmt(h.get("u_eff_ev"), 2, "eV"), f"U {h.get('u_ev', 0):g} · J {h.get('j_ev', 0):g} eV · "
+                                                          + shells),
+        _stat("Gap change", _fmt(h.get("gap_change_ev"), 3, "eV")),
+        _stat("Moment change", _fmt(h.get("moment_change_mu_b"), 3, "μB"), "absolute magnetization"),
+    ], className="g-2 mb-2")]
+    rows = [[label, _num(a.get(key), digits), _num(b.get(key), digits)] for label, key, digits in (
+        ("Band gap (eV)", "bandgap_ev", 3), ("VBM (eV)", "vbm_ev", 3), ("CBM (eV)", "cbm_ev", 3),
+        ("Total magnetization (μB)", "total_magnetization_mu_b", 3),
+        ("Absolute magnetization (μB)", "absolute_magnetization_mu_b", 3))]
+    parts.append(_rows(["", "DFT (U = 0)", "DFT+U"], rows))
+    moments_a, moments_b = a.get("site_moments") or [], b.get("site_moments") or []
+    if moments_b:
+        parts += [html.Div("Site moments (μB)", className="fw-semibold small mt-2 mb-1"),
+                  _rows(["Site", "DFT", "DFT+U"],
+                        [[i + 1, _num(moments_a[i] if i < len(moments_a) else None), _num(m)]
+                         for i, m in enumerate(moments_b)])]
+    if h.get("method"):
+        parts.append(html.Div(h["method"], className="small text-muted mt-2"))
+    return html.Div(parts)

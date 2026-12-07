@@ -310,6 +310,60 @@ def check_qe(project) -> None:
         "e.g. QE_MPI_COMMAND=srun in exec_config.qe")
 
 
+ABINIT_PROGRAMS = {"abinit": ("ABINIT_CMD", "every ABINIT property"),
+                   "mrgddb": ("ABINIT_MRGDDB_CMD", "DFPT phonons, dielectric, QHA"),
+                   "anaddb": ("ABINIT_ANADDB_CMD", "DFPT phonons, dielectric, QHA"),
+                   "optic": ("ABINIT_OPTIC_CMD", "optics")}
+ABINIT_TABLES = ("ONCVPSP-PBE-SR-PDv0.4", "ONCVPSP-PBEsol-SR-PDv0.4")
+
+
+def check_abinit(project) -> None:
+    """ABINIT property engines: read-only checks (abipy, executables, PseudoDojo tables, optional packages)."""
+    ec = project.exec_config if project else {}
+    if "abinit" not in ec:
+        return
+    import importlib.util
+    section("ABINIT property engines")
+    try:
+        import abipy
+        say("PASS", "abipy", getattr(abipy, "__version__", "importable"))
+    except Exception as exc:  # noqa: BLE001
+        say("FAIL", "abipy", short(exc), "pip install abipy in the worker environment (requirements/worker.txt).")
+    try:
+        from atomate2 import SETTINGS as a2
+    except Exception:  # noqa: BLE001
+        a2 = None
+    abinit_cmd = getattr(a2, "ABINIT_CMD", None) or "abinit"
+    for program, (setting, used_for) in ABINIT_PROGRAMS.items():
+        configured = os.environ.get(setting) if program == "optic" else getattr(a2, setting, None)
+        if program == "optic" and not configured and os.sep in abinit_cmd:
+            sibling = Path(abinit_cmd.split()[0]).with_name("optic")
+            configured = str(sibling) if sibling.exists() else None
+        exe = (configured or program).split()[0]
+        path = exe if Path(exe).is_file() else shutil.which(exe)
+        say("PASS" if path else ("FAIL" if program == "abinit" else "WARN"), program,
+            str(path) if path else f"not found (needed for {used_for})",
+            f"Set {setting} ({'environment' if program == 'optic' else 'atomate2 settings'}) or add it to PATH. "
+            "This checks the head node; compute nodes must see the same path.")
+    mpi = getattr(a2, "ABINIT_MPIRUN_CMD", None) or os.environ.get("ABINIT_MPIRUN_CMD")
+    say("PASS" if mpi else "WARN", "ABINIT_MPIRUN_CMD", mpi or "not set: the property engines run ABINIT serially",
+        "e.g. ABINIT_MPIRUN_CMD=srun in the atomate2 settings")
+    try:
+        from abipy.flowtk.psrepos import get_repo_from_name
+        for name in ABINIT_TABLES:
+            repo = get_repo_from_name(name)
+            ok = repo.is_installed()
+            say("PASS" if ok else "WARN", f"PseudoDojo {name}", str(repo.dirpath) if ok else "not installed",
+                f"abips.py install {name} (only the tables the methods use)")
+    except Exception as exc:  # noqa: BLE001
+        say("SKIP", "PseudoDojo tables", short(exc))
+    ok = importlib.util.find_spec("BoltzTraP2") is not None
+    say("PASS" if ok else "WARN", "BoltzTraP2", "installed" if ok else "missing (needed for transport)",
+        "pip install boltztrap2 in the worker environment (only if the property is offered).")
+    say("SKIP", "fr_pseudos / paw_pseudos", "method settings in the catalog (magnetic anisotropy and spin-orbit "
+        "bands need fr_pseudos, DFT+U needs paw_pseudos); see docs/abinit-properties.md")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--project", default=os.environ.get("JFREMOTE_PROJECT"), help="default: $JFREMOTE_PROJECT")
@@ -329,6 +383,7 @@ def main() -> int:
     check_slurm(args.partition, args.account)
     check_job_settings(project)
     check_qe(project)
+    check_abinit(project)
 
     print(f"\nSummary: {COUNTS['PASS']} passed, {COUNTS['WARN']} warnings, {COUNTS['FAIL']} failed, "
           f"{COUNTS['SKIP']} skipped")

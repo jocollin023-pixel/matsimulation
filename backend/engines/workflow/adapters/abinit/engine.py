@@ -105,7 +105,7 @@ def abinit_settings(parameters: dict, method_settings: dict) -> dict:
         "gw_nband_factor": _opt(p, "gw_nband_factor", 4.0), "gw_ecuteps": _opt(p, "gw_ecuteps", 6.0),
         "gw_ecutsigx": _opt(p, "gw_ecutsigx", 0.0),
         "bse_nband_above": _opt(p, "bse_nband_above", 4, int), "bse_nband_below": _opt(p, "bse_nband_below", 4, int),
-        "bse_scissor": _opt(p, "bse_scissor", 0.0),
+        "bse_scissor": _opt(p, "bse_scissor", 0.0), "bse_epsinf": _opt(p, "bse_epsinf", 12.0),
         "hubbard_u": _opt(p, "hubbard_u", 4.0), "hubbard_j": _opt(p, "hubbard_j", 0.0),
     }
 

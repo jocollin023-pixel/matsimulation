@@ -17,7 +17,7 @@ SHOWN: dict = {}
 KIND_ORDER = ("energetics", "structure_analysis", "convergence", "band_structure", "band_analysis", "spin_orbit", "dos",
               "charges", "charge_density", "magnetism", "phonons", "thermal", "thermal_conductivity",
               "vibrational_spectra", "elastic", "eos", "dielectric", "optics", "transport", "defects", "migration",
-              "surface")
+              "surface", "gw", "excitons", "hubbard")
 KIND_TITLES = {"convergence": "Geometry optimization convergence", "band_structure": "Electronic band structure",
                "dos": "Density of states", "phonons": "Phonons", "elastic": "Elastic properties",
                "eos": "Equation of state", "dielectric": "Dielectric and piezoelectric response",
@@ -29,7 +29,8 @@ KIND_TITLES = {"convergence": "Geometry optimization convergence", "band_structu
                "vibrational_spectra": "Infrared and Raman spectra", "transport": "Electronic transport",
                "defects": "Point defects", "migration": "Migration barriers",
                "surface": "Surface energy, work function and adsorption",
-               "spin_orbit": "Spin-orbit coupling"}
+               "spin_orbit": "Spin-orbit coupling", "gw": "Quasiparticle energies (G₀W₀)",
+               "excitons": "Excitons and optical absorption (Bethe-Salpeter)", "hubbard": "DFT+U"}
 
 
 @callback(
@@ -74,6 +75,9 @@ def results_views(client, calc_id: str, overview: dict) -> list:
         "migration": rv.migration_view,
         "surface": rv.surface_view,
         "spin_orbit": rv.spin_orbit_view,
+        "gw": rv.gw_view,
+        "excitons": rv.excitons_view,
+        "hubbard": rv.hubbard_view,
     }
     for kind in KIND_ORDER:
         items = fetched.get(kind, [])

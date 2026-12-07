@@ -37,3 +37,24 @@ def test_qe_section_skipped_when_not_offered(capsys):
     check = _module()
     check.check_qe(SimpleNamespace(exec_config={}))
     assert capsys.readouterr().out == ""
+
+
+def test_abinit_section_reports_programs_tables_and_packages(tmp_path, capsys, monkeypatch):
+    check = _module()
+    exe = tmp_path / "abinit"
+    exe.write_text("")
+    monkeypatch.setenv("ABINIT_OPTIC_CMD", str(tmp_path / "missing-optic"))
+    monkeypatch.setattr(check.shutil, "which", lambda name: str(exe) if name == "abinit" else None)
+    check.check_abinit(SimpleNamespace(exec_config={"abinit": SimpleNamespace(export={})}))
+    out = capsys.readouterr().out
+    assert "ABINIT property engines" in out and "abipy" in out
+    assert f"[PASS] abinit: {exe}" in out
+    assert "anaddb: not found (needed for DFPT" in out and "optic: not found (needed for optics)" in out
+    assert "ABINIT_MPIRUN_CMD" in out and "BoltzTraP2" in out and "paw_pseudos" in out
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["abinit"]
+
+
+def test_abinit_section_skipped_when_not_offered(capsys):
+    check = _module()
+    check.check_abinit(SimpleNamespace(exec_config={}))
+    assert capsys.readouterr().out == ""

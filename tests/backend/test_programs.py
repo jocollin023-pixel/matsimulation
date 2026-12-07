@@ -25,7 +25,7 @@ EXPECTED_PROPERTIES = {
     "abinit": ["relaxation", "static", "band_structure", "dos", "pdos", "charge_density", "phonons",
                "thermal_expansion", "elastic", "eos", "formation_energy", "magnetism", "magnetic_anisotropy",
                "spin_orbit_bands", "optics", "dielectric", "transport", "polarization", "point_defects",
-               "migration_barrier", "surfaces"],
+               "migration_barrier", "surfaces", "gw", "bse", "dft_u"],
     "aims": ["relaxation", "static", "band_structure", "phonons", "elastic", "eos"],
     "forcefields": ["relaxation", "static", "phonons", "elastic", "eos"],
 }
