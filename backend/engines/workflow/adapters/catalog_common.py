@@ -111,6 +111,12 @@ PROPERTY_INFO = {
         name="Electric polarization", category="transport",
         description="Berry-phase electric polarization of an insulator and the polarization quantum.",
         expected_outputs=["polarization"], visualization_types=["table"], base_credits=2.0, order=106),
+    "spin_orbit_bands": dict(
+        name="Spin-orbit band structure", category="magnetic",
+        description="Band structure with spin-orbit coupling (non-collinear spinors) compared with the "
+                    "scalar-relativistic bands: SOC splittings and the change of the gap.",
+        expected_outputs=["band_structure", "band_gap", "soc_gap_change"],
+        visualization_types=["band_structure"], base_credits=4.0, order=96),
     "point_defects": dict(
         name="Point defects", category="defects",
         description="Formation energies of neutral vacancies, interstitials and substitutional dopants in a "
@@ -158,6 +164,7 @@ STANDARD_STAGES = {
     "raman_ir": (["dfpt"], "always"),
     "dielectric": (["dielectric"], "always"),
     "polarization": (["polarization"], "optional"),
+    "spin_orbit_bands": (["soc_bands"], "optional"),
     "point_defects": (["defects"], "always"),
     "migration_barrier": (["migration"], "always"),
     "surfaces": (["surface"], "always"),

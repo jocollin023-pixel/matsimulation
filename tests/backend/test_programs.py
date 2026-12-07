@@ -23,7 +23,8 @@ EXPECTED_PROPERTIES = {
     "vasp": ["relaxation", "static", "band_structure", "dos", "phonons", "elastic", "eos", "dielectric", "optics"],
     "cp2k": ["relaxation", "static", "band_structure", "dos"],
     "abinit": ["relaxation", "static", "band_structure", "dos", "pdos", "charge_density", "phonons",
-               "thermal_expansion", "elastic", "eos", "formation_energy", "dielectric", "polarization", "surfaces"],
+               "thermal_expansion", "elastic", "eos", "formation_energy", "magnetism", "magnetic_anisotropy",
+               "spin_orbit_bands", "optics", "dielectric", "transport", "polarization", "surfaces"],
     "aims": ["relaxation", "static", "band_structure", "phonons", "elastic", "eos"],
     "forcefields": ["relaxation", "static", "phonons", "elastic", "eos"],
 }

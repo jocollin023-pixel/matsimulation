@@ -32,12 +32,18 @@ STAGE_LABELS = {
     "dielectric": "DFPT: electric field, strain, Born charges (anaddb)",
     "polarization": "Berry-phase polarization",
     "qha": "DFPT phonons at several volumes, quasi-harmonic (abipy QHA)",
+    "optics": "Dielectric function (DDK + optic, abipy)",
+    "transport": "Boltzmann transport (BoltzTraP2 on ABINIT bands)",
+    "magnetic": "Magnetic orderings and exchange couplings",
+    "magnetic_anisotropy": "Spin-orbit runs along four directions",
+    "soc_bands": "Spin-orbit band structure",
 }
 STAGE_DEPENDENCIES = {
     "relax": [], "static": ["relax"], "nscf_line": ["static"], "nscf_uniform": ["static"],
     "eos": ["relax"], "elastic": ["relax"], "energetics": ["relax"], "pdos": ["relax"], "charge": ["relax"],
     "surface": ["relax"], "phonons": ["relax"], "dielectric": ["relax"], "polarization": ["relax"],
-    "qha": ["relax"],
+    "qha": ["relax"], "optics": ["relax"], "transport": ["relax"], "magnetic": ["relax"],
+    "magnetic_anisotropy": ["relax"], "soc_bands": ["relax"],
 }
 _ELEC = ("ecut", "kppa", "spin_mode", "smearing")
 STAGE_PARAMETERS = {
@@ -55,6 +61,11 @@ STAGE_PARAMETERS = {
     "dielectric": (*_ELEC, "ph_ngqpt"),
     "polarization": _ELEC,
     "qha": (*_ELEC, "tolmxf", "ph_ngqpt", "thermal_t_max", "qha_points", "qha_strain"),
+    "optics": (*_ELEC, "dos_kppa", "optics_nband_factor", "optics_broadening", "optics_max_energy"),
+    "transport": (*_ELEC, "dos_kppa", "transport_tau_fs", "transport_t_max"),
+    "magnetic": _ELEC,
+    "magnetic_anisotropy": _ELEC,
+    "soc_bands": (*_ELEC, "band_ndivsm"),
 }
 ABINIT_RESULT_SOURCES = {
     "eos": (("eos",), None),
@@ -67,10 +78,18 @@ ABINIT_RESULT_SOURCES = {
     "dielectric": (("dielectric", "vibrational_spectra", "elastic"), None),
     "polarization": (("dielectric",), None),
     "qha": (("thermal",), None),
+    "optics": (("optics",), None),
+    "transport": (("transport",), None),
+    "magnetic": (("magnetism",), None),
+    "magnetic_anisotropy": (("magnetism",), None),
+    "soc_bands": (("band_structure", "band_analysis", "spin_orbit"), None),
 }
 RELAX_STEPS_PER_POINT = 4          # typical ionic steps of a fixed-cell relaxation, for the estimate
 ELASTIC_DEFORMATIONS = 24          # 6 independent strains x 4 magnitudes
-SLAB_SIZE_FACTOR = 4               # slab atoms relative to the bulk cell (thickness + vacuum), for the estimate
+SLAB_SIZE_FACTOR = 4
+MAGNETIC_RUNS = 6                  # non-magnetic, ferromagnetic and up to four orderings (some in doubled cells)
+SOC_FACTOR = 6.0                   # non-collinear spin-orbit SCF relative to a collinear one
+ANISOTROPY_DIRECTIONS = 4               # slab atoms relative to the bulk cell (thickness + vacuum), for the estimate
 
 
 def dfpt_counts(facts, ngqpt: int) -> tuple[int, int]:
@@ -121,6 +140,17 @@ class AbinitAdapter(StagedAdapter):
             return 2 * 3                            # probe + three Berry-phase directions
         if key == "qha":
             return int(params.get("qha_points") or 5) * (RELAX_STEPS_PER_POINT + per_volume)
+        if key == "optics":
+            # SCF + non-SCF with ~3x the bands + three DDK responses on the dense mesh
+            return 1 + float(params.get("optics_nband_factor") or 3) + 3
+        if key == "transport":
+            return 1.5                                                     # one dense-mesh SCF + interpolation
+        if key == "magnetic":
+            return MAGNETIC_RUNS * 2                                       # doubled cells cost about twice
+        if key == "magnetic_anisotropy":
+            return ANISOTROPY_DIRECTIONS * SOC_FACTOR
+        if key == "soc_bands":
+            return 2 * (1 + 1.5)                   # SOC and scalar-relativistic: SCF + band path each
         if key == "surface":
             extra = 3 * RELAX_STEPS_PER_POINT * 2 if params.get("adsorbate") not in (None, "none") else 0
             return 1 + RELAX_STEPS_PER_POINT * 2 + 1 + extra
@@ -132,11 +162,13 @@ class AbinitAdapter(StagedAdapter):
         if key == "nscf_line":
             nk = max(1, round(params["band_ndivsm"] * 8))
         else:
-            kppa = params.get("dos_kppa") if key in ("nscf_uniform", "pdos") else params["kppa"]
+            kppa = params.get("dos_kppa") if key in ("nscf_uniform", "pdos", "optics", "transport") else params["kppa"]
             nk = max(1, round(float(kppa or params["kppa"]) / facts.n_sites))
         base_key = key if key in model["stage_core_hours"] else "static"
         sites = facts.n_sites * SLAB_SIZE_FACTOR if key == "surface" else None
         cost = self.scaled_cost(model, base_key, request, sites=sites, kpoints=nk,
                                 basis_ratio=params["ecut"] / model["reference_ecut"],
-                                spin=params.get("spin_mode") == "polarized")
+                                spin=params.get("spin_mode") == "polarized" or key == "magnetic")
+        if key == "soc_bands":
+            cost *= SOC_FACTOR / 2                 # spinor runs (half of the stage is scalar-relativistic)
         return cost * self.calculations_per_stage(key, request), 1

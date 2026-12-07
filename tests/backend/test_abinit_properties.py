@@ -15,7 +15,16 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from backend.engines.workflow.adapters.abinit import dfpt, electronic, energetics, engine, mechanics, surfaces
+from backend.engines.workflow.adapters.abinit import (
+    dfpt,
+    electronic,
+    energetics,
+    engine,
+    magnetism,
+    mechanics,
+    optics,
+    surfaces,
+)
 from backend.engines.workflow.results.normalize import normalize
 
 from . import structures as st
@@ -116,6 +125,13 @@ class FakeRunner(engine.AbinitRunner):
         result = self._result(atoms)
         return result["structure"], result, history
 
+    def optic(self, text, name):
+        self.inputs[name] = text
+        work = Path.cwd() / name / engine.OUTDIR
+        work.mkdir(parents=True, exist_ok=True)
+        shutil.copy(self.files[name]["_OPTIC.nc"], work / "out_OPTIC.nc")
+        return work.parent
+
     def abinit(self, inp, name, *, inputs=None):
         self.inputs[name] = inp
         if name not in self.files:
@@ -130,7 +146,7 @@ class FakeRunner(engine.AbinitRunner):
 @pytest.fixture
 def abinit(tmp_path, monkeypatch):
     fake = FakeRunner()
-    for module in (engine, electronic, surfaces, dfpt):
+    for module in (engine, electronic, surfaces, dfpt, optics, magnetism):
         monkeypatch.setattr(module, "RUNNER", fake)
     work = tmp_path / "job"
     work.mkdir()
@@ -410,6 +426,101 @@ def test_quasi_harmonic_thermodynamics(abinit):
     assert out["entropy_j_per_kmol"][i300] > 0 and out["enthalpy_ev"][i300] > out["gibbs_free_energy_ev"][i300]
 
 
+# --- optics, transport, magnetism, spin-orbit --------------------------------------------------------
+
+def test_optics_inputs_and_dielectric_function(abinit):
+    si = st.silicon()
+    multi, nscf, ddks = optics.optics_input(si, SETTINGS)
+    assert multi.ndtset == 5 and nscf == 2 and ddks == [3, 4, 5]
+    assert multi[1]["iscf"] == -2 and multi[1]["nband"] >= 3 * 16 and "tolvrs" not in multi[1]
+    assert [multi[i]["rfdir"] for i in (2, 3, 4)] == [[1, 0, 0], [0, 1, 0], [0, 0, 1]]
+    assert all(multi[i]["rfelfd"] == 2 and multi[i]["getwfk"] == 2 for i in (2, 3, 4))
+    abinit.files["optics"] = {"_DS2_WFK.nc": REFS / "si_ebands" / "si_scf_WFK.nc",
+                              **{f"_DS{i}_DDK.nc": REFS / "si_ebands" / "si_scf_GSR.nc" for i in (3, 4, 5)}}
+    abinit.files["optic"] = {"_OPTIC.nc": REFS / "gaas_optic" / "gaas_121212_OPTIC.nc"}
+    doc = optics.abinit_optics.original(si.as_dict(), SETTINGS)
+    text = abinit.inputs["optic"]
+    assert "&FILES" in text and "ddkfile_3" in text and "out_DS2_WFK.nc" in text and "lin_comp" in text
+    out = normalize("optics", doc)
+    assert out["computed_components"] == ["xx", "zz"]                 # yy taken as the mean (GaAs is cubic)
+    assert 10 < out["eps_static"]["average"] < 16 and out["n_static"] == pytest.approx(
+        np.sqrt(out["eps_static"]["average"]), rel=0.01)
+    assert out["transitions"]["onset_ev"] < 2 and len(out["eels"]) == len(out["energy_ev"])
+    i = int(np.argmax(out["imaginary"]))
+    e1, e2 = out["real"][i], out["imaginary"][i]
+    assert out["eels"][i] == pytest.approx(e2 / (e1 ** 2 + e2 ** 2), rel=1e-3)
+
+
+def test_transport_needs_boltztrap2(abinit):
+    pytest.importorskip("pytest")
+    try:
+        import BoltzTraP2  # noqa: F401
+        pytest.skip("BoltzTraP2 is installed")
+    except ImportError:
+        pass
+    with pytest.raises(engine.ToolMissing, match="BoltzTraP2"):
+        optics.abinit_transport.original(st.silicon().as_dict(), SETTINGS)
+    assert "transport" not in abinit.inputs                           # failed before running ABINIT
+    atoms, kpts, bands, fermi, nelect, weight = optics.band_data(REFS / "si_ebands" / "si_scf_GSR.nc")
+    assert len(atoms) == 2 and bands.shape[1] == len(kpts) and nelect == 8 and weight == 2.0
+
+
+def _fcc_ni():
+    from pymatgen.core import Lattice, Structure
+    return Structure(Lattice.cubic(3.52), ["Ni"] * 4, [[0, 0, 0], [0.5, 0.5, 0], [0.5, 0, 0.5], [0, 0.5, 0.5]])
+
+
+def test_magnetic_orderings_and_exchange(abinit):
+    ni = _fcc_ni()
+    cands = magnetism.orderings(ni)
+    abinit.results["mag_nm"] = {"energy": -40.0}
+    abinit.results["mag_fm"] = {"energy": -40.4, "magnetization": {
+        "total_mu_b": 2.4, "absolute_mu_b": 2.5, "site_moments_mu_b": [0.6] * 4}}
+    for n, cand in enumerate(cands, start=1):
+        size = len(cand["structure"])
+        abinit.results[f"mag_afm{n}"] = {"energy": -10.1 * size + 0.01 * size, "magnetization": {
+            "total_mu_b": 0.0, "absolute_mu_b": 0.6 * size, "site_moments_mu_b": [0.6 * x for x in cand["signs"]]}}
+    doc = magnetism.abinit_magnetic.original(ni.as_dict(), SETTINGS)
+    fm_inp = abinit.inputs["mag_fm"]
+    assert fm_inp["nsppol"] == 2 and [v[2] for v in fm_inp["spinat"]] == [3.0] * 4
+    assert abinit.inputs["mag_nm"]["nsppol"] == 1
+    out = normalize("magnetism", doc)
+    assert out["ground_state"] == "Ferromagnetic" and out["afm_minus_fm_mev_per_magnetic_atom"] == pytest.approx(10)
+    layered = next(e for e in out["exchange"] if "planes" in e["ordering"])
+    assert layered["z_opposite"] == 8 and layered["spin"] == 0.3
+    assert layered["j1_mev"] == pytest.approx(10 / (8 * 0.09), rel=1e-3)          # J > 0: ferromagnetic
+
+
+def test_magnetic_anisotropy_needs_and_uses_fr_pseudopotentials(abinit):
+    ni = _fcc_ni()
+    with pytest.raises(ValueError, match="fr_pseudos"):
+        magnetism.abinit_magnetic_anisotropy.original(ni.as_dict(), SETTINGS)
+    energies = {"001": -40.0, "100": -40.0, "110": -39.9996, "111": -39.9992}
+    for label, e in energies.items():
+        abinit.results[f"mae_{label}"] = {"energy": e}
+    doc = magnetism.abinit_magnetic_anisotropy.original(ni.as_dict(), {**SETTINGS, "fr_pseudos": SETTINGS["pseudos"]})
+    inp = abinit.inputs["mae_111"]
+    assert inp["nspinor"] == 2 and inp["nspden"] == 4 and inp["so_psp"] == [1]
+    assert np.allclose(inp["spinat"][0], [3 / np.sqrt(3)] * 3, atol=1e-5)
+    mae = normalize("magnetism", doc)["anisotropy"]
+    assert mae["easy_axis"] in ("[001]", "[100]") and mae["hard_axis"] == "[111]"
+    assert mae["mae_mev_per_magnetic_atom"] == pytest.approx(0.2, abs=1e-6)
+
+
+def test_spin_orbit_bands(abinit):
+    si_dir = REFS / "si_ebands"
+    for name in ("soc_bands", "sr_bands"):
+        abinit.files[name] = {"_DS1_GSR.nc": si_dir / "si_scf_GSR.nc", "_DS2_GSR.nc": si_dir / "si_nscf_GSR.nc"}
+    settings = {**SETTINGS, "fr_pseudos": SETTINGS["pseudos"], "band_ndivsm": 5}
+    doc = magnetism.abinit_soc_bands.original(st.silicon().as_dict(), settings)
+    soc = abinit.inputs["soc_bands"]
+    assert soc[0]["nspinor"] == 2 and soc[1]["nband"] == 2 * abinit.inputs["sr_bands"][1]["nband"]
+    out = normalize("band_structure", doc)
+    assert out["segments"]
+    so = normalize("spin_orbit", doc)
+    assert so["bandgap_soc_ev"] > 0 and so["gap_change_ev"] == 0.0                 # same reference files
+
+
 # --- catalog, plan and flow --------------------------------------------------------------------
 
 def abinit_req(mid, properties, **params):
@@ -447,3 +558,18 @@ def test_phase2_properties_plan_and_build(auth_client, catalog, gateway):
     assert resp.status_code == 201, resp.json()
     flow, _ = gateway.submissions[0]
     assert [j.name for j in flow.jobs] == ["relax", "phonons", "dielectric", "polarization", "qha"]
+
+
+def test_phase3_properties_plan_and_build(auth_client, catalog, gateway):
+    from shared.enums import UserRole
+    client, _ = auth_client("erin", role=UserRole.EXPERT)
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    props = ["optics", "transport", "magnetism", "magnetic_anisotropy", "spin_orbit_bands"]
+    body = client.post("/api/v1/calculations/plan/", abinit_req(mid, props), format="json").json()
+    assert body["valid"], body
+    stages = ["relax", "optics", "transport", "magnetic", "magnetic_anisotropy", "soc_bands"]
+    assert [s["key"] for s in body["plan"]["stages"]] == stages
+    resp = submit(client, abinit_req(mid, props))
+    assert resp.status_code == 201, resp.json()
+    flow, _ = gateway.submissions[0]
+    assert [j.name for j in flow.jobs] == stages

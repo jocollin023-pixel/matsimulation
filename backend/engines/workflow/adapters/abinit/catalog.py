@@ -24,7 +24,8 @@ def _applies(param: dict, *properties: str) -> dict:
     return {**param, "applies_to": list(properties)}
 
 
-RELAX_FIRST = ["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density", "polarization"]
+RELAX_FIRST = ["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density", "polarization",
+               "optics", "transport", "magnetism", "magnetic_anisotropy", "spin_orbit_bands"]
 
 PROGRAM = {
     "program_id": PROGRAM_ID,
@@ -50,7 +51,8 @@ PROGRAM = {
         "stage_core_hours": {"relax": 5.0, "static": 1.2, "nscf_line": 1.5, "nscf_uniform": 2.0,
                              "eos": 1.2, "elastic": 1.2, "energetics": 0.4, "pdos": 2.0, "charge": 1.4,
                              "surface": 1.2, "phonons": 1.2, "dielectric": 1.2, "polarization": 1.2,
-                             "qha": 1.2},
+                             "qha": 1.2, "optics": 1.2, "transport": 1.2, "magnetic": 1.2,
+                             "magnetic_anisotropy": 1.2, "soc_bands": 1.2},
     },
     "parameter_schema": [
         {"key": "ecut", "label": "Plane-wave cutoff", "program_key": "ecut", "type": "float", "unit": "Ha",
@@ -81,7 +83,7 @@ PROGRAM = {
          "min": 5, "max": 50, "default": 15, "recommended": 20, "applies_to": ["band_structure"], "advanced": True,
          "description": "Number of divisions of the smallest segment of the high-symmetry path."},
         {"key": "dos_kppa", "label": "DOS k-points per atom", "program_key": "kppa", "type": "int", "unit": None,
-         "min": 500, "max": 50000, "default": 3000, "recommended": 5000, "applies_to": ["dos", "pdos"], "advanced": True,
+         "min": 500, "max": 50000, "default": 3000, "recommended": 5000, "applies_to": ["dos", "pdos", "optics", "transport"], "advanced": True,
          "description": "Denser uniform mesh used for the DOS calculation."},
         *_shared("eos_points", "eos_strain", "elastic_strain"),
         _applies(_shared("reference_box")[0], "formation_energy", "surfaces"),
@@ -93,6 +95,10 @@ PROGRAM = {
                         "interpolated from it. The cost grows with the number of irreducible q-points."},
         _applies(_shared("thermal_t_max")[0], "phonons", "thermal_expansion"),
         *[_applies(p, "thermal_expansion") for p in _shared("qha_points", "qha_strain")],
+        {"key": "optics_nband_factor", "label": "Bands (x occupied)", "program_key": "nband", "type": "float",
+         "unit": None, "min": 1.5, "max": 6, "default": 3, "recommended": 3, "applies_to": ["optics"],
+         "advanced": True, "description": "Empty bands for the transitions: this multiple of the occupied bands."},
+        *_shared("optics_broadening", "optics_max_energy", "transport_tau_fs", "transport_t_max"),
     ],
 }
 
@@ -127,6 +133,19 @@ PROPERTIES = [
                              "Cp from DFPT phonon DOS at several volumes (abipy QHA)."),
     property_doc(PROGRAM_ID, "dielectric", workflow_implementation="abinit.dfpt.dielectric"),
     property_doc(PROGRAM_ID, "polarization", workflow_implementation="abinit.dfpt.berry"),
+    property_doc(PROGRAM_ID, "optics", workflow_implementation="abinit.optics.optic",
+                 description="Independent-particle dielectric tensor ε1, ε2 (DDK + optic): absorption, refractive "
+                             "index n, extinction k, reflectivity, optical conductivity, EELS loss function and "
+                             "interband transitions."),
+    property_doc(PROGRAM_ID, "transport", stages=["transport"], workflow_implementation="abinit.optics.boltztrap2",
+                 requires=["BoltzTraP2"]),
+    property_doc(PROGRAM_ID, "magnetism", workflow_implementation="abinit.magnetism.orderings",
+                 description="Non-magnetic, ferromagnetic and antiferromagnetic states: moments, energies, ground "
+                             "state, spin density and the nearest-neighbour exchange J₁ by energy mapping."),
+    property_doc(PROGRAM_ID, "magnetic_anisotropy", workflow_implementation="abinit.magnetism.anisotropy",
+                 requires=["fully relativistic pseudopotentials (method setting fr_pseudos)"]),
+    property_doc(PROGRAM_ID, "spin_orbit_bands", workflow_implementation="abinit.magnetism.soc_bands",
+                 requires=["fully relativistic pseudopotentials (method setting fr_pseudos)"]),
 ]
 PROPERTIES.sort(key=lambda p: p["order"])
 

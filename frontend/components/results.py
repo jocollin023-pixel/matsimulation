@@ -402,6 +402,11 @@ def optics_view(o: dict) -> html.Div:
         c.update_xaxes(title_text="Photon energy (eV)")
         c.update_yaxes(title_text="Optical conductivity σ₁ (S/cm)")
         parts.append(_graph(c, 300))
+    if o.get("eels"):
+        loss = go.Figure(go.Scatter(x=o["energy_ev"], y=o["eels"], line={"color": PALETTE[5 % len(PALETTE)]}))
+        loss.update_xaxes(title_text="Energy loss (eV)")
+        loss.update_yaxes(title_text="Loss function −Im(1/ε) (EELS)")
+        parts.append(_graph(loss, 300))
     tr = o.get("transitions") or {}
     if o.get("eps_static") or tr:
         eps = o.get("eps_static") or {}
@@ -588,6 +593,16 @@ def magnetism_view(m: dict) -> html.Div:
                              _fmt(r.get("relative_mev_per_magnetic_atom"), 4),
                              _fmt(r.get("total_magnetization_mu_b"), 3)] for r in mae.get("directions") or []]))
         parts.append(html.Div(mae.get("method") or "", className="small text-muted mt-2"))
+    if m.get("exchange"):
+        parts.append(html.H6("Exchange coupling (energy mapping)", className="mt-3"))
+        parts.append(_rows(["Ordering", "z (opposite neighbours)", "S", "J₁ (meV)"],
+                           [[e["ordering"], _fmt(e.get("z_opposite"), 2), _fmt(e.get("spin"), 3),
+                             _fmt(e.get("j1_mev"), 3)] for e in m["exchange"]], numeric_from=1))
+    if m.get("spin_density"):
+        sd = m["spin_density"]
+        parts.append(html.Div(f"Spin density of the ground state: {sd['min']:.4g} to {sd['max']:.4g} "
+                              f"{sd.get('unit') or ''} (cube file {sd.get('cube')})", className="small mt-2"))
+    parts += [dbc.Alert(w, color="warning", className="py-1 small mt-2") for w in m.get("warnings") or []]
     moments = m.get("moments")
     if moments:
         parts.append(dbc.Row([
@@ -775,3 +790,16 @@ def transport_view(t: dict) -> html.Div:
         figs.append(dbc.Col(_graph(f, 280), lg=6))
     return html.Div([tiles, dbc.Row(figs, className="g-2"),
                      *[html.Div(n, className="small text-muted mt-2") for n in t.get("notes") or []]])
+
+
+def spin_orbit_view(so: dict) -> html.Div:
+    """Gaps with and without spin-orbit coupling (ABINIT spinor band structure)."""
+    parts = [dbc.Row([
+        _stat("Gap with SOC", _fmt(so.get("bandgap_soc_ev"), 3, "eV")),
+        _stat("Gap without SOC", _fmt(so.get("bandgap_scalar_relativistic_ev"), 3, "eV"), "scalar-relativistic"),
+        _stat("Change", _fmt(so.get("gap_change_ev"), 3, "eV")),
+    ], className="g-2 mb-2")]
+    parts += [dbc.Alert(w, color="warning", className="py-1 small") for w in so.get("warnings") or []]
+    if so.get("method"):
+        parts.append(html.Div(so["method"], className="small text-muted"))
+    return html.Div(parts)

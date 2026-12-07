@@ -63,8 +63,17 @@ def _trace(tensor) -> np.ndarray:
 
 @job
 def qe_transport(structure: dict, settings: dict, nscf_dir: str, efermi: float | None) -> dict:
-    bandlib, fite, sphere, units = _boltztrap()
+    _boltztrap()
     atoms, kpts, bands, fermi, nelect, dosweight = band_data(nscf_dir, efermi, settings["spin_polarized"])
+    return {"transport": boltzmann(atoms, kpts, bands, fermi, nelect, dosweight, float(settings["transport_tau"]),
+                                   float(settings["transport_t_max"])),
+            "structure": structure, "program": "qe", "dir_name": str(Path.cwd())}
+
+
+def boltzmann(atoms, kpts, bands, fermi: float, nelect: float, dosweight: float, tau: float, t_max: float) -> dict:
+    """Constant relaxation-time transport (BoltzTraP2) from band energies in eV (nbands x nk) on the irreducible
+    k-points ``kpts`` (fractional) of ``atoms``; shared by the QE and ABINIT engines."""
+    bandlib, fite, sphere, units = _boltztrap()
 
     class Data:                                     # BoltzTraP2's "custom loader" interface
         def __init__(self):
@@ -80,8 +89,7 @@ def qe_transport(structure: dict, settings: dict, nscf_dir: str, efermi: float |
     coeffs = fite.fitde3D(data, equivalences)
     eband, vvband, _ = fite.getBTPbands(equivalences, coeffs, data.get_lattvec())
     epsilon, dos, vvdos, _ = bandlib.BTPDOS(eband, vvband, npts=DOS_POINTS)
-    tau = float(settings["transport_tau"])
-    temps = np.arange(100.0, float(settings["transport_t_max"]) + 1e-6, 50.0)
+    temps = np.arange(100.0, t_max + 1e-6, 50.0)
     volume = atoms.get_volume() * units.Angstrom ** 3
     volume_cm3 = atoms.get_volume() * 1e-24
 
@@ -105,12 +113,11 @@ def qe_transport(structure: dict, settings: dict, nscf_dir: str, efermi: float |
     vs_t = solve([fermi], temps)
     mus = np.linspace(fermi - MU_WINDOW_EV, fermi + MU_WINDOW_EV, MU_POINTS)
     vs_mu = solve(mus, np.array([REFERENCE_T]))
-    return {"transport": {
+    return {
         "temperature_k": temps.tolist(), "vs_temperature": rows(vs_t, (slice(None), 0)),
         "mu_ev": [round(float(m - fermi), 4) for m in mus], "reference_temperature_k": REFERENCE_T,
         "vs_mu": rows(vs_mu, (0, slice(None))), "tau_s": tau, "efermi_ev": round(fermi, 4),
         "notes": ["Constant relaxation-time approximation (BoltzTraP2): σ, κₑ and the mobility scale with τ; the "
                   "Seebeck coefficient does not. Electron-phonon scattering is not computed.",
                   "Carrier concentration: positive for holes, negative for electrons, relative to the neutral "
-                  "crystal; μ is the chemical potential relative to the Fermi level."]},
-        "structure": structure, "program": "qe", "dir_name": str(Path.cwd())}
+                  "crystal; μ is the chemical potential relative to the Fermi level."]}

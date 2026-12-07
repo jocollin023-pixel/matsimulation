@@ -21,6 +21,11 @@ Property engines (jobflow jobs in this package that run ABINIT directly and read
 | dielectric   | ``abinit_dielectric``: ε∞, ε0, Born charges, piezo, IR (dfpt)              |
 | polarization | ``abinit_polarization``: Berry phase (dfpt)                                |
 | qha          | ``abinit_qha``: DFPT phonon DOS at several volumes, abipy QHA (dfpt)       |
+| optics       | ``abinit_optics``: DDK + optic dielectric function, EELS (optics)          |
+| transport    | ``abinit_transport``: BoltzTraP2 on dense-mesh GSR bands (optics)          |
+| magnetic     | ``abinit_magnetic``: orderings, J₁ by energy mapping (magnetism)           |
+| magnetic_anisotropy | ``abinit_magnetic_anisotropy``: SOC along four directions (magnetism) |
+| soc_bands    | ``abinit_soc_bands``: spinor band structure vs scalar-relativistic         |
 
 Every engine starts from the relaxed structure (atomate2's relax output) when the relax stage is planned.
 
@@ -63,6 +68,12 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
     )
     from backend.engines.workflow.adapters.abinit.electronic import abinit_charge, abinit_pdos
     from backend.engines.workflow.adapters.abinit.energetics import abinit_energetics
+    from backend.engines.workflow.adapters.abinit.magnetism import (
+        abinit_magnetic,
+        abinit_magnetic_anisotropy,
+        abinit_soc_bands,
+    )
+    from backend.engines.workflow.adapters.abinit.optics import abinit_optics, abinit_transport
     from backend.engines.workflow.adapters.abinit.engine import abinit_settings
     from backend.engines.workflow.adapters.abinit.mechanics import abinit_elastic, abinit_eos
     from backend.engines.workflow.adapters.abinit.surfaces import abinit_surface
@@ -91,7 +102,9 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
     for key, engine in (("eos", abinit_eos), ("elastic", abinit_elastic), ("energetics", abinit_energetics),
                         ("pdos", abinit_pdos), ("charge", abinit_charge), ("surface", abinit_surface),
                         ("phonons", abinit_phonons), ("dielectric", abinit_dielectric),
-                        ("polarization", abinit_polarization), ("qha", abinit_qha)):
+                        ("polarization", abinit_polarization), ("qha", abinit_qha), ("optics", abinit_optics),
+                        ("transport", abinit_transport), ("magnetic", abinit_magnetic),
+                        ("magnetic_anisotropy", abinit_magnetic_anisotropy), ("soc_bands", abinit_soc_bands)):
         if key in stages:
             add(engine(current, settings), key)
 

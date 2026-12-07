@@ -618,6 +618,7 @@ NORMALIZERS = {
     "migration": lambda doc: _section(doc, "migration", "paths", "migration barriers"),
     "surface": lambda doc: _section(doc, "surface", "surface_energy_j_per_m2", "surface energy"),
     "transport": lambda doc: _section(doc, "transport", "temperature_k", "transport coefficients"),
+    "spin_orbit": lambda doc: _section(doc, "spin_orbit", "bandgap_soc_ev", "spin-orbit band structure"),
 }
 
 

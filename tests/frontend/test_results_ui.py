@@ -344,3 +344,17 @@ def test_abinit_dfpt_fields_render():
     ph = {"dos": {"frequencies": [0, 5, 10], "densities": [0, 1, 0]}, "zero_point_energy_ev": 0.1044,
           "q_mesh": [4, 4, 4]}
     assert "Zero-point energy 0.1044 eV/cell" in _render(rv.phonon_view(ph))
+
+
+def test_abinit_phase3_views_render():
+    so = {"bandgap_soc_ev": 0.95, "bandgap_scalar_relativistic_ev": 1.1, "gap_change_ev": -0.15, "method": "spinors"}
+    out = _render(rv.spin_orbit_view(so))
+    assert "0.950 eV" in out and "-0.150 eV" in out
+    mag = {"configurations": [], "exchange": [{"ordering": "AFM, alternating planes along a", "z_opposite": 8,
+                                               "spin": 0.3, "j1_mev": 13.889}],
+           "spin_density": {"unit": "e/Å³", "min": -0.01, "max": 0.2, "cube": "spin_density.cube"}}
+    out = _render(rv.magnetism_view(mag))
+    assert "Exchange coupling" in out and "13.889" in out and "spin_density.cube" in out
+    opt = {"energy_ev": [1, 2], "real": [10, 9], "imaginary": [0, 1], "eels": [0.0, 0.012]}
+    assert "EELS" in _render(rv.optics_view(opt))
+    assert "spin_orbit" in cb.KIND_ORDER and cb.KIND_TITLES["spin_orbit"]

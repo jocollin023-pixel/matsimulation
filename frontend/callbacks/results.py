@@ -14,7 +14,7 @@ from frontend.pages.calculation_detail import TABS
 
 HIDDEN = {"display": "none"}
 SHOWN: dict = {}
-KIND_ORDER = ("energetics", "structure_analysis", "convergence", "band_structure", "band_analysis", "dos",
+KIND_ORDER = ("energetics", "structure_analysis", "convergence", "band_structure", "band_analysis", "spin_orbit", "dos",
               "charges", "charge_density", "magnetism", "phonons", "thermal", "thermal_conductivity",
               "vibrational_spectra", "elastic", "eos", "dielectric", "optics", "transport", "defects", "migration",
               "surface")
@@ -28,7 +28,8 @@ KIND_TITLES = {"convergence": "Geometry optimization convergence", "band_structu
                "thermal_conductivity": "Lattice thermal conductivity",
                "vibrational_spectra": "Infrared and Raman spectra", "transport": "Electronic transport",
                "defects": "Point defects", "migration": "Migration barriers",
-               "surface": "Surface energy, work function and adsorption"}
+               "surface": "Surface energy, work function and adsorption",
+               "spin_orbit": "Spin-orbit coupling"}
 
 
 @callback(
@@ -72,6 +73,7 @@ def results_views(client, calc_id: str, overview: dict) -> list:
         "defects": rv.defects_view,
         "migration": rv.migration_view,
         "surface": rv.surface_view,
+        "spin_orbit": rv.spin_orbit_view,
     }
     for kind in KIND_ORDER:
         items = fetched.get(kind, [])
