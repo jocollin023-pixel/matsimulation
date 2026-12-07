@@ -18,7 +18,6 @@ from __future__ import annotations
 
 import os
 import re
-from typing import Optional
 from urllib.parse import urlparse
 
 from jupyterhub.auth import Authenticator
@@ -105,7 +104,7 @@ class MppAuthenticator(Authenticator):
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
-        self._api: Optional[PlatformAPI] = None
+        self._api: PlatformAPI | None = None
         self._refusals: dict = {}
 
     # --- helpers ---------------------------------------------------------------------------------------------
@@ -120,7 +119,7 @@ class MppAuthenticator(Authenticator):
     def api(self, value: PlatformAPI) -> None:      # tests
         self._api = value
 
-    def origin_allowed(self, origin: Optional[str], referer: Optional[str]) -> bool:
+    def origin_allowed(self, origin: str | None, referer: str | None) -> bool:
         allowed = (self.platform_origin or _origin(self.platform_lab_url)).rstrip("/").lower()
         if not allowed:
             return False

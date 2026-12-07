@@ -31,7 +31,7 @@ from backend.engines.workflow.adapters.cp2k.engine import (
     pressure_gpa,
     relax,
 )
-from backend.engines.workflow.adapters.qe.mechanics import _strain_set, eos_fits, elastic_summary
+from backend.engines.workflow.adapters.qe.mechanics import _strain_set, elastic_summary, eos_fits
 
 GPA_A3_TO_EV = 1.0 / EV_PER_A3_TO_GPA
 

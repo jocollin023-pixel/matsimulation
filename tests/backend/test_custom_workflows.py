@@ -5,8 +5,6 @@ import uuid
 
 import pytest
 
-from backend.common.db import collection
-from backend.integrations.mongodb.collections import CALCULATIONS
 from backend.engines.workflow.custom import runners
 from backend.engines.workflow.custom.builder import run_custom_step
 from backend.engines.workflow.results.normalize import normalize
@@ -218,7 +216,9 @@ def test_qe_runner_fills_placeholders():
 
 def test_qe_step_job_with_qepy_replaced(tmp_path, pseudo_root, monkeypatch):
     from ase.calculators.emt import EMT
+
     from backend.engines.workflow.adapters.qe import qepy_runner
+
     from .test_qe_adapter import copper
     lib = pseudo_root
     (lib / "Cu.pbe.UPF").write_text("fake")

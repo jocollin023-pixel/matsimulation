@@ -20,6 +20,7 @@
 
 from __future__ import annotations
 
+import itertools
 import math
 import re
 from pathlib import Path
@@ -111,7 +112,7 @@ def read_dos_files(work: Path, efermi: float) -> tuple[np.ndarray, dict, dict]:
         spin = "down" if m.group(3) == "dn" else "up"
         species.setdefault(m.group(1), {})[spin] = data[:, 1:]
     totals: dict[str, np.ndarray] = {}
-    for name, spin in (("KS_DOS_total_raw.dat", None), ("KS_DOS_total.dat", None)):
+    for name in ("KS_DOS_total_raw.dat", "KS_DOS_total.dat"):
         path = work / name
         if path.exists():
             data = _table(path)
@@ -291,7 +292,7 @@ def band_path(structure, density: float) -> list[tuple[list[float], list[float],
     recip = s.lattice.reciprocal_lattice
     segments = []
     for branch in kpath.kpath["path"]:
-        for a, b in zip(branch[:-1], branch[1:]):
+        for a, b in itertools.pairwise(branch):
             ka, kb = np.asarray(points[a], float), np.asarray(points[b], float)
             length = float(np.linalg.norm(recip.get_cartesian_coords(kb - ka)))
             n = max(2, int(round(density * length)) + 1)

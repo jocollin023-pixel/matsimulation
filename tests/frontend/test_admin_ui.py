@@ -7,8 +7,8 @@ import plotly
 from frontend import session as auth_session
 from frontend.callbacks import admin as cb
 from frontend.layouts.shell import admin_nav, home_header, navbar, topbar
-from frontend.services import FALLBACK_NAV
 from frontend.pages import admin as pages
+from frontend.services import FALLBACK_NAV
 
 from .conftest import USER, token_pair
 

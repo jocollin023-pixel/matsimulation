@@ -47,7 +47,6 @@ from backend.engines.workflow.adapters.qe.surfaces import (
 )
 
 
-
 def slab_options(slab, settings: dict) -> dict:
     """k-points of the slab: the request's density in the plane, a single point along the normal."""
     from pymatgen.io.abinit.abiobjects import KSampling

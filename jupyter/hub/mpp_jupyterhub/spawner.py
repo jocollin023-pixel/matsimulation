@@ -18,10 +18,11 @@ from __future__ import annotations
 import html
 import math
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from traitlets import Dict as TDict
-from traitlets import Float, Integer, List as TList, Unicode, default
+from traitlets import Float, Integer, Unicode, default
+from traitlets import List as TList
 
 from . import BATCH_SCRIPT
 
@@ -47,14 +48,14 @@ class SpawnRefused(RuntimeError):
     """Shown to the user by JupyterHub as the spawn failure message."""
 
 
-def limits(policy: Optional[dict], node_cores: int, node_memory_gb: float, reserve_gb: float) -> Dict[str, float]:
+def limits(policy: dict | None, node_cores: int, node_memory_gb: float, reserve_gb: float) -> dict[str, float]:
     p = {**FALLBACK_POLICY, **(policy or {})}
     return {"cores": int(min(p["max_cores"], p.get("cores_per_node") or node_cores, node_cores)),
             "memory_gb": float(min(p["max_memory_gb"], node_memory_gb - reserve_gb)),
             "hours": float(p["max_hours"])}
 
 
-def allowed_profiles(profiles: List[dict], lim: Dict[str, float]) -> List[dict]:
+def allowed_profiles(profiles: list[dict], lim: dict[str, float]) -> list[dict]:
     """Profiles within the limits; a profile above them is offered cut down to the limits (never above)."""
     out, seen = [], set()
     for prof in profiles:
@@ -78,7 +79,7 @@ def slurm_time(hours: float) -> str:
     return f"{minutes // 60:02d}:{minutes % 60:02d}:00"
 
 
-def render_form(profiles: List[dict], partitions: List[str]) -> str:
+def render_form(profiles: list[dict], partitions: list[str]) -> str:
     opts = "\n".join(f'<option value="{html.escape(p["name"])}"{" selected" if i == 0 else ""}>'
                      f'{html.escape(p["label"])}</option>' for i, p in enumerate(profiles))
     form = ('<label for="mpp-profile">Session size</label>\n'
@@ -144,8 +145,8 @@ class MppSlurmSpawner(SlurmSpawner):
 
     def __init__(self, **kwargs: Any):
         super().__init__(**kwargs)
-        self.mpp_policy: Optional[dict] = None
-        self.mpp_identity: Optional[dict] = None
+        self.mpp_policy: dict | None = None
+        self.mpp_identity: dict | None = None
 
     # --- called by the authenticator ---------------------------------------------------------------------------
     def set_platform_context(self, *, policy: dict, identity: dict) -> None:
@@ -153,7 +154,7 @@ class MppSlurmSpawner(SlurmSpawner):
         self.mpp_identity = identity or None
 
     # --- form ---------------------------------------------------------------------------------------------------
-    def _offer(self) -> List[dict]:
+    def _offer(self) -> list[dict]:
         lim = limits(self.mpp_policy, self.node_cores, self.node_memory_gb, self.memory_reserve_gb)
         return allowed_profiles(self.profiles, lim)
 
@@ -167,11 +168,11 @@ class MppSlurmSpawner(SlurmSpawner):
             return render_form(spawner._offer(), list(spawner.partitions))
         return form
 
-    def options_from_form(self, formdata: Dict[str, List[str]]) -> Dict[str, str]:
+    def options_from_form(self, formdata: dict[str, list[str]]) -> dict[str, str]:
         return {"profile": (formdata.get("profile") or [""])[0][:40],
                 "partition": (formdata.get("partition") or [""])[0][:64]}
 
-    def resolve_options(self) -> Dict[str, Any]:
+    def resolve_options(self) -> dict[str, Any]:
         """Validate user_options against the offered profiles and partitions; set the req_* traits."""
         offered = self._offer()
         if not offered:
@@ -218,7 +219,7 @@ class MppSlurmSpawner(SlurmSpawner):
             raise SpawnRefused("Your Unix group does not match the platform's records; contact an administrator.")
 
     # --- environment and start ----------------------------------------------------------------------------------
-    def get_env(self) -> Dict[str, str]:
+    def get_env(self) -> dict[str, str]:
         env = super().get_env()
         home = self.req_homedir
         env.update({k: v for k, v in {

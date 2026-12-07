@@ -81,7 +81,7 @@ class FileDownloadView(APIView):
                           target_id=calculation_id, details={"file": found.relpath, "stage": found.stage,
                                                              "size": found.size})
         content_type = mimetypes.guess_type(found.relpath)[0] or "application/octet-stream"
-        response = FileResponse(open(found.path, "rb"), as_attachment=True,
+        response = FileResponse(open(found.path, "rb"), as_attachment=True,  # noqa: SIM115 - FileResponse closes it
                                 filename=found.relpath.replace("/", "_"), content_type=content_type)
         response["Content-Length"] = str(found.size)
         response["X-Content-Type-Options"] = "nosniff"

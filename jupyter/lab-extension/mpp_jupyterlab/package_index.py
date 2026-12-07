@@ -10,7 +10,7 @@ from __future__ import annotations
 import json
 import re
 import time
-from typing import Dict, Iterable, List, Optional
+from collections.abc import Iterable
 from urllib.request import Request, urlopen
 
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
@@ -36,7 +36,7 @@ def feed_url(index_url: str) -> str:
 PIP_SOURCE_VARS = ("PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL", "PIP_FIND_LINKS", "PIP_NO_INDEX", "PIP_TRUSTED_HOST")
 
 
-def pip_settings(index_url: str) -> Dict[str, str]:
+def pip_settings(index_url: str) -> dict[str, str]:
     """pip options that make the private index the only package source (``--trusted-host`` for plain http)."""
     url = index_url.rstrip("/") + "/"
     out = {"index-url": url}
@@ -45,7 +45,7 @@ def pip_settings(index_url: str) -> Dict[str, str]:
     return out
 
 
-def pip_environment(index_url: str, environ: Dict[str, str]) -> Dict[str, str]:
+def pip_environment(index_url: str, environ: dict[str, str]) -> dict[str, str]:
     """``environ`` with pip pointed at the private index only (other package sources removed)."""
     env = {k: v for k, v in environ.items() if k not in PIP_SOURCE_VARS}
     for key, value in pip_settings(index_url).items():
@@ -65,11 +65,11 @@ class PackageIndex:
         self.index_url = index_url.rstrip("/") + "/"
         self.ttl = ttl
         self._opener = opener
-        self._cached: Optional[dict] = None
+        self._cached: dict | None = None
         self._fetched = 0.0
-        self._last_modified: Optional[str] = None
+        self._last_modified: str | None = None
 
-    def _load(self) -> Dict[str, dict]:
+    def _load(self) -> dict[str, dict]:
         if self._cached is not None and time.monotonic() - self._fetched < self.ttl:
             return self._cached
         request = Request(feed_url(self.index_url), headers={"User-Agent": "mpp-jupyterlab"})
@@ -90,12 +90,12 @@ class PackageIndex:
         self._fetched = time.monotonic()
         return self._cached
 
-    def search(self, query: str, limit: Optional[int] = 50, offset: int = 0) -> List[dict]:
+    def search(self, query: str, limit: int | None = 50, offset: int = 0) -> list[dict]:
         """Matching projects: exact name first, then name prefix, then the rest; A-Z within each group.
         An empty query lists every project A-Z (browsing)."""
         return self.browse(query, offset, limit)["results"]
 
-    def browse(self, query: str = "", offset: int = 0, limit: Optional[int] = 50) -> Dict:
+    def browse(self, query: str = "", offset: int = 0, limit: int | None = 50) -> dict:
         """One page of :meth:`search` with the total number of matches."""
         projects = self._load()
         q = (query or "").strip().lower()
@@ -119,7 +119,7 @@ class PackageIndex:
             raise KeyError(name)
         return p
 
-    def versions(self, name: str, python_version: str, supported_tags: Iterable[Tag]) -> List[dict]:
+    def versions(self, name: str, python_version: str, supported_tags: Iterable[Tag]) -> list[dict]:
         """Versions installable into an environment with this Python and these tags, newest first."""
         tags = set(supported_tags)
         out = []
@@ -132,7 +132,7 @@ class PackageIndex:
                                                 None)})
         return sorted(out, key=lambda v: _vkey(v["version"]), reverse=True)
 
-    def hashes(self, name: str, version: str) -> List[str]:
+    def hashes(self, name: str, version: str) -> list[str]:
         try:
             files = self.project(name)["versions"].get(version, [])
         except KeyError:
@@ -147,7 +147,7 @@ class PackageIndex:
         return f"{project['name']}=={version}"
 
 
-def _python_ok(spec: Optional[str], python_version: str) -> bool:
+def _python_ok(spec: str | None, python_version: str) -> bool:
     if not spec:
         return True
     try:

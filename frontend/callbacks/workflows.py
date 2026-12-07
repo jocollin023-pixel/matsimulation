@@ -15,11 +15,11 @@ from dash import ALL, Input, Output, State, callback, ctx, dcc, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
+from frontend.callbacks.submission import decode_upload
 from frontend.components.calculation_table import calculation_table
 from frontend.components.common import alert, fmt_time, login_required_notice
 from frontend.components.submission import material_option
 from frontend.components.workflow_graph import workflow_figure
-from frontend.callbacks.submission import decode_upload
 
 OUTPUT_LABELS = {"structure": "structure", "charge_density": "charge density", "wavefunction": "wavefunction"}
 PROGRAM_LABELS = {"qe": "QE", "vasp": "VASP", "generic": "Generic"}

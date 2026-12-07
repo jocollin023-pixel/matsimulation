@@ -11,7 +11,7 @@ older records.
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 
 from rest_framework.exceptions import ValidationError
 
@@ -26,7 +26,7 @@ def _date(value: str | None, field: str):
     if not value:
         return None
     try:
-        return datetime.combine(date.fromisoformat(value), time.min, tzinfo=timezone.utc)
+        return datetime.combine(date.fromisoformat(value), time.min, tzinfo=UTC)
     except ValueError:
         raise ValidationError({field: ["Use YYYY-MM-DD."]}) from None
 

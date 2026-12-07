@@ -39,17 +39,17 @@ SCF_CONSUMERS = {"nscf_line", "nscf_uniform", "energetics", "pdos", "charge", "t
 def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure, name: str) -> BuiltWorkflow:
     from jobflow import Flow
 
+    from backend.engines.workflow.adapters.qe.defects import qe_defects, qe_migration
+    from backend.engines.workflow.adapters.qe.dfpt import qe_dfpt
     from backend.engines.workflow.adapters.qe.electronic import qe_charge, qe_pdos
     from backend.engines.workflow.adapters.qe.energetics import qe_energetics
     from backend.engines.workflow.adapters.qe.jobs import qe_nscf_bands, qe_nscf_dos, qe_relax, qe_scf
     from backend.engines.workflow.adapters.qe.magnetism import qe_magnetic, qe_magnetic_anisotropy
-    from backend.engines.workflow.adapters.qe.defects import qe_defects, qe_migration
-    from backend.engines.workflow.adapters.qe.dfpt import qe_dfpt
-    from backend.engines.workflow.adapters.qe.surfaces import qe_surface
-    from backend.engines.workflow.adapters.qe.transport import qe_transport
     from backend.engines.workflow.adapters.qe.mechanics import qe_elastic, qe_eos
     from backend.engines.workflow.adapters.qe.optics import qe_optics
     from backend.engines.workflow.adapters.qe.phonons import qe_phonons, qe_qha, qe_thermal_conductivity
+    from backend.engines.workflow.adapters.qe.surfaces import qe_surface
+    from backend.engines.workflow.adapters.qe.transport import qe_transport
 
     settings = qe_settings(request.parameters, request.method.get("program_settings") or {})
     stages = set(stage_keys)

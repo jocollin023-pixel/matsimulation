@@ -19,6 +19,7 @@ Operations run in the background (one at a time per environment: an ``mkdir`` lo
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import re
@@ -28,8 +29,8 @@ import sys
 import threading
 import time
 import uuid
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable, Dict, List, Optional
 
 from .package_index import PackageIndex, normalize, pip_config_text, pip_settings
 
@@ -47,7 +48,7 @@ def _mb(n: int) -> str:
     return f"{n / 1e6:.1f} MB"
 
 
-def _pip_fraction(lines: List[str], live: Optional[Dict]) -> tuple:
+def _pip_fraction(lines: list[str], live: dict | None) -> tuple:
     """(fraction 0..1, phase text) of the latest ``pip install`` in a log."""
     start = max((i for i, line in enumerate(lines) if line.startswith("$ ") and " pip install" in line), default=-1)
     lines = [line.strip() for line in lines[start + 1:]]
@@ -74,7 +75,7 @@ def _pip_fraction(lines: List[str], live: Optional[Dict]) -> tuple:
     return fraction, f"Resolving dependencies ({len(collected)} found so far)"
 
 
-def estimate_progress(op: str, log: str, state: str, live: Optional[Dict] = None) -> Dict:
+def estimate_progress(op: str, log: str, state: str, live: dict | None = None) -> dict:
     """Percent (0-100) and phase of an operation, read from its log and pip's raw download progress."""
     if state == "done":
         return {"percent": 100, "phase": "Finished"}
@@ -118,9 +119,9 @@ def _bin(env: Path, name: str) -> Path:
 
 class ProjectEnv:
     def __init__(self, project: Path, index: PackageIndex, *, base_python: str = sys.executable,
-                 max_env_mb: int = 4096, timeout: int = 1200, kernel_dir: Optional[Path] = None,
-                 audit: Optional[Callable[[str, dict], None]] = None, env_dir: Optional[Path] = None,
-                 environ: Optional[Dict[str, str]] = None):
+                 max_env_mb: int = 4096, timeout: int = 1200, kernel_dir: Path | None = None,
+                 audit: Callable[[str, dict], None] | None = None, env_dir: Path | None = None,
+                 environ: dict[str, str] | None = None):
         """``env_dir``: where the venv, its operation logs and lock live (default ``<project>/envs``; the
         platform's Python Lab keeps them outside the project folder). ``environ``: the environment pip and
         venv start from (default: this process's; the platform passes a stripped one without its secrets)."""
@@ -145,7 +146,7 @@ class ProjectEnv:
     def exists(self) -> bool:
         return self.python.is_file()
 
-    def status(self) -> Dict:
+    def status(self) -> dict:
         out = {"exists": self.exists(), "kernel": self.kernel_name, "busy": self._lock_info(),
                "requirements": self._read_lines(self.project / "requirements.in"),
                "size_mb": round(_size(self.env) / 1024 / 1024, 1) if self.env.exists() else 0,
@@ -154,7 +155,7 @@ class ProjectEnv:
             out["python"] = self._python_version()
         return out
 
-    def installed(self) -> List[Dict]:
+    def installed(self) -> list[dict]:
         if not self.exists():
             return []
         res = self._pip(["list", "--format=json", "--disable-pip-version-check"], timeout=120)
@@ -168,7 +169,7 @@ class ProjectEnv:
         return res.stdout.strip()
 
     # --- operations ----------------------------------------------------------------------------------------
-    def start(self, op: str, packages: Optional[List[Dict]] = None) -> str:
+    def start(self, op: str, packages: list[dict] | None = None) -> str:
         """Validate, take the lock and run ``op`` in a background thread; returns the operation id."""
         if op not in OPS:
             raise EnvError(f"Unknown operation {op!r}.")
@@ -187,14 +188,14 @@ class ProjectEnv:
         thread.start()
         return op_id
 
-    def run_sync(self, op: str, packages: Optional[List[Dict]] = None) -> Dict:
+    def run_sync(self, op: str, packages: list[dict] | None = None) -> dict:
         """Run an operation in the calling thread (tests and scripts)."""
         op_id = self.start(op, packages)
         while self.op_status(op_id)["state"] == "running":
             time.sleep(0.2)
         return self.op_status(op_id)
 
-    def op_status(self, op_id: str) -> Dict:
+    def op_status(self, op_id: str) -> dict:
         if not op_id.replace("-", "").isalnum():
             raise EnvError("Unknown operation.")
         path = self.state / "ops" / f"{op_id}.json"
@@ -214,7 +215,7 @@ class ProjectEnv:
         data["log"] = text[-20000:]
         return data
 
-    def _validate(self, op: str, packages: List[Dict]) -> List[str]:
+    def _validate(self, op: str, packages: list[dict]) -> list[str]:
         if op in ("install", "remove") and not packages:
             raise EnvError("Choose at least one package.")
         reqs = []
@@ -239,7 +240,7 @@ class ProjectEnv:
         if free_mb < 500:
             raise EnvError(f"Only {free_mb:.0f} MB free in your storage.")
 
-    def _run(self, op_id: str, op: str, reqs: List[str]) -> None:
+    def _run(self, op_id: str, op: str, reqs: list[str]) -> None:
         log_path = self.state / "ops" / f"{op_id}.log"
         self._live_path = self.state / "ops" / f"{op_id}.progress"
         state = "done"
@@ -286,17 +287,15 @@ class ProjectEnv:
         except Exception as exc:  # noqa: BLE001 - reported to the user, never crashes the server
             state, message = "failed", f"{type(exc).__name__}: {exc}"
         finally:
-            try:
+            with contextlib.suppress(OSError):
                 self._live_path.unlink()
-            except OSError:
-                pass
             data = json.loads((self.state / "ops" / f"{op_id}.json").read_text(encoding="utf-8"))
             data.update({"state": state, "message": message, "finished": time.time()})
             self._write_op(op_id, data)
             self._release()
             self.audit(f"package.{op}", {"project": self.project.name, "packages": reqs, "state": state})
 
-    def _pip_args(self, args: List[str]) -> List[str]:
+    def _pip_args(self, args: list[str]) -> list[str]:
         out = [str(self.python), "-m", "pip", *args[:1], "--disable-pip-version-check", "--no-input"]
         if args[0] in ("install", "download"):
             for key, value in pip_settings(self.index.index_url).items():
@@ -327,7 +326,7 @@ class ProjectEnv:
         if not self.pip_config.is_file() or self.pip_config.read_text(encoding="utf-8") != text:
             self.pip_config.write_text(text, encoding="utf-8")
 
-    def _pip_env(self) -> Dict[str, str]:
+    def _pip_env(self) -> dict[str, str]:
         base = self.environ if self.environ is not None else os.environ
         env = {k: v for k, v in base.items()
                if k not in ("PIP_INDEX_URL", "PIP_EXTRA_INDEX_URL", "PIP_FIND_LINKS", "PIP_NO_INDEX",
@@ -335,7 +334,7 @@ class ProjectEnv:
         env.update({"PIP_CONFIG_FILE": os.devnull, "PIP_REQUIRE_VIRTUALENV": "1", "PYTHONNOUSERSITE": "1"})
         return env
 
-    def _step(self, log, argv: List[str], use_pip_env: bool = True) -> None:
+    def _step(self, log, argv: list[str], use_pip_env: bool = True) -> None:
         """Run one command; its output goes to the log, except pip's raw download progress, which goes to
         ``ops/<id>.progress`` for the progress bar."""
         log.write(f"$ {' '.join(argv)}\n")
@@ -380,7 +379,7 @@ class ProjectEnv:
         if returncode != 0:
             raise EnvError(f"`{' '.join(argv[2:4])}` failed (exit {returncode}); see the log.")
 
-    def _pip(self, args: List[str], timeout: int = 600) -> subprocess.CompletedProcess:
+    def _pip(self, args: list[str], timeout: int = 600) -> subprocess.CompletedProcess:
         return subprocess.run([str(self.python), "-m", "pip", *args], capture_output=True, text=True,
                               timeout=timeout, env=self._pip_env())
 
@@ -399,12 +398,12 @@ class ProjectEnv:
             log.write(f"removed kernel {self.kernel_name}\n")
 
     # --- requirements and lock ------------------------------------------------------------------------------------
-    def _read_lines(self, path: Path) -> List[str]:
+    def _read_lines(self, path: Path) -> list[str]:
         if not path.is_file():
             return []
         return [l.strip() for l in path.read_text(encoding="utf-8").splitlines() if l.strip() and not l.startswith("#")]
 
-    def _remember(self, add: List[str] = (), remove: List[str] = ()) -> None:
+    def _remember(self, add: list[str] = (), remove: list[str] = ()) -> None:
         path = self.project / "requirements.in"
         current = {normalize(l.split("==")[0]): l for l in self._read_lines(path)}
         for req in add:
@@ -427,7 +426,7 @@ class ProjectEnv:
     def _lock_dir(self) -> Path:
         return self.envs_dir / f".{ENV_NAME}.lock"
 
-    def _lock_info(self) -> Optional[Dict]:
+    def _lock_info(self) -> dict | None:
         info = self._lock_dir() / "owner.json"
         try:
             return json.loads(info.read_text(encoding="utf-8"))
@@ -453,7 +452,7 @@ class ProjectEnv:
     def _release(self) -> None:
         shutil.rmtree(self._lock_dir(), ignore_errors=True)
 
-    def _write_op(self, op_id: str, data: Dict) -> None:
+    def _write_op(self, op_id: str, data: dict) -> None:
         ops = self.state / "ops"
         ops.mkdir(parents=True, exist_ok=True)
         tmp = ops / f"{op_id}.json.tmp"
@@ -465,8 +464,6 @@ def _size(path: Path) -> int:
     total = 0
     for root, _dirs, files in os.walk(path):
         for f in files:
-            try:
+            with contextlib.suppress(OSError):
                 total += os.lstat(os.path.join(root, f)).st_size
-            except OSError:
-                pass
     return total

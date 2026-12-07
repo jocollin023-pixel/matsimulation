@@ -146,7 +146,7 @@ def relax(atoms, settings: dict, name: str, *, cell: bool = False, fmax: float |
     work.calc = pw_calculator(work, settings, name, **options)
     history: list[dict] = []
     try:
-        if len(work) == 1 and not cell or (fixed is not None and len(fixed) >= len(work) and not cell):
+        if (len(work) == 1 and not cell) or (fixed is not None and len(fixed) >= len(work) and not cell):
             converged = True                       # nothing can move
         else:
             target = FrechetCellFilter(work) if cell else work

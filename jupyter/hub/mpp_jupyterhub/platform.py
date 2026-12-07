@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, Optional, Tuple
+from typing import Any
 from urllib.parse import quote, urlparse
 
 from tornado.httpclient import AsyncHTTPClient, HTTPClientError, HTTPRequest
@@ -16,8 +16,8 @@ class PlatformUnavailable(RuntimeError):
 
 
 class PlatformAPI:
-    def __init__(self, api_url: str, secret: str, *, timeout: float = 15.0, ca_file: Optional[str] = None,
-                 client: Optional[AsyncHTTPClient] = None):
+    def __init__(self, api_url: str, secret: str, *, timeout: float = 15.0, ca_file: str | None = None,
+                 client: AsyncHTTPClient | None = None):
         if not api_url:
             raise ValueError("platform_api_url is not configured")
         if len(secret or "") < 32:
@@ -31,7 +31,7 @@ class PlatformAPI:
     def __repr__(self) -> str:                      # never print the secret
         return f"PlatformAPI({self.api_url!r})"
 
-    async def call(self, method: str, rel: str, body: Optional[dict] = None) -> Tuple[int, Dict[str, Any]]:
+    async def call(self, method: str, rel: str, body: dict | None = None) -> tuple[int, dict[str, Any]]:
         url = f"{self.api_url}/lab/hub/{rel}"
         raw = json.dumps(body).encode() if body is not None else b""
         parsed = urlparse(url)
@@ -53,17 +53,17 @@ class PlatformAPI:
             data = {}
         return resp.code, data
 
-    async def redeem(self, ticket: str) -> Tuple[int, dict]:
+    async def redeem(self, ticket: str) -> tuple[int, dict]:
         return await self.call("POST", "redeem/", {"ticket": ticket})
 
-    async def user(self, unix_name: str) -> Tuple[int, dict]:
+    async def user(self, unix_name: str) -> tuple[int, dict]:
         return await self.call("GET", f"users/{quote(unix_name, safe='')}/")
 
-    async def renew(self, token: str) -> Tuple[int, dict]:
+    async def renew(self, token: str) -> tuple[int, dict]:
         return await self.call("POST", "tokens/renew/", {"token": token})
 
-    async def revoke(self, unix_name: str) -> Tuple[int, dict]:
+    async def revoke(self, unix_name: str) -> tuple[int, dict]:
         return await self.call("POST", "tokens/revoke/", {"unix_username": unix_name})
 
-    async def policy(self) -> Tuple[int, dict]:
+    async def policy(self) -> tuple[int, dict]:
         return await self.call("GET", "policy/")

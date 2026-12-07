@@ -25,9 +25,9 @@ from backend.apps.administration.audit import AuditLog
 from backend.common.db import collection
 from backend.common.exceptions import NotFound
 from backend.common.timeutils import utc_now
-from backend.integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
 from backend.engines.workflow.adapters.registry import ADAPTERS, get_adapter
 from backend.engines.workflow.parameters import validate_parameters, validate_schema
+from backend.integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
 
 VALIDATION_STATUSES = ("testing", "validated", "deprecated")
 CATEGORIES = ("structural", "electronic", "vibrational", "advanced")
@@ -184,7 +184,7 @@ def update_program(program_id: str, data: dict, *, actor_id: str, ip: str | None
     if errors:
         raise ValidationError(errors)
     return _apply(MODELING_PROGRAMS, {"program_id": program_id}, program,
-                  {k: v for k, v in changes.items()}, actor_id=actor_id, action="catalog.program_updated",
+                  dict(changes), actor_id=actor_id, action="catalog.program_updated",
                   target=program_id, ip=ip)
 
 
@@ -340,7 +340,7 @@ def update_method(program_id: str, method_id: str, data: dict, *, actor_id: str,
         elif key == "supported_properties":
             if value is None:
                 changes[key] = None
-            elif not isinstance(value, list) or (bad := [p for p in value if p not in property_ids]):
+            elif not isinstance(value, list) or any(p not in property_ids for p in value):
                 errors[key] = ["Must be null (all properties) or a list of this program's property ids."]
             else:
                 changes[key] = list(dict.fromkeys(value))

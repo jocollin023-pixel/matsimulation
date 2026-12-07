@@ -15,7 +15,8 @@ and are labelled as such on the page. Everything is computed once, at import.
 
 from __future__ import annotations
 
-from functools import lru_cache
+import itertools
+from functools import cache
 
 import numpy as np
 import plotly.graph_objects as go
@@ -35,7 +36,7 @@ POINTS = {"Γ": (0, 0, 0), "X": (1, 0, 0), "W": (1, 0.5, 0), "K": (0.75, 0.75, 0
 def k_path(labels: list[str], density: int = 60) -> tuple[np.ndarray, np.ndarray, list[float]]:
     """Points along a path through the named special points: (k vectors, distance along path, tick positions)."""
     ks, dist, ticks, total = [], [], [0.0], 0.0
-    for a, b in zip(labels[:-1], labels[1:]):
+    for a, b in itertools.pairwise(labels):
         start, end = np.array(POINTS[a], float), np.array(POINTS[b], float)
         length = float(np.linalg.norm(end - start))
         n = max(int(density * length), 8)
@@ -79,7 +80,7 @@ def _tb_hamiltonian(k: np.ndarray) -> np.ndarray:
     return np.block([[onsite, block], [block.conj().T, onsite]])
 
 
-@lru_cache(maxsize=None)
+@cache
 def silicon_bands(labels: tuple[str, ...] = ("Γ", "X", "W", "K", "Γ")):
     """(path distance, energies relative to the valence-band maximum [n_k × 10], tick positions)."""
     ks, dist, ticks = k_path(list(labels))
@@ -108,7 +109,7 @@ def _dynamical_matrix(k: np.ndarray) -> np.ndarray:
     return np.block([[onsite, off], [off.conj().T, onsite]])
 
 
-@lru_cache(maxsize=None)
+@cache
 def silicon_phonons(labels: tuple[str, ...] = ("Γ", "X", "W", "K", "Γ", "L")):
     """(path distance, frequencies in THz [n_k × 6], tick positions)."""
     ks, dist, ticks = k_path(list(labels))

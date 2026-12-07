@@ -301,7 +301,7 @@ def test_allow_list_matches_the_jupyterlab_extension():
     spec = importlib.util.spec_from_file_location("mpp_platform_client", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    assert module.ALLOWED == tokens.SCOPES["lab"]
+    assert tokens.SCOPES["lab"] == module.ALLOWED
 
 
 def test_hub_and_platform_sign_identically():

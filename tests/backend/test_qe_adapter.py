@@ -13,10 +13,10 @@ import numpy as np
 import pytest
 
 from backend.common.db import collection
-from backend.integrations.mongodb.collections import CALCULATIONS
 from backend.engines.workflow.adapters.qe import inputs, jobs, outputs, qepy_runner
 from backend.engines.workflow.adapters.qe.inputs import PseudopotentialError
 from backend.engines.workflow.results.normalize import normalize
+from backend.integrations.mongodb.collections import CALCULATIONS
 
 from . import structures as st
 from .test_materials import upload

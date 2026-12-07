@@ -76,15 +76,15 @@ GENERIC = {"key": "post", "label": "Post", "program_id": "generic",
 def test_generic_step_card_and_input_rename():
     templates = {**TEMPLATES, "generic": {"files": {"run.sh": "", "input.in": ""}, "outputs": ["structure"],
                                           "consumes": ["structure"], "placeholders": ["CIF"], "free_files": True}}
-    out = _render(cb.render_cards(STEPS[:1] + [GENERIC], templates))
+    out = _render(cb.render_cards([*STEPS[:1], GENERIC], templates))
     assert "Step 2 \\u00b7 Generic" in out and "input_name" in out and "output.cif" in out
     ids, values, *rest = states([GENERIC])
-    renamed = cb.collect_steps([GENERIC], ids + [{"type": "wf-field", "index": 0, "field": "input_name"}],
-                               values + ["cp2k.inp"], *rest)
+    renamed = cb.collect_steps([GENERIC], [*ids, {"type": "wf-field", "index": 0, "field": "input_name"}],
+                               [*values, "cp2k.inp"], *rest)
     assert renamed[0]["files"] == {"run.sh": "my_code < input.in", "cp2k.inp": "x = 1"}
     for bad in ("run.sh", "", None):           # the script's name and empty names are ignored
-        kept = cb.collect_steps([GENERIC], ids + [{"type": "wf-field", "index": 0, "field": "input_name"}],
-                                values + [bad], *rest)
+        kept = cb.collect_steps([GENERIC], [*ids, {"type": "wf-field", "index": 0, "field": "input_name"}],
+                                [*values, bad], *rest)
         assert kept[0]["files"] == GENERIC["files"]
 
 
@@ -100,7 +100,7 @@ def test_cards_offer_only_compatible_uses():
     assert "{{ATOMIC_POSITIONS}}" not in out              # only placeholders still in the files are listed
     template = _render(cb.render_cards([{**STEPS[0], "files": TEMPLATES["qe"]["files"]}], TEMPLATES))
     assert "Filled in on the compute node" in template and "{{ATOMIC_POSITIONS}}" in template
-    mixed = STEPS[:1] + [{**STEPS[1], "program_id": "vasp", "files": TEMPLATES["vasp"]["files"]}]
+    mixed = [*STEPS[:1], {**STEPS[1], "program_id": "vasp", "files": TEMPLATES["vasp"]["files"]}]
     values = [o["value"] for o in cb.uses_options(mixed, 1, TEMPLATES)]
     assert values == ["scf:structure"]          # densities only between steps of one program
 

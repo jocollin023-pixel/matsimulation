@@ -216,7 +216,7 @@ def test_species_groups_keep_site_order():
 
 def test_stress_sign_and_berry_phase_lines():
     stress = engine.physical_stress([[10.0, 0, 0], [0, 10.0, 0], [0, 0, 10.0]])     # 10 kBar compressive
-    assert stress[0][0] < 0 and engine.KBAR_TO_EV_PER_A3 * 10 == pytest.approx(-stress[0][0])
+    assert stress[0][0] < 0 and pytest.approx(-stress[0][0]) == engine.KBAR_TO_EV_PER_A3 * 10
     text = (" Total electronic dipole moment: p[elc]=(     0.10000     0.20000    -0.30000 ) electrons Angst\n"
             " Ionic dipole moment: p[ion]=(     1.00000     0.00000     2.00000 ) electrons Angst\n")
     p_elec, p_ion = engine.read_berry(text)

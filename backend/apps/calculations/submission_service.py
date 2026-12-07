@@ -41,14 +41,14 @@ from backend.common.exceptions import AppError, NotFound
 from backend.common.timeutils import ensure_aware, utc_now
 from backend.engines.jobflow_remote import ENGINE_ID as JOBFLOW_REMOTE_ENGINE
 from backend.engines.registry import get_engine
+from backend.engines.workflow.adapters.base import HELPER_RESOURCES, resource_assignments
+from backend.engines.workflow.adapters.registry import get_adapter
+from backend.engines.workflow.error_messages import readable_error
+from backend.engines.workflow.planner import build_plan
+from backend.engines.workflow.status import derive_status
 from backend.integrations.jobflow_remote.gateway import GatewayUnavailable, SubmissionSpec
 from backend.services.registry import load_services
 from shared.enums import TERMINAL_STATUSES, ScientificOutcome, WorkflowStatus
-from backend.engines.workflow.adapters.base import HELPER_RESOURCES, resource_assignments
-from backend.engines.workflow.adapters.registry import get_adapter
-from backend.engines.workflow.planner import build_plan
-from backend.engines.workflow.error_messages import readable_error
-from backend.engines.workflow.status import derive_status
 
 logger = logging.getLogger(__name__)
 
@@ -243,7 +243,7 @@ def material_fields(material: dict) -> dict:
 
 def _create_record(user, report, calc_id: str, key: str, *, awaiting_approval: bool = False,
                    batch_id: str | None = None, project_id: str | None = None) -> dict:
-    adapter, plan = _plan(user.id, report)
+    _, plan = _plan(user.id, report)
     material = MaterialRepository().get_owned(user.id, report.normalized["material_id"])
     now = utc_now()
     doc = {

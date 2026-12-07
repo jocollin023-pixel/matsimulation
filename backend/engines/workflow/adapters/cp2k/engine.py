@@ -270,9 +270,8 @@ def read_forces(text: str, n_atoms: int) -> list[list[float]] | None:
             rows.append([_float(x) * HA_BOHR_TO_EV_A for x in hit.groups()[1:4]])
             if len(rows) == n_atoms:
                 break
-        elif rows or "SUM OF ATOMIC FORCES" in line or re.search(r"FORCES\|\s+Sum", line):
-            if rows:
-                break
+        elif (rows or "SUM OF ATOMIC FORCES" in line or re.search(r"FORCES\|\s+Sum", line)) and rows:
+            break
     return rows if len(rows) == n_atoms else None
 
 

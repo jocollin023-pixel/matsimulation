@@ -6,7 +6,6 @@ import json
 import re
 import sys
 import uuid
-from pathlib import Path
 
 import tornado.web
 from jupyter_server.base.handlers import APIHandler

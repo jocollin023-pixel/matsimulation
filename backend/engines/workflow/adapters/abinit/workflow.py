@@ -65,25 +65,25 @@ def build_abinit_flow(request: CalculationRequest, stage_keys: list[str], struct
         )
         from jobflow import Flow
 
+    from backend.engines.workflow.adapters.abinit.defects import abinit_defects, abinit_migration
     from backend.engines.workflow.adapters.abinit.dfpt import (
         abinit_dielectric,
         abinit_phonons,
         abinit_polarization,
         abinit_qha,
     )
-    from backend.engines.workflow.adapters.abinit.defects import abinit_defects, abinit_migration
-    from backend.engines.workflow.adapters.abinit.excited import abinit_bse, abinit_gw
-    from backend.engines.workflow.adapters.abinit.hubbard import abinit_hubbard
     from backend.engines.workflow.adapters.abinit.electronic import abinit_charge, abinit_pdos
     from backend.engines.workflow.adapters.abinit.energetics import abinit_energetics
+    from backend.engines.workflow.adapters.abinit.engine import abinit_settings
+    from backend.engines.workflow.adapters.abinit.excited import abinit_bse, abinit_gw
+    from backend.engines.workflow.adapters.abinit.hubbard import abinit_hubbard
     from backend.engines.workflow.adapters.abinit.magnetism import (
         abinit_magnetic,
         abinit_magnetic_anisotropy,
         abinit_soc_bands,
     )
-    from backend.engines.workflow.adapters.abinit.optics import abinit_optics, abinit_transport
-    from backend.engines.workflow.adapters.abinit.engine import abinit_settings
     from backend.engines.workflow.adapters.abinit.mechanics import abinit_elastic, abinit_eos
+    from backend.engines.workflow.adapters.abinit.optics import abinit_optics, abinit_transport
     from backend.engines.workflow.adapters.abinit.surfaces import abinit_surface
 
     params = request.parameters

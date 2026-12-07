@@ -86,12 +86,12 @@ def platform_stats(days: int) -> dict:
         if group in ("completed", "failed"):
             day[group] += row["n"]
 
-    owners = [row for row in calcs.aggregate([
+    owners = list(calcs.aggregate([
         {"$match": period}, {"$group": {"_id": "$owner_id", "n": {"$sum": 1},
                                         "completed": {"$sum": {"$cond": [{"$eq": ["$status", "completed"]}, 1, 0]}},
                                         "credits": {"$sum": {"$ifNull": ["$credits.consumed",
                                                                          {"$ifNull": ["$credits.estimated", 0]}]}}}},
-        {"$sort": {"n": -1}}, {"$limit": TOP}])]
+        {"$sort": {"n": -1}}, {"$limit": TOP}]))
     names = usernames([o["_id"] for o in owners])
 
     return {

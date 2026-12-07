@@ -20,9 +20,13 @@ import pytest
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "jupyter" / "lab-extension"))
 
-from mpp_jupyterlab import hpc, projects, results  # noqa: E402
+from mpp_jupyterlab import (  # noqa: E402
+    hpc,
+    projects,
+    results,
+    use_private_index,
+)
 from mpp_jupyterlab.envs import EnvBusy, EnvError, ProjectEnv, estimate_progress  # noqa: E402
-from mpp_jupyterlab import use_private_index  # noqa: E402
 from mpp_jupyterlab.package_index import PackageIndex, pip_config_text, pip_environment  # noqa: E402
 from mpp_jupyterlab.platform_client import PlatformClient, PlatformError, allowed, take_token  # noqa: E402
 
@@ -156,7 +160,7 @@ def test_env_validation_and_lock(tmp_path):
     env._release()
     args = env._pip_args(["install", "PyYAML==6.0.2"])
     assert args[args.index("--index-url") + 1] == "http://pypi/simple/" and "--trusted-host" in args
-    assert "pypi" == args[args.index("--trusted-host") + 1]
+    assert args[args.index("--trusted-host") + 1] == "pypi"
     pip_env = env._pip_env()
     assert pip_env["PIP_CONFIG_FILE"] and "PIP_EXTRA_INDEX_URL" not in pip_env and "MPP_PLATFORM_TOKEN" not in pip_env
 

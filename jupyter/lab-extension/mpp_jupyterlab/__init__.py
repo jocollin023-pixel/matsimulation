@@ -77,6 +77,7 @@ class MppState:
         api_url, token = take_token()
         self.platform = PlatformClient(api_url, token)
         self.audit = AuditLog()
+        self._tasks: set[asyncio.Task] = set()   # pending audit flushes
 
     def audit_event(self, action: str, details: dict) -> None:
         self.audit.record(action, details)
@@ -84,7 +85,9 @@ class MppState:
             try:
                 loop = asyncio.get_event_loop()
                 if loop.is_running():
-                    loop.create_task(self.audit.flush(self.platform))
+                    task = loop.create_task(self.audit.flush(self.platform))
+                    self._tasks.add(task)                  # keep a reference until it is done
+                    task.add_done_callback(self._tasks.discard)
             except RuntimeError:            # called from a worker thread: sent with the next event
                 pass
 

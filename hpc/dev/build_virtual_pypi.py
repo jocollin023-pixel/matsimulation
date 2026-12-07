@@ -72,13 +72,13 @@ def link_or_copy(source: Path, target: Path) -> str:
 def download_extras() -> None:
     EXTRA_DIR.mkdir(parents=True, exist_ok=True)
     base = [sys.executable, "-m", "pip", "download", "--disable-pip-version-check", "-d", str(EXTRA_DIR)]
-    pip = base + ["--no-deps"]
+    pip = [*base, "--no-deps"]
     for spec in EXTRA_SDISTS:
-        subprocess.run(pip + ["--no-binary", ":all:", spec], check=True, capture_output=True)
+        subprocess.run([*pip, "--no-binary", ":all:", spec], check=True, capture_output=True)
     # build backends with their own dependencies (setuptools_scm needs vcs-versioning, ...)
-    subprocess.run(base + ["--only-binary", ":all:", *BUILD_BACKENDS], check=True, capture_output=True)
+    subprocess.run([*base, "--only-binary", ":all:", *BUILD_BACKENDS], check=True, capture_output=True)
     for spec in EXTRA_OLD_WHEELS:
-        subprocess.run(pip + ["--only-binary", ":all:", spec], check=True, capture_output=True)
+        subprocess.run([*pip, "--only-binary", ":all:", spec], check=True, capture_output=True)
 
 
 def build(out: Path, *, extra: bool, clean: bool) -> dict:

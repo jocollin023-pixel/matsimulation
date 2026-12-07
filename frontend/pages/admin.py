@@ -47,7 +47,7 @@ def _guard():
 
 def admin_nav(active: str) -> html.Div:
     return html.Div([
-        page_header(dict((key, label) for key, label, _ in SECTIONS).get(active, "Administration"),
+        page_header({key: label for key, label, _ in SECTIONS}.get(active, "Administration"),
                     eyebrow="Administration", lead=LEADS.get(active),
                     icon=SECTION_ICONS.get(active, "shield")),
         dbc.Nav([dbc.NavItem(dbc.NavLink(label, href=href, active=key == active)) for key, label, href in SECTIONS],

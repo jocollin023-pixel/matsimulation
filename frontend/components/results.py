@@ -90,7 +90,7 @@ def convergence_figure(data: dict) -> dcc.Graph:
     fig = make_subplots(specs=[[{"secondary_y": True}]])
     fig.add_trace(go.Scatter(x=data["step"], y=data["energy_ev"], mode="lines+markers", name="Energy (eV)",
                              line={"color": UP}), secondary_y=False)
-    forces = [f for f in data.get("max_force_ev_per_angstrom") or []]
+    forces = list(data.get("max_force_ev_per_angstrom") or [])
     if any(f is not None for f in forces):
         fig.add_trace(go.Scatter(x=data["step"], y=forces, mode="lines+markers", name="Max. force (eV/Å)",
                                  line={"color": PALETTE[1], "dash": "dot"}), secondary_y=True)
@@ -186,7 +186,7 @@ def phonon_view(ph: dict) -> html.Div:
     fig = make_subplots(rows=1, cols=cols, shared_yaxes=True, horizontal_spacing=0.02,
                         column_widths=[0.72, 0.28] if cols == 2 else None)
     if bands:
-        for i, seg in enumerate(bands["segments"]):
+        for seg in bands["segments"]:
             for band in seg["frequencies"]:
                 fig.add_trace(go.Scatter(x=seg["distances"], y=band, mode="lines", line={"color": UP, "width": 1.3},
                                          hoverinfo="y", showlegend=False), row=1, col=1)

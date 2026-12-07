@@ -16,9 +16,9 @@ from typing import Any
 from backend.apps.calculations.submission_service import _gateway
 from backend.common.db import collection
 from backend.common.timeutils import utc_now
-from backend.integrations.mongodb.collections import CALCULATIONS, MATERIALS, RESULTS
 from backend.engines.workflow.adapters.registry import get_adapter
 from backend.engines.workflow.results.normalize import NORMALIZERS, NormalizationError, normalize
+from backend.integrations.mongodb.collections import CALCULATIONS, MATERIALS, RESULTS
 
 logger = logging.getLogger(__name__)
 

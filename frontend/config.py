@@ -92,7 +92,7 @@ def pylab_ws_base(settings: FrontendSettings) -> str:
         return ""
     if value:
         return value
-    from urllib.parse import urlsplit                # development: the backend itself (runserver = daphne)
+    from urllib.parse import urlsplit  # development: the backend itself (runserver = daphne)
     parts = urlsplit(settings.backend_api_url)
     scheme = "wss" if parts.scheme == "https" else "ws"
     return f"{scheme}://{parts.netloc}"

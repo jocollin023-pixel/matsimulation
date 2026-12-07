@@ -296,6 +296,13 @@ def _status_dropdown(id_, value, options):
     return dcc.Dropdown(id=id_, value=value, clearable=False, options=[{"label": o, "value": o} for o in options])
 
 
+def _schema_cell(key: str, attr: str, value, numeric: bool, enabled: bool):
+    """One editable cell of the parameter-schema table (numbers for numeric parameters, except the label)."""
+    return html.Td(dbc.Input(id={"type": "schema-input", "key": key, "attr": attr}, value=value, size="sm",
+                             type="number" if numeric and attr != "label" else "text", step="any",
+                             disabled=not enabled))
+
+
 @callback(
     Output("admin-catalog-body", "children"),
     Input("admin-catalog-data", "data"),
@@ -351,15 +358,11 @@ def render_catalog(data, program_id):
     schema_rows = []
     for s in program.get("parameter_schema") or []:
         numeric = s.get("type") in ("float", "int")
-        cell = lambda attr, value, enabled=True: html.Td(dbc.Input(  # noqa: E731
-            id={"type": "schema-input", "key": s["key"], "attr": attr}, value=value, size="sm",
-            type="number" if numeric and attr != "label" else "text", step="any", disabled=not enabled))
-        schema_rows.append(html.Tr([
-            html.Td(html.Code(s["key"])), html.Td(s.get("type"), **ROW),
-            cell("label", s.get("label")), cell("default", s.get("default"), numeric),
-            cell("recommended", s.get("recommended"), numeric), cell("min", s.get("min"), numeric),
-            cell("max", s.get("max"), numeric), html.Td(s.get("unit") or "", **ROW),
-        ]))
+        cells = [_schema_cell(s["key"], "label", s.get("label"), numeric, True)]
+        cells += [_schema_cell(s["key"], attr, s.get(attr), numeric, numeric)
+                  for attr in ("default", "recommended", "min", "max")]
+        schema_rows.append(html.Tr([html.Td(html.Code(s["key"])), html.Td(s.get("type"), **ROW), *cells,
+                                    html.Td(s.get("unit") or "", **ROW)]))
     schema_card = dbc.Card([dbc.CardHeader("Parameter schema (keys and types are defined in code)"), dbc.CardBody([
         _table(["Key", "Type", "Label", "Default", "Recommended", "Min", "Max", "Unit"], schema_rows),
         html.Div("Defaults of non-numeric parameters are changed in the profiles below.", className="small text-muted"),

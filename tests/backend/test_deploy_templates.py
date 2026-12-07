@@ -60,7 +60,7 @@ def test_atomate2_template_is_valid(monkeypatch):
     assert set(values) <= set(Atomate2Settings.model_fields), "unknown keys make atomate2 refuse the file"
     assert not [k for k in values if k.endswith("_CMD")], "commands belong in the project file's exec_config"
     monkeypatch.setenv("ATOMATE2_CONFIG_FILE", str(DEPLOY / "atomate2.yaml"))
-    assert Atomate2Settings().SYMPREC == pytest.approx(0.1)
+    assert pytest.approx(0.1) == Atomate2Settings().SYMPREC
 
 
 def test_pmgrc_template_keys():

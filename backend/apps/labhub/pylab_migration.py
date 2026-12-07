@@ -25,9 +25,9 @@ import hashlib
 import json
 import re
 import shutil
+from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Iterable
 
 from backend.apps.pylab import notebook_service as nbs
 from backend.common.db import collection

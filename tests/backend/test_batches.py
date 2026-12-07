@@ -82,7 +82,7 @@ def test_bulk_validation(expert):
 
 def test_validate_reports_per_structure(expert, three):
     client, _ = expert
-    body = client.post(f"{B}/validate/", {"config": config(), "material_ids": three + ["mat-missing"]},
+    body = client.post(f"{B}/validate/", {"config": config(), "material_ids": [*three, "mat-missing"]},
                        format="json").json()
     assert body["count"] == 4 and body["valid"] is False and body["needs_approval"] is False
     assert [i["valid"] for i in body["items"]] == [True, True, True, False]
@@ -113,7 +113,7 @@ def test_submit_batch_creates_children_and_is_idempotent(expert, three, gateway)
 
 def test_invalid_structure_blocks_the_whole_batch(expert, three, gateway):
     client, _ = expert
-    resp = submit_batch(client, three + ["mat-missing"])
+    resp = submit_batch(client, [*three, "mat-missing"])
     assert resp.status_code == 400 and "Material not found" in str(resp.json())
     assert collection(CALCULATIONS).count_documents({}) == 0 and gateway.submissions == []
 

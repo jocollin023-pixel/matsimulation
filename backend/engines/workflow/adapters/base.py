@@ -26,7 +26,7 @@ class StructureFacts:
     n_inequivalent_sites: int
 
     @classmethod
-    def from_dict(cls, d: dict) -> "StructureFacts":
+    def from_dict(cls, d: dict) -> StructureFacts:
         return cls(
             n_sites=int(d["n_sites"]), elements=tuple(d["elements"]), abc=tuple(d["abc"]),
             angles=tuple(d["angles"]), reciprocal_abc=tuple(d["reciprocal_abc"]), volume=float(d["volume"]),

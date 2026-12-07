@@ -40,6 +40,7 @@ import subprocess
 import sys
 import tempfile
 import urllib.request
+from datetime import UTC
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -227,9 +228,9 @@ def check_frontend_settings(r: Report, backend_settings) -> None:
 
 def check_mongodb(r: Report, s) -> dict | None:
     r.section("MongoDB (platform data)")
+    from backend.integrations.mongodb import collections as names
     from backend.integrations.mongodb.client import MongoSettings, get_client
     from backend.integrations.mongodb.indexes import inspect_database
-    from backend.integrations.mongodb import collections as names
 
     m = s.MONGODB
     try:
@@ -400,7 +401,7 @@ def _ssh_test(r: Report, worker) -> bool:
 
 def check_runner_heartbeat(r: Report, project) -> None:
     """--remote-cluster: the Runner runs on the head node; read its registration from the queue database."""
-    from datetime import datetime, timezone
+    from datetime import datetime
     try:
         from jobflow_remote.jobs.jobcontroller import JobController
         info = JobController.from_project(project).get_running_runner()
@@ -414,8 +415,8 @@ def check_runner_heartbeat(r: Report, project) -> None:
     where = f"{info.get('user')}@{info.get('hostname')}"
     last = info.get("last_pinged")
     if isinstance(last, datetime):
-        last = last if last.tzinfo else last.replace(tzinfo=timezone.utc)
-        age = (datetime.now(timezone.utc) - last).total_seconds()
+        last = last if last.tzinfo else last.replace(tzinfo=UTC)
+        age = (datetime.now(UTC) - last).total_seconds()
         limit = 2 * float((info.get("runner_options") or {}).get("delay_ping_db") or 3600) + 300
         if age > limit:
             r.warn("Runner", f"{where}, last heartbeat {int(age // 60)} min ago",

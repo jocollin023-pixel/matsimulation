@@ -7,8 +7,8 @@ background sampler. Failures degrade to ``{"available": False, "reason": ...}``.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import timedelta
-from typing import Callable
 
 from pymongo.collection import Collection
 

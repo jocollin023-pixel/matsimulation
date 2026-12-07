@@ -74,7 +74,7 @@ def orderings(structure) -> list[dict]:
         for i, p in zip(idx, parity):
             signs[i] = 1 if p % 2 == 0 else -1
         key = (len(structure), tuple(signs))
-        if len(set(signs[i] for i in idx)) == 2 and key not in seen and \
+        if len({signs[i] for i in idx}) == 2 and key not in seen and \
                 (len(structure), tuple(-x for x in signs)) not in seen:
             out.append({"name": "AFM, checkerboard", "structure": structure.copy(), "signs": signs})
     return out

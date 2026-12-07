@@ -9,14 +9,13 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
-from typing import Dict, List
 
 FIELDS = ("job_id", "name", "state", "partition", "nodes", "cpus", "memory", "elapsed", "time_limit", "reason",
           "nodelist")
 SQUEUE_FORMAT = "%i|%j|%T|%P|%D|%C|%m|%M|%l|%r|%N"
 
 
-def parse_squeue(text: str) -> List[Dict[str, str]]:
+def parse_squeue(text: str) -> list[dict[str, str]]:
     jobs = []
     for line in text.splitlines():
         parts = line.split("|")
@@ -27,7 +26,7 @@ def parse_squeue(text: str) -> List[Dict[str, str]]:
     return jobs
 
 
-def my_jobs(slurm_bin: str = "/usr/bin", timeout: int = 10) -> Dict:
+def my_jobs(slurm_bin: str = "/usr/bin", timeout: int = 10) -> dict:
     squeue = os.path.join(slurm_bin, "squeue")
     if not os.path.isfile(squeue):
         squeue = shutil.which("squeue") or ""

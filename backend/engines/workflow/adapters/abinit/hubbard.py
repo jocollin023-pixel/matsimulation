@@ -39,8 +39,9 @@ def correlated_shells(structure) -> dict[str, int]:
 
 def species_order(structure, settings: dict) -> list[str]:
     """Element of each ABINIT atom type (typat order) as abipy writes the input."""
-    from backend.engines.workflow.adapters.abinit.engine import make_input
     from pymatgen.core.periodic_table import Element
+
+    from backend.engines.workflow.adapters.abinit.engine import make_input
 
     inp = make_input(structure, settings, pseudo_key="paw_pseudos")
     return [Element.from_Z(int(z)).symbol for z in inp.structure.to_abivars()["znucl"]]

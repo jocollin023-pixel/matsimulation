@@ -66,7 +66,7 @@ def log_text(header: list[str], rows: list[list[float]], blocks: int = 1) -> str
         text += ["Per MPI rank memory allocation (min/avg/max) = 3.1 | 3.1 | 3.1 Mbytes", "   " + "  ".join(header)]
         text += ["  " + "  ".join(f"{v:.10g}" for v in row) for row in rows]
         text += ["Loop time of 0.1 on 1 procs for 10 steps with 4 atoms", ""]
-    return "\n".join(text + ["Total wall time: 0:00:01"]) + "\n"
+    return "\n".join([*text, "Total wall time: 0:00:01"]) + "\n"
 
 
 class FakeRunner(engine.LammpsRunner):

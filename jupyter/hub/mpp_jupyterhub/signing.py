@@ -10,7 +10,6 @@ import hashlib
 import hmac
 import secrets
 import time
-from typing import Dict
 
 
 def signature(secret: bytes, ts: str, nonce: str, method: str, path: str, body: bytes) -> str:
@@ -18,7 +17,7 @@ def signature(secret: bytes, ts: str, nonce: str, method: str, path: str, body: 
     return "v1=" + hmac.new(secret, msg, hashlib.sha256).hexdigest()
 
 
-def signed_headers(secret: str, method: str, path: str, body: bytes = b"") -> Dict[str, str]:
+def signed_headers(secret: str, method: str, path: str, body: bytes = b"") -> dict[str, str]:
     """Headers for one request. ``path`` is the URL path plus query string, as the platform sees it."""
     ts = str(int(time.time()))
     nonce = secrets.token_urlsafe(24)

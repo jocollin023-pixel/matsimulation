@@ -5,7 +5,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from backend.apps.calculations.serializers import calculation_detail
-from backend.apps.workflows_custom import run_service, workflow_service as svc
+from backend.apps.workflows_custom import run_service
+from backend.apps.workflows_custom import workflow_service as svc
 from backend.common.throttling import SubmitThrottle, UserRateThrottle
 
 

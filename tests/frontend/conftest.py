@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 os.environ["APP_ENV"] = "testing"
 
+from datetime import UTC
+
 import pytest  # noqa: E402
 
 from frontend.api_client import ApiClient  # noqa: E402
@@ -60,8 +62,8 @@ class FakeHttp:
 
 
 def iso_in(seconds: int) -> str:
-    from datetime import datetime, timedelta, timezone
-    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
+    from datetime import datetime, timedelta
+    return (datetime.now(UTC) + timedelta(seconds=seconds)).isoformat()
 
 
 def token_pair(access="acc", refresh="ref", access_in=900, refresh_in=3600) -> dict:

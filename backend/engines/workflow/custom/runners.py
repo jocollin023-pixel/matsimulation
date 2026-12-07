@@ -45,14 +45,24 @@ def _structure(structure: dict):
 
 
 QE_STRUCTURE_CARDS = ("ATOMIC_SPECIES", "CELL_PARAMETERS", "ATOMIC_POSITIONS")
-QE_CARDS = QE_STRUCTURE_CARDS + ("K_POINTS", "ADDITIONAL_K_POINTS", "CONSTRAINTS", "OCCUPATIONS",
-                                 "ATOMIC_VELOCITIES", "ATOMIC_FORCES", "SOLVENTS", "HUBBARD")
+QE_CARDS = (*QE_STRUCTURE_CARDS, "K_POINTS", "ADDITIONAL_K_POINTS", "CONSTRAINTS", "OCCUPATIONS",
+            "ATOMIC_VELOCITIES", "ATOMIC_FORCES", "SOLVENTS", "HUBBARD")
 
 
 def _card(name: str) -> re.Pattern:
     """A written-out pw.in card: its header line and every line up to the next card, namelist or the end."""
     return re.compile(r"(?ims)^[ \t]*" + name + r"\b[^\n]*\n?.*?(?=^[ \t]*(?:" + "|".join(QE_CARDS)
                       + r")\b|^[ \t]*&|\Z)")
+
+
+def _literal(text: str):
+    """re.sub replacement inserting ``text`` verbatim (no backslash or group processing)."""
+    return lambda _match: text
+
+
+def _after_group(text: str):
+    """re.sub replacement keeping group 1 and appending ``text`` verbatim."""
+    return lambda match: match.group(1) + text
 
 
 class QeRawRunner:
@@ -133,15 +143,15 @@ K_POINTS automatic
         text = files.get("pw.in", "")
         for key in ("nat", "ntyp"):
             text = re.sub(r"(?im)^(\s*" + key + r"\s*=\s*)(\{\{\s*" + key.upper() + r"\s*\}\}|\d+)",
-                          lambda m, v=values[key.upper()]: m.group(1) + v, text)
-        text = re.sub(r"(?im)^(\s*ibrav\s*=\s*)-?\d+", lambda m: m.group(1) + "0", text)
+                          _after_group(values[key.upper()]), text)
+        text = re.sub(r"(?im)^(\s*ibrav\s*=\s*)-?\d+", _after_group("0"), text)
         for card in QE_STRUCTURE_CARDS:
             block = values[card]
             placeholder = re.compile(r"\{\{\s*" + card + r"\s*\}\}")
             if placeholder.search(text):
-                text = placeholder.sub(lambda _m: block, text, count=1)
+                text = placeholder.sub(_literal(block), text, count=1)
             elif _card(card).search(text):
-                text = _card(card).sub(lambda _m: block + "\n", text, count=1)
+                text = _card(card).sub(_literal(block + "\n"), text, count=1)
             else:
                 k = re.search(r"(?im)^[ \t]*K_POINTS\b", text)
                 text = (text[:k.start()] + block + "\n" + text[k.start():]) if k else (

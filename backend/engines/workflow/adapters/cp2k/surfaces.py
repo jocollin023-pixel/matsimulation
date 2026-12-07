@@ -29,8 +29,8 @@ from jobflow import job
 from backend.engines.workflow.adapters.cp2k.electronic import FIELD_EXTRA, FIELD_OVERRIDES, read_fields
 from backend.engines.workflow.adapters.cp2k.energetics import molecule_energy, reference_energy
 from backend.engines.workflow.adapters.cp2k.engine import (
-    _merge,
     RUNNER,
+    _merge,
     as_structure,
     base_document,
     ground_state,

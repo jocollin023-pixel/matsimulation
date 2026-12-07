@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from rest_framework.exceptions import ValidationError
 
@@ -15,8 +15,8 @@ from backend.apps.calculations.serializers import calculation_summary
 from backend.apps.cluster.monitor import get_monitor
 from backend.common.db import collection
 from backend.common.timeutils import iso
-from backend.integrations.mongodb.collections import AUDIT_LOGS, MODELING_PROGRAMS, PROPERTIES, USERS
 from backend.engines.workflow.adapters.registry import ADAPTERS
+from backend.integrations.mongodb.collections import AUDIT_LOGS, MODELING_PROGRAMS, PROPERTIES, USERS
 
 MAX_PAGE_SIZE = 100
 MAX_REPORT_DAYS = 92
@@ -31,7 +31,7 @@ def parse_date(value: str | None, field: str, *, end: bool = False) -> datetime 
     if not _DATE.match(value):
         raise ValidationError({field: ["Use the format YYYY-MM-DD."]})
     try:
-        day = datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+        day = datetime.strptime(value, "%Y-%m-%d").replace(tzinfo=UTC)
     except ValueError as exc:
         raise ValidationError({field: ["Not a valid date."]}) from exc
     return day + timedelta(days=1) if end else day
@@ -126,7 +126,7 @@ def workflows() -> dict:
 
 def usage_report(start_text: str | None, end_text: str | None) -> dict:
     """CPU-hours, node-hours and memory of platform jobs, by user, program and property (from ``sacct``)."""
-    end = parse_date(end_text, "to", end=True) or (datetime.now(timezone.utc).replace(
+    end = parse_date(end_text, "to", end=True) or (datetime.now(UTC).replace(
         hour=0, minute=0, second=0, microsecond=0) + timedelta(days=1))
     start = parse_date(start_text, "from") or end - timedelta(days=30)
     if end <= start:

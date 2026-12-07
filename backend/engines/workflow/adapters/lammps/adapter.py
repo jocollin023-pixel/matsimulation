@@ -19,7 +19,6 @@ from backend.engines.workflow.adapters.staged import (
     COMMON_STAGE_LABELS,
     RESULT_SOURCES,
     StagedAdapter,
-    elastic_deformations,
     phonon_jobs,
     phonon_supercell,
 )

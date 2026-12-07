@@ -16,8 +16,8 @@ import re
 import uuid
 
 from pymongo.errors import DuplicateKeyError
-from rest_framework.exceptions import ValidationError
 from rest_framework import status as http
+from rest_framework.exceptions import ValidationError
 
 from backend.apps.administration.audit import AuditLog
 from backend.apps.projects.repository import ProjectRepository

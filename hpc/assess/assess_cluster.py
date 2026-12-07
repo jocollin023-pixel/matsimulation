@@ -31,13 +31,12 @@ import subprocess
 import sys
 import tempfile
 from pathlib import Path
-from typing import Dict, List, Optional
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 HERE = Path(__file__).resolve().parent
 COUNTS = {"PASS": 0, "INFO": 0, "WARN": 0, "FAIL": 0, "SKIP": 0}
-RESULT: Dict[str, object] = {}
+RESULT: dict[str, object] = {}
 SCONTROL_CONFIG_KEYS = ("SelectType", "SelectTypeParameters", "ProctrackType", "TaskPlugin", "JobAcctGatherType",
                         "AccountingStorageType", "AccountingStorageEnforce", "PrologFlags", "MaxJobCount",
                         "DefMemPerCPU", "DefMemPerNode", "MaxMemPerNode", "SchedulerType", "PriorityType",
@@ -76,7 +75,7 @@ def record(key: str, value) -> None:
     RESULT[key] = value
 
 
-def run(cmd: List[str], timeout: int = 20) -> Optional[subprocess.CompletedProcess]:
+def run(cmd: list[str], timeout: int = 20) -> subprocess.CompletedProcess | None:
     """Run a reporting command; None when the program is not installed."""
     if shutil.which(cmd[0]) is None:
         return None
@@ -87,7 +86,7 @@ def run(cmd: List[str], timeout: int = 20) -> Optional[subprocess.CompletedProce
         return subprocess.CompletedProcess(cmd, 127, "", str(exc))
 
 
-def read_text(path: str) -> Optional[str]:
+def read_text(path: str) -> str | None:
     try:
         return Path(path).read_text(errors="replace")
     except OSError:
@@ -96,7 +95,7 @@ def read_text(path: str) -> Optional[str]:
 
 # --- parsers (pure; unit-tested) -----------------------------------------------------------------------------
 
-def parse_kv_line(line: str) -> Dict[str, str]:
+def parse_kv_line(line: str) -> dict[str, str]:
     """`scontrol show -o` style "Key=Value Key2=Value with spaces" into a dict."""
     out = {}
     for match in re.finditer(r"(\w[\w:/.\-]*)=(.*?)(?=\s+\w[\w:/.\-]*=|$)", line.strip()):
@@ -104,7 +103,7 @@ def parse_kv_line(line: str) -> Dict[str, str]:
     return out
 
 
-def parse_scontrol_config(text: str, keys=SCONTROL_CONFIG_KEYS) -> Dict[str, str]:
+def parse_scontrol_config(text: str, keys=SCONTROL_CONFIG_KEYS) -> dict[str, str]:
     out = {}
     for line in text.splitlines():
         if "=" in line:
@@ -114,7 +113,7 @@ def parse_scontrol_config(text: str, keys=SCONTROL_CONFIG_KEYS) -> Dict[str, str
     return out
 
 
-def parse_nodes(text: str) -> List[Dict[str, str]]:
+def parse_nodes(text: str) -> list[dict[str, str]]:
     nodes = []
     for line in text.splitlines():
         kv = parse_kv_line(line)
@@ -125,7 +124,7 @@ def parse_nodes(text: str) -> List[Dict[str, str]]:
     return nodes
 
 
-def parse_partitions(text: str) -> List[Dict[str, str]]:
+def parse_partitions(text: str) -> list[dict[str, str]]:
     parts = []
     for line in text.splitlines():
         kv = parse_kv_line(line)
@@ -137,9 +136,9 @@ def parse_partitions(text: str) -> List[Dict[str, str]]:
     return parts
 
 
-def parse_ini(text: str, keys) -> Dict[str, Dict[str, str]]:
+def parse_ini(text: str, keys) -> dict[str, dict[str, str]]:
     """Allow-listed keys of an INI file such as sssd.conf (everything else, secrets included, is dropped)."""
-    sections: Dict[str, Dict[str, str]] = {}
+    sections: dict[str, dict[str, str]] = {}
     current = "global"
     for raw in text.splitlines():
         line = raw.strip()
@@ -155,9 +154,9 @@ def parse_ini(text: str, keys) -> Dict[str, Dict[str, str]]:
     return sections
 
 
-def parse_space_conf(text: str, keys) -> Dict[str, List[str]]:
+def parse_space_conf(text: str, keys) -> dict[str, list[str]]:
     """Allow-listed keys of "KEY value" files (ldap.conf, nslcd.conf); bindpw and similar are never kept."""
-    out: Dict[str, List[str]] = {}
+    out: dict[str, list[str]] = {}
     for raw in text.splitlines():
         line = raw.strip()
         if not line or line.startswith("#"):
@@ -168,7 +167,7 @@ def parse_space_conf(text: str, keys) -> Dict[str, List[str]]:
     return out
 
 
-def uid_ranges(passwd_text: str) -> Dict[str, object]:
+def uid_ranges(passwd_text: str) -> dict[str, object]:
     """Counts of UIDs by range, without user names (to choose a free range for platform-created accounts)."""
     uids = []
     for line in passwd_text.splitlines():
@@ -176,7 +175,7 @@ def uid_ranges(passwd_text: str) -> Dict[str, object]:
         if len(fields) >= 3 and fields[2].isdigit():
             uids.append(int(fields[2]))
     regular = sorted(u for u in uids if 1000 <= u < 4_000_000_000)
-    buckets: Dict[str, int] = {}
+    buckets: dict[str, int] = {}
     for u in regular:
         low = (u // 10000) * 10000
         buckets[f"{low}-{low + 9999}"] = buckets.get(f"{low}-{low + 9999}", 0) + 1
@@ -184,7 +183,7 @@ def uid_ranges(passwd_text: str) -> Dict[str, object]:
             "max_regular": regular[-1] if regular else None, "by_range": buckets}
 
 
-def parse_findmnt(text: str) -> List[Dict[str, str]]:
+def parse_findmnt(text: str) -> list[dict[str, str]]:
     mounts = []
     for line in text.splitlines():
         parts = line.split()
@@ -194,7 +193,7 @@ def parse_findmnt(text: str) -> List[Dict[str, str]]:
     return mounts
 
 
-def mount_of(path: str, mounts: List[Dict[str, str]]) -> Optional[Dict[str, str]]:
+def mount_of(path: str, mounts: list[dict[str, str]]) -> dict[str, str] | None:
     best = None
     for m in mounts:
         target = m["target"].rstrip("/") or "/"
@@ -204,7 +203,7 @@ def mount_of(path: str, mounts: List[Dict[str, str]]) -> Optional[Dict[str, str]
     return best
 
 
-def listening_ports(ss_text: str) -> List[int]:
+def listening_ports(ss_text: str) -> list[int]:
     ports = set()
     for line in ss_text.splitlines():
         parts = line.split()
@@ -272,8 +271,8 @@ def check_slurm(args) -> None:
         say("WARN", "cgroup.conf", "not readable at /etc/slurm/cgroup.conf",
             hint="memory/core limits of Jupyter sessions are only enforced with cgroup Constrain* settings")
     else:
-        constrain = {k: v for k, v in (l.split("=", 1) for l in cgroup.splitlines() if "=" in l and
-                                       l.strip().startswith("Constrain"))}
+        constrain = dict(l.split("=", 1) for l in cgroup.splitlines() if "=" in l and
+                                       l.strip().startswith("Constrain"))
         record("cgroup", {k.strip(): v.strip() for k, v in constrain.items()})
         say("INFO", "cgroup", ", ".join(f"{k.strip()}={v.strip()}" for k, v in constrain.items()) or "no Constrain* keys")
     qos = run(["sacctmgr", "-nP", "show", "qos", "format=Name,MaxWall,MaxTRESPU,MaxJobsPU,GrpTRES"])

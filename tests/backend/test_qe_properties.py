@@ -148,6 +148,7 @@ def test_new_properties_plan_and_build(auth_client, catalog, gateway):
 def _parabolic_bands(m_hole=0.5, m_electron=0.25, gap=1.0):
     """Si band structure with one parabolic valence and conduction band around Γ."""
     from pymatgen.core import Structure
+
     from backend.engines.workflow.adapters.qe import outputs
     structure = st.silicon().as_dict()
     kpts, labels = outputs.kpath(structure, 40)
@@ -227,6 +228,7 @@ def test_pdos_and_lowdin_from_projwfc(pw, monkeypatch):
 
 def test_charge_fields_difference_and_transfer(pw, monkeypatch):
     from ase.io.cube import write_cube
+
     from backend.engines.workflow.adapters.qe import electronic, tools
     _upf(pw.parent / "pseudo" / "SSSP_efficiency" / "Si.pbe-n.UPF")
     scf = pw.parent / "scf"

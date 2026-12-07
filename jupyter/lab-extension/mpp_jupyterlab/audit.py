@@ -11,18 +11,17 @@ import json
 import os
 import time
 from pathlib import Path
-from typing import Dict, Optional
 
 ALLOWED_ACTIONS = ("package.create", "package.install", "package.remove", "package.sync", "package.check",
                    "package.delete", "project.create", "results.import", "calculation.submit")
 
 
 class AuditLog:
-    def __init__(self, home: Optional[Path] = None):
+    def __init__(self, home: Path | None = None):
         self.dir = (home or Path.home()) / ".mpp"
         self.pending: list = []
 
-    def record(self, action: str, details: Dict) -> Dict:
+    def record(self, action: str, details: dict) -> dict:
         event = {"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "action": action, "user": os.environ.get("USER", ""),
                  "details": details}
         self.dir.mkdir(parents=True, exist_ok=True, mode=0o700)

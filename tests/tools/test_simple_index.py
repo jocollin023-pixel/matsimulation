@@ -22,7 +22,6 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "jupyter" / "pypi_index"))
 import mpp_simple_index as idx  # noqa: E402
 
-
 # --- building a fake repository -------------------------------------------------------------------------------
 
 def metadata(name, version, requires_python=None, summary="A package"):

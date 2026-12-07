@@ -11,7 +11,6 @@ from __future__ import annotations
 import json
 import os
 import re
-from typing import Dict, Optional, Tuple
 
 # (method, path regex relative to /api/v1/) -> forwarded. Everything else is refused here (and the platform
 # enforces the token's scopes again).
@@ -45,7 +44,7 @@ def allowed(method: str, path: str) -> bool:
     return any(m == method and rx.match(path) for m, rx in _COMPILED)
 
 
-def take_token() -> Tuple[str, str]:
+def take_token() -> tuple[str, str]:
     """(api_url, token) from the environment; the token is removed so child processes cannot read it."""
     url = os.environ.get("MPP_PLATFORM_API_URL", "").rstrip("/")
     token = os.environ.pop("MPP_PLATFORM_TOKEN", "")
@@ -62,8 +61,8 @@ class PlatformClient:
     def configured(self) -> bool:
         return bool(self.api_url and self._token)
 
-    async def request(self, method: str, path: str, *, query: str = "", body: Optional[bytes] = None,
-                      headers: Optional[Dict[str, str]] = None, check_allowed: bool = True) -> Tuple[int, bytes]:
+    async def request(self, method: str, path: str, *, query: str = "", body: bytes | None = None,
+                      headers: dict[str, str] | None = None, check_allowed: bool = True) -> tuple[int, bytes]:
         from tornado.httpclient import AsyncHTTPClient, HTTPClientError, HTTPRequest
 
         path = path.lstrip("/")

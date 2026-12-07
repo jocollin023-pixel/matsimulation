@@ -23,7 +23,6 @@ from frontend.config import FrontendSettings, load_settings, set_settings
 from frontend.downloads import init_downloads
 from frontend.lab_ws import init_lab_ws
 from frontend.layouts.shell import serve_layout
-from frontend.pages import admin as admin_pages
 from frontend.pages import (
     account,
     auth_pages,
@@ -42,6 +41,7 @@ from frontend.pages import (
     tools,
     workflows,
 )
+from frontend.pages import admin as admin_pages
 from frontend.security import init_security
 from frontend.theme import register as register_plot_theme
 

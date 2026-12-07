@@ -24,8 +24,8 @@ from backend.apps.notifications.repository import NotificationRepository
 from backend.apps.users.repository import UserRepository
 from backend.common.db import collection
 from backend.common.exceptions import NotFound
-from backend.integrations.mongodb.collections import BATCHES
 from backend.common.timeutils import iso, utc_now
+from backend.integrations.mongodb.collections import BATCHES
 from shared.enums import WorkflowStatus
 
 MAX_REASON = 1000

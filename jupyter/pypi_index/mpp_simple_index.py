@@ -29,7 +29,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import html
-import io
 import json
 import os
 import re
@@ -41,7 +40,7 @@ import zipfile
 from dataclasses import dataclass, field
 from email.parser import HeaderParser
 from pathlib import Path
-from typing import Dict, Iterable, List, Optional, Tuple
+from typing import Iterable
 from urllib.parse import quote
 
 GENERATOR = "mpp-simple-index/1.0"
@@ -77,16 +76,16 @@ class DistFile:
     kind: str                      # "wheel" or "sdist"
     name: str                      # project name as written in the file name (or metadata)
     version: str
-    tags: List[str] = field(default_factory=list)
+    tags: list[str] = field(default_factory=list)
     size: int = 0
     mtime_ns: int = 0
     sha256: str = ""
-    requires_python: Optional[str] = None
-    summary: Optional[str] = None
-    meta_name: Optional[str] = None
+    requires_python: str | None = None
+    summary: str | None = None
+    meta_name: str | None = None
 
 
-def parse_wheel_name(filename: str) -> Optional[Tuple[str, str, List[str]]]:
+def parse_wheel_name(filename: str) -> tuple[str, str, list[str]] | None:
     """(name, version, [py-abi-platform tags]) of a wheel file name (PEP 427/491), or None."""
     parts = filename[:-4].split("-")
     if len(parts) not in (5, 6):
@@ -98,7 +97,7 @@ def parse_wheel_name(filename: str) -> Optional[Tuple[str, str, List[str]]]:
     return name, version, tags
 
 
-def split_sdist_name(filename: str) -> Optional[Tuple[str, str, str]]:
+def split_sdist_name(filename: str) -> tuple[str, str, str] | None:
     """(name, version, suffix) of an sdist file name; the version is what follows the last '-'."""
     for suffix in (".tar.gz", ".tar.bz2", ".tgz", ".zip"):
         if filename.lower().endswith(suffix):
@@ -112,13 +111,13 @@ def split_sdist_name(filename: str) -> Optional[Tuple[str, str, str]]:
 
 # --- metadata ---------------------------------------------------------------------------------------------
 
-def _headers(raw: bytes) -> Dict[str, Optional[str]]:
+def _headers(raw: bytes) -> dict[str, str | None]:
     msg = HeaderParser().parsestr(raw.decode("utf-8", errors="replace"))
     return {"name": msg.get("Name"), "version": msg.get("Version"), "summary": msg.get("Summary"),
             "requires_python": msg.get("Requires-Python")}
 
 
-def read_metadata(path: Path, kind: str) -> Dict[str, Optional[str]]:
+def read_metadata(path: Path, kind: str) -> dict[str, str | None]:
     """Name/Version/Summary/Requires-Python from a wheel's METADATA or an sdist's PKG-INFO.
 
     Only that one member is read (size-capped); nothing is extracted to disk.
@@ -165,8 +164,8 @@ def sha256_of(path: Path) -> str:
 
 @dataclass
 class Report:
-    warnings: List[str] = field(default_factory=list)
-    errors: List[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
     def warn(self, text: str) -> None:
         self.warnings.append(text)
@@ -175,7 +174,7 @@ class Report:
         self.errors.append(text)
 
 
-def fingerprint(root: Path, index_dir: str, exclude: Iterable[str] = ()) -> Dict[str, Tuple[int, int]]:
+def fingerprint(root: Path, index_dir: str, exclude: Iterable[str] = ()) -> dict[str, tuple[int, int]]:
     """(size, mtime_ns) of every file in the package directories (to prove nothing was touched)."""
     prints = {}
     for directory in _package_dirs(root, index_dir, exclude):
@@ -186,7 +185,7 @@ def fingerprint(root: Path, index_dir: str, exclude: Iterable[str] = ()) -> Dict
     return prints
 
 
-def _package_dirs(root: Path, index_dir: str, exclude: Iterable[str]) -> List[Path]:
+def _package_dirs(root: Path, index_dir: str, exclude: Iterable[str]) -> list[Path]:
     """First-level package directories (the index, our state and hidden directories excluded)."""
     skip = {index_dir, STATE_DIR, *exclude}
     dirs = []
@@ -198,12 +197,12 @@ def _package_dirs(root: Path, index_dir: str, exclude: Iterable[str]) -> List[Pa
     return dirs
 
 
-def scan(root: Path, index_dir: str, cache: Dict[str, dict], report: Report, *, exclude: Iterable[str] = (),
-         strict: bool = False) -> Dict[str, List[DistFile]]:
+def scan(root: Path, index_dir: str, cache: dict[str, dict], report: Report, *, exclude: Iterable[str] = (),
+         strict: bool = False) -> dict[str, list[DistFile]]:
     """All distributions under ``root``, grouped by normalized project name."""
-    projects: Dict[str, List[DistFile]] = {}
-    seen_files: Dict[str, str] = {}
-    dir_names: Dict[str, List[str]] = {}
+    projects: dict[str, list[DistFile]] = {}
+    seen_files: dict[str, str] = {}
+    dir_names: dict[str, list[str]] = {}
     for top in [p for p in sorted(root.iterdir()) if p.is_file()]:
         if top.name.lower().endswith(DIST_SUFFIXES):
             report.warn(f"{top.name}: distribution in the document root, not in a package directory (not indexed)")
@@ -237,7 +236,7 @@ def scan(root: Path, index_dir: str, cache: Dict[str, dict], report: Report, *, 
     return projects
 
 
-def _describe(root: Path, path: Path, cache: Dict[str, dict], report: Report, strict: bool) -> Optional[DistFile]:
+def _describe(root: Path, path: Path, cache: dict[str, dict], report: Report, strict: bool) -> DistFile | None:
     rel = path.relative_to(root).as_posix()
     st = path.stat()
     if path.name.lower().endswith(".whl"):
@@ -295,7 +294,7 @@ def _version_key(version: str):
     return (1, tuple(int(p) if p.isdigit() else p for p in re.split(r"[.+-]", version)))
 
 
-def _sort_files(files: List[DistFile]) -> List[DistFile]:
+def _sort_files(files: list[DistFile]) -> list[DistFile]:
     def key(f: DistFile):
         k = _version_key(f.version)
         return (k[0], k[1], f.filename) if k[0] == 0 else (1, str(k[1]), f.filename)
@@ -309,7 +308,7 @@ def _href(rel: str, depth: int) -> str:
     return "../" * depth + "/".join(quote(part, safe="") for part in rel.split("/"))
 
 
-def _display_name(files: List[DistFile]) -> str:
+def _display_name(files: list[DistFile]) -> str:
     for f in reversed(files):
         if f.meta_name:
             return f.meta_name
@@ -322,9 +321,9 @@ PAGE_HEAD = ('<!DOCTYPE html>\n<html>\n<head>\n<meta name="pypi:repository-versi
 PAGE_TAIL = "</body>\n</html>\n"
 
 
-def render(projects: Dict[str, List[DistFile]], *, pep691: bool = False) -> Dict[str, bytes]:
+def render(projects: dict[str, list[DistFile]], *, pep691: bool = False) -> dict[str, bytes]:
     """Every file of the index, relative to the index directory, as bytes."""
-    out: Dict[str, bytes] = {}
+    out: dict[str, bytes] = {}
     links, feed = [], []
     for norm in sorted(projects):
         files = _sort_files(projects[norm])
@@ -360,7 +359,7 @@ def render(projects: Dict[str, List[DistFile]], *, pep691: bool = False) -> Dict
 
 # --- writing ------------------------------------------------------------------------------------------------
 
-def read_tree(directory: Path) -> Dict[str, bytes]:
+def read_tree(directory: Path) -> dict[str, bytes]:
     if not directory.exists():
         return {}
     files = {}
@@ -370,7 +369,7 @@ def read_tree(directory: Path) -> Dict[str, bytes]:
     return files
 
 
-def diff(old: Dict[str, bytes], new: Dict[str, bytes]) -> Dict[str, List[str]]:
+def diff(old: dict[str, bytes], new: dict[str, bytes]) -> dict[str, list[str]]:
     return {"added": sorted(set(new) - set(old)), "removed": sorted(set(old) - set(new)),
             "changed": sorted(k for k in set(old) & set(new) if old[k] != new[k])}
 
@@ -415,7 +414,7 @@ def _owned_by_us(index: Path) -> bool:
     return (index / ".mpp-index").is_file() or not index.exists()
 
 
-def write_in_place(index: Path, files: Dict[str, bytes]) -> None:
+def write_in_place(index: Path, files: dict[str, bytes]) -> None:
     """Replace changed pages one by one (each atomically) and drop pages of vanished projects."""
     index.mkdir(parents=True, exist_ok=True)
     current = read_tree(index)
@@ -430,7 +429,7 @@ def write_in_place(index: Path, files: Dict[str, bytes]) -> None:
     _atomic_write(index / ".mpp-index", f"{GENERATOR}\n".encode())
 
 
-def write_symlink_swap(root: Path, index: Path, files: Dict[str, bytes], keep: int) -> None:
+def write_symlink_swap(root: Path, index: Path, files: dict[str, bytes], keep: int) -> None:
     """Build the whole index in a new directory, then point ``index`` at it with one atomic rename."""
     builds = root / STATE_DIR / "builds"
     build = builds / f"{time.strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
@@ -454,7 +453,7 @@ def write_symlink_swap(root: Path, index: Path, files: Dict[str, bytes], keep: i
 
 # --- main -------------------------------------------------------------------------------------------------
 
-def load_cache(path: Path) -> Dict[str, dict]:
+def load_cache(path: Path) -> dict[str, dict]:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -462,7 +461,7 @@ def load_cache(path: Path) -> Dict[str, dict]:
 
 
 def build(root: Path, index_dir: str = "simple", *, exclude: Iterable[str] = (), strict: bool = False,
-          pep691: bool = False, cache: Optional[Dict[str, dict]] = None) -> Tuple[Dict[str, bytes], Report]:
+          pep691: bool = False, cache: dict[str, dict] | None = None) -> tuple[dict[str, bytes], Report]:
     report = Report()
     index = root / index_dir
     if index.exists() and not index.is_symlink() and not _owned_by_us(index):
@@ -473,7 +472,7 @@ def build(root: Path, index_dir: str = "simple", *, exclude: Iterable[str] = (),
     return render(projects, pep691=pep691), report
 
 
-def main(argv: Optional[List[str]] = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--root", required=True, type=Path, help="document root served by http.server")
     parser.add_argument("--index-dir", default="simple", help="index directory name inside the root (default simple)")

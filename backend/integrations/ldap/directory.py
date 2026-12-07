@@ -23,9 +23,9 @@ from __future__ import annotations
 
 import re
 import ssl
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
-from typing import Callable, Iterator
 
 POSIX_NAME = re.compile(r"^[a-z_][a-z0-9_-]{0,31}$")
 # Names that must never be given to a person, whatever the directory says.
@@ -168,7 +168,7 @@ class AccountDirectory:
             if description in ("success", "noSuchObject", None):
                 return []
             self._check(conn, False, "Directory search")
-        return [{"dn": e["dn"], **{k: v for k, v in e["attributes"].items()}} for e in conn.response or []
+        return [{"dn": e["dn"], **e["attributes"]} for e in conn.response or []
                 if e.get("type", "searchResEntry") == "searchResEntry" and "dn" in e]
 
     # --- queries ----------------------------------------------------------------------------------------

@@ -12,7 +12,6 @@ import os
 import re
 import time
 from pathlib import Path
-from typing import Dict, List, Optional
 
 PROJECT_FILE = "project.json"
 SUBDIRS = ("notebooks", "data", "results", "envs")
@@ -45,7 +44,7 @@ def project_dir(root: Path, project: str) -> Path:
     return path
 
 
-def _starter(template: str) -> List[dict]:
+def _starter(template: str) -> list[dict]:
     cells = [("markdown", "# New project\n\nData lives in `../data/`, results imported from the platform in "
                           "`../results/`.")]
     if template == "materials-analysis":
@@ -63,7 +62,7 @@ def _starter(template: str) -> List[dict]:
     return out
 
 
-def list_projects(root: Path) -> List[Dict]:
+def list_projects(root: Path) -> list[dict]:
     root.mkdir(parents=True, exist_ok=True)
     projects = []
     for entry in sorted(root.iterdir()):
@@ -79,7 +78,7 @@ def list_projects(root: Path) -> List[Dict]:
     return projects
 
 
-def create_project(root: Path, name, template: str = "blank") -> Dict:
+def create_project(root: Path, name, template: str = "blank") -> dict:
     name = clean_name(name)
     if template not in TEMPLATES:
         raise ProjectError(f"Template must be one of {', '.join(TEMPLATES)}.")
@@ -103,7 +102,7 @@ def create_project(root: Path, name, template: str = "blank") -> Dict:
     return {"slug": path.name, "name": name, "template": template, "path": path.name, "has_env": False}
 
 
-def update_meta(path: Path, **changes) -> Dict:
+def update_meta(path: Path, **changes) -> dict:
     meta_path = path / PROJECT_FILE
     data = json.loads(meta_path.read_text(encoding="utf-8"))
     data.update(changes)
@@ -113,7 +112,7 @@ def update_meta(path: Path, **changes) -> Dict:
     return data
 
 
-def find_project(root: Path, project: Optional[str]) -> Path:
+def find_project(root: Path, project: str | None) -> Path:
     if not project:
         raise ProjectError("Choose a project.")
     return project_dir(root, project)

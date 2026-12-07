@@ -24,7 +24,7 @@ class AttributeSimilarityValidator(UserAttributeSimilarityValidator):
             if not value or not isinstance(value, str):
                 continue
             value_lower = value.lower()
-            for part in re.split(r"\W+", value_lower) + [value_lower]:
+            for part in [*re.split(r"\W+", value_lower), value_lower]:
                 if exceeds_maximum_length_ratio(password, self.max_similarity, part):
                     continue
                 if SequenceMatcher(a=password, b=part).quick_ratio() >= self.max_similarity:

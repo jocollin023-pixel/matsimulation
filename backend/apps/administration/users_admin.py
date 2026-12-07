@@ -129,7 +129,8 @@ def update(user_id: str, *, actor: AppUser, role: str | None = None, status: str
     if loses_admin and _active_admin_ids() == {user.id}:
         raise AdminSafeguard("This is the last active administrator; promote another user first.")
 
-    from backend.apps.labhub import hpc_accounts, tokens as lab_tokens  # the lab service depends on this module
+    from backend.apps.labhub import hpc_accounts  # the lab service depends on this module
+    from backend.apps.labhub import tokens as lab_tokens
 
     audit = AuditLog()
     warnings: list[str] = []

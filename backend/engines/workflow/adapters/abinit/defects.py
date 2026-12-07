@@ -28,9 +28,10 @@ The analysis is program-independent: :func:`defect_study` and :func:`vacancy_mig
 
 from __future__ import annotations
 
+import itertools
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 import numpy as np
 from jobflow import job
@@ -98,7 +99,7 @@ def envelope(states: list[dict], gap: float) -> dict:
     stable = [states[i]["charge"] for i in np.argmin(lines, axis=0)]
     levels = []
     by_q = {s["charge"]: s["formation_energy_vbm_ev"] for s in states}
-    for a, b in zip(stable, stable[1:]):
+    for a, b in itertools.pairwise(stable):
         if a != b and not any(lv["charges"] == [a, b] for lv in levels):
             levels.append({"charges": [a, b], "label": f"ε({a:+d}/{b:+d})",
                            "level_ev": round((by_q[a] - by_q[b]) / (b - a), 4)})
@@ -157,7 +158,7 @@ def complexes(host, rows: list[dict], settings: dict):
     return out
 
 
-def density_difference(backend: "DefectBackend", defect: dict, host: dict, name: str, structure,
+def density_difference(backend: DefectBackend, defect: dict, host: dict, name: str, structure,
                        problems: list[str]) -> dict | None:
     """ρ(defect) − ρ(host) on the common grid (cube file); None when the grids differ."""
     try:

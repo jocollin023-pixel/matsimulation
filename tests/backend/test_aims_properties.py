@@ -73,8 +73,7 @@ class FakeRunner(engine.AimsRunner):
     def _atoms(inp):
         from ase.calculators.emt import EMT
         from pymatgen.io.ase import AseAtomsAdaptor
-        s = inp.structure
-        atoms = AseAtomsAdaptor.get_atoms(s) if engine.periodic(s) else AseAtomsAdaptor.get_atoms(s)
+        atoms = AseAtomsAdaptor.get_atoms(inp.structure)
         atoms.calc = EMT()
         return atoms
 

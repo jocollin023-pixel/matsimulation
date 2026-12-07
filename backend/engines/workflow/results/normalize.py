@@ -49,7 +49,7 @@ def as_dict(obj: Any) -> Any:
         return obj.tolist()
     if isinstance(obj, (np.floating, np.integer)):
         return obj.item()
-    if hasattr(obj, "value") and isinstance(getattr(obj, "value"), (str, int)):
+    if hasattr(obj, "value") and isinstance(obj.value, (str, int)):
         return obj.value
     return obj
 

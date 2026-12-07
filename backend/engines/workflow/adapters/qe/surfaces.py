@@ -96,15 +96,14 @@ def adsorbate_reference(name: str, settings: dict) -> tuple[float, str]:
         return mu, f"½ {description}"
     mol = _box(molecule(name), settings["reference_box"])
     iso = _isolated(settings)
-    relaxed, result, _ = relax(mol, iso, f"ref_{name}", kpts=GAMMA, extra=iso["extra"])
+    _, result, _ = relax(mol, iso, f"ref_{name}", kpts=GAMMA, extra=iso["extra"])
     return result["energy"], f"{name} molecule"
 
 
 def adsorption(slab, e_slab: float, name: str, settings: dict) -> dict:
+    from ase.build import molecule as ase_molecule
     from pymatgen.analysis.adsorption import AdsorbateSiteFinder
     from pymatgen.core import Molecule
-
-    from ase.build import molecule as ase_molecule
     if name in ATOMIC_ADSORBATES:
         ads = Molecule([name], [[0, 0, 0]])
     else:

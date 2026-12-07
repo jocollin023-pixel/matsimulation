@@ -19,26 +19,31 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Dict, List, Optional
 
 HERE = Path(__file__).resolve().parent
 for candidate in (HERE, HERE.parents[1] / "jupyter" / "pypi_index"):
     if (candidate / "mpp_simple_index.py").is_file():
         sys.path.insert(0, str(candidate))
         break
-from mpp_simple_index import (DIST_SUFFIXES, IGNORED_SUFFIXES, NAME_RE, VERSION_RE, normalize,  # noqa: E402
-                              parse_wheel_name, split_sdist_name)
+from mpp_simple_index import (  # noqa: E402
+    DIST_SUFFIXES,
+    IGNORED_SUFFIXES,
+    NAME_RE,
+    VERSION_RE,
+    normalize,
+    parse_wheel_name,
+    split_sdist_name,
+)
 
 WANTED = ("jupyterlab", "jupyterhub", "batchspawner", "jupyterhub-idle-culler", "ipykernel", "jupyter-server",
           "notebook", "pip", "setuptools", "wheel", "hatchling", "flit-core", "setuptools-scm")
 
 
-def processes() -> List[Dict[str, str]]:
+def processes() -> list[dict[str, str]]:
     """Running ``http.server`` processes: pid, user, command line, working directory (Linux /proc)."""
     found = []
     proc = Path("/proc")
@@ -65,9 +70,9 @@ def processes() -> List[Dict[str, str]]:
     return found
 
 
-def server_args(argv: List[str]) -> Dict[str, Optional[str]]:
+def server_args(argv: list[str]) -> dict[str, str | None]:
     """Port, bind address and --directory from an http.server command line."""
-    out: Dict[str, Optional[str]] = {"port": "8000", "bind": None, "directory": None}
+    out: dict[str, str | None] = {"port": "8000", "bind": None, "directory": None}
     try:
         rest = argv[argv.index("http.server") + 1:]
     except ValueError:
@@ -91,7 +96,7 @@ def server_args(argv: List[str]) -> Dict[str, Optional[str]]:
     return out
 
 
-def how_started() -> Dict[str, List[str]]:
+def how_started() -> dict[str, list[str]]:
     """systemd units and crontab lines that mention http.server (file names and lines only)."""
     units = []
     for base in (Path("/etc/systemd/system"), Path("/lib/systemd/system"), Path.home() / ".config/systemd/user"):
@@ -109,11 +114,11 @@ def how_started() -> Dict[str, List[str]]:
     return {"systemd_units": units, "crontab": cron}
 
 
-def inspect_root(root: Path, index_dir: str = "simple") -> Dict[str, object]:
-    report: Dict[str, object] = {"root": str(root)}
+def inspect_root(root: Path, index_dir: str = "simple") -> dict[str, object]:
+    report: dict[str, object] = {"root": str(root)}
     dirs, files_by_kind, issues = [], {"wheel": 0, "sdist": 0, "other": 0, "ignored": 0}, []
-    normalized: Dict[str, List[str]] = {}
-    versions: Dict[str, set] = {}
+    normalized: dict[str, list[str]] = {}
+    versions: dict[str, set] = {}
     total = 0
     for entry in sorted(root.iterdir()):
         if entry.is_file():
@@ -186,7 +191,7 @@ def main(argv=None) -> int:
     parser.add_argument("--index-dir", default="simple")
     parser.add_argument("--json", type=Path)
     args = parser.parse_args(argv)
-    result: Dict[str, object] = {"python": sys.version.split()[0]}
+    result: dict[str, object] = {"python": sys.version.split()[0]}
     print("Materials platform: private PyPI host assessment (read-only)")
     procs = processes()
     result["servers"] = procs

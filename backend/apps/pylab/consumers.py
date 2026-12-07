@@ -26,7 +26,7 @@ import contextlib
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from urllib.parse import parse_qs
 
 import websockets
@@ -136,7 +136,7 @@ class NotebookConsumer(AsyncJsonWebsocketConsumer):
         await self.kernel_ws.send(json.dumps({
             "header": {"msg_id": msg_id, "username": self.user.username, "session": self.client_session,
                        "msg_type": "execute_request", "version": "5.3",
-                       "date": datetime.now(timezone.utc).isoformat()},
+                       "date": datetime.now(UTC).isoformat()},
             "parent_header": {}, "metadata": {"cellId": cell_id}, "channel": "shell", "buffers": [],
             "content": {"code": code, "silent": False, "store_history": True, "user_expressions": {},
                         "allow_stdin": False, "stop_on_error": True}}))

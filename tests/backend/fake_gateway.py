@@ -6,7 +6,7 @@ jobs between states the way the Runner would.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from backend.integrations.jobflow_remote.gateway import CALCULATION_ID_KEY, FlowStatus, GatewayUnavailable, JobStatus
 
@@ -89,7 +89,7 @@ class FakeGateway:
         return next(iter(self.flows))
 
     def set_jobs(self, flow_uuid, predicate, state, *, error=None, slurm_job_id=None):
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         for j in self.flows[flow_uuid]["jobs"].values():
             if predicate(j):
                 j.state = state

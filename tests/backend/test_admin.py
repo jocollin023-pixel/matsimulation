@@ -10,11 +10,11 @@ from backend.integrations.mongodb.collections import AUDIT_LOGS, CALCULATIONS, M
 from backend.integrations.slurm_monitoring import parsers
 from shared.enums import UserRole
 
+from . import structures as st
 from .conftest import PASSWORD, login
 from .test_catalog_and_requests import req
-from .test_submission import gateway, no_sync_throttle, submit, submitted  # noqa: F401  (fixtures)
 from .test_materials import upload
-from . import structures as st
+from .test_submission import gateway, no_sync_throttle, submit, submitted  # noqa: F401  (fixtures)
 
 ADMIN = "/api/v1/admin"
 
@@ -121,7 +121,7 @@ def test_role_changes_and_admin_safeguards(admin, make_user):
     assert bob_client.patch(f"{ADMIN}/users/{root.id}/", {"role": "user"}, format="json").status_code == 200
     # bob is now the last active admin
     assert bob_client.patch(f"{ADMIN}/users/{bob.id}/", {"role": "user"}, format="json").status_code == 409
-    roles = [a for a in collection(AUDIT_LOGS).find({"action": "user.role_changed"})]
+    roles = list(collection(AUDIT_LOGS).find({"action": "user.role_changed"}))
     assert {(r["details"]["from"], r["details"]["to"]) for r in roles} == {("user", "admin"), ("admin", "user")}
 
 

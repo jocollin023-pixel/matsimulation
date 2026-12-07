@@ -9,7 +9,7 @@ absolute session lifetime).
 from __future__ import annotations
 
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from flask import session
 
@@ -30,12 +30,12 @@ def _parse(value: str | None) -> datetime | None:
         when = datetime.fromisoformat(value)
     except ValueError:
         return None
-    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+    return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
 def _expired(value: str | None, *, margin_seconds: int = 0) -> bool:
     when = _parse(value)
-    return when is None or (when - datetime.now(timezone.utc)).total_seconds() <= margin_seconds
+    return when is None or (when - datetime.now(UTC)).total_seconds() <= margin_seconds
 
 
 def login_session(tokens: dict, user: dict) -> None:

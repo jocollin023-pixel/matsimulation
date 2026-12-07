@@ -9,7 +9,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError, PyMongoError
@@ -50,7 +50,7 @@ class MongoRateThrottle(BaseThrottle):
         key = f"{self.scope}:{ident}:{window}"
         update = {
             "$inc": {"count": 1},
-            "$setOnInsert": {"expires_at": datetime.fromtimestamp(window_end + 60, tz=timezone.utc)},
+            "$setOnInsert": {"expires_at": datetime.fromtimestamp(window_end + 60, tz=UTC)},
         }
         try:
             for attempt in range(2):  # concurrent upserts on a unique key may collide once

@@ -12,12 +12,11 @@ import io
 import json
 import re
 from pathlib import Path
-from typing import Dict, List
 
 CALC_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 
-def _csv(header: List[str], rows) -> str:
+def _csv(header: list[str], rows) -> str:
     buf = io.StringIO()
     writer = csv.writer(buf, lineterminator="\n")
     writer.writerow(header)
@@ -25,7 +24,7 @@ def _csv(header: List[str], rows) -> str:
     return buf.getvalue()
 
 
-def bundle(calculation_id: str, overview: Dict, dos_items: List[Dict], band_items: List[Dict]) -> Dict[str, str]:
+def bundle(calculation_id: str, overview: dict, dos_items: list[dict], band_items: list[dict]) -> dict[str, str]:
     """File name -> text for the results of one calculation (pure; unit-tested)."""
     files = {"summary.json": json.dumps({"calculation_id": calculation_id, **{
         k: overview.get(k) for k in ("status", "energy_ev", "energy_per_atom_ev", "band_gap", "is_metal", "efermi_ev",
@@ -49,7 +48,7 @@ def bundle(calculation_id: str, overview: Dict, dos_items: List[Dict], band_item
     return files
 
 
-def write_bundle(project: Path, calculation_id: str, files: Dict[str, str]) -> List[str]:
+def write_bundle(project: Path, calculation_id: str, files: dict[str, str]) -> list[str]:
     if not CALC_ID.match(calculation_id):
         raise ValueError("Invalid calculation id.")
     target = project / "results" / calculation_id

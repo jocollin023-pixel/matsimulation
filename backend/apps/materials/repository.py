@@ -16,8 +16,8 @@ from pymongo import DESCENDING
 
 from backend.common.db import collection
 from backend.common.timeutils import iso, utc_now
-from backend.integrations.mongodb.collections import MATERIALS
 from backend.engines.workflow.structures import ParsedStructure, facts_to_dict
+from backend.integrations.mongodb.collections import MATERIALS
 
 LIST_PROJECTION = {"_id": 0, "structure": 0}
 

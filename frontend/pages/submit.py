@@ -8,11 +8,11 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from frontend import session as auth_session
-from frontend.pages import batches as batches_page
 from frontend.api_client import ApiError, AuthExpired, session_client
 from frontend.components.common import login_required_notice, page_header
 from frontend.components.structure_viewer import viewer_layout
 from frontend.components.submission import material_option, program_options, step_card
+from frontend.pages import batches as batches_page
 
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 

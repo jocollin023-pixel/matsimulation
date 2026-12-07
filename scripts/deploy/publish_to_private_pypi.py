@@ -27,8 +27,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 GENERATOR = ROOT / "jupyter" / "pypi_index" / "mpp_simple_index.py"
 sys.path.insert(0, str(GENERATOR.parent))
-from mpp_simple_index import (DIST_SUFFIXES, STATE_DIR, normalize, parse_wheel_name,  # noqa: E402
-                              read_metadata, split_sdist_name)
+from mpp_simple_index import (  # noqa: E402
+    DIST_SUFFIXES,
+    STATE_DIR,
+    normalize,
+    parse_wheel_name,
+    read_metadata,
+    split_sdist_name,
+)
 
 
 def project_name(path: Path) -> str:

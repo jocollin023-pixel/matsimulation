@@ -73,7 +73,7 @@ def md_job(structure, settings: dict):
             f"velocity all create {t:g} {int(settings['md_seed'])} mom yes rot yes dist gaussian",
             _thermostat(settings, dt_ps),
             "thermo_style custom step time temp pe ke etotal econserve press vol",
-            f"thermo_modify format float %22.14g norm no", "thermo 10",
+            "thermo_modify format float %22.14g norm no", "thermo 10",
             f"dump traj all custom {every} {TRAJ_DUMP} id type xu yu zu",
             "dump_modify traj sort id format float %18.10g",
             f"run {int(settings['md_steps'])}"]

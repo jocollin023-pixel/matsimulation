@@ -14,16 +14,16 @@ from dash import ALL, Input, Output, State, callback, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
-from frontend.components.common import alert, login_required_notice
 from frontend.components import structure_viewer
+from frontend.components.common import alert, login_required_notice
 from frontend.components.submission import (
     estimate_view,
     material_option,
     material_summary,
+    merge_property_values,
     method_options,
     parameter_form,
     plan_view,
-    merge_property_values,
     profile_options,
     property_cards,
 )

@@ -16,8 +16,8 @@ Functions here never start a program themselves; every calculation goes through 
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 import numpy as np
 
@@ -201,7 +201,8 @@ def displaced_forces_fn(ops: Ops, **options):
 
 
 def phonon_document(ops: Ops, structure, settings: dict, **options) -> dict:
-    from backend.engines.workflow.adapters.qe.phonons import force_constants, phonon_document as document, primitive
+    from backend.engines.workflow.adapters.qe.phonons import force_constants, primitive
+    from backend.engines.workflow.adapters.qe.phonons import phonon_document as document
 
     prim = primitive(structure)
     phonon, matrix, n_disp = force_constants(prim, settings, forces=displaced_forces_fn(ops, **options))
@@ -218,6 +219,8 @@ def qha_document(ops: Ops, structure, settings: dict, **options) -> dict:
         force_constants,
         harmonic_thermo,
         primitive,
+    )
+    from backend.engines.workflow.adapters.qe.phonons import (
         qha_document as document,
     )
 

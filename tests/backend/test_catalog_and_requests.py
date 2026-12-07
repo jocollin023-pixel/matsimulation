@@ -5,9 +5,9 @@ from django.conf import settings
 from django.core.management import call_command
 
 from backend.common.db import collection
-from backend.integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
 from backend.engines.workflow.adapters import registry
 from backend.engines.workflow.adapters.vasp.adapter import VaspAdapter
+from backend.integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
 
 from . import structures as st
 from .test_materials import upload
