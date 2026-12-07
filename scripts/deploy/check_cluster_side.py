@@ -145,7 +145,7 @@ def check_workers(project) -> None:
             say("WARN", f"Worker {name} resources", str(w.resources),
                 "Ignored for platform jobs; set SBATCH_PARTITION/SBATCH_ACCOUNT in the Runner's environment.")
     ec = project.exec_config or {}
-    for prog in ("vasp", "qe", "cp2k", "abinit", "aims", "forcefields"):
+    for prog in ("vasp", "qe", "cp2k", "abinit", "aims", "forcefields", "lammps"):
         if prog not in ec:
             say("SKIP", f"exec_config {prog}", "not defined (fine if the program is not offered)")
             continue
@@ -463,6 +463,53 @@ def check_aims(project) -> None:
             f"pip install {package.lower()} in the worker environment (only if the properties are offered).")
 
 
+
+LAMMPS_PACKAGES = {"phonopy": "phonons and quasi-harmonic thermodynamics",
+                   "phono3py": "thermal conductivity with kappa_method bte"}
+# Potential files of the default LAMMPS methods (backend/engines/workflow/adapters/lammps/catalog.py)
+LAMMPS_POTENTIALS = ("Al99.eam.alloy", "Cu_u3.eam", "Ni_u3.eam", "NiAlH_jea.eam.alloy", "Fe_mm.eam.fs", "Si.sw",
+                     "Si.tersoff", "SiC.tersoff", "GaN.tersoff")
+
+
+def check_lammps(project) -> None:
+    """LAMMPS property engines: read-only checks (executable, potentials directory and files, packages)."""
+    ec = project.exec_config if project else {}
+    if "lammps" not in ec:
+        return
+    import importlib.util
+    import shlex
+    section("LAMMPS property engines")
+    export = ec["lammps"].export or {}
+    try:
+        from atomate2 import SETTINGS as a2
+    except Exception:  # noqa: BLE001
+        a2 = None
+    cmd = str(export.get("ATOMATE2_LAMMPS_CMD") or getattr(a2, "LAMMPS_CMD", None) or "lmp")
+    exe = (shlex.split(cmd) or ["lmp"])[0]
+    path = exe if Path(exe).is_file() else shutil.which(exe)
+    say("PASS" if path else "FAIL", "LAMMPS", str(path) if path else f"{exe} not found",
+        "Set ATOMATE2_LAMMPS_CMD in exec_config.lammps (e.g. 'lmp') or load the LAMMPS module. This checks the "
+        "head node; compute nodes must see the same path. LAMMPS is not started here.")
+    if not (export.get("ATOMATE2_LAMMPS_MPICMD") or getattr(a2, "LAMMPS_MPICMD", None)):
+        say("WARN", "LAMMPS MPI launcher", "ATOMATE2_LAMMPS_MPICMD not set",
+            "Molecular dynamics and Green-Kubo runs would use one process; set it to e.g. 'srun'.")
+    directory = str(export.get("LAMMPS_POTENTIALS") or os.environ.get("LAMMPS_POTENTIALS") or "")
+    if directory and Path(directory).is_dir():
+        missing = [f for f in LAMMPS_POTENTIALS if not (Path(directory) / f).is_file()]
+        say("WARN" if missing else "PASS", "Potential files of the default methods",
+            f"missing: {', '.join(missing)}" if missing else f"all {len(LAMMPS_POTENTIALS)} present",
+            "Disable the methods whose files are missing (Admin > Catalog), or copy the files into "
+            f"{directory}.")
+    else:
+        say("FAIL", "LAMMPS_POTENTIALS", directory or "not set",
+            "Set LAMMPS_POTENTIALS in exec_config.lammps.export to the potentials/ directory of the LAMMPS "
+            "installation.")
+    for package, used_for in LAMMPS_PACKAGES.items():
+        ok = importlib.util.find_spec(package) is not None
+        say("PASS" if ok else "WARN", package, "installed" if ok else f"missing (needed for {used_for})",
+            f"pip install {package} in the worker environment (only if the properties are offered).")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--project", default=os.environ.get("JFREMOTE_PROJECT"), help="default: $JFREMOTE_PROJECT")
@@ -485,6 +532,7 @@ def main() -> int:
     check_abinit(project)
     check_cp2k(project)
     check_aims(project)
+    check_lammps(project)
 
     print(f"\nSummary: {COUNTS['PASS']} passed, {COUNTS['WARN']} warnings, {COUNTS['FAIL']} failed, "
           f"{COUNTS['SKIP']} skipped")

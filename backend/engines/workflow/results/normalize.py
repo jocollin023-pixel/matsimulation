@@ -148,7 +148,7 @@ def task_summary(doc: dict) -> dict:
         "stress_kbar": as_dict(stress),
         "structure": structure,
         "lattice": lattice_summary(structure) if structure else None,
-        "program": doc.get("forcefield_name") or _program_of(doc),
+        "program": doc.get("forcefield_name") or _program_of(doc) or doc.get("program"),
         "dir_name": doc.get("dir_name"),
     }
 

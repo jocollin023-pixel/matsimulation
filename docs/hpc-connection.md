@@ -162,7 +162,7 @@ What it contains:
 | Part | Contents |
 |---|---|
 | `workers` | `vasp_single` and `vasp_multi` (names must match `JOBFLOW_REMOTE_WORKER_*` in `.env`): `type: local`, `scheduler_type: slurm`, a `work_dir` on the shared file system, `pre_run` activating the worker environment, `max_jobs` |
-| `exec_config` | `vasp`, `cp2k`, `abinit`, `aims`, `forcefields`: modules to load and the `ATOMATE2_*_CMD` run commands. Delete the programs you don't offer |
+| `exec_config` | `vasp`, `cp2k`, `abinit`, `aims`, `forcefields`, `qe`, `lammps`: modules to load and the `ATOMATE2_*_CMD` run commands. Delete the programs you don't offer |
 | `queue.store` | MongoDB connection for the queue database (credentials written once, reused by the jobstore) |
 | `jobstore` | `outputs` collection, plus GridFS `outputs_blobs` as the `data` store for large results |
 
@@ -293,7 +293,7 @@ at the backend.
 Log in as the administrator and open **Admin > Catalog**:
 
 1. For each program, set **jobflow-remote exec_config** to the name from the project file
-   (`vasp`, `cp2k`, `abinit`, `aims`, `forcefields`), then click **Save program**.
+   (`vasp`, `cp2k`, `abinit`, `aims`, `forcefields`, `qe`, `lammps`), then click **Save program**.
 2. Disable the programs that are not installed (the **Enabled** switch).
 3. Check **Credits per core-hour** and the **estimation coefficients** against the real cluster
    once you have run some calculations.

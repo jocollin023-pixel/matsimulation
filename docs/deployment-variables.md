@@ -55,6 +55,8 @@ run the check script:
 | P10 | Do compute nodes have internet access? (ML force-field model download) | no | if not, pre-download the models on the head node | |
 | P11 | Modules QEpy was built with (compiler, MPI) | `intel/2023.2` | project file: `exec_config.qe.modules` | |
 | P12 | Pseudopotential root holding `SSSP_efficiency/` and `SSSP_precision/` | `/opt/qe/pseudo` | project file: `exec_config.qe.export.QE_PSEUDO_DIR` | |
+| P13 | LAMMPS modules, executable and MPI launcher | `lammps/2Aug2023`, `lmp`, `srun` | project file: `exec_config.lammps` (`ATOMATE2_LAMMPS_CMD`, `ATOMATE2_LAMMPS_MPICMD`) | |
+| P14 | Directory with the LAMMPS potential files (the `potentials/` directory of the installation) | `/opt/lammps/potentials` | project file: `exec_config.lammps.export.LAMMPS_POTENTIALS` | |
 
 ---
 
@@ -115,7 +117,7 @@ The databases must not end in `_dev`. That suffix is reserved for development.
 
 | # | Setting | Where |
 |---|---|---|
-| A1 | exec_config name for each program (`vasp`, `cp2k`, `abinit`, `aims`, `forcefields`) | Admin > Catalog > program > *jobflow-remote exec_config* |
+| A1 | exec_config name for each program (`vasp`, `cp2k`, `abinit`, `aims`, `forcefields`, `qe`, `lammps`) | Admin > Catalog > program > *jobflow-remote exec_config* |
 | A2 | Disable programs that are not installed | Admin > Catalog > *Enabled* |
 | A3 | Per-user limits (active calculations, submissions per day, core-hours per calculation) | Admin > Policies |
 | A4 | Mark properties *validated* after they pass the tests | Admin > Catalog > property > *Validation status* |

@@ -51,7 +51,7 @@ SHARED_PACKAGES = ["atomate2", "jobflow", "jobflow-remote", "pymatgen", "phonopy
 BACKEND_PACKAGES = ["django", "djangorestframework", "pymongo", "argon2-cffi", "python-dotenv", "PyJWT", *SHARED_PACKAGES]
 FORCEFIELD_MODULES = {"MACE-MP-0": "mace", "CHGNet": "chgnet", "M3GNet": "matgl"}
 PROGRAM_COMMANDS = {"vasp": "ATOMATE2_VASP_CMD", "cp2k": "ATOMATE2_CP2K_CMD", "aims": "ATOMATE2_AIMS_CMD",
-                    "abinit": "ATOMATE2_ABINIT_CMD"}
+                    "abinit": "ATOMATE2_ABINIT_CMD", "lammps": "ATOMATE2_LAMMPS_CMD"}
 
 # --- reporting -------------------------------------------------------------------------------------------
 
@@ -656,6 +656,12 @@ def check_programs(r: Report, project, catalog: dict | None, worker_python: str 
                       "pmg config --add AIMS_SPECIES_DIR <species_defaults dir>")
         elif pid == "abinit":
             r.skip("ABINIT pseudopotentials", "check by hand with a test calculation")
+        elif pid == "lammps":
+            potentials = (ec.export or {}).get("LAMMPS_POTENTIALS") if ec is not None else None
+            (r.ok if potentials else r.fail)(
+                "LAMMPS potentials (LAMMPS_POTENTIALS)", potentials or "not exported",
+                "Export LAMMPS_POTENTIALS in exec_config.lammps (the potentials/ directory of LAMMPS); "
+                "check_cluster_side.py checks the files on the cluster.")
         elif pid == "forcefields":
             for model, module in FORCEFIELD_MODULES.items():
                 if worker_python:

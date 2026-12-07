@@ -19,11 +19,12 @@ from backend.engines.workflow.adapters.abinit import catalog as abinit_catalog
 from backend.engines.workflow.adapters.aims import catalog as aims_catalog
 from backend.engines.workflow.adapters.cp2k import catalog as cp2k_catalog
 from backend.engines.workflow.adapters.forcefields import catalog as forcefields_catalog
+from backend.engines.workflow.adapters.lammps import catalog as lammps_catalog
 from backend.engines.workflow.adapters.qe import catalog as qe_catalog
 from backend.engines.workflow.adapters.vasp import catalog as vasp_catalog
 from backend.engines.workflow.parameters import validate_schema
 
-CATALOGS = [vasp_catalog, qe_catalog, cp2k_catalog, abinit_catalog, aims_catalog, forcefields_catalog]
+CATALOGS = [vasp_catalog, qe_catalog, cp2k_catalog, abinit_catalog, aims_catalog, forcefields_catalog, lammps_catalog]
 
 
 class Command(BaseCommand):

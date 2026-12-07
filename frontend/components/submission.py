@@ -34,7 +34,8 @@ LOGO_DIR = Path(__file__).resolve().parents[1] / "assets" / "logos" / "programs"
 # Property-group card images (copied and resized from design/, see the README there).
 FIGURE_DIR = Path(__file__).resolve().parents[1] / "assets" / "figures" / "categories"
 PROGRAM_MONOGRAMS = {"vasp": ("VASP", "#1f4e9c"), "qe": ("QE", "#c0392b"), "cp2k": ("CP2K", "#2e7d32"),
-                     "abinit": ("Abi", "#6a1b9a"), "aims": ("aims", "#e67e22"), "forcefields": ("ML", "#00838f")}
+                     "abinit": ("Abi", "#6a1b9a"), "aims": ("aims", "#e67e22"), "forcefields": ("ML", "#00838f"),
+                     "lammps": ("LMP", "#455a64")}
 
 
 def step_card(number: int, title: str, body, card_id: str | None = None) -> dbc.Card:

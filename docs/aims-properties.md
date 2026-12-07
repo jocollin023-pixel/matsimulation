@@ -88,7 +88,7 @@ stage, and the error names the missing program, file or package.
   self-consistent; reliable MAE needs fully self-consistent non-collinear runs. Use ABINIT.
 - **Raman intensities.** These need polarizability derivatives at displaced geometries. Not computed.
 - **Lattice thermal conductivity.** This would need third-order force constants (phono3py) from hundreds of
-  all-electron supercells. Not offered; use the Quantum ESPRESSO or force-field programs.
+  all-electron supercells. Not offered; use the Quantum ESPRESSO or LAMMPS programs.
 - **DMFT.** Not in FHI-aims.
 
 ## What the administrator provides

@@ -131,3 +131,29 @@ def test_aims_section_fails_without_species_and_skips_when_not_offered(capsys, m
     assert "[FAIL] AIMS_SPECIES_DIR: not set" in capsys.readouterr().out
     check.check_aims(SimpleNamespace(exec_config={}))
     assert capsys.readouterr().out == ""
+
+
+def test_lammps_section_reports_executable_potentials_and_packages(tmp_path, capsys, monkeypatch):
+    import pytest
+    check = _module()
+    (tmp_path / "Al99.eam.alloy").write_text("")
+    (tmp_path / "Si.sw").write_text("")
+    monkeypatch.setattr(check.shutil, "which", lambda name: "/opt/lammps/bin/lmp" if name == "lmp" else None)
+    monkeypatch.setattr(check, "run", lambda *a, **k: pytest.fail("LAMMPS must not be started"))
+    export = {"ATOMATE2_LAMMPS_CMD": "lmp", "LAMMPS_POTENTIALS": str(tmp_path)}
+    check.check_lammps(SimpleNamespace(exec_config={"lammps": SimpleNamespace(export=export)}))
+    out = capsys.readouterr().out
+    assert "[PASS] LAMMPS: /opt/lammps/bin/lmp" in out and "[WARN] LAMMPS MPI launcher" in out
+    assert "[WARN] Potential files of the default methods: missing: Cu_u3.eam" in out
+    assert "Al99.eam.alloy" not in out.split("missing:")[1].split("\n")[0] and "phono3py" in out
+
+
+def test_lammps_section_fails_without_potentials_and_skips_when_not_offered(capsys, monkeypatch):
+    monkeypatch.delenv("LAMMPS_POTENTIALS", raising=False)
+    check = _module()
+    check.check_lammps(SimpleNamespace(exec_config={"lammps": SimpleNamespace(
+        export={"ATOMATE2_LAMMPS_MPICMD": "srun"})}))
+    out = capsys.readouterr().out
+    assert "[FAIL] LAMMPS_POTENTIALS: not set" in out and "MPI launcher" not in out
+    check.check_lammps(SimpleNamespace(exec_config={}))
+    assert capsys.readouterr().out == ""

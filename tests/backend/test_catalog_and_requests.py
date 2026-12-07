@@ -33,10 +33,10 @@ def fields(body, kind="errors"):
 
 def test_seed_is_idempotent_and_keeps_admin_edits(catalog):
     from backend.apps.administration.management.commands.seed_catalog import CATALOGS
-    assert collection(MODELING_PROGRAMS).count_documents({}) == 6
+    assert collection(MODELING_PROGRAMS).count_documents({}) == 7
     assert collection(PROPERTIES).count_documents({}) == sum(len(m.PROPERTIES) for m in CATALOGS)
     assert collection(METHODS).count_documents({}) == sum(len(m.METHODS) for m in CATALOGS)
-    assert collection(PROFILES).count_documents({}) == 30
+    assert collection(PROFILES).count_documents({}) == 35
     collection(MODELING_PROGRAMS).update_one({"program_id": "vasp"}, {"$set": {"pricing.credits_per_core_hour": 3}})
     out = StringIO()
     call_command("seed_catalog", stdout=out)
@@ -76,7 +76,7 @@ def test_seed_refreshes_selected_fields_of_one_program(catalog):
 def test_program_and_property_listing(auth_client, catalog):
     client, _ = auth_client()
     programs = client.get("/api/v1/modeling-programs/").json()["results"]
-    assert [p["program_id"] for p in programs] == ["vasp", "qe", "cp2k", "abinit", "aims", "forcefields"]
+    assert [p["program_id"] for p in programs] == ["vasp", "qe", "cp2k", "abinit", "aims", "forcefields", "lammps"]
     assert "estimation_model" not in programs[0] and "parameter_schema" not in programs[0]
     props = client.get("/api/v1/modeling-programs/vasp/properties/").json()["results"]
     assert [p["property_id"] for p in props] == ["relaxation", "static", "band_structure", "dos", "phonons",

@@ -95,6 +95,15 @@ exec_config:
       # head node (P10), e.g.
       # TORCH_HOME: /opt/mpplatform/models/torch
       # XDG_CACHE_HOME: /opt/mpplatform/models/cache
+  lammps:
+    # LAMMPS property engines (docs/lammps-properties.md): Python jobs of this platform that start LAMMPS.
+    modules: [lammps/2Aug2023]                             # CHANGE (P13)
+    export:
+      ATOMATE2_LAMMPS_CMD: "lmp"                           # CHANGE (P13): the LAMMPS executable
+      ATOMATE2_LAMMPS_MPICMD: "srun"                       # CHANGE (P13): MPI launcher (molecular dynamics, Green-Kubo)
+      LAMMPS_POTENTIALS: /opt/lammps/potentials            # CHANGE (P14): directory with the potential files
+      PYTHONPATH: /opt/mpplatform/app                      # CHANGE (H3): the platform checkout
+      OMP_NUM_THREADS: 1
 
 # ------------------------------------------------------------------------------ databases
 # Same MongoDB user for the queue and the jobstore: the credentials are written once, in
