@@ -11,9 +11,9 @@ import dash_bootstrap_components as dbc
 import plotly.graph_objects as go
 from dash import Input, Output, callback, dcc, html
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
-from frontend.components.common import alert, login_required_notice
+from frontend.callbacks.common import session_expired
+from frontend.components.common import alert
 from frontend.theme import ACCENT, GREEN, GRID, MUTED
 
 RED = "#d92d20"
@@ -163,8 +163,7 @@ def load_stats(days, _n):
     try:
         stats = session_client().admin_stats(int(days or 30))
     except AuthExpired:
-        auth_session.logout_session()
-        return login_required_notice()
+        return session_expired()
     except ApiError as exc:
         return alert(error_message(exc))
     return render(stats)

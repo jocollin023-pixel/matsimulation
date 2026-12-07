@@ -6,10 +6,10 @@ import math
 
 from dash import ALL, Input, Output, State, callback, ctx, no_update
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
+from frontend.callbacks.common import session_expired
 from frontend.components.calculation_table import calculation_table
-from frontend.components.common import alert, login_required_notice
+from frontend.components.common import alert
 from frontend.pages.jobs import PAGE_SIZE
 
 
@@ -29,8 +29,7 @@ def refresh_jobs(status, search, page, _n, _version, project=None):
         data = session_client().list_calculations(search=(search or "").strip(), status=status or None,
                                                   page=page or 1, page_size=PAGE_SIZE, project=project or None)
     except AuthExpired:
-        auth_session.logout_session()
-        return login_required_notice(), no_update, no_update
+        return session_expired(), no_update, no_update
     except ApiError as exc:
         return alert(error_message(exc), "warning"), no_update, no_update
     count = data.get("count", 0)
@@ -60,8 +59,7 @@ def job_action(cancel_clicks, retry_clicks, version):
             calc = client.retry_calculation(calc_id)
             message = f"{calc_id}: failed jobs resubmitted ({calc['status'].replace('_', ' ')})."
     except AuthExpired:
-        auth_session.logout_session()
-        return login_required_notice(), no_update
+        return session_expired(), no_update
     except ApiError as exc:
         return alert(f"{calc_id}: {error_message(exc)}"), (version or 0) + 1
     return alert(message, "info"), (version or 0) + 1

@@ -56,7 +56,7 @@ from __future__ import annotations
 import dataclasses
 import warnings
 
-from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
+from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest, WorkflowParts
 from backend.engines.workflow.adapters.staged import assign_eos_jobs
 from backend.engines.workflow.adapters.vasp.inputs import base_incar, nscf_incar, reciprocal_density, relax_incar
 
@@ -91,47 +91,35 @@ def build_vasp_flow(request: CalculationRequest, stage_keys: list[str], structur
         warnings.simplefilter("ignore")
         from atomate2.vasp.jobs.core import NonSCFMaker, RelaxMaker, StaticMaker
         from atomate2.vasp.sets.core import NonSCFSetGenerator, RelaxSetGenerator, StaticSetGenerator
-        from jobflow import Flow
 
     params, method = request.parameters, request.method
     stages = set(stage_keys)
-    jobs: list = []
-    job_stages: dict[str, str] = {}
-    compute_jobs: dict[str, list] = {}
-    dynamic_filters: dict[str, str] = {}
-
-    def add(job, stage: str, job_name: str | None = None):
-        if job_name:
-            job.name = job_name
-        jobs.append(job)
-        job_stages[job.uuid] = stage
-        compute_jobs.setdefault(stage, []).append(job)
-        return job
+    parts = WorkflowParts(name_by_stage=False)
 
     current_structure, prev_dir = structure, None
     if "relax" in stages:
-        relax = add(RelaxMaker(input_set_generator=RelaxSetGenerator(
+        relax = parts.add(RelaxMaker(input_set_generator=RelaxSetGenerator(
             user_incar_settings=relax_incar(params, method))).make(structure), "relax", "relax")
         current_structure, prev_dir = relax.output.structure, relax.output.dir_name
 
     static = None
     if "static" in stages:
-        static = add(StaticMaker(input_set_generator=StaticSetGenerator(
+        static = parts.add(StaticMaker(input_set_generator=StaticSetGenerator(
             user_incar_settings=base_incar(params, method))).make(current_structure, prev_dir=prev_dir),
             "static", "static")
 
     if "nscf_line" in stages:
         maker = NonSCFMaker(input_set_generator=NonSCFSetGenerator(
             mode="line", line_density=params["band_line_density"], user_incar_settings=nscf_incar(params, method)))
-        add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="line"),
-            "nscf_line", "nscf_line")
+        parts.add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="line"),
+                  "nscf_line", "nscf_line")
 
     if "nscf_uniform" in stages:
         maker = NonSCFMaker(input_set_generator=NonSCFSetGenerator(
             mode="uniform", reciprocal_density=reciprocal_density(params["dos_kspacing"]),
             user_incar_settings=nscf_incar(params, method)))
-        add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="uniform"),
-            "nscf_uniform", "nscf_uniform")
+        parts.add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="uniform"),
+                  "nscf_uniform", "nscf_uniform")
 
     if "phonon_displacement" in stages:
         with warnings.catch_warnings():
@@ -151,18 +139,18 @@ def build_vasp_flow(request: CalculationRequest, stage_keys: list[str], structur
             bulk_relax_maker=None, static_energy_maker=None, born_maker=None,
             phonon_displacement_maker=PhononDisplacementMaker(input_set_generator=generator),
         ).make(current_structure, prev_dir=prev_dir)
-        jobs.append(phonon_flow)
+        parts.jobs.append(phonon_flow)
         for job in phonon_flow.jobs:
             # Static jobs here are light helpers; the VASP displacement runs are created at runtime.
-            job_stages[job.uuid] = "phonon_analysis" if job.name == PHONON_ANALYSIS_JOB else "phonon_displacement"
-        dynamic_filters["phonon_displacement"] = PHONON_DISPLACEMENT_JOB
+            parts.job_stages[job.uuid] = "phonon_analysis" if job.name == PHONON_ANALYSIS_JOB else "phonon_displacement"
+        parts.dynamic_filters["phonon_displacement"] = PHONON_DISPLACEMENT_JOB
 
     if "nscf_optics" in stages:
         maker = NonSCFMaker(input_set_generator=NonSCFSetGenerator(
             mode="uniform", optics=True, reciprocal_density=reciprocal_density(params["dos_kspacing"]),
             user_incar_settings=nscf_incar(params, method)))
-        add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="uniform"),
-            "nscf_optics", "nscf_optics")
+        parts.add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="uniform"),
+                  "nscf_optics", "nscf_optics")
 
     if "dielectric" in stages:
         with warnings.catch_warnings():
@@ -172,8 +160,8 @@ def build_vasp_flow(request: CalculationRequest, stage_keys: list[str], structur
         generator = dataclasses.replace(default.input_set_generator,
                                         user_incar_settings={**default.input_set_generator.user_incar_settings,
                                                              **base_incar(params, method)})
-        add(DielectricMaker(input_set_generator=generator).make(current_structure, prev_dir=prev_dir),
-            "dielectric", "dielectric")
+        parts.add(DielectricMaker(input_set_generator=generator).make(current_structure, prev_dir=prev_dir),
+                  "dielectric", "dielectric")
 
     if "elastic_deformation" in stages:
         with warnings.catch_warnings():
@@ -186,10 +174,10 @@ def build_vasp_flow(request: CalculationRequest, stage_keys: list[str], structur
         elastic_flow = ElasticMaker(bulk_relax_maker=None,
                                     elastic_relax_maker=ElasticRelaxMaker(input_set_generator=generator),
                                     ).make(current_structure, prev_dir=prev_dir)
-        jobs.append(elastic_flow)
+        parts.jobs.append(elastic_flow)
         for job in elastic_flow.jobs:
-            job_stages[job.uuid] = "elastic_analysis" if job.name == ELASTIC_ANALYSIS_JOB else "elastic_deformation"
-        dynamic_filters["elastic_deformation"] = ELASTIC_DEFORMATION_JOB
+            parts.job_stages[job.uuid] = "elastic_analysis" if job.name == ELASTIC_ANALYSIS_JOB else "elastic_deformation"
+        parts.dynamic_filters["elastic_deformation"] = ELASTIC_DEFORMATION_JOB
 
     if "eos_deformation" in stages:
         with warnings.catch_warnings():
@@ -203,8 +191,8 @@ def build_vasp_flow(request: CalculationRequest, stage_keys: list[str], structur
         eos_flow = EosMaker(initial_relax_maker=None, eos_relax_maker=EosRelaxMaker(input_set_generator=generator),
                             linear_strain=(-strain, strain), number_of_frames=EOS_POINTS,
                             ).make(current_structure, prev_dir=prev_dir)
-        jobs.append(eos_flow)
-        assign_eos_jobs(eos_flow, job_stages, compute_jobs)
+        parts.jobs.append(eos_flow)
+        assign_eos_jobs(eos_flow, parts.job_stages, parts.compute_jobs)
 
     engines = [key for key in ENGINE_JOBS if key in stages]
     if engines:
@@ -214,10 +202,9 @@ def build_vasp_flow(request: CalculationRequest, stage_keys: list[str], structur
             module, function = ENGINE_JOBS[key]
             engine = getattr(__import__(f"backend.engines.workflow.adapters.vasp.{module}", fromlist=[function]),
                              function)
-            add(engine(current_structure, settings), key, key)
+            parts.add(engine(current_structure, settings), key, key)
 
-    return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
-                         dynamic_filters=dynamic_filters)
+    return parts.build(name)
 
 
 def stage_for_job_name(job_name: str) -> str | None:

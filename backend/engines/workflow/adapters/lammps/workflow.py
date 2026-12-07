@@ -21,11 +21,10 @@ The method's potential (pair style, file, elements) is the only method setting t
 
 from __future__ import annotations
 
-from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
+from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest, WorkflowParts
 
 
 def build_lammps_flow(request: CalculationRequest, stage_keys: list[str], structure, name: str) -> BuiltWorkflow:
-    from jobflow import Flow
 
     from backend.engines.workflow.adapters.lammps.basic import (
         lammps_elastic,
@@ -43,25 +42,17 @@ def build_lammps_flow(request: CalculationRequest, stage_keys: list[str], struct
 
     settings = lammps_settings(request.parameters, request.method.get("program_settings") or {})
     stages = set(stage_keys)
-    jobs, job_stages, compute_jobs = [], {}, {}
-
-    def add(job, stage: str):
-        job.name = stage
-        jobs.append(job)
-        job_stages[job.uuid] = stage
-        compute_jobs.setdefault(stage, []).append(job)
-        return job
+    parts = WorkflowParts()
 
     initial = structure.as_dict() if hasattr(structure, "as_dict") else structure
     current = initial
     if "relax" in stages:
-        current = add(lammps_relax(initial, settings), "relax").output["output"]["structure"]
+        current = parts.add(lammps_relax(initial, settings), "relax").output["output"]["structure"]
     for key, engine in (("static", lammps_static), ("eos", lammps_eos), ("elastic", lammps_elastic),
                         ("phonons", lammps_phonons), ("energetics", lammps_energetics), ("surface", lammps_surface),
                         ("qha", lammps_qha), ("thermal_conductivity", lammps_thermal_conductivity),
                         ("md", lammps_md), ("defects", lammps_defects), ("migration", lammps_migration)):
         if key in stages:
-            add(engine(current, settings), key)
+            parts.add(engine(current, settings), key)
 
-    return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
-                         dynamic_filters={})
+    return parts.build(name)

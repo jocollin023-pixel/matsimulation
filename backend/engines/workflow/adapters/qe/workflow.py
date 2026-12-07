@@ -30,14 +30,13 @@ relaxed structure (or the static one when they need its energy).
 
 from __future__ import annotations
 
-from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
+from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest, WorkflowParts
 from backend.engines.workflow.adapters.qe.inputs import qe_settings
 
 SCF_CONSUMERS = {"nscf_line", "nscf_uniform", "energetics", "pdos", "charge", "transport"}
 
 
 def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure, name: str) -> BuiltWorkflow:
-    from jobflow import Flow
 
     from backend.engines.workflow.adapters.qe.defects import qe_defects, qe_migration
     from backend.engines.workflow.adapters.qe.dfpt import qe_dfpt
@@ -53,50 +52,42 @@ def build_qe_flow(request: CalculationRequest, stage_keys: list[str], structure,
 
     settings = qe_settings(request.parameters, request.method.get("program_settings") or {})
     stages = set(stage_keys)
-    jobs, job_stages, compute_jobs = [], {}, {}
-
-    def add(job, stage: str):
-        job.name = stage
-        jobs.append(job)
-        job_stages[job.uuid] = stage
-        compute_jobs.setdefault(stage, []).append(job)
-        return job
+    parts = WorkflowParts()
 
     current = structure.as_dict()
     if "relax" in stages:
-        current = add(qe_relax(current, settings), "relax").output["output"]["structure"]
+        current = parts.add(qe_relax(current, settings), "relax").output["output"]["structure"]
     relaxed = current
     if "eos" in stages:
-        add(qe_eos(relaxed, settings), "eos")
+        parts.add(qe_eos(relaxed, settings), "eos")
     if "elastic" in stages:
-        add(qe_elastic(relaxed, settings), "elastic")
+        parts.add(qe_elastic(relaxed, settings), "elastic")
     if "magnetic" in stages:
-        add(qe_magnetic(relaxed, settings), "magnetic")
+        parts.add(qe_magnetic(relaxed, settings), "magnetic")
     if "magnetic_anisotropy" in stages:
-        add(qe_magnetic_anisotropy(relaxed, settings), "magnetic_anisotropy")
+        parts.add(qe_magnetic_anisotropy(relaxed, settings), "magnetic_anisotropy")
     for key, engine in (("phonons", qe_phonons), ("qha", qe_qha), ("thermal_conductivity", qe_thermal_conductivity),
                         ("optics", qe_optics), ("dfpt", qe_dfpt), ("defects", qe_defects),
                         ("migration", qe_migration), ("surface", qe_surface)):
         if key in stages:
-            add(engine(relaxed, settings), key)
+            parts.add(engine(relaxed, settings), key)
     scf = None
     if "static" in stages or stages & SCF_CONSUMERS:
-        scf = add(qe_scf(current, settings), "static")
+        scf = parts.add(qe_scf(current, settings), "static")
         current = scf.output["output"]["structure"]
     if "nscf_line" in stages:
-        add(qe_nscf_bands(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]), "nscf_line")
+        parts.add(qe_nscf_bands(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]), "nscf_line")
     dos = None
     if stages & {"nscf_uniform", "pdos", "transport"}:
-        dos = add(qe_nscf_dos(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]),
-                  "nscf_uniform")
+        dos = parts.add(qe_nscf_dos(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]),
+                        "nscf_uniform")
     if "pdos" in stages:
-        add(qe_pdos(current, settings, dos.output["dir_name"], dos.output["output"]["efermi"]), "pdos")
+        parts.add(qe_pdos(current, settings, dos.output["dir_name"], dos.output["output"]["efermi"]), "pdos")
     if "transport" in stages:
-        add(qe_transport(current, settings, dos.output["dir_name"], dos.output["output"]["efermi"]), "transport")
+        parts.add(qe_transport(current, settings, dos.output["dir_name"], dos.output["output"]["efermi"]), "transport")
     if "charge" in stages:
-        add(qe_charge(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]), "charge")
+        parts.add(qe_charge(current, settings, scf.output["dir_name"], scf.output["output"]["efermi"]), "charge")
     if "energetics" in stages:
-        add(qe_energetics(current, scf.output["output"]["energy"], scf.output["output"]["stress"], settings),
-            "energetics")
-    return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
-                         dynamic_filters={})
+        parts.add(qe_energetics(current, scf.output["output"]["energy"], scf.output["output"]["stress"], settings),
+                  "energetics")
+    return parts.build(name)

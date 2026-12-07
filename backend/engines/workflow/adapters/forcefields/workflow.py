@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import warnings
 
-from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
+from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest, WorkflowParts
 
 PHONON_DISPLACEMENT_JOB = "phonon static"
 ELASTIC_DEFORMATION_JOB = "elastic relax"
@@ -30,20 +30,12 @@ def build_forcefield_flow(request: CalculationRequest, stage_keys: list[str], st
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         from atomate2.forcefields.jobs import ForceFieldRelaxMaker, ForceFieldStaticMaker
-        from jobflow import Flow
 
     params = request.parameters
     model = (request.method.get("program_settings") or {}).get("force_field_name", DEFAULT_MODEL)
     relax_kwargs = {"fmax": params["relax_fmax"]}
     stages = set(stage_keys)
-    jobs, job_stages, compute_jobs, dynamic_filters = [], {}, {}, {}
-
-    def add(job, stage: str):
-        job.name = stage
-        jobs.append(job)
-        job_stages[job.uuid] = stage
-        compute_jobs.setdefault(stage, []).append(job)
-        return job
+    parts = WorkflowParts()
 
     def fixed_cell_relax(job_name: str):
         return ForceFieldRelaxMaker(name=job_name, force_field_name=model, relax_cell=False,
@@ -51,12 +43,12 @@ def build_forcefield_flow(request: CalculationRequest, stage_keys: list[str], st
 
     current = structure
     if "relax" in stages:
-        relax = add(ForceFieldRelaxMaker(force_field_name=model, relax_cell=True, steps=params["relax_steps"],
-                                         relax_kwargs=relax_kwargs).make(structure), "relax")
+        relax = parts.add(ForceFieldRelaxMaker(force_field_name=model, relax_cell=True, steps=params["relax_steps"],
+                                               relax_kwargs=relax_kwargs).make(structure), "relax")
         current = relax.output.structure
 
     if "static" in stages:
-        add(ForceFieldStaticMaker(force_field_name=model).make(current), "static")
+        parts.add(ForceFieldStaticMaker(force_field_name=model).make(current), "static")
 
     if "phonon_displacement" in stages:
         with warnings.catch_warnings():
@@ -67,11 +59,11 @@ def build_forcefield_flow(request: CalculationRequest, stage_keys: list[str], st
             bulk_relax_maker=None, static_energy_maker=None, born_maker=None,
             phonon_displacement_maker=ForceFieldStaticMaker(name=PHONON_DISPLACEMENT_JOB, force_field_name=model),
         ).make(current)
-        jobs.append(phonon_flow)
+        parts.jobs.append(phonon_flow)
         for job in phonon_flow.jobs:
-            job_stages[job.uuid] = ("phonon_analysis" if job.name == "generate_frequencies_eigenvectors"
-                                    else "phonon_displacement")
-        dynamic_filters["phonon_displacement"] = PHONON_DISPLACEMENT_JOB
+            parts.job_stages[job.uuid] = ("phonon_analysis" if job.name == "generate_frequencies_eigenvectors"
+                                          else "phonon_displacement")
+        parts.dynamic_filters["phonon_displacement"] = PHONON_DISPLACEMENT_JOB
 
     if "elastic_deformation" in stages:
         with warnings.catch_warnings():
@@ -79,11 +71,11 @@ def build_forcefield_flow(request: CalculationRequest, stage_keys: list[str], st
             from atomate2.forcefields.flows.elastic import ElasticMaker
         elastic_flow = ElasticMaker(bulk_relax_maker=None,
                                     elastic_relax_maker=fixed_cell_relax(ELASTIC_DEFORMATION_JOB)).make(current)
-        jobs.append(elastic_flow)
+        parts.jobs.append(elastic_flow)
         for job in elastic_flow.jobs:
-            job_stages[job.uuid] = ("elastic_analysis" if job.name == "fit_elastic_tensor"
-                                    else "elastic_deformation")
-        dynamic_filters["elastic_deformation"] = ELASTIC_DEFORMATION_JOB
+            parts.job_stages[job.uuid] = ("elastic_analysis" if job.name == "fit_elastic_tensor"
+                                          else "elastic_deformation")
+        parts.dynamic_filters["elastic_deformation"] = ELASTIC_DEFORMATION_JOB
 
     if "eos_deformation" in stages:
         with warnings.catch_warnings():
@@ -95,8 +87,7 @@ def build_forcefield_flow(request: CalculationRequest, stage_keys: list[str], st
         eos_flow = ForceFieldEosMaker(initial_relax_maker=None, eos_relax_maker=fixed_cell_relax("eos relax"),
                                       static_maker=None, linear_strain=(-strain, strain),
                                       number_of_frames=EOS_POINTS).make(current)
-        jobs.append(eos_flow)
-        assign_eos_jobs(eos_flow, job_stages, compute_jobs)
+        parts.jobs.append(eos_flow)
+        assign_eos_jobs(eos_flow, parts.job_stages, parts.compute_jobs)
 
-    return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
-                         dynamic_filters=dynamic_filters)
+    return parts.build(name)

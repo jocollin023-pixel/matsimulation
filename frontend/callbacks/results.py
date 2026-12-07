@@ -6,9 +6,10 @@ from dash import Input, Output, State, callback, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, session_client
+from frontend.callbacks.common import session_expired
 from frontend.components import results as rv
 from frontend.components import structure_viewer
-from frontend.components.common import alert, login_required_notice
+from frontend.components.common import alert
 from frontend.components.files import files_view
 from frontend.pages.calculation_detail import TABS
 
@@ -119,8 +120,7 @@ def load_results(active, _clicks, _version, calc_id):
         structures = client.calculation_structures(calc_id)
         body = results_views(client, calc_id, overview)
     except AuthExpired:
-        auth_session.logout_session()
-        return login_required_notice(), None, None, no_update, SHOWN
+        return session_expired(), None, None, no_update, SHOWN
     except ApiError as exc:
         return alert(exc.message), None, None, no_update, SHOWN
 

@@ -6,7 +6,8 @@ from dash import Input, Output, State, callback
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
-from frontend.components.common import alert, login_required_notice
+from frontend.callbacks.common import session_expired
+from frontend.components.common import alert
 
 
 @callback(
@@ -24,8 +25,7 @@ def save_profile(_clicks, name, company, position):
         user = session_client().update_me(full_name=name.strip(), company=(company or "").strip(),
                                           position=(position or "").strip())
     except AuthExpired:
-        auth_session.logout_session()
-        return login_required_notice()
+        return session_expired()
     except ApiError as exc:
         return alert(error_message(exc))
     auth_session.update_user(user)
@@ -48,8 +48,7 @@ def change_password(_clicks, current, new, confirm):
     try:
         data = session_client().change_password(current, new)
     except AuthExpired:
-        auth_session.logout_session()
-        return login_required_notice()
+        return session_expired()
     except ApiError as exc:
         return alert(error_message(exc))
     return alert(data.get("detail", "Password changed."), "success")

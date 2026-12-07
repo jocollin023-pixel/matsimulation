@@ -34,7 +34,7 @@ from __future__ import annotations
 
 import warnings
 
-from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
+from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest, WorkflowParts
 
 
 def input_settings(params: dict, method: dict) -> dict:
@@ -54,7 +54,6 @@ def build_cp2k_flow(request: CalculationRequest, stage_keys: list[str], structur
             NonSCFSetGenerator,
             StaticSetGenerator,
         )
-        from jobflow import Flow
 
     from backend.engines.workflow.adapters.cp2k.defects import cp2k_defects, cp2k_migration
     from backend.engines.workflow.adapters.cp2k.dynamics import cp2k_md
@@ -78,18 +77,11 @@ def build_cp2k_flow(request: CalculationRequest, stage_keys: list[str], structur
     # the hybrid generators size the truncated Coulomb operator from the (relaxed) structure at run time
     cell_opt_set, static_set = ((HybridCellOptSetGenerator, HybridStaticSetGenerator) if hybrid else
                                 (CellOptSetGenerator, StaticSetGenerator))
-    jobs, job_stages, compute_jobs = [], {}, {}
-
-    def add(job, stage: str):
-        job.name = stage
-        jobs.append(job)
-        job_stages[job.uuid] = stage
-        compute_jobs.setdefault(stage, []).append(job)
-        return job
+    parts = WorkflowParts()
 
     current, prev_dir = structure, None
     if "relax" in stages:
-        relax = add(CellOptMaker(input_set_generator=cell_opt_set(
+        relax = parts.add(CellOptMaker(input_set_generator=cell_opt_set(
             user_input_settings=settings, user_kpoints_settings=kpoints)).make(structure), "relax")
         current, prev_dir = relax.output.structure, relax.output.dir_name
 
@@ -100,22 +92,21 @@ def build_cp2k_flow(request: CalculationRequest, stage_keys: list[str], structur
                         ("hubbard", cp2k_hubbard), ("defects", cp2k_defects), ("migration", cp2k_migration),
                         ("optics", cp2k_tddfpt), ("transport", cp2k_transport)):
         if key in stages:
-            add(engine(current, engine_settings), key)
+            parts.add(engine(current, engine_settings), key)
 
     static = None
     if "static" in stages:
-        static = add(StaticMaker(input_set_generator=static_set(
+        static = parts.add(StaticMaker(input_set_generator=static_set(
             user_input_settings=settings, user_kpoints_settings=kpoints)).make(current, prev_dir=prev_dir), "static")
 
     if "nscf_line" in stages:
         maker = NonSCFMaker(input_set_generator=NonSCFSetGenerator(
             mode="line", line_density=params["band_line_density"], user_input_settings=settings))
-        add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="line"), "nscf_line")
+        parts.add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="line"), "nscf_line")
 
     if "nscf_uniform" in stages:
         maker = NonSCFMaker(input_set_generator=NonSCFSetGenerator(
             mode="uniform", reciprocal_density=params["dos_kpoint_density"], user_input_settings=settings))
-        add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="uniform"), "nscf_uniform")
+        parts.add(maker.make(static.output.structure, prev_dir=static.output.dir_name, mode="uniform"), "nscf_uniform")
 
-    return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
-                         dynamic_filters={})
+    return parts.build(name)

@@ -12,10 +12,10 @@ import uuid
 
 from dash import ALL, Input, Output, State, callback, html, no_update
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
+from frontend.callbacks.common import session_expired
 from frontend.components import structure_viewer
-from frontend.components.common import alert, login_required_notice
+from frontend.components.common import alert
 from frontend.components.submission import (
     estimate_view,
     material_option,
@@ -47,11 +47,6 @@ def decode_upload(contents: str) -> str:
     raise ValueError("The file is not a text file.")  # pragma: no cover - latin-1 decodes any bytes
 
 
-def _expired():
-    auth_session.logout_session()
-    return login_required_notice()
-
-
 # --- step 1: material ------------------------------------------------------------
 
 @callback(
@@ -75,7 +70,7 @@ def upload_material(contents, filename, name):
         result = client.upload_material(filename, text, (name or "").strip())
         materials = client.list_materials().get("results", [])
     except AuthExpired:
-        return _expired(), no_update, no_update
+        return session_expired(), no_update, no_update
     except ApiError as exc:
         return alert(error_message(exc)), no_update, no_update
     material = result["material"]
@@ -108,7 +103,7 @@ def show_material(material_id):
         client = session_client()
         return material_summary(client.material(material_id)), client.material_structure(material_id), HIDDEN
     except AuthExpired:
-        return _expired(), no_update, SHOWN
+        return session_expired(), no_update, SHOWN
     except ApiError as exc:
         return alert(exc.message), no_update, SHOWN
 
@@ -134,7 +129,7 @@ def load_program(program_id, selected_properties, selected_profile):
         properties = client.program_properties(program_id)
         profiles = client.program_profiles(program_id)
     except AuthExpired:
-        return [], [], _expired(), [], None
+        return [], [], session_expired(), [], None
     except ApiError as exc:
         return [], [], alert(exc.message), [], None
     available = {p["property_id"] for p in properties}
@@ -195,7 +190,7 @@ def load_parameters(program_id, properties, profile_id):
     try:
         schema = session_client().parameter_schema(program_id, properties, profile_id)
     except AuthExpired:
-        return _expired(), None
+        return session_expired(), None
     except ApiError as exc:
         return alert(exc.message), None
     return parameter_form(schema), schema
@@ -263,7 +258,7 @@ def estimate(_clicks, material_id, program_id, properties, method_id, profile_id
     try:
         body = session_client().plan_calculation(payload)
     except AuthExpired:
-        return (_expired(), *blocked)
+        return (session_expired(), *blocked)
     except ApiError as exc:
         return (alert(error_message(exc)), *blocked)
     view = plan_view(body, _review_summary(payload, body)) if body.get("valid") else estimate_view(body)
@@ -289,7 +284,7 @@ def submit_calculation(n_clicks, payload, key, project_id=None):
         body = {**payload, "project_id": project_id} if project_id else payload
         calc = session_client().submit_calculation(body, key)["calculation"]
     except AuthExpired:
-        return no_update, _expired()
+        return no_update, session_expired()
     except ApiError as exc:
         return no_update, alert(error_message(exc))
     return f"/calculations/{calc['calculation_id']}", None
@@ -316,7 +311,7 @@ def import_material(n, db_id):
             return alert(f"{result['db_id']}: {result.get('error')}"), no_update, no_update
         materials = client.list_materials().get("results", [])
     except AuthExpired:
-        return _expired(), no_update, no_update
+        return session_expired(), no_update, no_update
     except ApiError as exc:
         return alert(error_message(exc)), no_update, no_update
     material = result["material"]

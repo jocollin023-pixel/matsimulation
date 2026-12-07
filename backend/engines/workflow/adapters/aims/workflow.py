@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import warnings
 
-from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
+from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest, WorkflowParts
 
 ALLOWED_METHOD_KEYS = {"xc", "vdw"}
 RELATIVISTIC = "atomic_zora scalar"
@@ -73,21 +73,13 @@ def build_aims_flow(request: CalculationRequest, stage_keys: list[str], structur
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         from atomate2.aims.jobs.core import BandStructureMaker, RelaxMaker, StaticMaker
-        from jobflow import Flow
         from pymatgen.io.aims.sets.bs import BandStructureSetGenerator
         from pymatgen.io.aims.sets.core import RelaxSetGenerator, StaticSetGenerator
 
     params, method = request.parameters, request.method
     stages = set(stage_keys)
     kpoints = {"density": params["k_density"], "even": True}
-    jobs, job_stages, compute_jobs, dynamic_filters = [], {}, {}, {}
-
-    def add(job, stage: str):
-        job.name = stage
-        jobs.append(job)
-        job_stages[job.uuid] = stage
-        compute_jobs.setdefault(stage, []).append(job)
-        return job
+    parts = WorkflowParts()
 
     def fixed_cell_relax(job_name: str):
         return RelaxMaker(name=job_name, input_set_generator=RelaxSetGenerator(
@@ -96,18 +88,18 @@ def build_aims_flow(request: CalculationRequest, stage_keys: list[str], structur
 
     current, prev_dir = structure, None
     if "relax" in stages:
-        relax = add(RelaxMaker(input_set_generator=RelaxSetGenerator(
+        relax = parts.add(RelaxMaker(input_set_generator=RelaxSetGenerator(
             relax_cell=True, max_force=params["relax_max_force"], user_params=user_params(params, method),
             user_kpoints_settings=kpoints)).make(structure), "relax")
         current, prev_dir = relax.output.structure, relax.output.dir_name
 
     if "static" in stages:
-        add(StaticMaker(input_set_generator=StaticSetGenerator(
+        parts.add(StaticMaker(input_set_generator=StaticSetGenerator(
             user_params=user_params(params, method), user_kpoints_settings=kpoints)).make(current, prev_dir=prev_dir),
             "static")
 
     if "bands" in stages:
-        add(BandStructureMaker(input_set_generator=BandStructureSetGenerator(
+        parts.add(BandStructureMaker(input_set_generator=BandStructureSetGenerator(
             user_params=user_params(params, method), user_kpoints_settings=kpoints,
             k_point_density=params["band_density"])).make(current, prev_dir=prev_dir), "bands")
 
@@ -123,11 +115,11 @@ def build_aims_flow(request: CalculationRequest, stage_keys: list[str], structur
             bulk_relax_maker=None, static_energy_maker=None, born_maker=None,
             phonon_displacement_maker=displacement_maker,
         ).make(current, prev_dir=prev_dir)
-        jobs.append(phonon_flow)
+        parts.jobs.append(phonon_flow)
         for job in phonon_flow.jobs:
-            job_stages[job.uuid] = ("phonon_analysis" if job.name == "generate_frequencies_eigenvectors"
-                                    else "phonon_displacement")
-        dynamic_filters["phonon_displacement"] = PHONON_DISPLACEMENT_JOB
+            parts.job_stages[job.uuid] = ("phonon_analysis" if job.name == "generate_frequencies_eigenvectors"
+                                          else "phonon_displacement")
+        parts.dynamic_filters["phonon_displacement"] = PHONON_DISPLACEMENT_JOB
 
     if "elastic_deformation" in stages:
         with warnings.catch_warnings():
@@ -136,11 +128,11 @@ def build_aims_flow(request: CalculationRequest, stage_keys: list[str], structur
         elastic_flow = ElasticMaker(bulk_relax_maker=None,
                                     elastic_relax_maker=fixed_cell_relax(ELASTIC_DEFORMATION_JOB),
                                     ).make(current, prev_dir=prev_dir)
-        jobs.append(elastic_flow)
+        parts.jobs.append(elastic_flow)
         for job in elastic_flow.jobs:
-            job_stages[job.uuid] = ("elastic_analysis" if job.name == "fit_elastic_tensor"
-                                    else "elastic_deformation")
-        dynamic_filters["elastic_deformation"] = ELASTIC_DEFORMATION_JOB
+            parts.job_stages[job.uuid] = ("elastic_analysis" if job.name == "fit_elastic_tensor"
+                                          else "elastic_deformation")
+        parts.dynamic_filters["elastic_deformation"] = ELASTIC_DEFORMATION_JOB
 
     if "eos_deformation" in stages:
         with warnings.catch_warnings():
@@ -152,8 +144,8 @@ def build_aims_flow(request: CalculationRequest, stage_keys: list[str], structur
         eos_flow = AimsEosMaker(initial_relax_maker=None, eos_relax_maker=fixed_cell_relax("eos relax"),
                                 static_maker=None, linear_strain=(-strain, strain), number_of_frames=EOS_POINTS,
                                 ).make(current, prev_dir=prev_dir)
-        jobs.append(eos_flow)
-        assign_eos_jobs(eos_flow, job_stages, compute_jobs)
+        parts.jobs.append(eos_flow)
+        assign_eos_jobs(eos_flow, parts.job_stages, parts.compute_jobs)
 
     from backend.engines.workflow.adapters.aims.basic import aims_energetics, aims_qha, aims_surface
     from backend.engines.workflow.adapters.aims.correlated import aims_gw, aims_hubbard, aims_magnetic
@@ -171,8 +163,7 @@ def build_aims_flow(request: CalculationRequest, stage_keys: list[str], structur
                         ("optics", aims_optics), ("transport", aims_transport), ("soc_bands", aims_soc_bands),
                         ("gw", aims_gw)):
         if key in stages:
-            add(engine(current, engine_settings), key)
+            parts.add(engine(current, engine_settings), key)
 
-    return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
-                         dynamic_filters=dynamic_filters)
+    return parts.build(name)
 

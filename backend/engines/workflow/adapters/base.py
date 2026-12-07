@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import math
 from abc import ABC, abstractmethod
-from dataclasses import asdict, dataclass, field  # noqa: F401  (field used by BuiltWorkflow)
+from dataclasses import asdict, dataclass, field
 from typing import Any
 
 
@@ -122,6 +122,36 @@ class BuiltWorkflow:
     job_stages: dict[str, str]
     compute_jobs: dict[str, list[Any]] = field(default_factory=dict)
     dynamic_filters: dict[str, str] = field(default_factory=dict)
+
+
+@dataclass
+class WorkflowParts:
+    """The pieces of a BuiltWorkflow collected while an adapter builds its flow.
+
+    ``add`` registers a compute job of a stage; flows built by atomate2 makers (phonons, elastic, EOS) are appended
+    to ``jobs`` directly and their jobs assigned in ``job_stages``. With ``name_by_stage`` (the default) ``add``
+    names each job after its stage; otherwise the job keeps its maker's name unless one is given.
+    """
+
+    name_by_stage: bool = True
+    jobs: list[Any] = field(default_factory=list)
+    job_stages: dict[str, str] = field(default_factory=dict)
+    compute_jobs: dict[str, list[Any]] = field(default_factory=dict)
+    dynamic_filters: dict[str, str] = field(default_factory=dict)
+
+    def add(self, job, stage: str, name: str | None = None):
+        if name or self.name_by_stage:
+            job.name = name or stage
+        self.jobs.append(job)
+        self.job_stages[job.uuid] = stage
+        self.compute_jobs.setdefault(stage, []).append(job)
+        return job
+
+    def build(self, name: str) -> BuiltWorkflow:
+        from jobflow import Flow
+
+        return BuiltWorkflow(flow=Flow(self.jobs, name=name), job_stages=self.job_stages,
+                             compute_jobs=self.compute_jobs, dynamic_filters=self.dynamic_filters)
 
 
 @dataclass(frozen=True)

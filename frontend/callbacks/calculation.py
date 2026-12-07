@@ -5,10 +5,10 @@ from __future__ import annotations
 import dash_bootstrap_components as dbc
 from dash import ALL, Input, Output, State, callback, ctx, html, no_update
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
+from frontend.callbacks.common import session_expired
 from frontend.components.calculation_detail import TERMINAL, detail_view
-from frontend.components.common import alert, login_required_notice
+from frontend.components.common import alert
 
 
 @callback(
@@ -31,8 +31,7 @@ def refresh(_n, _version, calc_id):
             except ApiError:
                 usage = {"available": False, "reason": "accounting query failed"}
     except AuthExpired:
-        auth_session.logout_session()
-        return login_required_notice(), True
+        return session_expired(), True
     except ApiError as exc:
         return alert(exc.message), exc.status == 404
     return detail_view(calc, usage), calc["status"] in TERMINAL  # stop polling once terminal
@@ -60,8 +59,7 @@ def act(cancel_clicks, retry_clicks, calc_id, version):
             calc = client.retry_calculation(calc_id)
             message = f"Failed jobs resubmitted. Status: {calc['status'].replace('_', ' ')}."
     except AuthExpired:
-        auth_session.logout_session()
-        return login_required_notice(), no_update
+        return session_expired(), no_update
     except ApiError as exc:
         return alert(error_message(exc)), (version or 0) + 1
     return alert(message, "info"), (version or 0) + 1
@@ -118,8 +116,7 @@ def change_shares(add_clicks, remove_clicks, username, calc_id):
             shares = client.unshare_calculation(calc_id, [trigger["username"]])
             return _share_list(shares), None, no_update
     except AuthExpired:
-        auth_session.logout_session()
-        return no_update, login_required_notice(), no_update
+        return no_update, session_expired(), no_update
     except ApiError as exc:
         return no_update, alert(error_message(exc)), no_update
     return no_update, no_update, no_update

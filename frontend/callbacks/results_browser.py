@@ -6,9 +6,9 @@ import math
 
 from dash import ALL, Input, Output, State, callback, ctx, dcc, no_update
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
-from frontend.components.common import alert, fmt_time, login_required_notice
+from frontend.callbacks.common import session_expired
+from frontend.components.common import alert, fmt_time
 from frontend.pages.results_browser import PAGE_SIZE
 
 
@@ -62,8 +62,7 @@ def search(_n, page, formula, elements, program, prop, status, start, end, owner
     try:
         data = session_client().search_results(**params)
     except AuthExpired:
-        auth_session.logout_session()
-        return [], [], no_update, no_update, login_required_notice()
+        return [], [], no_update, no_update, session_expired()
     except ApiError as exc:
         return no_update, no_update, no_update, no_update, alert(error_message(exc), "warning")
     count = data.get("count", 0)
@@ -101,8 +100,7 @@ def export(clicks, data, selected):
         else:
             filename, content = client.export_calculations(ids, trigger["format"])
     except AuthExpired:
-        auth_session.logout_session()
-        return no_update, login_required_notice()
+        return no_update, session_expired()
     except ApiError as exc:
         return no_update, alert(error_message(exc))
     return dcc.send_bytes(content, filename), None
@@ -124,8 +122,7 @@ def export_one(clicks, calc_id):
     try:
         filename, content = session_client().export_calculation(calc_id, trigger["format"])
     except AuthExpired:
-        auth_session.logout_session()
-        return no_update, login_required_notice()
+        return no_update, session_expired()
     except ApiError as exc:
         return no_update, alert(error_message(exc))
     return dcc.send_bytes(content, filename), None

@@ -9,8 +9,9 @@ from dash import ALL, Input, Output, State, callback, ctx, dcc, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
+from frontend.callbacks.common import session_expired
 from frontend.components.calculation_table import calculation_table
-from frontend.components.common import alert, fmt_time, login_required_notice, status_badge
+from frontend.components.common import alert, fmt_time, status_badge
 from frontend.components.files import human_size
 from frontend.pages.admin import ROLES
 
@@ -23,8 +24,7 @@ def _call(fn):
     try:
         return fn(session_client()), None
     except AuthExpired:
-        auth_session.logout_session()
-        return None, login_required_notice()
+        return None, session_expired()
     except ApiError as exc:
         return None, alert(error_message(exc))
 

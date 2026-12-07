@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from dash import ALL, Input, Output, State, callback, ctx, dcc, html, no_update
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
+from frontend.callbacks.common import session_expired
 from frontend.callbacks.submission import decode_upload
 from frontend.components import structure_viewer
-from frontend.components.common import alert, login_required_notice
+from frontend.components.common import alert
 from frontend.components.results import band_structure_view, card, dos_view, phonon_view
 from frontend.components.submission import material_option
 
@@ -20,11 +20,6 @@ HELP = {
     "substitution_defect": "from = site number, to = new element.",
     "interstitial": "to = element to add, x,y,z = fractional coordinates.",
 }
-
-
-def _expired():
-    auth_session.logout_session()
-    return login_required_notice()
 
 
 def _numbers(text: str | None, n: int | None = None, cast=float) -> list:
@@ -134,7 +129,7 @@ def load_structure(contents, material_id, _db, _calc, filename, db_id, calc_id):
         else:
             return no_update, no_update, no_update
     except AuthExpired:
-        return no_update, no_update, _expired()
+        return no_update, no_update, session_expired()
     except (ApiError, ValueError) as exc:
         return no_update, no_update, alert(error_message(exc) if isinstance(exc, ApiError) else str(exc))
     return structure, [], None
@@ -191,7 +186,7 @@ def apply_ops(original, _n, ops):
     try:
         body = session_client().tools_transform(original, ops if ctx.triggered_id == "tools-apply" else [])
     except AuthExpired:
-        return no_update, no_update, _expired()
+        return no_update, no_update, session_expired()
     except ApiError as exc:
         return no_update, no_update, alert(error_message(exc))
     return body["structure"], summary_view(body["summary"]), None
@@ -224,7 +219,7 @@ def export(clicks, structure):
     try:
         filename, content = session_client().tools_export(structure, trigger["format"])
     except AuthExpired:
-        return no_update, _expired()
+        return no_update, session_expired()
     except ApiError as exc:
         return no_update, alert(error_message(exc))
     return dcc.send_bytes(content, filename), None
@@ -245,7 +240,7 @@ def save(n, structure, name):
     try:
         body = session_client().tools_save(structure, (name or "").strip())
     except AuthExpired:
-        return _expired()
+        return session_expired()
     except ApiError as exc:
         return alert(error_message(exc))
     m = body["material"]
@@ -285,7 +280,7 @@ def plot(contents, _n, filename, calc_id):
             return (views or html.Div("This calculation has no band structure, DOS or phonon results yet.",
                                       className="text-muted")), None
     except AuthExpired:
-        return no_update, _expired()
+        return no_update, session_expired()
     except (ApiError, ValueError) as exc:
         return no_update, alert(error_message(exc) if isinstance(exc, ApiError) else str(exc))
     return no_update, no_update

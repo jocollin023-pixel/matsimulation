@@ -13,11 +13,11 @@ import uuid
 import dash_bootstrap_components as dbc
 from dash import ALL, Input, Output, State, callback, ctx, dcc, html, no_update
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
+from frontend.callbacks.common import session_expired
 from frontend.callbacks.submission import decode_upload
 from frontend.components.calculation_table import calculation_table
-from frontend.components.common import alert, fmt_time, login_required_notice
+from frontend.components.common import alert, fmt_time
 from frontend.components.submission import material_option
 from frontend.components.workflow_graph import workflow_figure
 
@@ -30,16 +30,11 @@ def _input_name(files: dict) -> str | None:
     return next((name for name in files if name != SCRIPT), None)
 
 
-def _expired():
-    auth_session.logout_session()
-    return login_required_notice()
-
-
 def _call(fn):
     try:
         return fn(session_client()), None
     except AuthExpired:
-        return None, _expired()
+        return None, session_expired()
     except ApiError as exc:
         return None, alert(error_message(exc))
 
@@ -212,7 +207,7 @@ def load_editor(workflow_id):
         workflow = client.custom_workflow(workflow_id) if workflow_id else None
         runs = client.custom_workflow_runs(workflow_id) if workflow_id else []
     except AuthExpired:
-        return (no_update,) * 7 + (_expired(),)
+        return (no_update,) * 7 + (session_expired(),)
     except ApiError as exc:
         return (no_update,) * 7 + (alert(error_message(exc)),)
     options = [material_option(m) for m in materials]
@@ -300,7 +295,7 @@ def upload_material(contents, filename):
         result = client.upload_material(filename, text)
         materials = client.list_materials().get("results", [])
     except AuthExpired:
-        return _expired(), no_update, no_update
+        return session_expired(), no_update, no_update
     except ApiError as exc:
         return alert(error_message(exc)), no_update, no_update
     material = result["material"]
@@ -334,7 +329,7 @@ def choose_material(material_id, steps, *states):
             else:
                 current[i]["files"] = files
     except AuthExpired:
-        return no_update, _expired()
+        return no_update, session_expired()
     except ApiError as exc:
         return no_update, alert(error_message(exc))
     sg = (material.get("spacegroup") or {}).get("symbol")

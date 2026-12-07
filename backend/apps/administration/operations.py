@@ -14,6 +14,7 @@ from backend.apps.calculations.repository import CalculationRepository
 from backend.apps.calculations.serializers import calculation_summary
 from backend.apps.cluster.monitor import get_monitor
 from backend.common.db import collection
+from backend.common.params import page_params
 from backend.common.timeutils import iso
 from backend.engines.workflow.adapters.registry import ADAPTERS
 from backend.integrations.mongodb.collections import AUDIT_LOGS, MODELING_PROGRAMS, PROPERTIES, USERS
@@ -62,8 +63,7 @@ def list_calculations(params: dict) -> dict:
     if params.get("search"):
         pattern = {"$regex": re.escape(params["search"][:100]), "$options": "i"}
         query["$or"] = [{"calculation_id": pattern}, {"material.name": pattern}, {"material.formula": pattern}]
-    page = max(1, int(params.get("page") or 1))
-    page_size = max(1, min(int(params.get("page_size") or 25), MAX_PAGE_SIZE))
+    page, page_size = page_params(params, 25, MAX_PAGE_SIZE)
     col = CalculationRepository().col
     total = col.count_documents(query)
     docs = list(col.find(query, {"_id": 0}).sort("submitted_at", -1).skip((page - 1) * page_size).limit(page_size))
@@ -235,8 +235,7 @@ def audit_logs(params: dict) -> dict:
     start, end = parse_date(params.get("from"), "from"), parse_date(params.get("to"), "to", end=True)
     if start or end:
         query["created_at"] = {k: v for k, v in (("$gte", start), ("$lt", end)) if v}
-    page = max(1, int(params.get("page") or 1))
-    page_size = max(1, min(int(params.get("page_size") or 50), MAX_PAGE_SIZE))
+    page, page_size = page_params(params, 50, MAX_PAGE_SIZE)
     col = collection(AUDIT_LOGS)
     total = col.count_documents(query)
     docs = list(col.find(query, {"_id": 0}).sort("created_at", -1).skip((page - 1) * page_size).limit(page_size))

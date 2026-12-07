@@ -7,19 +7,14 @@ import math
 import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, ctx, dcc, html, no_update
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
+from frontend.callbacks.common import session_expired
 from frontend.components.calculation_table import calculation_table
-from frontend.components.common import alert, fmt_time, login_required_notice, page_header
+from frontend.components.common import alert, fmt_time, page_header
 from frontend.pages.projects import PAGE_SIZE
 
 STATS = (("total", "Calculations", ""), ("running", "Running", "info"), ("queued", "Queued", "secondary"),
          ("completed", "Completed", "success"), ("failed", "Failed", "danger"))
-
-
-def _expired():
-    auth_session.logout_session()
-    return login_required_notice()
 
 
 def job_counts(jobs: dict) -> html.Div:
@@ -60,7 +55,7 @@ def load_projects(_n, _version, query):
     try:
         projects = session_client().projects()
     except AuthExpired:
-        return _expired()
+        return session_expired()
     except ApiError as exc:
         return alert(error_message(exc))
     query = (query or "").strip().casefold()
@@ -95,7 +90,7 @@ def create_project(n, name, description):
     try:
         project = session_client().create_project(name.strip(), (description or "").strip())
     except AuthExpired:
-        return no_update, _expired()
+        return no_update, session_expired()
     except ApiError as exc:
         return no_update, alert(error_message(exc))
     return f"/projects/{project['project_id']}", None
@@ -118,7 +113,7 @@ def load_project(project_id, _version, _n):
         # the move list is refreshed on load and after changes, not on every timer tick
         others = None if ctx.triggered_id == "project-refresh" else client.list_calculations(page_size=100)["results"]
     except AuthExpired:
-        return _expired(), None, no_update
+        return session_expired(), None, no_update
     except ApiError as exc:
         return alert(error_message(exc)), None, no_update
     actions = [dcc.Link(dbc.Button("+ New calculation", color="primary"), href=f"/submit?project={project_id}"),
@@ -158,7 +153,7 @@ def load_jobs(project_id, status, search, page, _n, _version):
         data = session_client().list_calculations(project=project_id, status=status or None,
                                                   search=(search or "").strip(), page=page or 1, page_size=PAGE_SIZE)
     except AuthExpired:
-        return _expired(), no_update, no_update
+        return session_expired(), no_update, no_update
     except ApiError as exc:
         return alert(error_message(exc), "warning"), no_update, no_update
     count = data.get("count", 0)
@@ -204,7 +199,7 @@ def save_edit(n, project_id, name, description, version):
     try:
         session_client().update_project(project_id, name=(name or "").strip(), description=(description or "").strip())
     except AuthExpired:
-        return no_update, _expired(), no_update
+        return no_update, session_expired(), no_update
     except ApiError as exc:
         return no_update, alert(error_message(exc)), no_update
     return False, None, (version or 0) + 1
@@ -232,7 +227,7 @@ def delete_project(n, project_id):
     try:
         session_client().delete_project(project_id)
     except AuthExpired:
-        return no_update, _expired()
+        return no_update, session_expired()
     except ApiError as exc:
         return no_update, alert(error_message(exc))
     return "/projects", None
@@ -254,7 +249,7 @@ def move_jobs(n, project_id, selected, version):
     try:
         moved = session_client().move_to_project(project_id, list(selected))["moved"]
     except AuthExpired:
-        return _expired(), no_update, no_update
+        return session_expired(), no_update, no_update
     except ApiError as exc:
         return alert(error_message(exc)), no_update, no_update
     note = f"{moved} calculation{'s' if moved != 1 else ''} moved into this project."

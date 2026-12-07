@@ -10,6 +10,7 @@ from backend.apps.administration.audit import AuditLog
 from backend.apps.calculations import approval_service, submission_service
 from backend.apps.cluster.monitor import get_monitor
 from backend.common.exceptions import NotFound
+from backend.common.params import int_param
 from backend.common.permissions import IsAdmin
 
 
@@ -21,13 +22,6 @@ def _body(request) -> dict:
     if not isinstance(request.data, dict):
         raise ValidationError({"body": ["Must be a JSON object."]})
     return dict(request.data)
-
-
-def _int(value, default: int) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
 
 
 class AdminView(APIView):
@@ -49,8 +43,8 @@ class AdminUsersView(AdminView):
     def get(self, request):
         q = request.query_params
         return Response(users_admin.list_users(search=q.get("search", ""), role=q.get("role") or None,
-                                               status=q.get("status") or None, page=_int(q.get("page"), 1),
-                                               page_size=_int(q.get("page_size"), 25)))
+                                               status=q.get("status") or None, page=int_param(q.get("page"), 1),
+                                               page_size=int_param(q.get("page_size"), 25)))
 
 
 class AdminUserDetailView(AdminView):
@@ -190,8 +184,8 @@ class AdminApprovalsView(AdminView):
 
     def get(self, request):
         q = request.query_params
-        return Response(approval_service.list_pending(page=_int(q.get("page"), 1),
-                                                      page_size=_int(q.get("page_size"), 50)))
+        return Response(approval_service.list_pending(page=int_param(q.get("page"), 1),
+                                                      page_size=int_param(q.get("page_size"), 50)))
 
 
 class AdminApproveView(AdminView):
@@ -204,13 +198,6 @@ class AdminRejectView(AdminView):
     def post(self, request, calculation_id: str):
         doc = approval_service.reject(request.user, calculation_id, _body(request).get("reason"), ip=_ip(request))
         return Response({"calculation": _calc_out(request, doc)})
-
-
-def _int(value, default: int) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
 
 
 class AdminApproveBatchView(AdminView):

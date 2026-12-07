@@ -13,21 +13,16 @@ import re
 import dash_bootstrap_components as dbc
 from dash import ALL, Input, Output, State, callback, clientside_callback, ctx, dcc, html, no_update
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
-from frontend.components.common import alert, login_required_notice
-
-
-def _expired():
-    auth_session.logout_session()
-    return login_required_notice()
+from frontend.callbacks.common import session_expired
+from frontend.components.common import alert
 
 
 def _call(fn):
     try:
         return fn(session_client()), None
     except AuthExpired:
-        return None, _expired()
+        return None, session_expired()
     except ApiError as exc:
         return None, alert(error_message(exc))
 
@@ -88,7 +83,7 @@ def load(notebook_id):
         env = client.lab_environment()
         calcs = client.list_calculations(status="completed", page_size=100).get("results", [])
     except AuthExpired:
-        return None, None, [], no_update, _expired(), {"display": "none"}, [], None
+        return None, None, [], no_update, session_expired(), {"display": "none"}, [], None
     except ApiError as exc:
         return None, None, [], no_update, alert(error_message(exc)), {"display": "none"}, [], None
     meta = {k: notebook.get(k) for k in ("notebook_id", "name", "project", "connected")}
