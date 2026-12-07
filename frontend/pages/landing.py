@@ -12,6 +12,7 @@ from dash import dcc, html
 
 from frontend import session as auth_session
 from frontend.components import landing_figures as fig
+from frontend.components.submission import PROPERTY_GROUPS
 
 STEPS = [
     ("01", "Bring your material", "Upload a CIF or POSCAR, import it from the materials database by ID, or "
@@ -34,14 +35,17 @@ ECOSYSTEM = [
      ("pymatgen.svg", "pymatgen-white.svg")),
 ]
 JOBS = ["Relax structure", "Static calculation", "Band structure"]
+# (eyebrow, title, lead, text, image, image credit). Images from design/ (assets/figures, see the READMEs there).
 SCALES = [
     ("Band structure", "Electronic structure", "Look beyond the crystal.",
      "Calculate electronic band structures and densities of states, and see the states that shape your "
-     "material's behaviour."),
+     "material's behaviour.", "/assets/figures/categories/electronic.jpg", None),
     ("Phonon dispersion", "Lattice dynamics", "Understand how atoms move.",
-     "Compute phonon dispersions, force constants and vibrational properties of your material."),
+     "Compute phonon dispersions, force constants and vibrational properties of your material.",
+     "/assets/figures/categories/vibrational.jpg", None),
     ("HPC execution", "Connected compute", "Your cluster, in the loop.",
-     "Submit workflows through jobflow-remote and follow every calculation from queued to complete."),
+     "Submit workflows through jobflow-remote and follow every calculation from queued to complete.",
+     "/assets/figures/landing/hpc.jpg", "Image: HPCwire"),
 ]
 TOOLS = [
     ("Batches", "Many structures, one setup.", "Run the same calculation over a folder of structures and follow "
@@ -108,7 +112,16 @@ def layout(**_):
         ], className="msp-section msp-band msp-band-cool"),
 
         html.Section([
-            html.Div("02 / Made for the way you research", className="msp-eyebrow"),
+            html.Div("02 / What you can calculate", className="msp-eyebrow"),
+            html.H2("Every property, one submission."),
+            html.P("Pick a material and tick the properties you need: shared stages run once.",
+                   className="text-muted mb-4"),
+            dbc.Row([dbc.Col(_property_tile(key, title, start), sm=6, lg=3, className="mb-3")
+                     for key, title in PROPERTY_GROUPS if key != "other"], className="g-3"),
+        ], className="msp-section msp-band msp-band-white"),
+
+        html.Section([
+            html.Div("03 / Made for the way you research", className="msp-eyebrow"),
             html.H2("The right tools, at every scale."),
             html.P("From a single crystal to your next computational study.", className="text-muted mb-4"),
             dbc.Row([dbc.Col(_scale_card(i, *item), md=4, className="mb-3") for i, item in enumerate(SCALES)]),
@@ -190,21 +203,24 @@ def _workspace_preview() -> html.Div:
     ], className="mb-5")
 
 
-def _scale_card(index: int, eyebrow: str, title: str, lead: str, text: str) -> dbc.Card:
+def _scale_card(index: int, eyebrow: str, title: str, lead: str, text: str, image: str,
+                credit: str | None) -> dbc.Card:
     ink = index == 2
-    if index == 0:
-        visual = fig.graph(fig.band_figure(height=110, compact=True))
-    elif index == 1:
-        visual = fig.graph(fig.phonon_figure(height=110, compact=True))
-    else:
-        visual = html.Div([html.Span("Queued"), html.Span("Running"), html.Span("✓ Done", className="done")],
-                          className="msp-states")
-    return dbc.Card(dbc.CardBody([
+    picture = html.Div([html.Img(src=image, alt=title, className="msp-scale-img"),
+                        html.Span(credit, className="msp-img-credit") if credit else None],
+                       className="msp-scale-figure")
+    return dbc.Card([picture, dbc.CardBody([
         html.Div(eyebrow, className="msp-eyebrow on-ink" if ink else "msp-eyebrow"),
-        html.Div(visual, className="msp-scale-visual"),
-        html.H4(title, className="mt-3"), html.Div(lead, className="mb-2"),
+        html.H4(title, className="mt-2"), html.Div(lead, className="mb-2"),
         html.P(text, className="text-muted small mb-0"),
-    ]), className="h-100 msp-ink" if ink else "h-100 msp-scale")
+    ])], className="h-100 msp-ink msp-scale-card" if ink else "h-100 msp-scale msp-scale-card")
+
+
+def _property_tile(key: str, title: str, href: str) -> dcc.Link:
+    """A property group of the submit page as a picture tile (images: assets/figures/categories)."""
+    return dcc.Link([html.Img(src=f"/assets/figures/categories/{key}.jpg", alt=""),
+                     html.Span(title, className="msp-prop-tile-title")],
+                    href=href, className=f"msp-prop-tile cat-{key}")
 
 
 def _results_section(explore_href: str) -> html.Section:
@@ -215,7 +231,7 @@ def _results_section(explore_href: str) -> html.Section:
     ], active_tab="phonons", className="msp-seg")
     return html.Section(dbc.Row([
         dbc.Col([
-            html.Div("03 / Results, not just outputs", className="msp-eyebrow on-ink"),
+            html.Div("04 / Results, not just outputs", className="msp-eyebrow on-ink"),
             html.H2(["See what your", html.Br(), "material is", html.Br(), "telling you."]),
             html.P("Bring electronic and phonon band structures into focus with an interactive view of your "
                    "calculation results.", className="msp-ink-muted my-4"),

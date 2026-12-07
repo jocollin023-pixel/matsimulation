@@ -613,3 +613,21 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .card-header .msp-step-num { display: inline-flex; align-items: center; justify-content: center; align-self: center;
   min-width: 2rem; height: 1.6rem; padding: 0 .45rem; border-radius: 999px; font-size: .8rem;
   color: #fff; background: linear-gradient(135deg, var(--msp-accent), var(--msp-accent-2)); }
+
+/* --- landing page pictures (design/ images, assets/figures) -------------------------------------------- */
+.msp-scale-card { overflow: hidden; }
+.msp-scale-figure { position: relative; }
+.msp-scale-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0b1220; }
+.msp-img-credit { position: absolute; right: .5rem; bottom: .35rem; font-size: .68rem; color: rgba(255, 255, 255, .8);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.msp-prop-tile { position: relative; display: block; overflow: hidden; border-radius: var(--msp-radius);
+  aspect-ratio: 4 / 3; background: #0b1220; box-shadow: var(--msp-shadow); text-decoration: none; }
+.msp-prop-tile img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+.msp-prop-tile::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent 45%, rgba(5, 10, 20, .82) 100%); }
+.msp-prop-tile-title { position: absolute; z-index: 1; left: 1rem; right: 1rem; bottom: .85rem; color: #fff;
+  font-weight: 650; font-size: 1.05rem; line-height: 1.25; border-left: 3px solid var(--cat); padding-left: .6rem; }
+.msp-prop-tile:hover img { transform: scale(1.06); }
+.msp-prop-tile:focus-visible { outline: 3px solid var(--msp-accent); outline-offset: 2px; }
+.cat-magnetic.msp-prop-tile img { object-position: left center; }
+@media (prefers-reduced-motion: reduce) { .msp-prop-tile img { transition: none; } .msp-prop-tile:hover img { transform: none; } }

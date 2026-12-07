@@ -1,4 +1,6 @@
 import json
+import re
+from pathlib import Path
 
 import plotly
 
@@ -141,6 +143,17 @@ def test_landing_layout_for_visitors_and_members(app):
         auth_session.login_session(token_pair(), USER)
         member = _render(landing.layout())
         assert "to material insight." in member and "/dashboard" in member and "/register" not in member
+
+
+def test_landing_pictures_exist(app):
+    assets = Path(landing.__file__).resolve().parents[1] / "assets"
+    with app.server.test_request_context("/"):
+        rendered = _render(landing.layout())
+    images = set(re.findall(r'"(/assets/figures/[^"]+\.jpg)"', rendered))
+    assert "/assets/figures/landing/hpc.jpg" in images and "/assets/figures/categories/defects.jpg" in images
+    assert "What you can calculate" in rendered and "Image: HPCwire" in rendered
+    for src in images:
+        assert (assets / src.removeprefix("/assets/")).is_file(), src
 
 
 def test_dashboard_layout(app):
