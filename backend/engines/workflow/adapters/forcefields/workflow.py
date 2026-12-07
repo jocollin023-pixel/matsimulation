@@ -90,7 +90,7 @@ def build_forcefield_flow(request: CalculationRequest, stage_keys: list[str], st
             warnings.simplefilter("ignore")
             from atomate2.forcefields.flows.eos import ForceFieldEosMaker
 
-            from backend.engines.workflow.adapters.vasp.workflow import assign_eos_jobs
+            from backend.engines.workflow.adapters.staged import assign_eos_jobs
         strain = params.get("eos_max_strain", 0.05)
         eos_flow = ForceFieldEosMaker(initial_relax_maker=None, eos_relax_maker=fixed_cell_relax("eos relax"),
                                       static_maker=None, linear_strain=(-strain, strain),

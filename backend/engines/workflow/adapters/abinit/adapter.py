@@ -216,7 +216,7 @@ class AbinitAdapter(StagedAdapter):
         base_key = key if key in model["stage_core_hours"] else "static"
         sites = facts.n_sites * SLAB_SIZE_FACTOR if key == "surface" else None
         if key in ("defects", "migration"):
-            from backend.engines.workflow.adapters.qe.adapter import supercell_multiple
+            from backend.engines.workflow.adapters.analysis.structures import supercell_multiple
             multiple = supercell_multiple(facts.reciprocal_abc, float(params.get("defect_min_length") or 8))
             sites, nk = facts.n_sites * multiple, max(1, round(nk / multiple))
         cost = self.scaled_cost(model, base_key, request, sites=sites, kpoints=nk,

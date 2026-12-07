@@ -20,16 +20,9 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.optics import ENERGY_STEP_EV, optical_constants, transitions
 from backend.engines.workflow.adapters.qe import inputs, qepy_runner, tools
 from backend.engines.workflow.adapters.qe.engine import atoms_of, log_path, single_point, write_input
-
-HBAR_EV_S = 6.582119569e-16
-EPSILON0 = 8.8541878128e-12               # F/m
-HC_EV_CM = 1.23984198e-4                  # h·c in eV·cm
-ENERGY_STEP_EV = 0.02
-ONSET_FRACTION = 0.01                     # ε₂ above 1 % of its maximum
-PEAK_FRACTION = 0.1                       # transitions: local maxima of ε₂ above 10 % of the maximum
-MAX_PEAKS = 8
 
 
 def require_nc_family(settings: dict, what: str) -> str:
@@ -46,34 +39,6 @@ def read_epsilon(path: Path) -> tuple[np.ndarray, np.ndarray]:
             if line.strip() and not line.lstrip().startswith("#")]
     data = np.asarray(rows, dtype=float)
     return data[:, 0], data[:, 1:4]
-
-
-def optical_constants(energy, eps1, eps2) -> dict:
-    """n, k, R, α (cm⁻¹) and σ₁ (S/cm) from the dielectric function."""
-    energy, eps1, eps2 = (np.asarray(x, dtype=float) for x in (energy, eps1, eps2))
-    modulus = np.sqrt(eps1 ** 2 + eps2 ** 2)
-    n = np.sqrt(np.maximum((modulus + eps1) / 2, 0.0))
-    k = np.sqrt(np.maximum((modulus - eps1) / 2, 0.0))
-    reflectivity = ((n - 1) ** 2 + k ** 2) / ((n + 1) ** 2 + k ** 2)
-    absorption = 4 * np.pi * k * energy / HC_EV_CM
-    conductivity = EPSILON0 * (energy / HBAR_EV_S) * eps2 / 100.0            # S/m -> S/cm
-    return {"refractive_index": n, "extinction_coefficient": k, "reflectivity": reflectivity,
-            "absorption_cm-1": absorption, "conductivity_s_per_cm": conductivity}
-
-
-def transitions(energy, eps2) -> dict:
-    energy, eps2 = np.asarray(energy, dtype=float), np.asarray(eps2, dtype=float)
-    top = float(eps2.max()) if eps2.size else 0.0
-    if top <= 0:
-        return {"onset_ev": None, "peaks": []}
-    above = np.where(eps2 > ONSET_FRACTION * top)[0]
-    interior = np.arange(1, len(eps2) - 1)
-    maxima = interior[(eps2[interior] >= eps2[interior - 1]) & (eps2[interior] > eps2[interior + 1])
-                      & (eps2[interior] > PEAK_FRACTION * top)]
-    best = sorted(maxima, key=lambda i: -eps2[i])[:MAX_PEAKS]
-    return {"onset_ev": round(float(energy[above[0]]), 3) if above.size else None,
-            "peaks": [{"energy_ev": round(float(energy[i]), 3), "eps2": round(float(eps2[i]), 3)}
-                      for i in sorted(best)]}
 
 
 def _electrons(log: Path) -> float | None:

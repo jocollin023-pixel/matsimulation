@@ -21,20 +21,7 @@ from backend.engines.workflow.adapters.abinit.engine import (
     base_document,
     ground_state,
 )
-
-D_SHELL = set("Sc Ti V Cr Mn Fe Co Ni Cu Zn Y Zr Nb Mo Tc Ru Rh Pd Ag Cd Hf Ta W Re Os Ir Pt Au Hg".split())
-F_SHELL = set("La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Ac Th Pa U Np Pu Am Cm Bk Cf".split())
-
-
-def correlated_shells(structure) -> dict[str, int]:
-    """{element: l} of the species that receive U (2 = d, 3 = f)."""
-    out = {}
-    for el in sorted({site.specie.symbol for site in as_structure(structure)}):
-        if el in F_SHELL:
-            out[el] = 3
-        elif el in D_SHELL:
-            out[el] = 2
-    return out
+from backend.engines.workflow.adapters.analysis.magnetism import correlated_shells
 
 
 def species_order(structure, settings: dict) -> list[str]:

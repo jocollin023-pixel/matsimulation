@@ -25,49 +25,14 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.structures import (
+    NEB_STEPS,
+    hops,
+    inequivalent_sites,
+    interstitial_sites,
+    supercell,
+)
 from backend.engines.workflow.adapters.qe.engine import atoms_of, relax, single_point
-
-MAX_HOPS = 2
-MIN_INTERSTITIAL_DISTANCE = 1.2     # Å: candidate sites closer than this to an atom are rejected
-GRID_SPACING = 0.3                  # Å: search grid for empty space
-NEB_STEPS = 200
-
-
-def supercell(structure: dict, min_length: float):
-    from pymatgen.core import Structure
-
-    from backend.engines.workflow.adapters.qe.phonons import supercell_matrix
-    s = Structure.from_dict(structure)
-    sc = s.copy()
-    sc.make_supercell(supercell_matrix(s, min_length))
-    return sc
-
-
-def inequivalent_sites(s) -> list[dict]:
-    """[{index, species, wyckoff, multiplicity}] one per symmetry-equivalent group."""
-    from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
-    try:
-        sym = SpacegroupAnalyzer(s, symprec=0.01).get_symmetrized_structure()
-        groups = sym.equivalent_indices
-        letters = sym.wyckoff_symbols
-    except Exception:  # noqa: BLE001
-        groups, letters = [[i] for i in range(len(s))], ["—"] * len(s)
-    return [{"index": g[0], "species": s[g[0]].specie.symbol, "wyckoff": letters[n], "multiplicity": len(g)}
-            for n, g in enumerate(groups)]
-
-
-def interstitial_sites(s, count: int) -> list[np.ndarray]:
-    """Fractional positions of the ``count`` largest empty spaces (farthest from all atoms), mutually apart."""
-    n = [max(4, min(40, int(round(length / GRID_SPACING)))) for length in s.lattice.abc]
-    grid = np.stack(np.meshgrid(*[np.arange(k) / k for k in n], indexing="ij"), axis=-1).reshape(-1, 3)
-    distance = s.lattice.get_all_distances(grid, s.frac_coords).min(axis=1)
-    chosen: list[np.ndarray] = []
-    for i in np.argsort(-distance):
-        if distance[i] < MIN_INTERSTITIAL_DISTANCE or len(chosen) >= count:
-            break
-        if all(s.lattice.get_all_distances([grid[i]], [c])[0, 0] > 1.5 for c in chosen):
-            chosen.append(grid[i])
-    return chosen
 
 
 def _chemical_potentials(elements, settings: dict) -> dict:
@@ -137,17 +102,6 @@ def one_shot_calculator(settings: dict, name: str):
             self.results = {"energy": result["energy"], "forces": np.asarray(result["forces"])}
 
     return OneShot()
-
-
-def hops(s) -> list[tuple[int, int]]:
-    """(vacancy site, hopping neighbour) per inequivalent site: the nearest atom of the same element."""
-    out = []
-    for site in inequivalent_sites(s)[:MAX_HOPS]:
-        i = site["index"]
-        same = [j for j in range(len(s)) if j != i and s[j].specie.symbol == site["species"]]
-        if same:
-            out.append((i, min(same, key=lambda j: s.get_distance(i, j))))
-    return out
 
 
 @job

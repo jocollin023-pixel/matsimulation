@@ -12,28 +12,17 @@ package (docs/aims-properties.md).
 Every property starts as "testing" and is validated on the cluster first.
 """
 
-from backend.engines.workflow.adapters.abinit.catalog import PROGRAM as _ABINIT
 from backend.engines.workflow.adapters.catalog_common import (
+    applies_to,
     eos_strain_param,
     phonon_params,
     property_doc,
     relax_first_param,
+    shared_parameters,
     standard_profiles,
 )
-from backend.engines.workflow.adapters.qe.catalog import PROGRAM as _QE
 
 PROGRAM_ID = "aims"
-
-
-def _shared(*keys: str) -> list[dict]:
-    """Program-independent parameters (no program keyword), defined once in the Quantum ESPRESSO catalog (or, for
-    charged defects and DFT+U, in the ABINIT catalog)."""
-    by_key = {p["key"]: p for p in _ABINIT["parameter_schema"]} | {p["key"]: p for p in _QE["parameter_schema"]}
-    return [{**dict(by_key[k]), "program_key": None} for k in keys]
-
-
-def _applies(param: dict, *properties: str) -> dict:
-    return {**param, "applies_to": list(properties)}
 
 
 RELAX_FIRST = ["static", "band_structure", "dos", "pdos", "charge_density", "formation_energy", "polarization",
@@ -101,13 +90,13 @@ PROGRAM = {
          "unit": "k-points/Å⁻¹", "min": 2, "max": 30, "default": 10, "recommended": 12,
          "applies_to": ["dos", "pdos", "optics", "transport"], "advanced": True,
          "description": "Denser k-point mesh for the DOS, the dielectric function and the transport band energies."},
-        _applies(_PHONON_MIN_LENGTH, "phonons", "thermal_expansion"),
-        _applies(_PHONON_DISPLACEMENT, "phonons", "thermal_expansion", "dielectric"),
+        applies_to(_PHONON_MIN_LENGTH, "phonons", "thermal_expansion"),
+        applies_to(_PHONON_DISPLACEMENT, "phonons", "thermal_expansion", "dielectric"),
         eos_strain_param(),
-        _applies(_shared("reference_box")[0], "formation_energy", "surfaces", "point_defects"),
-        *_shared("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate"),
-        _applies(_shared("thermal_t_max")[0], "thermal_expansion"),
-        *[_applies(p, "thermal_expansion") for p in _shared("qha_points", "qha_strain")],
+        applies_to(shared_parameters("reference_box")[0], "formation_energy", "surfaces", "point_defects"),
+        *shared_parameters("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate"),
+        applies_to(shared_parameters("thermal_t_max")[0], "thermal_expansion"),
+        *[applies_to(p, "thermal_expansion") for p in shared_parameters("qha_points", "qha_strain")],
         {"key": "md_ensemble", "label": "Ensemble", "program_key": "MD_run", "type": "choice",
          "choices": [{"value": v, "label": label} for v, label in MD_ENSEMBLES], "default": "NVT",
          "recommended": "NVT", "applies_to": ["molecular_dynamics"], "advanced": False,
@@ -128,7 +117,7 @@ PROGRAM = {
          "unit": None, "min": 0.0, "max": 0.8, "default": 0.2, "recommended": 0.2,
          "applies_to": ["molecular_dynamics"], "advanced": True,
          "description": "Leading fraction of the trajectory left out of the averages, g(r) and diffusion."},
-        *_shared("defect_min_length", "defect_dopant", "defect_max_interstitials", "defect_charges",
+        *shared_parameters("defect_min_length", "defect_dopant", "defect_max_interstitials", "defect_charges",
                  "defect_dielectric", "neb_images", "neb_fmax", "hubbard_u", "hubbard_j", "optics_broadening",
                  "optics_max_energy", "transport_tau_fs", "transport_t_max"),
         {"key": "gw_frequency_points", "label": "GW frequency points", "program_key": "frequency_points",

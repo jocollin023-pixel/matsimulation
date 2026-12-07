@@ -5,7 +5,7 @@
     engines): non-magnetic, ferromagnetic and antiferromagnetic (alternating planes along a, b, c; checkerboard),
     started from ``initial_moment`` on the magnetic sites. Moments from the Mulliken spin analysis; energies per
     magnetic atom relative to FM, the ground state and the nearest-neighbour exchange J₁ by energy mapping (the
-    ABINIT engine's analysis).
+    analysis of :mod:`analysis.magnetism`).
 
 ``aims_hubbard``
     Two spin-polarized ground states with the same settings: plain DFT (U = 0) and DFT+U (``plus_u n l U_eff`` in
@@ -27,8 +27,6 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
-from backend.engines.workflow.adapters.abinit.hubbard import correlated_shells
-from backend.engines.workflow.adapters.abinit.magnetism import _state, exchange_estimates
 from backend.engines.workflow.adapters.aims.electronic import (
     band_files,
     band_lines,
@@ -43,7 +41,13 @@ from backend.engines.workflow.adapters.aims.engine import (
     make_input,
     read_result,
 )
-from backend.engines.workflow.adapters.qe.magnetism import magnetic_indices, orderings
+from backend.engines.workflow.adapters.analysis.magnetism import (
+    correlated_shells,
+    exchange_estimates,
+    magnetic_indices,
+    magnetic_state,
+    orderings,
+)
 
 START_MOMENT = 3.0
 BANDS_SHOWN = 4
@@ -62,12 +66,12 @@ def aims_magnetic(structure: dict, settings: dict) -> dict:
         raise ValueError("The structure has no magnetic elements (transition metals, lanthanides or actinides); "
                          "there are no magnetic orderings to compare.")
     configs, cells = [], {}
-    configs.append(_state("Non-magnetic", _ground(s, settings, "mag_nm", polarized=False), len(idx)))
+    configs.append(magnetic_state("Non-magnetic", _ground(s, settings, "mag_nm", polarized=False), len(idx)))
     fm = _ground(s, settings, "mag_fm", [START_MOMENT if i in idx else 0.0 for i in range(len(s))])
-    configs.append(_state("Ferromagnetic", fm, len(idx)))
+    configs.append(magnetic_state("Ferromagnetic", fm, len(idx)))
     for n, cand in enumerate(orderings(s), start=1):
         result = _ground(cand["structure"], settings, f"mag_afm{n}", [START_MOMENT * x for x in cand["signs"]])
-        configs.append(_state(cand["name"], result, sum(1 for x in cand["signs"] if x)))
+        configs.append(magnetic_state(cand["name"], result, sum(1 for x in cand["signs"] if x)))
         cells[cand["name"]] = (cand["structure"], cand["signs"])
     ref = configs[1]["energy_per_magnetic_atom_ev"]
     for c in configs:

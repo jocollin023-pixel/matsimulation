@@ -11,6 +11,7 @@ cost of one SCF of its cell times the calculations it performs (``calculations_p
 
 from __future__ import annotations
 
+from backend.engines.workflow.adapters.analysis.structures import supercell_multiple
 from backend.engines.workflow.adapters.base import CalculationRequest, Issue
 from backend.engines.workflow.adapters.staged import (
     COMMON_STAGE_LABELS,
@@ -204,7 +205,3 @@ class QeAdapter(StagedAdapter):
         return cost * self.calculations_per_stage(key, request), 1
 
 
-def supercell_multiple(reciprocal_abc, min_length: float) -> int:
-    """Cells in the diagonal supercell whose widths (2π/|b*ᵢ|) all reach ``min_length`` (qe/phonons.py)."""
-    import math
-    return math.prod(max(1, math.ceil(min_length * r / (2 * math.pi) - 1e-6)) for r in reciprocal_abc)

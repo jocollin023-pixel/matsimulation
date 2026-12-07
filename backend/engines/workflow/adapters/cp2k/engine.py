@@ -34,6 +34,9 @@ from pathlib import Path
 
 import numpy as np
 
+from backend.engines.workflow.adapters.analysis.structures import as_structure, from_ase  # noqa: F401 - re-exported
+from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+
 HA_EV = 27.211386245988
 BOHR_A = 0.529177210903
 EV_PER_A3_TO_GPA = 160.21766208
@@ -43,10 +46,6 @@ INPUT_NAME, OUTPUT_NAME, PROJECT = "cp2k.inp", "cp2k.out", "CP2K"
 LOG_TAIL = 40
 ALLOWED_METHOD_KEYS = ("xc_functionals", "hybrid", "vdw")
 DEFAULT_MAX_FORCE = 4.5e-4                 # Ha/Bohr, CP2K's default geometry convergence
-
-
-class ToolMissing(RuntimeError):
-    pass
 
 
 # --- settings ----------------------------------------------------------------------------------------
@@ -125,11 +124,6 @@ def hybrid_options(structure) -> dict:
     from pymatgen.io.cp2k.utils import get_truncated_coulomb_cutoff
 
     return {"cutoff_radius": float(min(8.0, get_truncated_coulomb_cutoff(as_structure(structure))))}
-
-
-def as_structure(structure):
-    from pymatgen.core import Structure
-    return structure if hasattr(structure, "lattice") else Structure.from_dict(structure)
 
 
 def make_input(structure, settings: dict, *, run_type: str = "ENERGY_FORCE", kpoints: str | int | None = None,
@@ -467,18 +461,13 @@ def pressure_gpa(stress) -> float | None:
 
 def gamma_supercell(structure, min_length: float):
     """(supercell, number of cells): diagonal supercell whose widths reach ``min_length`` for Γ-only runs."""
-    from backend.engines.workflow.adapters.qe.phonons import supercell_matrix
+    from backend.engines.workflow.adapters.analysis.structures import supercell_matrix
 
     s = as_structure(structure)
     matrix = supercell_matrix(s, min_length)
     sc = s.copy()
     sc.make_supercell(matrix)
     return sc, int(round(abs(np.linalg.det(np.array(matrix)))))
-
-
-def from_ase(atoms):
-    from pymatgen.io.ase import AseAtomsAdaptor
-    return AseAtomsAdaptor.get_structure(atoms)
 
 
 def base_document(structure, **extra) -> dict:

@@ -1,7 +1,7 @@
 """Program-independent property analyses shared by the FHI-aims, LAMMPS and VASP engines (compute nodes).
 
-The analyses are those of the Quantum ESPRESSO, ABINIT and CP2K engines (same fits, same documents, same
-platform normalizers); only *how one calculation runs* changes between programs. An :class:`Ops` bundles that:
+The fits and documents come from :mod:`analysis` (the same for every program, so the same platform
+normalizers read them); only *how one calculation runs* changes between programs. An :class:`Ops` bundles that:
 
 * ``ground_state(structure, name, **options) -> result`` (energy eV, forces eV/Å, stress eV/Å³ physical sign,
   optional band edges, charges, moments);
@@ -21,6 +21,8 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from backend.engines.workflow.adapters.analysis.structures import as_structure  # noqa: F401 - re-exported
+
 EV_PER_A3_TO_GPA = 160.21766208
 GPA_A3_TO_EV = 1.0 / EV_PER_A3_TO_GPA
 
@@ -37,11 +39,6 @@ class Ops:
     slab_options: Callable = field(default=lambda slab, dipole: {})
     work_function: Callable | None = None
     notes: str = ""
-
-
-def as_structure(structure):
-    from pymatgen.core import Structure
-    return structure if hasattr(structure, "lattice") else Structure.from_dict(structure)
 
 
 def pressure_gpa(stress) -> float | None:
@@ -67,7 +64,7 @@ def enthalpy_curve(volumes, energies, pressures) -> dict:
 
 def eos_document(ops: Ops, structure, settings: dict) -> dict:
     """E(V) with positions relaxed at every volume, four EOS fits, the equilibrium structure and H = E + PV."""
-    from backend.engines.workflow.adapters.qe.mechanics import eos_fits
+    from backend.engines.workflow.adapters.analysis.mechanics import eos_fits
 
     s0 = as_structure(structure)
     n, span = int(settings["eos_points"]), float(settings["eos_strain"])
@@ -96,12 +93,12 @@ def elastic_document(ops: Ops, structure, settings: dict) -> dict:
     """Cij from stress-strain (six independent strains at four magnitudes, relaxed ions)."""
     from pymatgen.analysis.elasticity import ElasticTensor, Stress
 
-    from backend.engines.workflow.adapters.qe.mechanics import _strain_set, elastic_summary
+    from backend.engines.workflow.adapters.analysis.mechanics import elastic_summary, strain_set
 
     s = as_structure(structure)
     reference = ops.ground_state(s, "elastic_ref")
     eq_stress = Stress(np.asarray(reference["stress"]) * EV_PER_A3_TO_GPA)
-    dss = _strain_set(s, float(settings.get("elastic_strain") or 0.01))
+    dss = strain_set(s, float(settings.get("elastic_strain") or 0.01))
     strains, stresses, points = [], [], []
     for i, (deformation, deformed) in enumerate(zip(dss.deformations, dss)):
         _, result, _ = ops.relax(deformed, f"elastic_{i + 1:02d}")
@@ -127,7 +124,7 @@ def elastic_document(ops: Ops, structure, settings: dict) -> dict:
 
 def reference_energy(ops: Ops, element: str, settings: dict) -> tuple[float, str]:
     """(μ in eV/atom, description): relaxed diatomic molecule for H, N, O, F, Cl; else the relaxed ASE crystal."""
-    from backend.engines.workflow.adapters.qe.energetics import MOLECULES
+    from backend.engines.workflow.adapters.analysis.structures import MOLECULES
 
     if element in MOLECULES and ops.molecule is not None:
         name, moment = MOLECULES[element]
@@ -184,15 +181,15 @@ def energetics_document(ops: Ops, structure, settings: dict, *, method: str) -> 
 # --- phonons and quasi-harmonic thermodynamics ------------------------------------------------------
 
 def displaced_forces_fn(ops: Ops, **options):
-    """phonopy ``forces`` hook of ``qe.phonons.force_constants`` running ``ops.ground_state``."""
+    """phonopy ``forces`` hook of ``analysis.phonons.force_constants`` running ``ops.ground_state``."""
     from pymatgen.io.ase import AseAtomsAdaptor
 
-    from backend.engines.workflow.adapters.qe.phonons import _ase
+    from backend.engines.workflow.adapters.analysis.structures import ase_atoms
 
     def forces(cells, settings: dict, prefix: str) -> np.ndarray:
         out = []
         for i, cell in enumerate(cells, start=1):
-            result = ops.ground_state(AseAtomsAdaptor.get_structure(_ase(cell)), f"{prefix}_{i:04d}", **options)
+            result = ops.ground_state(AseAtomsAdaptor.get_structure(ase_atoms(cell)), f"{prefix}_{i:04d}", **options)
             f = np.asarray(result["forces"], dtype=float)
             out.append(f - f.mean(axis=0))
         return np.asarray(out)
@@ -201,8 +198,9 @@ def displaced_forces_fn(ops: Ops, **options):
 
 
 def phonon_document(ops: Ops, structure, settings: dict, **options) -> dict:
-    from backend.engines.workflow.adapters.qe.phonons import force_constants, primitive
-    from backend.engines.workflow.adapters.qe.phonons import phonon_document as document
+    from backend.engines.workflow.adapters.analysis.phonons import force_constants
+    from backend.engines.workflow.adapters.analysis.phonons import phonon_document as document
+    from backend.engines.workflow.adapters.analysis.structures import primitive
 
     prim = primitive(structure)
     phonon, matrix, n_disp = force_constants(prim, settings, forces=displaced_forces_fn(ops, **options))
@@ -214,15 +212,9 @@ def phonon_document(ops: Ops, structure, settings: dict, **options) -> dict:
 
 
 def qha_document(ops: Ops, structure, settings: dict, **options) -> dict:
-    from backend.engines.workflow.adapters.qe.phonons import (
-        T_STEP,
-        force_constants,
-        harmonic_thermo,
-        primitive,
-    )
-    from backend.engines.workflow.adapters.qe.phonons import (
-        qha_document as document,
-    )
+    from backend.engines.workflow.adapters.analysis.phonons import T_STEP, force_constants, harmonic_thermo
+    from backend.engines.workflow.adapters.analysis.phonons import qha_document as document
+    from backend.engines.workflow.adapters.analysis.structures import primitive
 
     prim = primitive(structure)
     n, span = int(settings["qha_points"]), float(settings["qha_strain"])
@@ -246,45 +238,18 @@ def qha_document(ops: Ops, structure, settings: dict, **options) -> dict:
 
 
 def bte_document(ops: Ops, structure, settings: dict, missing: Exception) -> dict:
-    """κ(T) from the phonon Boltzmann equation (phono3py, relaxation-time approximation) with second- and
-    third-order force constants from ``ops.ground_state`` forces. ``missing`` is raised without phono3py."""
-    from pymatgen.io.phonopy import get_phonopy_structure
+    """κ(T) from the phonon Boltzmann equation (:func:`analysis.phonons.thermal_conductivity`) with forces from
+    ``ops.ground_state``. ``missing`` is raised without phono3py."""
+    from backend.engines.workflow.adapters.analysis.phonons import thermal_conductivity
 
-    from backend.engines.workflow.adapters.qe.phonons import SYMPREC, _phono3py, primitive, supercell_matrix
-
-    try:
-        Phono3py = _phono3py()
-    except Exception as exc:  # noqa: BLE001 - the QE helper's ToolMissing, named for the calling program
-        raise missing from exc
-    prim = primitive(as_structure(structure).as_dict())
-    matrix = supercell_matrix(prim, float(settings["kappa_min_length"]))
-    ph3 = Phono3py(get_phonopy_structure(prim), supercell_matrix=matrix, primitive_matrix="P", symprec=SYMPREC)
-    ph3.generate_displacements(distance=float(settings["phonon_displacement"]) * 3)
-    cells = ph3.supercells_with_displacements
-    ph3.forces = displaced_forces_fn(ops)(cells, settings, "ph3")
-    ph3.produce_fc3()
-    ph3.produce_fc2()
-    mesh = int(settings["kappa_mesh"])
-    ph3.mesh_numbers = [mesh, mesh, mesh]
-    ph3.init_phph_interaction()
-    temps = np.arange(100.0, float(settings["thermal_t_max"]) + 1e-6, 50.0)
-    ph3.run_thermal_conductivity(temperatures=temps)
-    kappa = np.asarray(ph3.thermal_conductivity.kappa, dtype=float)[0]      # (temperatures, 6), W/(m·K)
-    return {"thermal_conductivity": {
-        "temperature_k": temps.tolist(),
-        "kappa_w_per_mk": [[round(float(x), 4) for x in row] for row in kappa],
-        "kappa_average_w_per_mk": [round(float(row[:3].mean()), 4) for row in kappa],
-        "components": ["xx", "yy", "zz", "yz", "xz", "xy"],
-        "supercell_matrix": matrix, "q_mesh": [mesh] * 3, "n_displacements": len(cells),
-        "method": "Phonon Boltzmann equation in the relaxation-time approximation (phono3py) with second- and "
-                  f"third-order force constants from {ops.label} forces."},
-        "structure": prim.as_dict()}
+    return thermal_conductivity(structure, settings, forces=displaced_forces_fn(ops), source=ops.label,
+                                missing=missing)
 
 
 # --- surfaces ---------------------------------------------------------------------------------------
 
 def adsorbate_reference(ops: Ops, name: str, settings: dict) -> tuple[float, str]:
-    from backend.engines.workflow.adapters.qe.energetics import MOLECULES
+    from backend.engines.workflow.adapters.analysis.structures import MOLECULES
 
     if name in MOLECULES:
         mu, description = reference_energy(ops, name, settings)
@@ -300,7 +265,7 @@ def adsorption(ops: Ops, slab, e_slab: float, name: str, settings: dict) -> dict
     from pymatgen.analysis.adsorption import AdsorbateSiteFinder
     from pymatgen.core import Molecule
 
-    from backend.engines.workflow.adapters.qe.surfaces import ADSORPTION_HEIGHT, ATOMIC_ADSORBATES, SITE_KINDS
+    from backend.engines.workflow.adapters.analysis.surfaces import ADSORPTION_HEIGHT, ATOMIC_ADSORBATES, SITE_KINDS
 
     if name in ATOMIC_ADSORBATES:
         ads = Molecule([name], [[0, 0, 0]])
@@ -331,7 +296,12 @@ def surface_document(ops: Ops, structure, settings: dict) -> dict:
     """γ = (E_slab − N ε_bulk)/2A of a relaxed slab, the program's work function and adsorption energies."""
     from pymatgen.core import Structure
 
-    from backend.engines.workflow.adapters.qe.surfaces import EV_PER_A2_TO_J_PER_M2, make_slab, miller, surface_area
+    from backend.engines.workflow.adapters.analysis.surfaces import (
+        EV_PER_A2_TO_J_PER_M2,
+        make_slab,
+        miller,
+        surface_area,
+    )
 
     hkl = miller(settings["surface_miller"])
     slab, problems = make_slab(structure, hkl, float(settings["slab_thickness"]), float(settings["slab_vacuum"]))

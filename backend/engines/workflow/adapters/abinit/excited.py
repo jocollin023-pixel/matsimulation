@@ -37,11 +37,11 @@ from backend.engines.workflow.adapters.abinit.engine import (
     make_input,
     pseudos_for,
 )
+from backend.engines.workflow.adapters.analysis.optics import absorption_peaks, first_peak
 
 GW_QPRANGE = 2                     # quasiparticle bands: HOMO−1 … LUMO+1 at every k-point
 BANDS_SHOWN = 4                    # bands below / above the gap in the interpolated band structure
 NSCF_SHIFT = [0.11, 0.21, 0.31]    # BSE: a randomly shifted mesh breaks the symmetry, better convergence
-PEAK_FRACTION = 0.3                # absorption peaks: local maxima above this fraction of the highest one
 
 
 def occupied_bands(structure, settings: dict) -> int:
@@ -185,22 +185,8 @@ def bse_input(structure, settings: dict):
     return multi, lo, hi
 
 
-def _peaks(energy: np.ndarray, eps2: np.ndarray) -> list[float]:
-    if eps2.size < 3 or eps2.max() <= 0:
-        return []
-    floor = PEAK_FRACTION * float(eps2.max())
-    return [float(energy[i]) for i in range(1, eps2.size - 1)
-            if eps2[i] >= eps2[i - 1] and eps2[i] > eps2[i + 1] and eps2[i] >= floor]
-
-
-def first_peak(energy: np.ndarray, eps: np.ndarray) -> float | None:
-    keep = energy > 1e-8
-    peaks = _peaks(energy[keep], np.imag(eps)[keep])
-    return peaks[0] if peaks else None
-
-
 def bse_document(mdf, settings: dict, lo: int, hi: int) -> dict:
-    from backend.engines.workflow.adapters.qe.optics import optical_constants
+    from backend.engines.workflow.adapters.analysis.optics import optical_constants
 
     spectra = {}
     for key, df in (("excitonic", mdf.exc_mdf), ("qp_rpa", mdf.gwnlf_mdf), ("ks_rpa", mdf.rpanlf_mdf)):
@@ -221,7 +207,7 @@ def bse_document(mdf, settings: dict, lo: int, hi: int) -> dict:
            "absorption_cm": r(derived["absorption_cm-1"], 2), "refractive_index": r(derived["refractive_index"], 4),
            "eps_static": round(float(np.real(eps[0])), 4),
            "first_peak_ev": None if first["excitonic"] is None else round(first["excitonic"], 4),
-           "peaks_ev": [round(p, 4) for p in _peaks(energy, np.imag(eps))[:6]],
+           "peaks_ev": [round(p, 4) for p in absorption_peaks(energy, np.imag(eps))[:6]],
            "band_range": [lo, hi], "scissor_ev": float(settings["bse_scissor"]),
            "epsinf_model": float(settings["bse_epsinf"])}
     for key in ("qp_rpa", "ks_rpa"):

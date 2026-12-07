@@ -14,8 +14,8 @@ from __future__ import annotations
 
 import math
 
+from backend.engines.workflow.adapters.analysis.structures import supercell_multiple
 from backend.engines.workflow.adapters.base import CalculationRequest, Issue
-from backend.engines.workflow.adapters.cp2k.adapter import supercell_multiple
 from backend.engines.workflow.adapters.staged import (
     COMMON_STAGE_DEPENDENCIES,
     COMMON_STAGE_LABELS,
@@ -204,7 +204,7 @@ class AimsAdapter(StagedAdapter):
             jobs = EOS_POINTS
         elif key in ("md", "defects", "migration"):
             length = params.get("md_min_length") if key == "md" else params.get("defect_min_length")
-            multiple = supercell_multiple(facts, float(length or 10.0))
+            multiple = supercell_multiple(facts.reciprocal_abc, float(length or 10.0))
             sites = facts.n_sites * multiple
             reciprocal = tuple(b / multiple ** (1 / 3) for b in facts.reciprocal_abc)
         elif key == "magnetic":

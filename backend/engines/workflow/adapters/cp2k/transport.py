@@ -4,8 +4,8 @@
     One closed-shell SCF with the request's k-point mesh whose ``BAND_STRUCTURE`` print evaluates the Kohn-Sham
     energies at the irreducible k-points of a dense Γ-centred mesh (``dos_kpoint_density``; one
     ``KPOINT_SET`` of special points, no points in between). The energies (CP2K ``.bs`` file) are interpolated
-    with BoltzTraP2 and the Boltzmann equation is solved in the constant relaxation-time approximation (the QE
-    engine's :func:`boltzmann`): σ, S, κₑ, power factor, carriers and mobility versus T and μ.
+    with BoltzTraP2 and the Boltzmann equation is solved in the constant relaxation-time approximation
+    (:func:`analysis.transport.boltzmann`): σ, S, κₑ, power factor, carriers and mobility versus T and μ.
 """
 
 from __future__ import annotations
@@ -87,7 +87,7 @@ def cp2k_transport(structure: dict, settings: dict) -> dict:
                           "(an administrator installs it; see docs/cp2k-properties.md).") from exc
     from pymatgen.io.ase import AseAtomsAdaptor
 
-    from backend.engines.workflow.adapters.qe.transport import boltzmann
+    from backend.engines.workflow.adapters.analysis.transport import boltzmann
 
     s = as_structure(structure)
     mesh = dense_mesh(s, settings["dos_kpoint_density"])

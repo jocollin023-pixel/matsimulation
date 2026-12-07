@@ -57,6 +57,7 @@ import dataclasses
 import warnings
 
 from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest
+from backend.engines.workflow.adapters.staged import assign_eos_jobs
 from backend.engines.workflow.adapters.vasp.inputs import base_incar, nscf_incar, reciprocal_density, relax_incar
 
 PHONON_ANALYSIS_JOB = "generate_frequencies_eigenvectors"
@@ -217,28 +218,6 @@ def build_vasp_flow(request: CalculationRequest, stage_keys: list[str], structur
 
     return BuiltWorkflow(flow=Flow(jobs, name=name), job_stages=job_stages, compute_jobs=compute_jobs,
                          dynamic_filters=dynamic_filters)
-
-
-def assign_eos_jobs(eos_flow, job_stages: dict, compute_jobs: dict) -> None:
-    """EOS volume calculations are compute jobs; strain generation and the fit are light helpers."""
-    for job in iter_jobs(eos_flow):
-        lname = job.name.lower()
-        if "postprocess" in lname or "fit" in lname:
-            job_stages[job.uuid] = "eos_analysis"
-        else:
-            job_stages[job.uuid] = "eos_deformation"
-            if "relax" in lname or "static" in lname:
-                compute_jobs.setdefault("eos_deformation", []).append(job)
-
-
-def iter_jobs(flow):
-    """All jobs of a (nested) flow."""
-    for item in flow.jobs:
-        if hasattr(item, "jobs"):
-            yield from iter_jobs(item)
-        else:
-            yield item
-
 
 
 def stage_for_job_name(job_name: str) -> str | None:

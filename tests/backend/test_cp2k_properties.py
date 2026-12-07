@@ -15,6 +15,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from backend.engines.workflow.adapters.analysis import dielectric
+from backend.engines.workflow.adapters.analysis import dynamics as md_analysis
 from backend.engines.workflow.adapters.cp2k import (
     defects,
     dynamics,
@@ -421,7 +423,7 @@ def test_work_function_from_hartree_cube(cp2k):
     from ase.io.cube import write_cube
     from pymatgen.io.ase import AseAtomsAdaptor
 
-    from backend.engines.workflow.adapters.qe.surfaces import make_slab
+    from backend.engines.workflow.adapters.analysis.surfaces import make_slab
     slab, _ = make_slab(aluminium().as_dict(), (1, 1, 1), 6.0, 10.0)
     profile = np.concatenate([np.full(10, -0.4), np.full(10, 0.15)])     # bulk-like, then vacuum (Ha)
     data = np.broadcast_to(profile, (4, 4, 20)).copy()
@@ -536,9 +538,9 @@ def test_dielectric_born_charges_ir_and_static_epsilon(cp2k):
     assert len(optical) == 3 and all(m["ir_active"] for m in optical)
     assert all(abs(m["frequency_thz"]) < 0.5 for m in modes if m["acoustic"])
     # one triply degenerate optical mode: ε_ion = (e²/ε₀Ω) Z²/(μ ω²)
-    w2 = (optical[0]["frequency_thz"] / response.VASP_THZ) ** 2
+    w2 = (optical[0]["frequency_thz"] / dielectric.VASP_THZ) ** 2
     mu = 58.6934 * 26.9815385 / (58.6934 + 26.9815385)
-    expected = response.E2_OVER_EPS0_A / nial().volume / (mu * w2)
+    expected = dielectric.E2_OVER_EPS0_A / nial().volume / (mu * w2)
     assert np.allclose(d["epsilon_ionic"], expected * np.eye(3), rtol=0.02, atol=1e-3)
     assert d["epsilon_total"][0][0] == pytest.approx(4.0 + expected, rel=0.02)
     assert "piezo_note" in d and "piezo_c_per_m2" not in d
@@ -652,7 +654,7 @@ def test_diffusion_coefficient_of_a_random_walk():
     settings = {"md_equilibration": 0.0, "md_ensemble": "NVT", "md_temperature": 300.0, "md_pressure": 0.0}
     md = dynamics.md_document(["Ar"] * n, wrapped, cells, energies, dt, settings)
     d = md["diffusion"][0]["diffusion_cm2_per_s"]
-    assert d == pytest.approx(d_true * dynamics.A2_PER_FS_TO_CM2_PER_S, rel=0.25)
+    assert d == pytest.approx(d_true * md_analysis.A2_PER_FS_TO_CM2_PER_S, rel=0.25)
     assert md["rdf"]["pairs"][0]["g"][-1] == pytest.approx(1.0, abs=0.3)                 # ideal gas
 
 

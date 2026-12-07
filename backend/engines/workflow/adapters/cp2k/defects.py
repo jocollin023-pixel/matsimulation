@@ -1,6 +1,6 @@
 """Point defects and migration barriers with CP2K (compute nodes).
 
-The analysis is the ABINIT engine's (:func:`abinit.defects.defect_study`, :func:`abinit.defects.vacancy_migration`):
+The analysis is shared by all defect engines (:func:`analysis.defects.defect_study`, :func:`analysis.defects.vacancy_migration`):
 vacancies, self-interstitials, dopant substitutions/interstitials and dopant-vacancy complexes in a supercell at
 least ``defect_min_length`` wide, relaxed at fixed lattice, spin-polarized; for insulators the charge states
 −``defect_charges`` … +``defect_charges`` (CP2K ``CHARGE`` with a neutralizing background), point-charge image
@@ -19,8 +19,9 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
-from backend.engines.workflow.adapters.abinit.defects import DefectBackend, defect_study, vacancy_migration
-from backend.engines.workflow.adapters.cp2k.electronic import CUBES, field_entry, read_pdos_file
+from backend.engines.workflow.adapters.analysis.defects import DefectBackend, defect_study, vacancy_migration
+from backend.engines.workflow.adapters.analysis.fields import field_entry
+from backend.engines.workflow.adapters.cp2k.electronic import CUBES, read_pdos_file
 from backend.engines.workflow.adapters.cp2k.energetics import reference_energy
 from backend.engines.workflow.adapters.cp2k.engine import base_document, ground_state, relax
 

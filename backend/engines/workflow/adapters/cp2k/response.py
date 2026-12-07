@@ -26,6 +26,20 @@ from __future__ import annotations
 import numpy as np
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.dielectric import (
+    EA2_TO_C_M2,
+    centrosymmetric,
+    fractional_dipole,
+    ionic_dielectric,
+    ir_document,
+    optical_modes,
+    polarization_quantum,
+    require_insulator,
+    rounded,
+    strained,
+    wrapped_difference,
+)
+from backend.engines.workflow.adapters.analysis.structures import SYMPREC, ase_atoms, primitive, supercell_matrix
 from backend.engines.workflow.adapters.cp2k.engine import (
     BOHR_A,
     _merge,
@@ -35,22 +49,10 @@ from backend.engines.workflow.adapters.cp2k.engine import (
     ground_state,
 )
 from backend.engines.workflow.adapters.cp2k.vibrations import displaced_forces
-from backend.engines.workflow.adapters.qe.phonons import (
-    SYMPREC,
-    THZ_TO_CM,
-    _ase,
-    primitive,
-    supercell_matrix,
-)
 
 EFIELD_AU = 5e-4                       # Ha/(e·Bohr) = 0.026 V/Å
 AU_FIELD_V_PER_A = 51.422067476
-EA2_TO_C_M2 = 16.02176634              # e/Å² -> C/m²
-E2_OVER_EPS0_A = 180.95128             # e²/(ε₀·Å·eV): ε_ion prefactor with K in eV/Å² and Ω in Å³
-VASP_THZ = 15.633302                   # sqrt(eV/(Å²·amu)) -> THz
 PIEZO_STRAIN = 0.005
-INSULATOR_GAP_EV = 0.05
-VOIGT = ((0, 0), (1, 1), (2, 2), (1, 2), (0, 2), (0, 1))
 
 MOMENTS = {"FORCE_EVAL": {"DFT": {"PRINT": {"MOMENTS": {"PERIODIC": True}}}}}
 
@@ -67,33 +69,10 @@ def efield(direction: int, sign: int) -> dict:
                                                         "POLARISATION": " ".join(polarisation)}}}}
 
 
-def wrapped_difference(d_plus, d_minus, lattice) -> np.ndarray:
-    """d₊ − d₋ (e·Å) with the Berry-phase branch ambiguity e·Rᵢ removed (nearest branch)."""
-    a = np.asarray(lattice, dtype=float)
-    frac = (np.asarray(d_plus, dtype=float) - np.asarray(d_minus, dtype=float)) @ np.linalg.inv(a)
-    return (frac - np.round(frac)) @ a
-
-
-def fractional_dipole(d, lattice) -> np.ndarray:
-    return np.asarray(d, dtype=float) @ np.linalg.inv(np.asarray(lattice, dtype=float))
-
-
 def _dipole(result: dict, name: str) -> np.ndarray:
     if result.get("dipole") is None:
         raise RuntimeError(f"CP2K printed no Berry-phase dipole in {name} (MOMENTS section).")
     return np.asarray(result["dipole"], dtype=float)
-
-
-def _insulating(probe: dict, what: str) -> None:
-    gap = probe.get("bandgap")
-    if gap is None or gap <= INSULATOR_GAP_EV:
-        raise RuntimeError(f"{what} needs an insulator or semiconductor: the ground state of this structure is "
-                           f"metallic (gap {gap if gap is not None else 'unknown'} eV).")
-
-
-def polarization_quantum(structure) -> list[float]:
-    """e·|Rᵢ|/Ω (C/m²) along each lattice vector of ``structure``."""
-    return [round(float(np.linalg.norm(v)) / structure.volume * EA2_TO_C_M2, 5) for v in structure.lattice.matrix]
 
 
 def _per_unit(values: np.ndarray, prim_index: list[int], n_prim: int) -> np.ndarray:
@@ -136,58 +115,6 @@ def gamma_modes(phonon, born: np.ndarray, masses) -> tuple[np.ndarray, np.ndarra
     return w2, vecs, s
 
 
-def optical_modes(w2: np.ndarray) -> list[int]:
-    """Indices of the modes other than the three acoustic ones (smallest |ω²|)."""
-    acoustic = set(np.argsort(np.abs(w2))[:3].tolist())
-    return [m for m in range(len(w2)) if m not in acoustic]
-
-
-def ionic_dielectric(w2, s, volume: float, problems: list[str]) -> np.ndarray:
-    eps = np.zeros((3, 3))
-    for m in optical_modes(w2):
-        if w2[m] <= 1e-6:
-            problems.append(f"Γ mode {m + 1} is unstable or soft (ω² = {w2[m]:.2e}); left out of ε_ion.")
-            continue
-        eps += np.outer(s[m], s[m]) / w2[m]
-    return E2_OVER_EPS0_A * eps / volume
-
-
-def frequencies_thz(w2) -> np.ndarray:
-    return np.sign(w2) * np.sqrt(np.abs(w2)) * VASP_THZ
-
-
-def ir_document(w2, s) -> dict:
-    freqs = frequencies_thz(w2)
-    raw = (s ** 2).sum(axis=1)
-    optical = optical_modes(w2)
-    top = max((raw[m] for m in optical), default=0.0)
-    modes = []
-    for m, f in enumerate(freqs):
-        rel = float(raw[m] / top) if top > 0 and m in optical else 0.0
-        modes.append({"mode": m + 1, "frequency_thz": round(float(f), 4),
-                      "frequency_cm-1": round(float(f) * THZ_TO_CM, 2), "ir_intensity": round(rel, 5),
-                      "ir_intensity_e2_per_amu": round(float(raw[m]), 6), "acoustic": m not in optical,
-                      "ir_active": m in optical and rel > 0.01})
-    return {"modes": modes, "raman": False, "ir_units": "relative",
-            "notes": ["Γ frequencies from finite displacements (phonopy) with CP2K forces; infrared intensities "
-                      "from the mode effective charges (Born charges from finite fields), normalized to the "
-                      "strongest mode.",
-                      "Raman activities need the polarizability derivatives; not computed."]}
-
-
-def strained(structure, voigt: int, eta: float):
-    """Copy of ``structure`` with fixed fractional coordinates under the engineering strain η along ``voigt``."""
-    eps = np.zeros((3, 3))
-    i, j = VOIGT[voigt]
-    if i == j:
-        eps[i, i] = eta
-    else:
-        eps[i, j] = eps[j, i] = eta / 2
-    s = structure.copy()
-    s.lattice = type(structure.lattice)(np.asarray(structure.lattice.matrix) @ (np.eye(3) + eps).T)
-    return s
-
-
 def piezo_tensor(sc, settings: dict, prim_index, n_prim: int, born, w2, vecs, masses, prim_volume: float,
                  problems: list[str]) -> tuple[np.ndarray, np.ndarray]:
     """(total, clamped-ion) proper piezoelectric tensors e_iJ (3x6, C/m²)."""
@@ -216,18 +143,6 @@ def piezo_tensor(sc, settings: dict, prim_index, n_prim: int, born, w2, vecs, ma
     return clamped + ionic, clamped
 
 
-def centrosymmetric(structure) -> bool:
-    from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
-    try:
-        return bool(SpacegroupAnalyzer(structure, symprec=SYMPREC).is_laue())
-    except Exception:  # noqa: BLE001 - unknown symmetry: compute the tensor
-        return False
-
-
-def _round(a, digits: int = 4) -> list:
-    return np.round(np.asarray(a, dtype=float), digits).tolist()
-
-
 @job
 def cp2k_dielectric(structure: dict, settings: dict) -> dict:
     from phonopy import Phonopy
@@ -236,12 +151,12 @@ def cp2k_dielectric(structure: dict, settings: dict) -> dict:
     prim = primitive(structure)
     matrix = supercell_matrix(prim, float(settings["gamma_min_length"]))
     phonon = Phonopy(get_phonopy_structure(prim), supercell_matrix=matrix, primitive_matrix=None, symprec=SYMPREC)
-    sc = from_ase(_ase(phonon.supercell))
+    sc = from_ase(ase_atoms(phonon.supercell))
     prim_index = [int(phonon.supercell.u2u_map[k]) for k in phonon.supercell.s2u_map]
     n_prim, masses, problems = len(prim), phonon.primitive.masses, []
 
     probe = ground_state(sc, settings, "dielectric_probe", **berry_options())
-    _insulating(probe, "The dielectric response")
+    require_insulator(probe, "The dielectric response")
     eps_inf, born = field_response(sc, settings, prim_index, n_prim)
 
     phonon.generate_displacements(distance=float(settings["phonon_displacement"]))
@@ -256,8 +171,8 @@ def cp2k_dielectric(structure: dict, settings: dict) -> dict:
         problems.append("ε∞ has a diagonal element below 1: check the field direction convention of this CP2K "
                         "build and the SCF convergence.")
     dielectric = {
-        "epsilon_electronic": _round(eps_inf), "epsilon_ionic": _round(eps_ion), "epsilon_total": _round(eps0),
-        "epsilon_poly": round(float(np.trace(eps0) / 3), 4), "born_charges": _round(born),
+        "epsilon_electronic": rounded(eps_inf), "epsilon_ionic": rounded(eps_ion), "epsilon_total": rounded(eps0),
+        "epsilon_poly": round(float(np.trace(eps0) / 3), 4), "born_charges": rounded(born),
         "supercell_matrix": matrix, "efield_au": EFIELD_AU,
     }
     if centrosymmetric(prim):
@@ -265,8 +180,8 @@ def cp2k_dielectric(structure: dict, settings: dict) -> dict:
     else:
         total, clamped = piezo_tensor(sc, settings, prim_index, n_prim, born, w2, vecs, masses, prim.volume,
                                       problems)
-        dielectric["piezo_c_per_m2"] = _round(total)
-        dielectric["piezo_clamped_c_per_m2"] = _round(clamped)
+        dielectric["piezo_c_per_m2"] = rounded(total)
+        dielectric["piezo_clamped_c_per_m2"] = rounded(clamped)
     dielectric["warnings"] = problems
     dielectric["method"] = ("Finite differences in a Γ-point supercell (CP2K): ε∞ and Born charges from finite "
                             "periodic electric fields (Berry phase), Γ phonons from finite displacements (phonopy), "
@@ -280,7 +195,7 @@ def cp2k_polarization(structure: dict, settings: dict) -> dict:
     prim = primitive(structure)
     sc, n_cells = gamma_supercell(prim, float(settings["gamma_min_length"]))
     result = ground_state(sc, settings, "berry", **berry_options())
-    _insulating(result, "The Berry-phase polarization")
+    require_insulator(result, "The Berry-phase polarization")
     d = _dipole(result, "berry")
     frac = fractional_dipole(d, sc.lattice.matrix)
     frac -= np.round(frac)                                  # branch nearest to zero

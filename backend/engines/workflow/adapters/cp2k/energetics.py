@@ -21,6 +21,7 @@ from collections import Counter
 
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.structures import MOLECULES, box
 from backend.engines.workflow.adapters.cp2k.engine import (
     as_structure,
     base_document,
@@ -29,7 +30,6 @@ from backend.engines.workflow.adapters.cp2k.engine import (
     pressure_gpa,
     relax,
 )
-from backend.engines.workflow.adapters.qe.energetics import MOLECULES, _box
 
 
 def hund_multiplicity(element: str) -> int:
@@ -52,7 +52,7 @@ def isolated_options(multiplicity: int = 0) -> dict:
 def atom_energy(element: str, settings: dict) -> float:
     from ase import Atoms
 
-    atom = from_ase(_box(Atoms(element, positions=[[0, 0, 0]]), settings["reference_box"]))
+    atom = from_ase(box(Atoms(element, positions=[[0, 0, 0]]), settings["reference_box"]))
     return ground_state(atom, settings, f"atom_{element}", **isolated_options(hund_multiplicity(element)))["energy"]
 
 
@@ -60,7 +60,7 @@ def molecule_energy(name: str, settings: dict, moment: float = 0.0) -> tuple[flo
     """(energy, atoms) of a relaxed molecule in a box; ``moment`` per atom sets the multiplicity."""
     from ase.build import molecule
 
-    mol = from_ase(_box(molecule(name), settings["reference_box"]))
+    mol = from_ase(box(molecule(name), settings["reference_box"]))
     multiplicity = int(round(moment * len(mol))) + 1
     _, result, _ = relax(mol, settings, f"ref_{name}", **isolated_options(multiplicity))
     return result["energy"], len(mol)

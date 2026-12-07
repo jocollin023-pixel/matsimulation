@@ -36,20 +36,21 @@ from backend.engines.workflow.adapters.aims.engine import (
     make_input,
     read_result,
 )
-from backend.engines.workflow.adapters.cp2k.response import (
+from backend.engines.workflow.adapters.analysis.dielectric import (
     EA2_TO_C_M2,
-    _insulating,
-    _round,
     centrosymmetric,
+    dielectric_gamma_modes,
     fractional_dipole,
     ionic_dielectric,
     ir_document,
     optical_modes,
     polarization_quantum,
+    require_insulator,
+    rounded,
     strained,
     wrapped_difference,
 )
-from backend.engines.workflow.adapters.qe.phonons import primitive
+from backend.engines.workflow.adapters.analysis.structures import primitive
 
 PIEZO_STRAIN = 0.005
 BERRY_MIN_POINTS = 10
@@ -107,15 +108,6 @@ def displacement_response(prim, settings: dict, delta: float) -> tuple[np.ndarra
     return born, phi
 
 
-def gamma_modes(phi: np.ndarray, born: np.ndarray, masses) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """(ω² in eV/(Å²·amu), mass-weighted eigenvectors as columns, mode effective charges S_m (3N x 3))."""
-    inv_sqrt_m = np.repeat(1.0 / np.sqrt(np.asarray(masses, dtype=float)), 3)
-    dm = phi * np.outer(inv_sqrt_m, inv_sqrt_m)
-    w2, vecs = np.linalg.eigh((dm + dm.T) / 2)
-    z = born.transpose(0, 2, 1).reshape(-1, 3)
-    return w2, vecs, (vecs * inv_sqrt_m[:, None]).T @ z
-
-
 def piezo_tensor(prim, settings: dict, born, w2, vecs, masses, problems: list[str]) -> tuple[np.ndarray, np.ndarray]:
     """(total, clamped-ion) proper piezoelectric tensors e_iJ (3x6, C/m²) from strained Berry-phase cells."""
     a0 = np.asarray(prim.lattice.matrix, dtype=float)
@@ -153,26 +145,26 @@ def aims_dielectric(structure: dict, settings: dict) -> dict:
     problems: list[str] = []
     dfpt = ground_state(prim, settings, "dfpt_dielectric", forces=False, spin=False, smearing=0.01,
                         extra={"DFPT": "dielectric"})
-    _insulating(dfpt, "The dielectric response")
+    require_insulator(dfpt, "The dielectric response")
     if dfpt.get("dielectric_tensor") is None:
         raise RuntimeError("FHI-aims printed no DFPT dielectric tensor (DFPT dielectric).")
     eps_inf = np.asarray(dfpt["dielectric_tensor"], dtype=float)
     eps_inf = (eps_inf + eps_inf.T) / 2
     masses = [site.specie.atomic_mass for site in prim]
     born, phi = displacement_response(prim, settings, float(settings["phonon_displacement"]))
-    w2, vecs, s = gamma_modes(phi, born, masses)
+    w2, vecs, s = dielectric_gamma_modes(phi, born, masses)
     eps_ion = ionic_dielectric(w2, s, prim.volume, problems)
     eps0 = eps_inf + eps_ion
     dielectric = {
-        "epsilon_electronic": _round(eps_inf), "epsilon_ionic": _round(eps_ion), "epsilon_total": _round(eps0),
-        "epsilon_poly": round(float(np.trace(eps0) / 3), 4), "born_charges": _round(born),
+        "epsilon_electronic": rounded(eps_inf), "epsilon_ionic": rounded(eps_ion), "epsilon_total": rounded(eps0),
+        "epsilon_poly": round(float(np.trace(eps0) / 3), 4), "born_charges": rounded(born),
     }
     if centrosymmetric(prim):
         dielectric["piezo_note"] = "Centrosymmetric structure: the piezoelectric tensor vanishes by symmetry."
     else:
         total, clamped = piezo_tensor(prim, settings, born, w2, vecs, masses, problems)
-        dielectric["piezo_c_per_m2"] = _round(total)
-        dielectric["piezo_clamped_c_per_m2"] = _round(clamped)
+        dielectric["piezo_c_per_m2"] = rounded(total)
+        dielectric["piezo_clamped_c_per_m2"] = rounded(clamped)
     dielectric["warnings"] = problems
     dielectric["method"] = ("FHI-aims: ε∞ from DFPT (electric-field perturbation); Born charges from Berry-phase "
                             "polarizations of displaced cells; Γ phonons from the forces of the same cells; ε_ion "
@@ -189,7 +181,7 @@ def aims_dielectric(structure: dict, settings: dict) -> dict:
 def aims_polarization(structure: dict, settings: dict) -> dict:
     prim = primitive(structure)
     result = ground_state(prim, settings, "berry", forces=False, **berry_options(prim, settings))
-    _insulating(result, "The Berry-phase polarization")
+    require_insulator(result, "The Berry-phase polarization")
     d = cell_dipole(result, prim, "berry")
     frac = fractional_dipole(d, prim.lattice.matrix)
     frac -= np.round(frac)                                  # branch nearest to zero
@@ -229,7 +221,7 @@ def read_dielectric_files(work: Path) -> tuple[np.ndarray, np.ndarray, np.ndarra
 
 @job
 def aims_optics(structure: dict, settings: dict) -> dict:
-    from backend.engines.workflow.adapters.qe.optics import optical_constants, transitions
+    from backend.engines.workflow.adapters.analysis.optics import optical_constants, transitions
 
     s = as_structure(structure)
     width, e_max = float(settings["optics_broadening"]), float(settings["optics_max_energy"])

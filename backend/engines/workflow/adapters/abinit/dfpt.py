@@ -48,12 +48,13 @@ from backend.engines.workflow.adapters.abinit.engine import (
     make_input,
     relax,
 )
-from backend.engines.workflow.adapters.qe.mechanics import elastic_summary
-from backend.engines.workflow.adapters.qe.phonons import IMAGINARY_TOLERANCE_THZ, THZ_TO_CM, primitive
+from backend.engines.workflow.adapters.analysis.dielectric import INSULATOR_GAP_EV
+from backend.engines.workflow.adapters.analysis.mechanics import elastic_summary
+from backend.engines.workflow.adapters.analysis.phonons import IMAGINARY_TOLERANCE_THZ, THZ_TO_CM
+from backend.engines.workflow.adapters.analysis.structures import primitive
 
 EV_TO_THZ = 241.79892623
 EV_TO_J_PER_MOL = 96485.33212        # eV per cell -> J per mole of cells
-INSULATOR_GAP_EV = 0.05
 GS_TOLVRS, RF_TOLVRS, NSCF_TOLWFR = 1e-18, 1e-8, 1e-22
 T_STEP = 10.0
 NQSMALL, NDIVSM = 10, 20

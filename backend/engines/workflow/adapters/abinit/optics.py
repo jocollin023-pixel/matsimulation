@@ -12,7 +12,7 @@
 
 ``abinit_transport``
     The eigenvalues of a dense-mesh SCF (GSR.nc, read with abipy) interpolated with BoltzTraP2 in the constant
-    relaxation-time approximation (the Quantum ESPRESSO engine's solver): σ, Seebeck S, κₑ, power factor,
+    relaxation-time approximation (:func:`analysis.transport.boltzmann`): σ, Seebeck S, κₑ, power factor,
     carrier concentration and mobility versus T and chemical potential. Effective masses come with the band
     structure (band analysis of the nscf_line stage).
 """
@@ -34,7 +34,7 @@ from backend.engines.workflow.adapters.abinit.engine import (
     make_input,
     read_ground_state,
 )
-from backend.engines.workflow.adapters.qe.optics import ENERGY_STEP_EV, optical_constants, transitions
+from backend.engines.workflow.adapters.analysis.optics import ENERGY_STEP_EV, optical_constants, transitions
 
 NSCF_TOLWFR = 1e-20
 EXTRA_BANDS = 4
@@ -157,7 +157,7 @@ def band_data(gsr_path):
 
 @job
 def abinit_transport(structure: dict, settings: dict) -> dict:
-    from backend.engines.workflow.adapters.qe.transport import boltzmann
+    from backend.engines.workflow.adapters.analysis.transport import boltzmann
 
     try:                                           # fail before any ABINIT run when BoltzTraP2 is missing
         import BoltzTraP2  # noqa: F401

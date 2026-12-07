@@ -325,7 +325,7 @@ def test_quasi_harmonic_thermal_expansion(aims):
 
 
 def test_dielectric_born_charges_ir_and_static_epsilon(aims):
-    from backend.engines.workflow.adapters.cp2k.response import E2_OVER_EPS0_A, VASP_THZ
+    from backend.engines.workflow.adapters.analysis.dielectric import E2_OVER_EPS0_A, VASP_THZ
 
     aims.edges = {"bandgap": 1.0}
     aims.ion_charges = {"Ni": -1.0, "Al": 1.0}

@@ -26,6 +26,17 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.fields import planar_average
+from backend.engines.workflow.adapters.analysis.structures import MOLECULES
+from backend.engines.workflow.adapters.analysis.surfaces import (
+    ADSORPTION_HEIGHT,
+    ATOMIC_ADSORBATES,
+    EV_PER_A2_TO_J_PER_M2,
+    SITE_KINDS,
+    make_slab,
+    miller,
+    surface_area,
+)
 from backend.engines.workflow.adapters.cp2k.electronic import FIELD_EXTRA, FIELD_OVERRIDES, read_fields
 from backend.engines.workflow.adapters.cp2k.energetics import molecule_energy, reference_energy
 from backend.engines.workflow.adapters.cp2k.engine import (
@@ -37,17 +48,6 @@ from backend.engines.workflow.adapters.cp2k.engine import (
     make_input,
     read_result,
     relax,
-)
-from backend.engines.workflow.adapters.qe.electronic import planar_average
-from backend.engines.workflow.adapters.qe.energetics import MOLECULES
-from backend.engines.workflow.adapters.qe.surfaces import (
-    ADSORPTION_HEIGHT,
-    ATOMIC_ADSORBATES,
-    EV_PER_A2_TO_J_PER_M2,
-    SITE_KINDS,
-    make_slab,
-    miller,
-    surface_area,
 )
 
 DIPOLE_CORRECTION = {"FORCE_EVAL": {"DFT": {"SURFACE_DIPOLE_CORRECTION": True, "SURF_DIP_DIR": "Z"}}}

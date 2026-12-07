@@ -10,7 +10,7 @@
     averages and cube files; Bader charges (if installed) and the site moments.
 ``vasp_transport``
     One non-spin-polarized SCF on the dense mesh; the eigenvalues on the irreducible k-points go through
-    BoltzTraP2 and the constant relaxation-time Boltzmann equation (the QE engine's :func:`boltzmann`).
+    BoltzTraP2 and the constant relaxation-time Boltzmann equation (:func:`analysis.transport.boltzmann`).
 ``vasp_soc_bands``
     A scalar-relativistic SCF, then two non-self-consistent band paths from its density (``ICHARG = 11``): without
     and with spin-orbit coupling (``LSORBIT``, ``vasp_ncl``, twice the bands), so both gaps share the density.
@@ -136,7 +136,7 @@ def read_fields(work: Path, spin: bool, problems: list[str]) -> dict[str, np.nda
 
 @job
 def vasp_charge(structure: dict, settings: dict) -> dict:
-    from backend.engines.workflow.adapters.cp2k.electronic import field_entry, moment_rows
+    from backend.engines.workflow.adapters.analysis.fields import field_entry, moment_rows
 
     s = as_structure(structure)
     spin = int(settings.get("ispin") or 1) == 2
@@ -179,7 +179,7 @@ def vasp_transport(structure: dict, settings: dict) -> dict:
                           "(an administrator installs it; see docs/vasp-properties.md).") from exc
     from pymatgen.io.ase import AseAtomsAdaptor
 
-    from backend.engines.workflow.adapters.qe.transport import boltzmann
+    from backend.engines.workflow.adapters.analysis.transport import boltzmann
 
     s = as_structure(structure)
     inp = make_input(s, settings, spin=False, kpoints=float(settings["dos_kspacing"]), extra={"LORBIT": None})

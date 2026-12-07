@@ -12,22 +12,15 @@ before users see it in production. The stage costs are uncalibrated starting
 points; tune them from ``sacct`` accounting data.
 """
 
-from backend.engines.workflow.adapters.abinit.catalog import PROGRAM as _ABINIT
-from backend.engines.workflow.adapters.catalog_common import property_doc, relax_first_param, standard_profiles
-from backend.engines.workflow.adapters.qe.catalog import PROGRAM as _QE
+from backend.engines.workflow.adapters.catalog_common import (
+               applies_to,
+               property_doc,
+               relax_first_param,
+               shared_parameters,
+               standard_profiles,
+)
 
 PROGRAM_ID = "cp2k"
-
-
-def _shared(*keys: str) -> list[dict]:
-    """Program-independent parameters (no program keyword), defined once in the Quantum ESPRESSO catalog (or, for
-    charged defects and DFT+U, in the ABINIT catalog)."""
-    by_key = {p["key"]: p for p in _ABINIT["parameter_schema"]} | {p["key"]: p for p in _QE["parameter_schema"]}
-    return [{**dict(by_key[k]), "program_key": None} for k in keys]
-
-
-def _applies(param: dict, *properties: str) -> dict:
-    return {**param, "applies_to": list(properties)}
 
 
 RELAX_FIRST = ["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density", "polarization",
@@ -97,8 +90,8 @@ PROGRAM = {
          "unit": "k-points/Å⁻³", "min": 50, "max": 3000, "default": 300, "recommended": 500,
          "applies_to": ["dos", "transport"], "advanced": True,
          "description": "Denser uniform mesh used for the DOS calculation and the transport band energies."},
-        *_shared("eos_points", "eos_strain", "elastic_strain"),
-        _applies(_shared("reference_box")[0], "formation_energy", "surfaces", "point_defects"),
+        *shared_parameters("eos_points", "eos_strain", "elastic_strain"),
+        applies_to(shared_parameters("reference_box")[0], "formation_energy", "surfaces", "point_defects"),
         {"key": "gamma_min_length", "label": "Γ-point supercell width", "program_key": None, "type": "float",
          "unit": "Å", "min": 8, "max": 30, "default": 12, "recommended": 15, "applies_to": GAMMA_SUPERCELL,
          "advanced": True, "description": "CP2K's orbital projections, Berry phase and periodic electric field work "
@@ -107,11 +100,11 @@ PROGRAM = {
         {"key": "pdos_nlumo", "label": "Empty states per cell", "program_key": "NLUMO", "type": "int",
          "unit": None, "min": 0, "max": 200, "default": 20, "recommended": 20, "applies_to": ["pdos"],
          "advanced": True, "description": "Unoccupied orbitals (per cell of the structure) in the projected DOS."},
-        *_shared("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate"),
-        _applies(_shared("phonon_min_length")[0], "phonons", "thermal_expansion"),
-        _applies(_shared("phonon_displacement")[0], "phonons", "thermal_expansion", "dielectric"),
-        _applies(_shared("thermal_t_max")[0], "phonons", "thermal_expansion"),
-        *[_applies(p, "thermal_expansion") for p in _shared("qha_points", "qha_strain")],
+        *shared_parameters("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate"),
+        applies_to(shared_parameters("phonon_min_length")[0], "phonons", "thermal_expansion"),
+        applies_to(shared_parameters("phonon_displacement")[0], "phonons", "thermal_expansion", "dielectric"),
+        applies_to(shared_parameters("thermal_t_max")[0], "phonons", "thermal_expansion"),
+        *[applies_to(p, "thermal_expansion") for p in shared_parameters("qha_points", "qha_strain")],
         {"key": "md_ensemble", "label": "Ensemble", "program_key": "ENSEMBLE", "type": "choice",
          "choices": [{"value": v, "label": label} for v, label in MD_ENSEMBLES], "default": "NVT",
          "recommended": "NVT", "applies_to": ["molecular_dynamics"], "advanced": False,
@@ -135,7 +128,7 @@ PROGRAM = {
          "unit": None, "min": 0.0, "max": 0.8, "default": 0.2, "recommended": 0.2,
          "applies_to": ["molecular_dynamics"], "advanced": True,
          "description": "Leading fraction of the trajectory left out of the averages, g(r) and diffusion."},
-        *_shared("defect_min_length", "defect_dopant", "defect_max_interstitials", "defect_charges",
+        *shared_parameters("defect_min_length", "defect_dopant", "defect_max_interstitials", "defect_charges",
                  "defect_dielectric", "neb_images", "neb_fmax", "hubbard_u", "hubbard_j", "optics_broadening",
                  "transport_tau_fs", "transport_t_max"),
         {"key": "tddfpt_states", "label": "Excited states", "program_key": "NSTATES", "type": "int", "unit": None,

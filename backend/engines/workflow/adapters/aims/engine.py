@@ -34,6 +34,9 @@ from pathlib import Path
 
 import numpy as np
 
+from backend.engines.workflow.adapters.analysis.structures import as_structure, from_ase  # noqa: F401 - re-exported
+from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+
 EV_PER_A3_TO_GPA = 160.21766208
 INPUT_CONTROL, INPUT_GEOMETRY, OUTPUT_NAME = "control.in", "geometry.in", "aims.out"
 LOG_TAIL = 40
@@ -45,10 +48,6 @@ HYBRIDS = ("pbe0", "hse06")
 VDW_KEYWORDS = {"ts": "vdw_correction_hirshfeld", "mbd": "many_body_dispersion"}
 DEFAULT_SMEARING = 0.01                    # eV, FHI-aims' default Gaussian broadening
 MAGNETIC_START = 2.0                       # μB on d/f sites when spin is collinear and no moments are given
-
-
-class ToolMissing(RuntimeError):
-    pass
 
 
 # --- settings ----------------------------------------------------------------------------------------
@@ -98,13 +97,6 @@ def aims_settings(parameters: dict, method_settings: dict) -> dict:
         "band_density": _opt(p, "band_density", 20, int),
         "gw_frequency_points": _opt(p, "gw_frequency_points", 40, int),
     }
-
-
-def as_structure(structure):
-    from pymatgen.core import Molecule, Structure
-    if hasattr(structure, "sites"):
-        return structure
-    return Molecule.from_dict(structure) if "lattice" not in structure else Structure.from_dict(structure)
 
 
 def periodic(structure) -> bool:
@@ -198,7 +190,7 @@ def _magmoms(structure, settings: dict, moments) -> list[float] | None:
         return [float(m) for m in moments]
     if "magmom" in getattr(structure, "site_properties", {}):
         return [float(m) for m in structure.site_properties["magmom"]]
-    from backend.engines.workflow.adapters.qe.magnetism import magnetic_indices
+    from backend.engines.workflow.adapters.analysis.magnetism import magnetic_indices
     idx = set(magnetic_indices(structure)) if periodic(structure) else set()
     return [MAGNETIC_START if i in idx else 0.0 for i in range(len(structure))]
 
@@ -506,18 +498,13 @@ def pressure_gpa(stress) -> float | None:
 
 def supercell(structure, min_length: float):
     """(supercell, number of cells): diagonal supercell whose widths reach ``min_length``."""
-    from backend.engines.workflow.adapters.qe.phonons import supercell_matrix
+    from backend.engines.workflow.adapters.analysis.structures import supercell_matrix
 
     s = as_structure(structure)
     matrix = supercell_matrix(s, min_length)
     sc = s.copy()
     sc.make_supercell(matrix)
     return sc, int(round(abs(np.linalg.det(np.array(matrix)))))
-
-
-def from_ase(atoms):
-    from pymatgen.io.ase import AseAtomsAdaptor
-    return AseAtomsAdaptor.get_structure(atoms)
 
 
 def base_document(structure, **extra) -> dict:

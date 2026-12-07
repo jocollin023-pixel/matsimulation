@@ -33,6 +33,9 @@ from pathlib import Path
 
 import numpy as np
 
+from backend.engines.workflow.adapters.analysis.structures import as_structure, from_ase  # noqa: F401 - re-exported
+from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+
 HA_EV = 27.211386245988
 BOHR_A = 0.529177210903
 EV_PER_A3_TO_GPA = 160.21766208
@@ -45,10 +48,6 @@ INPUT_NAME, LOG_NAME, OUTPUT_NAME = "run.abi", "run.log", "run.abo"
 LOG_TAIL = 40
 MAGNETIC_SPINAT = 3.0                       # μB starting moment of magnetic elements in spin-polarized runs
 DEFAULT_SPINAT = 0.2                        # μB starting moment of the other elements
-
-
-class ToolMissing(RuntimeError):
-    pass
 
 
 class PseudopotentialError(RuntimeError):
@@ -190,10 +189,6 @@ def valences(structure, settings: dict, pseudo_key: str = "pseudos") -> dict[str
 
 
 # --- inputs ----------------------------------------------------------------------------------------------
-
-def as_structure(structure):
-    from pymatgen.core import Structure
-    return structure if hasattr(structure, "lattice") else Structure.from_dict(structure)
 
 
 def seed_moments(structure, settings: dict, moments=None) -> list[list[float]] | None:
@@ -483,11 +478,6 @@ def isolated_options(moments=None) -> dict:
     no symmetry (so that the spin state may break it)."""
     return {"kppa": 1, "spin_mode": "polarized", "smearing": "gaussian:0.05 eV", "moments": moments,
             "extra": {**GAMMA_ONLY, "nsym": 1, "chksymbreak": 0}}
-
-
-def from_ase(atoms):
-    from pymatgen.io.ase import AseAtomsAdaptor
-    return AseAtomsAdaptor.get_structure(atoms)
 
 
 def base_document(structure, **extra) -> dict:

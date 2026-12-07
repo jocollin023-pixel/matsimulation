@@ -28,6 +28,7 @@ from backend.engines.workflow.adapters.abinit import (
     optics,
     surfaces,
 )
+from backend.engines.workflow.adapters.analysis import defects as defect_analysis
 from backend.engines.workflow.results.normalize import normalize
 
 from . import structures as st
@@ -588,18 +589,18 @@ def test_madelung_energy_and_image_correction():
     from pymatgen.core import Lattice
     lattice = Lattice.cubic(10.0)
     # simple cubic point charges in a neutralizing background: −α/(2L) e²/(4πε₀), α = 2.8373
-    assert defects.madelung_energy(lattice) == pytest.approx(-2.837297 / 20 * defects.COULOMB_EV_A, rel=1e-3)
+    assert defect_analysis.madelung_energy(lattice) == pytest.approx(-2.837297 / 20 * defects.COULOMB_EV_A, rel=1e-3)
     s = aluminium()
-    assert defects.image_correction(s, 0, 10) == 0.0
-    assert defects.image_correction(s, 2, 10) == pytest.approx(4 * defects.image_correction(s, 1, 10))
-    assert defects.image_correction(s, 1, 10) > 0
-    assert defects.image_correction(s, -1, 5) == pytest.approx(2 * defects.image_correction(s, 1, 10))
+    assert defect_analysis.image_correction(s, 0, 10) == 0.0
+    assert defect_analysis.image_correction(s, 2, 10) == pytest.approx(4 * defect_analysis.image_correction(s, 1, 10))
+    assert defect_analysis.image_correction(s, 1, 10) > 0
+    assert defect_analysis.image_correction(s, -1, 5) == pytest.approx(2 * defect_analysis.image_correction(s, 1, 10))
 
 
 def test_envelope_and_transition_levels():
     states = [{"charge": 0, "formation_energy_vbm_ev": 2.0}, {"charge": 1, "formation_energy_vbm_ev": 1.0},
               {"charge": -1, "formation_energy_vbm_ev": 3.5}]
-    env = defects.envelope(states, 2.0)
+    env = defect_analysis.envelope(states, 2.0)
     assert env["stable_charge"][0] == 1 and env["stable_charge"][-1] == -1
     assert [lv["label"] for lv in env["transition_levels"]] == ["ε(+1/+0)", "ε(+0/-1)"]
     assert [lv["level_ev"] for lv in env["transition_levels"]] == [1.0, 1.5]
@@ -626,7 +627,7 @@ def test_charged_defects_in_an_insulating_host(abinit):
     (optical,) = vac["optical_transitions"]
     assert optical["franck_condon_shift_ev"] == pytest.approx(0, abs=2e-4)     # same geometry, same EMT energy
     assert "defect_01_q-1_at_q+0" in abinit.inputs
-    assert len(vac["vs_fermi"]["fermi_ev"]) == defects.FERMI_POINTS
+    assert len(vac["vs_fermi"]["fermi_ev"]) == defect_analysis.FERMI_POINTS
     assert q[0]["kohn_sham_levels_ev"] == {"highest_occupied": 0.0, "lowest_empty": 2.0}
     assert any("potential alignment" in w for w in out["warnings"])            # no VHA files from EMT
     assert out["dielectric_constant"] == 10.0 and any("image correction" in n for n in out["notes"])

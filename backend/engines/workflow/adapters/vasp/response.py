@@ -6,7 +6,7 @@
   mass-weighted Hessian of vasprun.xml), the Born effective charges and ε∞ (OUTCAR), and VASP's ionic
   dielectric tensor;
 * Γ frequencies and eigenvectors from the force constants (acoustic sum rule imposed), mode effective charges
-  and infrared intensities (the CP2K engine's analysis), ε₀ = ε∞ + ε_ion;
+  and infrared intensities (:mod:`analysis.dielectric`), ε₀ = ε∞ + ε_ion;
 * Raman activities (``dfpt_raman``): ε∞ from ``LEPSILON`` in cells displaced by ±``phonon_displacement`` Å along
   every optical mode; Raman tensor α = Ω/4π ∂ε∞/∂Q, activity 45ā² + 7γ², depolarization ratio 3γ²/(45ā² + 4γ²)
   (the finite-difference scheme of Porezag and Pederson, as in vasp_raman.py).
@@ -23,19 +23,19 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
-from backend.engines.workflow.adapters.aims.response import gamma_modes
-from backend.engines.workflow.adapters.cp2k.response import (
+from backend.engines.workflow.adapters.analysis.dielectric import (
     EA2_TO_C_M2,
-    _insulating,
-    _round,
+    activity,
+    dielectric_gamma_modes,
     fractional_dipole,
     ionic_dielectric,
     ir_document,
     optical_modes,
     polarization_quantum,
+    require_insulator,
+    rounded,
 )
-from backend.engines.workflow.adapters.qe.dfpt import activity
-from backend.engines.workflow.adapters.qe.phonons import primitive
+from backend.engines.workflow.adapters.analysis.structures import primitive
 from backend.engines.workflow.adapters.vasp.engine import (
     RUNNER,
     base_document,
@@ -126,7 +126,7 @@ def vasp_dfpt(structure: dict, settings: dict) -> dict:
                             "EDIFF": min(float(settings["ediff"]), DFPT_EDIFF)})
     work = RUNNER.vasp(inp, "dfpt")
     probe = read_result(work, prim)
-    _insulating(probe, "Infrared and Raman spectra (linear response)")
+    require_insulator(probe, "Infrared and Raman spectra (linear response)")
     data = read_dfpt(work, len(prim))
     masses = [site.specie.atomic_mass for site in prim]
     sqrt_m = np.repeat(np.sqrt(np.asarray(masses, dtype=float)), 3)
@@ -137,7 +137,7 @@ def vasp_dfpt(structure: dict, settings: dict) -> dict:
         block = sum(phi[3 * k:3 * k + 3, 3 * j:3 * j + 3] for j in range(n))
         phi[3 * k:3 * k + 3, 3 * k:3 * k + 3] -= block
     born = data["born"] - data["born"].mean(axis=0)               # charge neutrality
-    w2, vecs, s = gamma_modes(phi, born, masses)
+    w2, vecs, s = dielectric_gamma_modes(phi, born, masses)
     problems: list[str] = []
     eps_inf = (data["eps_inf"] + data["eps_inf"].T) / 2
     eps_ion = ionic_dielectric(w2, s, prim.volume, problems)
@@ -158,14 +158,14 @@ def vasp_dfpt(structure: dict, settings: dict) -> dict:
                   ("Raman activities from ε∞ (LEPSILON) of cells displaced by ±"
                    f"{float(settings['phonon_displacement']):g} Å along each optical mode."
                    if raman else "Raman activities were not requested (dfpt_raman).")]})
-    dielectric = {"epsilon_electronic": _round(eps_inf), "epsilon_ionic": _round(eps_ion),
-                  "epsilon_total": _round(eps_inf + eps_ion),
+    dielectric = {"epsilon_electronic": rounded(eps_inf), "epsilon_ionic": rounded(eps_ion),
+                  "epsilon_total": rounded(eps_inf + eps_ion),
                   "epsilon_poly": round(float(np.trace(eps_inf + eps_ion) / 3), 4),
-                  "born_charges": _round(born), "warnings": problems,
+                  "born_charges": rounded(born), "warnings": problems,
                   "method": "VASP density-functional perturbation theory (IBRION = 8, LEPSILON): ε∞ and Born charges; "
                             "ε_ion from the Γ modes."}
     if data["eps_ion"] is not None:
-        dielectric["epsilon_ionic_vasp"] = _round(data["eps_ion"])
+        dielectric["epsilon_ionic_vasp"] = rounded(data["eps_ion"])
     return base_document(prim, vibrational_spectra=spectra, dielectric=dielectric)
 
 
@@ -175,7 +175,7 @@ def vasp_polarization(structure: dict, settings: dict) -> dict:
     inp = make_input(prim, settings, spin=False, smearing=(0, 0.01), extra={"LCALCPOL": True})
     work = RUNNER.vasp(inp, "berry")
     result = read_result(work, prim)
-    _insulating(result, "The Berry-phase polarization")
+    require_insulator(result, "The Berry-phase polarization")
     p_elec, p_ion = read_berry((Path(work) / "OUTCAR").read_text(errors="replace"))
     d = p_elec + p_ion                                            # e·Å
     frac = fractional_dipole(d, prim.lattice.matrix)

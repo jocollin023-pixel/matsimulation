@@ -23,12 +23,12 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.fields import planar_average
 from backend.engines.workflow.adapters.qe import inputs, outputs, tools
 from backend.engines.workflow.adapters.qe.engine import atoms_of, pseudopotential_map
 
 BOHR = 0.529177210903                       # Å
 RY_TO_EV = 13.605693122994
-PLANAR_POINTS = 200
 ATOM_DENSITY_RADIUS = 8.0                   # bohr: beyond this the free-atom density is negligible
 
 # QE's order of the real spherical harmonics in projwfc.x output -> pymatgen Orbital names
@@ -152,16 +152,6 @@ def run_pp(field: str, plot_num: int) -> Path:
                                       "fileout": cube.name}))
     tools.run("pp.x", text, f"pp_{field}")
     return cube
-
-
-def planar_average(data: np.ndarray, cell, axis: int) -> dict:
-    other = tuple(i for i in range(3) if i != axis)
-    profile = data.mean(axis=other)
-    length = float(np.linalg.norm(cell[axis]))
-    x = np.arange(profile.size) * length / profile.size
-    step = max(1, profile.size // PLANAR_POINTS)
-    return {"position_angstrom": [round(float(v), 4) for v in x[::step]],
-            "value": [round(float(v), 6) for v in profile[::step]]}
 
 
 def atomic_superposition(atoms, shape: tuple[int, int, int], radial: dict) -> np.ndarray:

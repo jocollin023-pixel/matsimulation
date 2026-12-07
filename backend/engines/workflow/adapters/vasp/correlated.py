@@ -4,7 +4,7 @@
     Collinear configurations at fixed geometry (orderings shared with the other engines): non-magnetic,
     ferromagnetic and antiferromagnetic (alternating planes along a, b, c; checkerboard), started from
     ``MAGMOM``; site moments from OUTCAR (LORBIT = 11 spheres); energies per magnetic atom relative to FM, the
-    ground state and J₁ by energy mapping (the ABINIT engine's analysis).
+    ground state and J₁ by energy mapping (:mod:`analysis.magnetism`).
 ``vasp_magnetic_anisotropy``
     Magnetic force theorem: a collinear ferromagnetic SCF, then non-self-consistent spin-orbit runs from its
     density (``ICHARG = 11``, ``LSORBIT``, ``vasp_ncl``) with the moments along [001], [100], [110] and [111]
@@ -30,10 +30,15 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
-from backend.engines.workflow.adapters.abinit.hubbard import correlated_shells
-from backend.engines.workflow.adapters.abinit.magnetism import MAE_DIRECTIONS, _state, exchange_estimates
-from backend.engines.workflow.adapters.qe.magnetism import magnetic_indices, orderings
-from backend.engines.workflow.adapters.qe.phonons import primitive
+from backend.engines.workflow.adapters.analysis.magnetism import (
+    MAE_DIRECTIONS,
+    correlated_shells,
+    exchange_estimates,
+    magnetic_indices,
+    magnetic_state,
+    orderings,
+)
+from backend.engines.workflow.adapters.analysis.structures import primitive
 from backend.engines.workflow.adapters.vasp.engine import (
     MAGNETIC_START,
     RUNNER,
@@ -72,12 +77,12 @@ def vasp_magnetic(structure: dict, settings: dict) -> dict:
         raise ValueError("The structure has no magnetic elements (transition metals, lanthanides or actinides); "
                          "there are no magnetic orderings to compare.")
     configs, cells = [], {}
-    configs.append(_state("Non-magnetic", _ground(s, settings, "mag_nm", polarized=False), len(idx)))
+    configs.append(magnetic_state("Non-magnetic", _ground(s, settings, "mag_nm", polarized=False), len(idx)))
     fm = _ground(s, settings, "mag_fm", [MAGNETIC_START if i in idx else 0.0 for i in range(len(s))])
-    configs.append(_state("Ferromagnetic", fm, len(idx)))
+    configs.append(magnetic_state("Ferromagnetic", fm, len(idx)))
     for n, cand in enumerate(orderings(s), start=1):
         result = _ground(cand["structure"], settings, f"mag_afm{n}", [MAGNETIC_START * x for x in cand["signs"]])
-        configs.append(_state(cand["name"], result, sum(1 for x in cand["signs"] if x)))
+        configs.append(magnetic_state(cand["name"], result, sum(1 for x in cand["signs"] if x)))
         cells[cand["name"]] = (cand["structure"], cand["signs"])
     ref = configs[1]["energy_per_magnetic_atom_ev"]
     for c in configs:
@@ -317,8 +322,7 @@ def read_dielectric(work: Path) -> tuple[np.ndarray, np.ndarray]:
 
 
 def bse_document(energy, eps, ks_energy, ks_eps, scissor: float, settings: dict) -> dict:
-    from backend.engines.workflow.adapters.abinit.excited import _peaks, first_peak
-    from backend.engines.workflow.adapters.qe.optics import optical_constants
+    from backend.engines.workflow.adapters.analysis.optics import absorption_peaks, first_peak, optical_constants
 
     keep = energy > 1e-8
     energy, eps = energy[keep], eps[keep]
@@ -332,7 +336,7 @@ def bse_document(energy, eps, ks_energy, ks_eps, scissor: float, settings: dict)
            "absorption_cm": r(derived["absorption_cm-1"], 2), "refractive_index": r(derived["refractive_index"], 4),
            "eps_static": round(float(np.real(eps[0])), 4),
            "first_peak_ev": None if first is None else round(first, 4),
-           "peaks_ev": [round(p, 4) for p in _peaks(energy, np.imag(eps))[:6]],
+           "peaks_ev": [round(p, 4) for p in absorption_peaks(energy, np.imag(eps))[:6]],
            "band_range": [int(settings["bse_nbands_occupied"]), int(settings["bse_nbands_empty"])],
            "scissor_ev": round(float(scissor), 4)}
     k = ks_energy > 1e-8

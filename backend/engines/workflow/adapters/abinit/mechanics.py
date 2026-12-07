@@ -31,7 +31,7 @@ from backend.engines.workflow.adapters.abinit.engine import (
     pressure_gpa,
     relax,
 )
-from backend.engines.workflow.adapters.qe.mechanics import _strain_set, elastic_summary, eos_fits
+from backend.engines.workflow.adapters.analysis.mechanics import elastic_summary, eos_fits, strain_set
 
 GPA_A3_TO_EV = 1.0 / EV_PER_A3_TO_GPA
 
@@ -81,7 +81,7 @@ def abinit_elastic(structure: dict, settings: dict) -> dict:
     s = as_structure(structure)
     reference = ground_state(s, settings, "elastic_ref")
     eq_stress = Stress(np.asarray(reference["stress"]) * EV_PER_A3_TO_GPA)
-    dss = _strain_set(s, float(settings.get("elastic_strain") or 0.01))
+    dss = strain_set(s, float(settings.get("elastic_strain") or 0.01))
     strains, stresses, points = [], [], []
     for i, (deformation, deformed) in enumerate(zip(dss.deformations, dss)):
         _, result, _ = relax(deformed, settings, f"elastic_{i + 1:02d}")

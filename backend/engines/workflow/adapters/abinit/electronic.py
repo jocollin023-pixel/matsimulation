@@ -35,7 +35,7 @@ from backend.engines.workflow.adapters.abinit.engine import (
     read_ground_state,
     valences,
 )
-from backend.engines.workflow.adapters.qe.electronic import planar_average
+from backend.engines.workflow.adapters.analysis.fields import planar_average
 
 DOS_STEP_EV, DOS_WIDTH_EV = 0.02, 0.1
 L_NAMES = "spdfg"

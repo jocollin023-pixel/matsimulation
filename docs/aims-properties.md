@@ -55,10 +55,10 @@ corrections.
 | J Advanced | dft_u | hubbard | `correlated.aims_hubbard` | DFT+U against U = 0: gaps and moments | – |
 | – | surfaces | surface | `basic.aims_surface` | surface energy, work function, adsorption | – |
 
-The formation energy, surfaces and quasi-harmonic engines use the program-independent analyses of
-`adapters/property_kit.py`. These are the same fits and documents as the Quantum ESPRESSO, ABINIT and CP2K engines.
-The defect and NEB analysis is the ABINIT engine's (`abinit.defects`). A missing requirement fails only its own
-stage, and the error names the missing program, file or package.
+The formation energy, surfaces and quasi-harmonic engines run through `adapters/property_kit.py`; every fit and
+result document (including the defect, NEB, magnetism, dielectric and MD analyses) comes from the program-independent
+package `adapters/analysis/`, shared by all programs. A missing requirement fails only its own stage, and the error
+names the missing program, file or package.
 
 ### Notes on the methods
 

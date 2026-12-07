@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 
+from backend.engines.workflow.adapters.analysis.structures import supercell_multiple
 from backend.engines.workflow.adapters.base import CalculationRequest, Issue
 from backend.engines.workflow.adapters.staged import (
     COMMON_STAGE_LABELS,
@@ -115,11 +116,6 @@ GAMMA_STAGES = {"pdos": "gamma_min_length", "dielectric": "gamma_min_length", "p
                 "migration": "defect_min_length"}
 
 
-def supercell_multiple(facts, min_length: float) -> int:
-    """Cells in the diagonal supercell whose widths (2π/|b*ᵢ|) all reach ``min_length``."""
-    return math.prod(max(1, math.ceil(min_length * r / (2 * math.pi) - 1e-6)) for r in facts.reciprocal_abc)
-
-
 class Cp2kAdapter(StagedAdapter):
     program_id = "cp2k"
     program_label = "CP2K"
@@ -196,7 +192,7 @@ class Cp2kAdapter(StagedAdapter):
         sites = None
         if key in GAMMA_STAGES:
             default = 10.0 if key in ("md", "phonons", "qha", "defects", "migration") else 12.0
-            multiple = supercell_multiple(facts, float(params.get(GAMMA_STAGES[key]) or default))
+            multiple = supercell_multiple(facts.reciprocal_abc, float(params.get(GAMMA_STAGES[key]) or default))
             sites = facts.n_sites * multiple
             nk = max(1, round(nk / multiple)) if key in ("phonons", "qha") else 1
         elif key == "magnetic":

@@ -36,6 +36,9 @@ from pathlib import Path
 
 import numpy as np
 
+from backend.engines.workflow.adapters.analysis.structures import as_structure  # noqa: F401 - re-exported
+from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+
 EV_PER_A3_TO_GPA = 160.21766208
 BAR_TO_EV_A3 = 1e-4 / EV_PER_A3_TO_GPA
 DATA_NAME, INPUT_NAME, LOG_NAME, FINAL_DUMP, TRAJ_DUMP = "data.lmp", "in.lammps", "log.lammps", "final.dump", \
@@ -47,10 +50,6 @@ ISOLATED_BOX = 30.0                      # Å: free atoms and molecules in a per
 BOX_RELAX_CYCLES = 3
 THERMO_EVERY = 10
 FLOAT = "%22.14g"
-
-
-class ToolMissing(RuntimeError):
-    pass
 
 
 # --- settings ----------------------------------------------------------------------------------------
@@ -104,11 +103,6 @@ def lammps_settings(parameters: dict, method_settings: dict) -> dict:
         "defect_charges": 0, "defect_dielectric": 1.0,
         "neb_images": _opt(p, "neb_images", 7, int), "neb_fmax": _opt(p, "neb_fmax", 0.02),
     }
-
-
-def as_structure(structure):
-    from pymatgen.core import Structure
-    return structure if hasattr(structure, "lattice") else Structure.from_dict(structure)
 
 
 def check_elements(structure, settings: dict) -> None:
@@ -415,7 +409,7 @@ def pressure_gpa(stress) -> float | None:
 
 
 def supercell(structure, min_length: float):
-    from backend.engines.workflow.adapters.qe.phonons import supercell_matrix
+    from backend.engines.workflow.adapters.analysis.structures import supercell_matrix
 
     s = as_structure(structure)
     matrix = supercell_matrix(s, min_length)

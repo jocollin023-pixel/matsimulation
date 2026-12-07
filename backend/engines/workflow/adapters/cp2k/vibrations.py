@@ -1,7 +1,7 @@
 """Phonons and quasi-harmonic thermodynamics with CP2K (compute nodes).
 
 Finite displacements, exactly as the Quantum ESPRESSO engines: CP2K computes the forces of the displaced
-supercells, phonopy builds the force constants (the shared helpers of ``qe.phonons``). Calculations use the
+supercells, phonopy builds the force constants (:mod:`analysis.phonons`). Calculations use the
 standard primitive cell of the input structure.
 
 ``cp2k_phonons``
@@ -19,23 +19,22 @@ from __future__ import annotations
 import numpy as np
 from jobflow import job
 
-from backend.engines.workflow.adapters.cp2k.engine import as_structure, from_ase, ground_state, relax
-from backend.engines.workflow.adapters.qe.phonons import (
+from backend.engines.workflow.adapters.analysis.phonons import (
     T_STEP,
-    _ase,
     force_constants,
     harmonic_thermo,
     phonon_document,
-    primitive,
     qha_document,
 )
+from backend.engines.workflow.adapters.analysis.structures import ase_atoms, primitive
+from backend.engines.workflow.adapters.cp2k.engine import as_structure, from_ase, ground_state, relax
 
 
 def displaced_forces(cells, settings: dict, prefix: str, **options) -> np.ndarray:
     """CP2K forces (eV/Å) of every displaced supercell, net force removed (``ground_state`` options)."""
     out = []
     for i, cell in enumerate(cells, start=1):
-        result = ground_state(from_ase(_ase(cell)), settings, f"{prefix}_{i:04d}", **options)
+        result = ground_state(from_ase(ase_atoms(cell)), settings, f"{prefix}_{i:04d}", **options)
         forces = np.asarray(result["forces"], dtype=float)
         out.append(forces - forces.mean(axis=0))
     return np.asarray(out)

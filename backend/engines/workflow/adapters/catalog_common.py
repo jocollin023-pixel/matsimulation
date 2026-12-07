@@ -261,3 +261,33 @@ def standard_profiles(program_id: str, levels: dict[str, dict]) -> list[dict]:
                                                                      "parameters.",
                      "defaults": dict(levels["standard"])})
     return profiles
+
+
+# --- parameters shared between programs ----------------------------------------------------------
+
+def shared_parameters(*keys: str, sources: tuple[str, ...] = ("abinit", "qe"), keep_program_key: bool = False,
+                      applies: tuple[str, ...] | list[str] | None = None) -> list[dict]:
+    """Program-independent parameters, defined once in another program's catalog: the Quantum ESPRESSO catalog,
+    or the ABINIT catalog for charged defects and DFT+U (later ``sources`` win). ``program_key`` is cleared (the
+    parameter has no keyword in the borrowing program) unless ``keep_program_key``; ``applies`` overrides
+    ``applies_to``."""
+    import importlib
+
+    by_key: dict[str, dict] = {}
+    for name in sources:
+        catalog = importlib.import_module(f"backend.engines.workflow.adapters.{name}.catalog")
+        by_key.update({p["key"]: p for p in catalog.PROGRAM["parameter_schema"]})
+    out = []
+    for key in keys:
+        param = dict(by_key[key])
+        if not keep_program_key:
+            param["program_key"] = None
+        if applies is not None:
+            param["applies_to"] = list(applies)
+        out.append(param)
+    return out
+
+
+def applies_to(param: dict, *properties: str) -> dict:
+    """``param`` restricted to ``properties``."""
+    return {**param, "applies_to": list(properties)}

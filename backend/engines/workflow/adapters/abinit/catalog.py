@@ -8,20 +8,15 @@ PseudoDojo tables in the workflow environment.
 Energies are in Hartree, as in ABINIT. Every property starts as "testing".
 """
 
-from backend.engines.workflow.adapters.catalog_common import property_doc, relax_first_param, standard_profiles
-from backend.engines.workflow.adapters.qe.catalog import PROGRAM as _QE
+from backend.engines.workflow.adapters.catalog_common import (
+               applies_to,
+               property_doc,
+               relax_first_param,
+               shared_parameters,
+               standard_profiles,
+)
 
 PROGRAM_ID = "abinit"
-
-
-def _shared(*keys: str) -> list[dict]:
-    """Program-independent parameters (no program keyword), defined once in the Quantum ESPRESSO catalog."""
-    by_key = {p["key"]: p for p in _QE["parameter_schema"]}
-    return [dict(by_key[k]) for k in keys]
-
-
-def _applies(param: dict, *properties: str) -> dict:
-    return {**param, "applies_to": list(properties)}
 
 
 RELAX_FIRST = ["static", "band_structure", "dos", "formation_energy", "pdos", "charge_density", "polarization",
@@ -86,21 +81,21 @@ PROGRAM = {
         {"key": "dos_kppa", "label": "DOS k-points per atom", "program_key": "kppa", "type": "int", "unit": None,
          "min": 500, "max": 50000, "default": 3000, "recommended": 5000, "applies_to": ["dos", "pdos", "optics", "transport"], "advanced": True,
          "description": "Denser uniform mesh used for the DOS calculation."},
-        *_shared("eos_points", "eos_strain", "elastic_strain"),
-        _applies(_shared("reference_box")[0], "formation_energy", "surfaces", "point_defects"),
-        *_shared("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate"),
+        *shared_parameters("eos_points", "eos_strain", "elastic_strain", sources=("qe",), keep_program_key=True),
+        applies_to(shared_parameters("reference_box", sources=("qe",), keep_program_key=True)[0], "formation_energy", "surfaces", "point_defects"),
+        *shared_parameters("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate", sources=("qe",), keep_program_key=True),
         {"key": "ph_ngqpt", "label": "Phonon q-mesh", "program_key": "ngqpt", "type": "int", "unit": "n x n x n",
          "min": 2, "max": 12, "default": 4, "recommended": 6,
          "applies_to": ["phonons", "thermal_expansion", "dielectric"], "advanced": False,
          "description": "Γ-centred q-point mesh of the DFPT calculations; force constants are Fourier "
                         "interpolated from it. The cost grows with the number of irreducible q-points."},
-        _applies(_shared("thermal_t_max")[0], "phonons", "thermal_expansion"),
-        *[_applies(p, "thermal_expansion") for p in _shared("qha_points", "qha_strain")],
+        applies_to(shared_parameters("thermal_t_max", sources=("qe",), keep_program_key=True)[0], "phonons", "thermal_expansion"),
+        *[applies_to(p, "thermal_expansion") for p in shared_parameters("qha_points", "qha_strain", sources=("qe",), keep_program_key=True)],
         {"key": "optics_nband_factor", "label": "Bands (x occupied)", "program_key": "nband", "type": "float",
          "unit": None, "min": 1.5, "max": 6, "default": 3, "recommended": 3, "applies_to": ["optics"],
          "advanced": True, "description": "Empty bands for the transitions: this multiple of the occupied bands."},
-        *_shared("optics_broadening", "optics_max_energy", "transport_tau_fs", "transport_t_max"),
-        *_shared("defect_min_length", "defect_dopant", "defect_max_interstitials"),
+        *shared_parameters("optics_broadening", "optics_max_energy", "transport_tau_fs", "transport_t_max", sources=("qe",), keep_program_key=True),
+        *shared_parameters("defect_min_length", "defect_dopant", "defect_max_interstitials", sources=("qe",), keep_program_key=True),
         {"key": "defect_charges", "label": "Defect charge states", "program_key": "charge", "type": "int",
          "unit": "±q", "min": 0, "max": 3, "default": 2, "recommended": 2, "applies_to": ["point_defects"],
          "advanced": False, "description": "Charge states −q … +q of every defect in an insulating host (metals: "
@@ -110,7 +105,7 @@ PROGRAM = {
          "applies_to": ["point_defects"], "advanced": True,
          "description": "Static dielectric constant ε0 of the host for the point-charge image correction of charged "
                         "defects (take it from the dielectric property)."},
-        *_shared("neb_images", "neb_fmax"),
+        *shared_parameters("neb_images", "neb_fmax", sources=("qe",), keep_program_key=True),
         {"key": "gw_nband_factor", "label": "GW bands (x occupied)", "program_key": "nband", "type": "float",
          "unit": None, "min": 2, "max": 20, "default": 4, "recommended": 6, "applies_to": ["gw"],
          "advanced": False, "description": "Bands in the screening and the self-energy: this multiple of the "

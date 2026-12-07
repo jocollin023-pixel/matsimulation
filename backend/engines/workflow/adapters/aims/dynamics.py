@@ -6,7 +6,7 @@
     velocity-rescaling thermostat (``NVT_parrinello``, relaxation time 100 fs) or NVE. FHI-aims has no barostat
     of its own, so NPT is not offered. Every step's free energy, temperature, kinetic energy, conserved
     quantity and positions are read from ``aims.out``; the analysis (averages, drift, g(r), coordination, MSD and
-    diffusion coefficients) is the CP2K engine's :func:`md_document`.
+    diffusion coefficients) is :func:`analysis.dynamics.md_document`.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from backend.engines.workflow.adapters.aims.engine import (
     make_input,
     supercell,
 )
-from backend.engines.workflow.adapters.cp2k.dynamics import md_document
+from backend.engines.workflow.adapters.analysis.dynamics import md_document
 
 THERMOSTAT_TAU_PS = 0.1
 ENSEMBLES = {"NVT": "NVT_parrinello", "NVE": "NVE"}

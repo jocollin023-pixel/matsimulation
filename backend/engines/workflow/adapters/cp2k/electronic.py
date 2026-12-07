@@ -25,6 +25,7 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.fields import field_entry, moment_rows
 from backend.engines.workflow.adapters.cp2k.engine import (
     BOHR_A,
     HA_EV,
@@ -38,7 +39,6 @@ from backend.engines.workflow.adapters.cp2k.engine import (
     make_input,
     read_result,
 )
-from backend.engines.workflow.adapters.qe.electronic import planar_average
 
 DOS_STEP_EV, DOS_WIDTH_EV, DOS_MARGIN_EV = 0.02, 0.1, 1.0
 L_NAMES = "spdfg"
@@ -189,22 +189,6 @@ FIELD_OVERRIDES = {"FORCE_EVAL": {"DFT": {"PRINT": {"E_DENSITY_CUBE": {"STRIDE":
 LABELS = {"hartree_potential": "Hartree potential of the total charge (electron potential energy, CP2K sign)"}
 
 
-def _write_cube(name: str, structure, data: np.ndarray) -> str:
-    from ase.io.cube import write_cube
-    from pymatgen.io.ase import AseAtomsAdaptor
-
-    with open(name, "w") as fd:
-        write_cube(fd, AseAtomsAdaptor.get_atoms(as_structure(structure)), data=data)
-    return name
-
-
-def field_entry(name: str, data: np.ndarray, structure, unit: str) -> dict:
-    cell = as_structure(structure).lattice.matrix
-    return {"unit": unit, "min": float(data.min()), "max": float(data.max()),
-            "planar": {"abc"[ax]: planar_average(data, cell, ax) for ax in range(3)},
-            "cube": _write_cube(f"{name}.cube", structure, data)}
-
-
 def read_fields(work: Path, problems: list[str]) -> dict[str, np.ndarray]:
     """Arrays (platform units) of the cube files CP2K wrote in ``work``."""
     from ase.io.cube import read_cube_data
@@ -244,9 +228,3 @@ def cp2k_charge(structure: dict, settings: dict) -> dict:
                          {"moments": moment_rows(mag, s)})
 
 
-def moment_rows(mag: dict, structure) -> dict:
-    s = as_structure(structure)
-    moments = mag.get("site_moments_mu_b") or []
-    return {"total_mu_b": mag["total_mu_b"], "absolute_mu_b": mag.get("absolute_mu_b"),
-            "sites": [{"site": i + 1, "species": s[i].specie.symbol, "moment_mu_b": round(m, 4)}
-                      for i, m in enumerate(moments) if i < len(s)]}

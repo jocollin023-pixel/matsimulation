@@ -25,14 +25,12 @@ import shutil
 import subprocess
 from pathlib import Path
 
+from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+
 BIN_ENV = "QE_BIN_DIR"
 MPI_ENV = "QE_MPI_COMMAND"
 SERIAL = {"dynmat.x"}                      # tiny post-processing programs never need MPI
 LOG_TAIL = 30
-
-
-class ToolMissing(RuntimeError):
-    pass
 
 
 def executable(name: str) -> str:

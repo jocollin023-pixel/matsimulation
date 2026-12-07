@@ -57,11 +57,11 @@ methods use potential files distributed in the `potentials/` directory of LAMMPS
 | H Defects | migration_barrier | migration | `defects.lammps_migration` | CI-NEB vacancy migration barriers | – |
 | – | surfaces | surface | `basic.lammps_surface` | relaxed and unrelaxed surface energy | – |
 
-The structural, mechanical, phonon, quasi-harmonic, formation-energy and surface engines use the
-program-independent analyses of `adapters/property_kit.py`: the same fits and documents as the DFT engines. The
-molecular dynamics analysis is the CP2K engine's (`cp2k.dynamics.md_document`), and the defect and NEB analyses are
-the ABINIT engine's (`abinit.defects`). A missing requirement fails only its own stage, and the error names the
-missing program, file or package.
+The structural, mechanical, phonon, quasi-harmonic, formation-energy and surface engines run through
+`adapters/property_kit.py`; the fits and documents, including the molecular-dynamics (`analysis/dynamics.py`) and
+defect and NEB analyses (`analysis/defects.py`), come from the program-independent package `adapters/analysis/`, the
+same as for the DFT engines. A missing requirement fails only its own stage, and the error names the missing
+program, file or package.
 
 ### Notes on the methods
 

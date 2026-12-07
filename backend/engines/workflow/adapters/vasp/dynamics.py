@@ -11,8 +11,8 @@
     * NVE: no thermostat (``MDALGO = 1`` with ``ANDERSEN_PROB = 0``).
 
     Every step's free energy, kinetic energy, conserved quantity, positions and cell are read from vasprun.xml;
-    the analysis (averages, drift, g(r), coordination, MSD and diffusion coefficients) is the CP2K engine's
-    :func:`md_document`.
+    the analysis (averages, drift, g(r), coordination, MSD and diffusion coefficients) is
+    :func:`analysis.dynamics.md_document`.
 """
 
 from __future__ import annotations
@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
-from backend.engines.workflow.adapters.cp2k.dynamics import md_document
+from backend.engines.workflow.adapters.analysis.dynamics import md_document
 from backend.engines.workflow.adapters.vasp.engine import (
     RUNNER,
     as_structure,

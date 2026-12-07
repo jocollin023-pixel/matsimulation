@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import math
 
+from backend.engines.workflow.adapters.analysis.structures import supercell_multiple
 from backend.engines.workflow.adapters.base import CalculationRequest, Issue
-from backend.engines.workflow.adapters.cp2k.adapter import supercell_multiple
 from backend.engines.workflow.adapters.staged import (  # noqa: F401  (re-exported helpers)
     COMMON_STAGE_DEPENDENCIES,
     COMMON_STAGE_LABELS,
@@ -256,7 +256,7 @@ class VaspAdapter(StagedAdapter):
         elif key in ("md", "defects", "migration", "thermal_conductivity"):
             length = {"md": params.get("md_min_length"), "thermal_conductivity": params.get("kappa_min_length")}.get(
                 key, params.get("defect_min_length"))
-            multiple = supercell_multiple(facts, float(length or 10.0))
+            multiple = supercell_multiple(facts.reciprocal_abc, float(length or 10.0))
             sites = facts.n_sites * multiple
             reciprocal = tuple(b / multiple ** (1 / 3) for b in facts.reciprocal_abc)
         elif key == "magnetic":

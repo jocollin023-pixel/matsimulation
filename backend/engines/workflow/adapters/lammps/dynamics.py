@@ -5,8 +5,8 @@
     angular momentum), ``md_steps`` steps of ``md_timestep`` fs: NVT (Nosé-Hoover chain, damping 100 steps), NPT
     (Nosé-Hoover, isotropic, ``md_pressure``, damping 1000 steps) or NVE. Thermo output every 10 steps (time,
     temperature, potential, kinetic and conserved energy, volume) and unwrapped positions every ``md_dump_every``
-    steps; the analysis (averages, drift, g(r), coordination, MSD and diffusion) is the CP2K engine's
-    :func:`md_document`.
+    steps; the analysis (averages, drift, g(r), coordination, MSD and diffusion) is
+    :func:`analysis.dynamics.md_document`.
 
 ``lammps_thermal_conductivity`` (``kappa_method``):
 
@@ -28,7 +28,7 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
-from backend.engines.workflow.adapters.cp2k.dynamics import md_document
+from backend.engines.workflow.adapters.analysis.dynamics import md_document
 from backend.engines.workflow.adapters.lammps.engine import (
     LOG_NAME,
     RUNNER,

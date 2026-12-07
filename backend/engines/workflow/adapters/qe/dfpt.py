@@ -19,11 +19,11 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.dielectric import activity
 from backend.engines.workflow.adapters.qe import inputs, tools
 from backend.engines.workflow.adapters.qe.engine import atoms_of, single_point
 
 DYN_FILE = "dyn.G"
-ACTIVE_FRACTION = 1e-3                  # a mode is IR/Raman active above 0.1 % of the strongest one
 _FLOAT = r"[-+]?\d+\.\d*(?:[eEdD][-+]?\d+)?"
 
 
@@ -84,20 +84,6 @@ def parse_dynmat(path: Path) -> list[dict]:
             mode["raman_activity"] = nums[3]
             mode["depolarization"] = nums[4] if len(nums) > 4 else None
         modes.append(mode)
-    return modes
-
-
-def activity(modes: list[dict]) -> list[dict]:
-    """Mark IR/Raman-active modes; the three acoustic modes (|ω| smallest) are never active."""
-    acoustic = set(sorted(range(len(modes)), key=lambda i: abs(modes[i]["frequency_cm-1"]))[:3])
-    for i, m in enumerate(modes):
-        m["acoustic"] = i in acoustic
-    for key, flag in (("ir_intensity", "ir_active"), ("raman_activity", "raman_active")):
-        values = [m.get(key) or 0.0 for m in modes]
-        top = max(values, default=0.0)
-        for i, m in enumerate(modes):
-            if m.get(key) is not None:
-                m[flag] = i not in acoustic and top > 0 and values[i] > ACTIVE_FRACTION * top
     return modes
 
 

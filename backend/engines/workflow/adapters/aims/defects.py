@@ -1,6 +1,6 @@
 """Point defects and migration barriers with FHI-aims (compute nodes).
 
-The analysis is the ABINIT engine's (:func:`abinit.defects.defect_study`, :func:`abinit.defects.vacancy_migration`):
+The analysis is shared by all defect engines (:func:`analysis.defects.defect_study`, :func:`analysis.defects.vacancy_migration`):
 vacancies, self-interstitials, dopant substitutions/interstitials and dopant-vacancy complexes in a supercell at
 least ``defect_min_length`` wide, relaxed at fixed lattice, spin-polarized; for insulators the charge states
 −``defect_charges`` … +``defect_charges`` (FHI-aims ``charge`` with its compensating background), point-charge
@@ -16,10 +16,10 @@ from __future__ import annotations
 
 from jobflow import job
 
-from backend.engines.workflow.adapters.abinit.defects import DefectBackend, defect_study, vacancy_migration
 from backend.engines.workflow.adapters.aims.basic import aims_ops
 from backend.engines.workflow.adapters.aims.electronic import field_lines, read_cube
 from backend.engines.workflow.adapters.aims.engine import base_document, ground_state, relax
+from backend.engines.workflow.adapters.analysis.defects import DefectBackend, defect_study, vacancy_migration
 from backend.engines.workflow.adapters.property_kit import reference_energy
 
 
@@ -33,7 +33,7 @@ def _cube(result: dict, key: str):
 
 
 def aims_backend(settings: dict) -> DefectBackend:
-    from backend.engines.workflow.adapters.cp2k.electronic import field_entry
+    from backend.engines.workflow.adapters.analysis.fields import field_entry
 
     ops = aims_ops(settings)
 

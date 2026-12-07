@@ -61,9 +61,9 @@ migration, surfaces).
 | J Advanced | dft_u | hubbard | `correlated.vasp_hubbard` | DFT+U against U = 0: gaps and moments | – |
 | – | surfaces | surface | `basic.vasp_surface` | surface energy, work function, adsorption | – |
 
-The formation energy, surfaces, quasi-harmonic and thermal-conductivity engines use the program-independent
-analyses of `adapters/property_kit.py`, the same as the Quantum ESPRESSO, FHI-aims and LAMMPS engines. The defect and
-NEB analysis is the ABINIT engine's (`abinit.defects`), the infrared and MD analyses are the CP2K engine's. A missing
+The formation energy, surfaces, quasi-harmonic and thermal-conductivity engines run through
+`adapters/property_kit.py`; every fit and result document (defects and NEB, infrared, MD, magnetism, optics,
+transport) comes from the program-independent package `adapters/analysis/`, the same for all programs. A missing
 requirement fails only its own stage, and the error names the missing program, file or package.
 
 ### Notes on the methods

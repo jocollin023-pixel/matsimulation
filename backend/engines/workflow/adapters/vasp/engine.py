@@ -31,6 +31,9 @@ from pathlib import Path
 
 import numpy as np
 
+from backend.engines.workflow.adapters.analysis.structures import as_structure, structure_dict  # noqa: F401 - re-exported
+from backend.engines.workflow.adapters.errors import ToolMissing  # noqa: F401 - re-exported
+
 EV_PER_A3_TO_GPA = 160.21766208
 KBAR_TO_EV_PER_A3 = 0.1 / EV_PER_A3_TO_GPA
 LOG_TAIL = 40
@@ -42,10 +45,6 @@ MAGNETIC_START = 3.0                      # μB on d/f sites for magnetic orderi
 # Tags every engine run uses (atomate2's base set: accurate precision, aspherical PAW gradients).
 ENGINE_INCAR = {"PREC": "Accurate", "LASPH": True, "LREAL": False, "NELM": 200, "LWAVE": False, "LCHARG": False,
                 "KGAMMA": True, "LORBIT": 11}
-
-
-class ToolMissing(RuntimeError):
-    pass
 
 
 # --- settings ----------------------------------------------------------------------------------------
@@ -112,18 +111,6 @@ def hybrid(settings: dict) -> bool:
 
 def meta_gga(settings: dict) -> bool:
     return bool((settings.get("method") or {}).get("METAGGA"))
-
-
-def as_structure(structure):
-    from pymatgen.core import Molecule, Structure
-    if hasattr(structure, "sites"):
-        return structure
-    return Molecule.from_dict(structure) if "lattice" not in structure else Structure.from_dict(structure)
-
-
-def structure_dict(structure) -> dict:
-    """The structure as a dict, whether a job input arrives as a dict or as a pymatgen object."""
-    return as_structure(structure).as_dict()
 
 
 def periodic(structure) -> bool:
@@ -489,7 +476,7 @@ def relax(structure, settings: dict, name: str, *, cell: bool = False, fixed: li
 
 def supercell(structure, min_length: float):
     """(supercell, number of cells): diagonal supercell whose widths reach ``min_length``."""
-    from backend.engines.workflow.adapters.qe.phonons import supercell_matrix
+    from backend.engines.workflow.adapters.analysis.structures import supercell_matrix
 
     s = as_structure(structure)
     matrix = supercell_matrix(s, min_length)

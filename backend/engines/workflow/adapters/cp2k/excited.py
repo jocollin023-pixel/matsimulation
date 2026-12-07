@@ -22,6 +22,7 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.optics import optical_constants, transitions
 from backend.engines.workflow.adapters.cp2k.engine import (
     BOHR_A,
     HA_EV,
@@ -33,7 +34,6 @@ from backend.engines.workflow.adapters.cp2k.engine import (
     make_input,
     read_result,
 )
-from backend.engines.workflow.adapters.qe.optics import optical_constants, transitions
 
 ENERGY_STEP_EV = 0.02
 BRIGHT_FRACTION = 0.01             # "bright": oscillator strength above 1 % of the strongest

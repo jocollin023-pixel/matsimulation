@@ -433,7 +433,7 @@ def _emt_force_constants(s, delta=0.005) -> np.ndarray:
 
 
 def test_infrared_and_raman_from_linear_response(vasp, monkeypatch):
-    from backend.engines.workflow.adapters.qe.phonons import primitive
+    from backend.engines.workflow.adapters.analysis.structures import primitive
 
     prim = primitive(nial().as_dict())
     masses = np.repeat(np.sqrt([site.specie.atomic_mass for site in prim]), 3)

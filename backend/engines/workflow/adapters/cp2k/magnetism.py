@@ -6,7 +6,7 @@
     checkerboard), unrestricted Kohn-Sham with starting moments as separate atomic kinds (``MAGNETIZATION``) and
     Fermi-Dirac smearing so that the moments can relax. Moments from the Mulliken spin populations. Energies per
     magnetic atom relative to FM, the ground state, its spin density (cube file) and the nearest-neighbour
-    exchange J₁ by energy mapping (the ABINIT engine's analysis).
+    exchange J₁ by energy mapping (:mod:`analysis.magnetism`).
 
 ``cp2k_hubbard``
     Two spin-polarized ground states with the same settings: plain DFT (U = 0) and DFT+U (Dudarev, U_eff = U − J
@@ -21,9 +21,15 @@ from pathlib import Path
 
 from jobflow import job
 
-from backend.engines.workflow.adapters.abinit.hubbard import correlated_shells
-from backend.engines.workflow.adapters.abinit.magnetism import _state, exchange_estimates
-from backend.engines.workflow.adapters.cp2k.electronic import CUBES, field_entry
+from backend.engines.workflow.adapters.analysis.fields import field_entry
+from backend.engines.workflow.adapters.analysis.magnetism import (
+    correlated_shells,
+    exchange_estimates,
+    magnetic_indices,
+    magnetic_state,
+    orderings,
+)
+from backend.engines.workflow.adapters.cp2k.electronic import CUBES
 from backend.engines.workflow.adapters.cp2k.engine import (
     RUNNER,
     as_structure,
@@ -31,7 +37,6 @@ from backend.engines.workflow.adapters.cp2k.engine import (
     gamma_supercell,
     make_input,
 )
-from backend.engines.workflow.adapters.qe.magnetism import magnetic_indices, orderings
 
 START_MOMENT = 3.0                  # μB on magnetic sites
 SPIN_CUBE = {"print_e_density": True}
@@ -72,15 +77,15 @@ def cp2k_magnetic(structure: dict, settings: dict) -> dict:
                          "there are no magnetic orderings to compare.")
     configs, cells, results = [], {}, {}
     nm = _ground(settings, s, "mag_nm", **spin_options(polarized=False))
-    configs.append(_state("Non-magnetic", nm, len(idx)))
+    configs.append(magnetic_state("Non-magnetic", nm, len(idx)))
     fm = _ground(settings, s, "mag_fm", **spin_options([START_MOMENT if i in idx else 0.0 for i in range(len(s))],
                                                        density=True))
-    configs.append(_state("Ferromagnetic", fm, len(idx)))
+    configs.append(magnetic_state("Ferromagnetic", fm, len(idx)))
     results["Ferromagnetic"] = (fm, s)
     for n, cand in enumerate(orderings(s), start=1):
         result = _ground(settings, cand["structure"], f"mag_afm{n}",
                          **spin_options([START_MOMENT * x for x in cand["signs"]], density=True))
-        configs.append(_state(cand["name"], result, sum(1 for x in cand["signs"] if x)))
+        configs.append(magnetic_state(cand["name"], result, sum(1 for x in cand["signs"] if x)))
         cells[cand["name"]] = (cand["structure"], cand["signs"])
         results[cand["name"]] = (result, cand["structure"])
     ref = configs[1]["energy_per_magnetic_atom_ev"]

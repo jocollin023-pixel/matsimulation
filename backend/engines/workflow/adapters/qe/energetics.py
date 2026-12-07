@@ -22,18 +22,10 @@ from pathlib import Path
 
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.structures import MOLECULES, box
 from backend.engines.workflow.adapters.qe.engine import EV_PER_A3_TO_GPA, atoms_of, relax, single_point
 
-MOLECULES = {"H": ("H2", 0.0), "N": ("N2", 0.0), "O": ("O2", 1.0), "F": ("F2", 0.0), "Cl": ("Cl2", 0.0)}
 GAMMA = (1, 1, 1)
-
-
-def _box(atoms, size: float):
-    atoms = atoms.copy()
-    atoms.set_cell([size, size + 0.5, size + 1.0])
-    atoms.center()
-    atoms.pbc = True
-    return atoms
 
 
 def _isolated(settings: dict) -> dict:
@@ -46,7 +38,7 @@ def _isolated(settings: dict) -> dict:
 def atom_energy(element: str, settings: dict) -> float:
     from ase import Atoms
 
-    atom = _box(Atoms(element, positions=[[0, 0, 0]]), settings["reference_box"])
+    atom = box(Atoms(element, positions=[[0, 0, 0]]), settings["reference_box"])
     atom.set_initial_magnetic_moments([1.0])               # pw.x: fraction of the valence charge
     iso = _isolated(settings)
     return single_point(atom, iso, f"atom_{element}", kpts=GAMMA, extra=iso["extra"])["energy"]
@@ -57,7 +49,7 @@ def reference_energy(element: str, settings: dict) -> tuple[float, str]:
     if element in MOLECULES:
         from ase.build import molecule
         name, moment = MOLECULES[element]
-        mol = _box(molecule(name), settings["reference_box"])
+        mol = box(molecule(name), settings["reference_box"])
         mol.set_initial_magnetic_moments([moment] * len(mol))
         iso = _isolated(settings)
         relaxed, result, _ = relax(mol, iso, f"ref_{element}", cell=False, kpts=GAMMA, extra=iso["extra"])

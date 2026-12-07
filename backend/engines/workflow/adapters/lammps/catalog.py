@@ -11,20 +11,15 @@ No stage uses atomate2's LAMMPS support: every stage is a property engine (one j
 Every property starts as "testing" and is validated on the cluster first.
 """
 
-from backend.engines.workflow.adapters.catalog_common import property_doc, relax_first_param, standard_profiles
-from backend.engines.workflow.adapters.qe.catalog import PROGRAM as _QE
+from backend.engines.workflow.adapters.catalog_common import (
+    applies_to,
+    property_doc,
+    relax_first_param,
+    shared_parameters,
+    standard_profiles,
+)
 
 PROGRAM_ID = "lammps"
-
-
-def _shared(*keys: str) -> list[dict]:
-    """Program-independent parameters, defined once in the Quantum ESPRESSO catalog."""
-    by_key = {p["key"]: p for p in _QE["parameter_schema"]}
-    return [{**dict(by_key[k]), "program_key": None} for k in keys]
-
-
-def _applies(param: dict, *properties: str) -> dict:
-    return {**param, "applies_to": list(properties)}
 
 
 RELAX_FIRST = ["static", "formation_energy", "molecular_dynamics"]
@@ -66,7 +61,7 @@ PROGRAM = {
          "unit": None, "min": 100, "max": 100000, "default": 10000, "recommended": 10000, "applies_to": ["*"],
          "advanced": True, "description": "Upper limit on conjugate-gradient iterations per minimization."},
         relax_first_param(RELAX_FIRST),
-        *_shared("eos_points", "eos_strain", "elastic_strain"),
+        *shared_parameters("eos_points", "eos_strain", "elastic_strain", sources=("qe",)),
         {"key": "phonon_min_length", "label": "Supercell minimum length", "program_key": None, "type": "float",
          "unit": "Å", "min": 8, "max": 40, "default": 15, "recommended": 20,
          "applies_to": ["phonons", "thermal_expansion"], "advanced": False,
@@ -75,13 +70,13 @@ PROGRAM = {
          "unit": "Å", "min": 0.001, "max": 0.05, "default": 0.01, "recommended": 0.01,
          "applies_to": ["phonons", "thermal_expansion", "thermal_conductivity"], "advanced": True,
          "description": "Atomic displacement used to compute force constants."},
-        *_shared("thermal_t_max", "qha_points", "qha_strain"),
+        *shared_parameters("thermal_t_max", "qha_points", "qha_strain", sources=("qe",)),
         {"key": "kappa_method", "label": "Thermal conductivity method", "program_key": None, "type": "choice",
          "choices": [{"value": v, "label": label} for v, label in KAPPA_METHODS], "default": "green_kubo",
          "recommended": "green_kubo", "applies_to": ["thermal_conductivity"], "advanced": False,
          "description": "Green-Kubo includes all anharmonic orders at one temperature; the Boltzmann equation gives "
                         "κ(T) over a range from third-order force constants (no quantum statistics in Green-Kubo)."},
-        *[_applies(p, "thermal_conductivity") for p in _shared("kappa_min_length", "kappa_mesh")],
+        *[applies_to(p, "thermal_conductivity") for p in shared_parameters("kappa_min_length", "kappa_mesh", sources=("qe",))],
         {"key": "gk_steps", "label": "Green-Kubo production steps", "program_key": "run", "type": "int",
          "unit": None, "min": 10000, "max": 5000000, "default": 500000, "recommended": 1000000,
          "applies_to": ["thermal_conductivity"], "advanced": False,
@@ -124,12 +119,12 @@ PROGRAM = {
          "unit": "steps", "min": 10, "max": 10000, "default": 100, "recommended": 100,
          "applies_to": ["molecular_dynamics"], "advanced": True,
          "description": "Steps between saved frames (g(r), MSD and diffusion use these frames)."},
-        *_shared("surface_miller", "slab_thickness", "slab_vacuum"),
+        *shared_parameters("surface_miller", "slab_thickness", "slab_vacuum", sources=("qe",)),
         {"key": "defect_min_length", "label": "Defect supercell width", "program_key": None, "type": "float",
          "unit": "Å", "min": 8, "max": 50, "default": 15, "recommended": 20,
          "applies_to": ["point_defects", "migration_barrier"], "advanced": False,
          "description": "Defect cells are supercells at least this wide."},
-        *_shared("defect_dopant", "defect_max_interstitials", "neb_images", "neb_fmax"),
+        *shared_parameters("defect_dopant", "defect_max_interstitials", "neb_images", "neb_fmax", sources=("qe",)),
     ],
 }
 

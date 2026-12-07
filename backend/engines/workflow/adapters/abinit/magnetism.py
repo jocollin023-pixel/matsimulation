@@ -40,56 +40,15 @@ from backend.engines.workflow.adapters.abinit.engine import (
     ground_state,
     read_ground_state,
 )
-from backend.engines.workflow.adapters.qe.magnetism import magnetic_indices, orderings
+from backend.engines.workflow.adapters.analysis.magnetism import (
+    MAE_DIRECTIONS,
+    exchange_estimates,
+    magnetic_indices,
+    magnetic_state,
+    orderings,
+)
 
-MAE_DIRECTIONS = {"[001]": (0, 0, 1), "[100]": (1, 0, 0), "[110]": (1, 1, 0), "[111]": (1, 1, 1)}
-NEIGHBOUR_TOLERANCE = 0.1           # Å: neighbours within d_min + tolerance are "nearest"
 SOC_TOLVRS = 1e-12
-
-
-def _state(name: str, result: dict, n_magnetic: int) -> dict:
-    mag = result.get("magnetization") or {}
-    return {"name": name, "energy_ev": result["energy"], "n_atoms": result["n_atoms"], "n_magnetic": n_magnetic,
-            "energy_per_magnetic_atom_ev": result["energy"] / max(1, n_magnetic),
-            "total_magnetization_mu_b": mag.get("total_mu_b"), "absolute_magnetization_mu_b": mag.get("absolute_mu_b"),
-            "site_moments_mu_b": mag.get("site_moments_mu_b")}
-
-
-def opposite_neighbours(structure, signs) -> float:
-    """Mean number of nearest magnetic neighbours with opposite spin per magnetic atom (z_opp)."""
-    s = as_structure(structure)
-    idx = [i for i, x in enumerate(signs) if x]
-    counts = []
-    for i in idx:
-        neighbours = [(n.nn_distance, n.index) for n in s.get_neighbors(s[i], 6.0) if signs[n.index]]
-        if not neighbours:
-            continue
-        d_min = min(d for d, _ in neighbours)
-        counts.append(sum(1 for d, j in neighbours if d < d_min + NEIGHBOUR_TOLERANCE and signs[j] != signs[i]))
-    return float(np.mean(counts)) if counts else 0.0
-
-
-def exchange_estimates(configs: list[dict], fm: dict, cells: dict[str, tuple]) -> list[dict]:
-    """J₁ (meV) per AFM ordering from E_AFM − E_FM = N_mag z_opp J S² (S = m_FM/2)."""
-    moments = [abs(m) for m in fm.get("site_moments_mu_b") or [] if m is not None and abs(m) > 0.1]
-    if not moments:
-        absolute = fm.get("absolute_magnetization_mu_b")
-        moments = [absolute / fm["n_magnetic"]] if absolute else []
-    if not moments:
-        return []
-    spin = float(np.mean(moments)) / 2.0
-    out = []
-    for c in configs:
-        if not c["name"].startswith("AFM") or c["name"] not in cells:
-            continue
-        structure, signs = cells[c["name"]]
-        z_opp = opposite_neighbours(structure, signs)
-        if z_opp <= 0:
-            continue
-        delta = (c["energy_per_magnetic_atom_ev"] - fm["energy_per_magnetic_atom_ev"]) * 1000.0     # meV/atom
-        out.append({"ordering": c["name"], "z_opposite": round(z_opp, 3), "spin": round(spin, 3),
-                    "j1_mev": round(delta / (z_opp * spin ** 2), 4)})
-    return out
 
 
 @job
@@ -101,15 +60,15 @@ def abinit_magnetic(structure: dict, settings: dict) -> dict:
                          "there are no magnetic orderings to compare.")
     configs, cells, works = [], {}, {}
     nm = ground_state(s, settings, "mag_nm", spin_mode="unpolarized")
-    configs.append(_state("Non-magnetic", nm, len(idx)))
+    configs.append(magnetic_state("Non-magnetic", nm, len(idx)))
     fm_moments = [MAGNETIC_SPINAT if i in idx else 0.0 for i in range(len(s))]
     fm = ground_state(s, settings, "mag_fm", moments=fm_moments)
-    configs.append(_state("Ferromagnetic", fm, len(idx)))
+    configs.append(magnetic_state("Ferromagnetic", fm, len(idx)))
     works["Ferromagnetic"] = fm
     for n, cand in enumerate(orderings(s), start=1):
         result = ground_state(cand["structure"], settings, f"mag_afm{n}",
                               moments=[MAGNETIC_SPINAT * x for x in cand["signs"]])
-        configs.append(_state(cand["name"], result, sum(1 for x in cand["signs"] if x)))
+        configs.append(magnetic_state(cand["name"], result, sum(1 for x in cand["signs"] if x)))
         cells[cand["name"]] = (cand["structure"], cand["signs"])
         works[cand["name"]] = result
     ref = configs[1]["energy_per_magnetic_atom_ev"]

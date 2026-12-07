@@ -341,11 +341,10 @@ def copper_fcc():
 
 
 def test_supercell_matrix_reaches_min_length():
-    from backend.engines.workflow.adapters.qe import phonons
-    from backend.engines.workflow.adapters.qe.adapter import supercell_multiple
-    prim = phonons.primitive(copper_fcc().as_dict())
+    from backend.engines.workflow.adapters.analysis.structures import primitive, supercell_matrix, supercell_multiple
+    prim = primitive(copper_fcc().as_dict())
     assert len(prim) == 1
-    matrix = phonons.supercell_matrix(prim, 6.0)
+    matrix = supercell_matrix(prim, 6.0)
     assert matrix == [[3, 0, 0], [0, 3, 0], [0, 0, 3]]               # fcc primitive widths 2.08 Å
     recip = tuple(prim.lattice.reciprocal_lattice.abc)
     assert supercell_multiple(recip, 6.0) == 27

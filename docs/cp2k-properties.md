@@ -79,7 +79,7 @@ supercell of an insulator:
 
 ### Defects (group H)
 
-`cp2k_defects` uses the same analysis as the ABINIT engine (`abinit.defects.defect_study`): vacancies,
+`cp2k_defects` uses the shared defect analysis (`analysis.defects.defect_study`): vacancies,
 interstitials, substitutions and dopant-vacancy complexes, charge states −q … +q for insulators, the
 point-charge image correction with ε = `defect_dielectric`, Hartree-potential alignment, transition and
 optical levels, Kohn-Sham levels, density differences and binding energies. In CP2K, the cells carry

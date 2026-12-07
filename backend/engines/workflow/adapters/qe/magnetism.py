@@ -20,64 +20,13 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import numpy as np
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.magnetism import magnetic_indices, orderings
 from backend.engines.workflow.adapters.qe.engine import MAGNETIC_START, atoms_of, single_point
-from backend.engines.workflow.adapters.staged import MAGNETIC_ELEMENTS
 
 DIRECTIONS = {"[001]": (0.0, 0.0), "[100]": (90.0, 0.0), "[110]": (90.0, 45.0), "[111]": (54.7356, 45.0)}
 CONSTRAINT_LAMBDA = 0.5          # Ry; penalty strength of the direction constraint
-MAX_CELL_GROWTH = 4              # never build supercells more than 4x the input cell
-
-
-def magnetic_indices(structure) -> list[int]:
-    return [i for i, site in enumerate(structure) if site.specie.symbol in MAGNETIC_ELEMENTS]
-
-
-def _planes(structure, indices, axis: int) -> list[int]:
-    coords = [round(float(structure[i].frac_coords[axis]) % 1.0, 3) % 1.0 for i in indices]
-    levels = sorted(set(coords))
-    return [levels.index(c) for c in coords], len(levels)
-
-
-def orderings(structure) -> list[dict]:
-    """[{name, structure, signs}] of antiferromagnetic candidates (signs for every site, 0 = non-magnetic)."""
-    out, seen = [], set()
-    layered = []
-    for axis in range(3):
-        cell = structure.copy()
-        idx = magnetic_indices(cell)
-        planes, n = _planes(cell, idx, axis)
-        if n % 2:                                     # an odd number of planes cannot alternate: double the axis
-            scale = [1, 1, 1]
-            scale[axis] = 2
-            cell.make_supercell(scale)
-            idx = magnetic_indices(cell)
-            planes, n = _planes(cell, idx, axis)
-        signs = [0] * len(cell)
-        for i, p in zip(idx, planes):
-            signs[i] = 1 if p % 2 == 0 else -1
-        layered.append((axis, cell, signs))
-        key = (len(cell), tuple(signs))
-        flipped = (len(cell), tuple(-x for x in signs))
-        if key not in seen and flipped not in seen and len(cell) <= MAX_CELL_GROWTH * len(structure):
-            seen.add(key)
-            out.append({"name": f"AFM, alternating planes along {'abc'[axis]}", "structure": cell, "signs": signs})
-    # checkerboard: alternate along all three axes (only when no axis had to be doubled)
-    if all(len(cell) == len(structure) for _, cell, _ in layered):
-        idx = magnetic_indices(structure)
-        parity = np.zeros(len(idx), dtype=int)
-        for axis in range(3):
-            parity += np.asarray(_planes(structure, idx, axis)[0])
-        signs = [0] * len(structure)
-        for i, p in zip(idx, parity):
-            signs[i] = 1 if p % 2 == 0 else -1
-        key = (len(structure), tuple(signs))
-        if len({signs[i] for i in idx}) == 2 and key not in seen and \
-                (len(structure), tuple(-x for x in signs)) not in seen:
-            out.append({"name": "AFM, checkerboard", "structure": structure.copy(), "signs": signs})
-    return out
 
 
 def _state(result: dict, n_magnetic: int) -> dict:

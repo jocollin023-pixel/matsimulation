@@ -92,6 +92,8 @@ The rules, which hold today:
 | Request checks and estimates | `backend/apps/calculations/request_service.py`, `backend/engines/workflow/adapters/staged.py` |
 | Turning a request into stages | `backend/engines/workflow/planner.py` |
 | How a program builds its atomate2 flow | `backend/engines/workflow/adapters/<program>/workflow.py` |
+| How a property engine runs a program | `backend/engines/workflow/adapters/<program>/engine.py` and the program's engine modules |
+| Fits and result documents shared by all programs (phonons, EOS, defects, MD, dielectric, ...) | `backend/engines/workflow/adapters/analysis/`, `adapters/property_kit.py` |
 | Submission, status sync, cancel, retry, reconcile | `backend/apps/calculations/submission_service.py` |
 | Talking to jobflow-remote | `backend/integrations/jobflow_remote/gateway.py` |
 | jobflow-remote state → calculation status | `backend/engines/workflow/status.py` |
@@ -357,7 +359,10 @@ administrator role. The frontend only hides the links.
    the stages it needs, and its parameters.
 2. **Stages and costs:** in `adapters/<program>/adapter.py`, add any new stage, its
    dependencies (`STAGE_DEPENDENCIES`) and its cost in `stage_cost`.
-3. **Flow builder:** in `adapters/<program>/workflow.py`, build the stage's atomate2 job(s).
+3. **Flow builder:** in `adapters/<program>/workflow.py`, build the stage's atomate2 job(s), or
+   add a property engine (a jobflow job in the program's package that runs the program and passes the
+   numbers to `adapters/analysis/`). Program packages never import each other: anything a second
+   program needs goes into `adapters/analysis/`.
 4. **Results:** if the property produces a new kind of result, add a normalizer in
    `engines/workflow/results/normalize.py` and a plot in `frontend/components/results.py`.
 5. **Load and validate:** run `manage.py seed_catalog --update` to load it. Run it on the
@@ -372,7 +377,7 @@ administrator role. The frontend only hides the links.
 3. **Cluster setup:** add an `exec_config` entry for it in the jobflow-remote project file
    (`deploy/jfremote/mp_prod.yaml`).
 4. **Tests:** the template test in `tests/backend/test_deploy_templates.py` checks that every
-   adapter package has an `exec_config`.
+   registered program adapter has an `exec_config`.
 
 ### Add an API endpoint
 - Add a view in `backend/apps/<feature>/views.py` and its route in `urls.py`.

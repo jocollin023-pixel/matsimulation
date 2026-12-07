@@ -10,8 +10,8 @@
     averages; Hirshfeld and Mulliken charges and the moments.
 ``aims_transport``
     One closed-shell SCF on the dense mesh printing every k-point's eigenvalues (``output k_eigenvalue``);
-    BoltzTraP2 interpolation and the constant relaxation-time Boltzmann equation (the QE engine's
-    :func:`boltzmann`): σ, S, κₑ, power factor, carriers and mobility versus T and μ.
+    BoltzTraP2 interpolation and the constant relaxation-time Boltzmann equation
+    (:func:`analysis.transport.boltzmann`): σ, S, κₑ, power factor, carriers and mobility versus T and μ.
 ``aims_soc_bands``
     Band structure along the high-symmetry path (``output band``) with spin-orbit coupling in second variation
     (``include_spin_orbit non_self_consistent``); FHI-aims writes the spin-orbit bands (``band1xxx.out``) and the
@@ -202,7 +202,7 @@ def read_cube(work: Path, key: str):
 
 @job
 def aims_charge(structure: dict, settings: dict) -> dict:
-    from backend.engines.workflow.adapters.cp2k.electronic import field_entry, moment_rows
+    from backend.engines.workflow.adapters.analysis.fields import field_entry, moment_rows
 
     s = as_structure(structure)
     keys = ["density", "hartree_potential", "elf"]
@@ -257,7 +257,7 @@ def aims_transport(structure: dict, settings: dict) -> dict:
     from pymatgen.io.ase import AseAtomsAdaptor
 
     from backend.engines.workflow.adapters.aims.engine import k_grid
-    from backend.engines.workflow.adapters.qe.transport import boltzmann
+    from backend.engines.workflow.adapters.analysis.transport import boltzmann
 
     s = as_structure(structure)
     grid = k_grid(s, float(settings["dos_k_density"]))

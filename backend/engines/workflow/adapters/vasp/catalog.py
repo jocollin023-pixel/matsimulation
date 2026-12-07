@@ -16,24 +16,9 @@ state, the dielectric tensor and optics are atomate2 stages; every other propert
 property engine in this package (docs/vasp-properties.md).
 """
 
-from backend.engines.workflow.adapters.abinit.catalog import PROGRAM as _ABINIT
-from backend.engines.workflow.adapters.catalog_common import property_doc
-from backend.engines.workflow.adapters.qe.catalog import PROGRAM as _QE
+from backend.engines.workflow.adapters.catalog_common import property_doc, shared_parameters
 
 PROGRAM_ID = "vasp"
-
-
-def _shared(*keys: str, applies: tuple[str, ...] | None = None) -> list[dict]:
-    """Program-independent parameters (no VASP tag), defined once in the Quantum ESPRESSO catalog (or, for
-    charged defects and DFT+U, in the ABINIT catalog)."""
-    by_key = {p["key"]: p for p in _ABINIT["parameter_schema"]} | {p["key"]: p for p in _QE["parameter_schema"]}
-    out = []
-    for k in keys:
-        param = {**dict(by_key[k]), "program_key": None}
-        if applies is not None:
-            param["applies_to"] = list(applies)
-        out.append(param)
-    return out
 
 
 RELAX_FIRST = ["static", "band_structure", "dos", "optics", "pdos", "charge_density", "formation_energy",
@@ -134,11 +119,11 @@ PROGRAM = {
         {"key": "eos_max_strain", "label": "Maximum volume strain", "program_key": None, "type": "float",
          "min": 0.02, "max": 0.15, "default": 0.05, "recommended": 0.05, "applies_to": ["eos"], "advanced": True,
          "description": "Linear strain range ±x applied to the lattice for the six equation-of-state volumes."},
-        *_shared("reference_box", applies=("formation_energy", "surfaces", "point_defects")),
-        *_shared("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate", applies=("surfaces",)),
-        *_shared("thermal_t_max", applies=("thermal_expansion", "thermal_conductivity")),
-        *_shared("qha_points", "qha_strain", applies=("thermal_expansion",)),
-        *_shared("kappa_min_length", "kappa_mesh", applies=("thermal_conductivity",)),
+        *shared_parameters("reference_box", applies=("formation_energy", "surfaces", "point_defects")),
+        *shared_parameters("surface_miller", "slab_thickness", "slab_vacuum", "adsorbate", applies=("surfaces",)),
+        *shared_parameters("thermal_t_max", applies=("thermal_expansion", "thermal_conductivity")),
+        *shared_parameters("qha_points", "qha_strain", applies=("thermal_expansion",)),
+        *shared_parameters("kappa_min_length", "kappa_mesh", applies=("thermal_conductivity",)),
         {"key": "dfpt_raman", "label": "Raman activities", "program_key": "LEPSILON", "type": "bool",
          "default": True, "recommended": True, "applies_to": ["raman_ir"], "advanced": True,
          "description": "Compute Raman activities from ε∞ of cells displaced along every optical mode (two "
@@ -166,12 +151,12 @@ PROGRAM = {
          "unit": None, "min": 0.0, "max": 0.8, "default": 0.2, "recommended": 0.2,
          "applies_to": ["molecular_dynamics"], "advanced": True,
          "description": "Leading fraction of the trajectory left out of the averages, g(r) and diffusion."},
-        *_shared("defect_min_length", applies=("point_defects", "migration_barrier")),
-        *_shared("defect_dopant", "defect_max_interstitials", "defect_charges", "defect_dielectric",
+        *shared_parameters("defect_min_length", applies=("point_defects", "migration_barrier")),
+        *shared_parameters("defect_dopant", "defect_max_interstitials", "defect_charges", "defect_dielectric",
                  applies=("point_defects",)),
-        *_shared("neb_images", "neb_fmax", applies=("migration_barrier",)),
-        *_shared("hubbard_u", "hubbard_j", applies=("dft_u",)),
-        *_shared("transport_tau_fs", "transport_t_max", applies=("transport",)),
+        *shared_parameters("neb_images", "neb_fmax", applies=("migration_barrier",)),
+        *shared_parameters("hubbard_u", "hubbard_j", applies=("dft_u",)),
+        *shared_parameters("transport_tau_fs", "transport_t_max", applies=("transport",)),
         {"key": "gw_nbands_factor", "label": "GW bands (x occupied)", "program_key": "NBANDS", "type": "int",
          "unit": None, "min": 2, "max": 20, "default": 4, "recommended": 8, "applies_to": ["gw", "bse"],
          "advanced": True, "description": "Number of bands of the GW steps as a multiple of the occupied bands."},

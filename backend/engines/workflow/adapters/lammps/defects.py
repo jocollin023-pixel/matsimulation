@@ -1,6 +1,6 @@
 """Point defects and migration barriers with LAMMPS (compute nodes).
 
-The analysis is the ABINIT engine's (:func:`abinit.defects.defect_study`, :func:`abinit.defects.vacancy_migration`):
+The analysis is shared by all defect engines (:func:`analysis.defects.defect_study`, :func:`analysis.defects.vacancy_migration`):
 vacancies, self-interstitials, dopant substitutions/interstitials and dopant-vacancy complexes in a supercell at
 least ``defect_min_length`` wide, relaxed at fixed lattice; climbing-image NEB for vacancy hops.
 
@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from jobflow import job
 
-from backend.engines.workflow.adapters.abinit.defects import DefectBackend, defect_study, vacancy_migration
+from backend.engines.workflow.adapters.analysis.defects import DefectBackend, defect_study, vacancy_migration
 from backend.engines.workflow.adapters.lammps.basic import lammps_ops, potential_note
 from backend.engines.workflow.adapters.lammps.engine import base_document, ground_state, relax
 from backend.engines.workflow.adapters.property_kit import reference_energy
@@ -23,7 +23,7 @@ NEUTRAL_NOTE = ("Classical interatomic potential: neutral defects only (no elect
 
 
 def lammps_backend(settings: dict) -> DefectBackend:
-    from backend.engines.workflow.adapters.cp2k.electronic import field_entry
+    from backend.engines.workflow.adapters.analysis.fields import field_entry
 
     ops = lammps_ops(settings)
     return DefectBackend(

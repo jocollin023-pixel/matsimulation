@@ -30,13 +30,13 @@ from backend.engines.workflow.adapters.abinit.engine import (
     pressure_gpa,
     relax,
 )
-from backend.engines.workflow.adapters.qe.energetics import MOLECULES, _box
+from backend.engines.workflow.adapters.analysis.structures import MOLECULES, box
 
 
 def atom_energy(element: str, settings: dict) -> float:
     from ase import Atoms
 
-    atom = from_ase(_box(Atoms(element, positions=[[0, 0, 0]]), settings["reference_box"]))
+    atom = from_ase(box(Atoms(element, positions=[[0, 0, 0]]), settings["reference_box"]))
     return ground_state(atom, settings, f"atom_{element}", **isolated_options(moments=[1.0]))["energy"]
 
 
@@ -44,7 +44,7 @@ def molecule_energy(name: str, settings: dict, moment: float = 0.0) -> tuple[flo
     """(energy, atoms) of a relaxed molecule in a box."""
     from ase.build import molecule
 
-    mol = from_ase(_box(molecule(name), settings["reference_box"]))
+    mol = from_ase(box(molecule(name), settings["reference_box"]))
     options = isolated_options(moments=[moment] * len(mol) if moment else None)
     _, result, _ = relax(mol, settings, f"ref_{name}", **options)
     return result["energy"], len(mol)

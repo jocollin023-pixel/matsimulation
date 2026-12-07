@@ -13,8 +13,8 @@ from __future__ import annotations
 
 import math
 
+from backend.engines.workflow.adapters.analysis.structures import supercell_multiple
 from backend.engines.workflow.adapters.base import CalculationRequest, Issue
-from backend.engines.workflow.adapters.cp2k.adapter import supercell_multiple
 from backend.engines.workflow.adapters.staged import (
     COMMON_STAGE_LABELS,
     RESULT_SOURCES,
@@ -79,7 +79,7 @@ BTE_DISPLACEMENTS_PER_ATOM2 = 30   # phono3py displacement pairs ≈ this x (ato
 
 
 def _sites(facts, length: float) -> int:
-    return facts.n_sites * supercell_multiple(facts, float(length))
+    return facts.n_sites * supercell_multiple(facts.reciprocal_abc, float(length))
 
 
 class LammpsAdapter(StagedAdapter):

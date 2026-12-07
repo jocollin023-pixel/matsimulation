@@ -34,9 +34,9 @@ from backend.engines.workflow.adapters.abinit.engine import (
     read_ground_state,
     relax,
 )
-from backend.engines.workflow.adapters.qe.electronic import planar_average
-from backend.engines.workflow.adapters.qe.energetics import MOLECULES
-from backend.engines.workflow.adapters.qe.surfaces import (
+from backend.engines.workflow.adapters.analysis.fields import planar_average
+from backend.engines.workflow.adapters.analysis.structures import MOLECULES
+from backend.engines.workflow.adapters.analysis.surfaces import (
     ADSORPTION_HEIGHT,
     ATOMIC_ADSORBATES,
     EV_PER_A2_TO_J_PER_M2,
