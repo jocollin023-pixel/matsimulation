@@ -10,13 +10,45 @@ from backend.integrations.mongodb.collections import AUDIT_LOGS, CALCULATIONS, M
 from backend.integrations.slurm_monitoring import parsers
 from shared.enums import UserRole
 
-from .conftest import PASSWORD, login
-from .test_catalog_and_requests import req
-from .test_submission import gateway, no_sync_throttle, submit, submitted  # noqa: F401  (fixtures)
-from .test_materials import upload
 from . import structures as st
+from .conftest import PASSWORD, login
+from .helpers import req, submit, submitted, upload
 
 ADMIN = "/api/v1/admin"
+
+
+def test_platform_statistics(admin, auth_client, gateway):  # noqa: F811
+    from datetime import timedelta
+
+    from backend.common.timeutils import utc_now
+
+    admin_client, _ = admin
+    erin, _ = auth_client("erin", role=UserRole.EXPERT)
+    gina, _ = auth_client("gina")
+    mid = upload(erin, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    done = submitted(erin, req(mid, ["static"]))
+    submitted(erin, req(mid))
+    gmid = upload(gina, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    submitted(gina, req(gmid, ["static"]))                                   # a plain user's: awaiting approval
+    now = utc_now()
+    collection(CALCULATIONS).update_one({"calculation_id": done["calculation_id"]}, {"$set": {
+        "status": "completed", "started_at": now - timedelta(minutes=30), "completed_at": now}})
+    collection(CALCULATIONS).insert_one({"calculation_id": "calc-old", "owner_id": "x", "status": "failed",
+                                         "submitted_at": now - timedelta(days=60), "properties": ["static"]})
+
+    body = admin_client.get(f"{ADMIN}/stats/", {"days": 30}).json()
+    calcs = body["calculations"]
+    assert calcs["submitted"] == 3 and calcs["by_group"]["completed"] == 1 and calcs["by_group"]["pending"] == 1
+    assert calcs["success_rate"] == 100.0 and calcs["avg_runtime_minutes"] == 30.0
+    assert calcs["by_program"] == [{"name": "vasp", "count": 3}]
+    assert {"name": "static", "count": 2} in calcs["by_property"]
+    assert len(calcs["daily"]) == 30 and calcs["daily"][-1]["submitted"] == 3 and calcs["daily"][-1]["completed"] == 1
+    assert [u["username"] for u in calcs["top_users"]] == ["erin", "gina"] and calcs["top_users"][0]["completed"] == 1
+    assert body["users"]["total"] == 3 and body["users"]["submitting"] == 2 and body["users"]["by_role"]["expert"] == 1
+    assert body["now"]["pending_approvals"] == 1 and body["totals"]["calculations"] == 4
+    assert body["totals"]["materials"] == 2
+    assert admin_client.get(f"{ADMIN}/stats/", {"days": 365}).json()["calculations"]["submitted"] == 4
+    assert admin_client.get(f"{ADMIN}/stats/", {"days": 12}).status_code == 400
 
 
 @pytest.fixture
@@ -31,7 +63,7 @@ def actions():
 
 # --- access ---------------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("path", ["users/", "catalog/", "workflows/", "calculations/", "policies/", "usage/",
+@pytest.mark.parametrize("path", ["users/", "catalog/", "workflows/", "calculations/", "policies/", "usage/", "stats/",
                                   "cluster/queue/", "cluster/health/", "audit-logs/"])
 def test_admin_endpoints_require_admin_role(auth_client, catalog, path):
     client, _ = auth_client()
@@ -86,7 +118,7 @@ def test_role_changes_and_admin_safeguards(admin, make_user):
     assert bob_client.patch(f"{ADMIN}/users/{root.id}/", {"role": "user"}, format="json").status_code == 200
     # bob is now the last active admin
     assert bob_client.patch(f"{ADMIN}/users/{bob.id}/", {"role": "user"}, format="json").status_code == 409
-    roles = [a for a in collection(AUDIT_LOGS).find({"action": "user.role_changed"})]
+    roles = list(collection(AUDIT_LOGS).find({"action": "user.role_changed"}))
     assert {(r["details"]["from"], r["details"]["to"]) for r in roles} == {("user", "admin"), ("admin", "user")}
 
 
@@ -115,7 +147,7 @@ def test_catalog_overview_includes_disabled_entries(admin):
     vasp = next(p for p in body["programs"] if p["program_id"] == "vasp")
     assert vasp["adapter_registered"] and "nscf_line" in vasp["adapter_stages"]
     assert any(p["property_id"] == "dos" and p["enabled"] is False for p in vasp["properties"])
-    assert {"cp2k", "abinit", "aims", "forcefields", "qe"} <= set(body["registered_adapters"])
+    assert {"cp2k", "abinit", "aims", "forcefields", "qe", "lammps"} <= set(body["registered_adapters"])
 
 
 def test_program_update_is_validated_and_audited(admin):
@@ -130,7 +162,8 @@ def test_program_update_is_validated_and_audited(admin):
     assert doc["execution"]["exec_config"] == "vasp_6.4" and doc["estimation_model"]["stage_core_hours"]["relax"] == 5.0
     assert doc["estimation_model"]["stage_core_hours"]["static"] == 1.0      # other stages untouched
     bad = client.patch(url, {"credits_per_core_hour": -1, "exec_config": "x; rm -rf /",
-                             "estimation_model": {"stage_core_hours": {"made_up": 1}}, "workflow_implementation": "cp2k",
+                             "estimation_model": {"stage_core_hours": {"made_up": 1}},
+                             "workflow_implementation": "cp2k",
                              "parameter_schema": [{"key": "new_param", "default": 1}]}, format="json")
     assert bad.status_code == 400
     assert set(bad.json()["error"]["details"]) >= {"credits_per_core_hour", "exec_config", "workflow_implementation",
@@ -172,7 +205,8 @@ def test_property_publication_and_stages(admin):
 def test_method_and_profile_updates(admin):
     client, _ = admin
     m = f"{ADMIN}/catalog/programs/vasp/methods/hse06/"
-    assert client.patch(m, {"cost_factor": 30, "supported_properties": ["static", "dos"]}, format="json").status_code == 200
+    assert client.patch(m, {"cost_factor": 30, "supported_properties": ["static", "dos"]},
+                        format="json").status_code == 200
     assert client.patch(m, {"supported_properties": ["teleportation"]}, format="json").status_code == 400
     assert client.patch(m, {"program_settings": {"LHFCALC": False}}, format="json").status_code == 400
     p = f"{ADMIN}/catalog/programs/vasp/profiles/standard/"
@@ -198,7 +232,8 @@ def test_workflow_overview(admin):
     body = client.get(f"{ADMIN}/workflows/").json()
     vasp = next(w for w in body["workflows"] if w["implementation"] == "vasp")
     stages = {s["key"]: s for s in vasp["stages"]}
-    assert stages["nscf_line"]["depends_on"] == ["static"] and stages["nscf_line"]["results"] == ["band_structure"]
+    assert stages["nscf_line"]["depends_on"] == ["static"]
+    assert stages["nscf_line"]["results"] == ["band_structure", "band_analysis"]
     assert vasp["workflow_version"].startswith("vasp-atomate2") and vasp["programs"][0]["program_id"] == "vasp"
     assert any(p["property_id"] == "phonons" for p in vasp["properties"])
 

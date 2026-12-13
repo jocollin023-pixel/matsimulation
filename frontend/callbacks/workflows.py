@@ -7,15 +7,17 @@ current values (:func:`collect_steps`), so focus and edits are never lost to a r
 
 from __future__ import annotations
 
+import re
 import uuid
 
 import dash_bootstrap_components as dbc
 from dash import ALL, Input, Output, State, callback, ctx, dcc, html, no_update
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
+from frontend.callbacks.common import session_expired
+from frontend.callbacks.submission import decode_upload
 from frontend.components.calculation_table import calculation_table
-from frontend.components.common import alert, fmt_time, login_required_notice
+from frontend.components.common import alert, fmt_time
 from frontend.components.submission import material_option
 from frontend.components.workflow_graph import workflow_figure
 
@@ -28,16 +30,11 @@ def _input_name(files: dict) -> str | None:
     return next((name for name in files if name != SCRIPT), None)
 
 
-def _expired():
-    auth_session.logout_session()
-    return login_required_notice()
-
-
 def _call(fn):
     try:
         return fn(session_client()), None
     except AuthExpired:
-        return None, _expired()
+        return None, session_expired()
     except ApiError as exc:
         return None, alert(error_message(exc))
 
@@ -75,10 +72,41 @@ def uses_options(steps: list[dict], index: int, templates: dict) -> list[dict]:
     return options
 
 
+def _field(index: int, field: str, label: str, *, md: int, **props) -> dbc.Col:
+    """One labelled input of a step card (the label sits right above its own box)."""
+    field_id = {"type": "wf-field", "index": index, "field": field}
+    return dbc.Col([dbc.Label(label, className="msp-wf-field-label"),
+                    dbc.Input(id=field_id, size="sm", **props)], md=md)
+
+
+def structure_source(step: dict) -> str | None:
+    return next((u["step"] for u in step.get("uses") or [] if u.get("output") == "structure"), None)
+
+
+IMPORTS = {"qe": ("pw.in", "ATOMIC_POSITIONS", "species, cell and atomic positions"),
+           "vasp": ("POSCAR", "POSCAR", "species, lattice and positions")}
+
+
+def structure_note(step: dict) -> html.Div:
+    """Where a QE or VASP step's structure comes from: an earlier step, the imported material, or not chosen yet."""
+    file_name, placeholder, what = IMPORTS[step["program_id"]]
+    source = structure_source(step)
+    text = (step.get("files") or {}).get(file_name, "")
+    if source:
+        note = f"Structure: from step {source}, filled in on the compute node."
+    elif not text.strip() or re.search(r"\{\{\s*" + placeholder + r"\s*\}\}", text):
+        note = f"Structure: choose or upload a material to import its {what}."
+    else:
+        note = f"Structure: imported from the material ({what} are in {file_name} below)."
+    return html.Div(note, className="small text-muted mb-2")
+
+
 def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc.Card:
     res = step.get("resources") or {}
     files = step.get("files") or {}
-    placeholders = (templates.get(step["program_id"]) or {}).get("placeholders", [])
+    files_text = "\n".join(files.values())
+    present = list(dict.fromkeys(re.findall(r"\{\{\s*([A-Z_]+)\s*\}\}", files_text)))
+    placeholders = present if files_text.strip() else (templates.get(step["program_id"]) or {}).get("placeholders", [])
     generic = step["program_id"] == "generic"
     program = PROGRAM_LABELS.get(step["program_id"], step["program_id"].upper())
     return dbc.Card([
@@ -89,16 +117,13 @@ def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc
         ], className="d-flex justify-content-between")),
         dbc.CardBody([
             dbc.Row([
-                dbc.Col(dbc.Input(id={"type": "wf-field", "index": index, "field": "key"}, value=step.get("key"),
-                                  placeholder="key (e.g. scf)", size="sm"), md=3),
-                dbc.Col(dbc.Input(id={"type": "wf-field", "index": index, "field": "label"},
-                                  value=step.get("label"), placeholder="Label", size="sm"), md=5),
-                dbc.Col(dbc.Input(id={"type": "wf-field", "index": index, "field": "nodes"}, type="number", min=1,
-                                  value=res.get("nodes", 1), size="sm"), md=2),
-                dbc.Col(dbc.Input(id={"type": "wf-field", "index": index, "field": "walltime"}, type="number",
-                                  min=0.1, step=0.1, value=res.get("walltime_hours", 1), size="sm"), md=2),
-            ], className="g-2 mb-1"),
-            html.Div("key · label · nodes · walltime (h)", className="small text-muted mb-2"),
+                _field(index, "key", "Key", md=3, value=step.get("key"), placeholder="e.g. scf"),
+                _field(index, "label", "Label", md=5, value=step.get("label"), placeholder="e.g. SCF"),
+                _field(index, "nodes", "Nodes", md=2, value=res.get("nodes", 1), type="number", min=1),
+                _field(index, "walltime", "Walltime (h)", md=2, value=res.get("walltime_hours", 1), type="number",
+                       min=0.1, step=0.1),
+            ], className="g-2 mb-2"),
+            structure_note(step) if step["program_id"] in IMPORTS else None,
             dbc.Label("Uses from earlier steps", className="small mb-0"),
             dbc.Checklist(id={"type": "wf-uses", "index": index}, options=uses_options(steps, index, templates),
                           value=[f"{u['step']}:{u['output']}" for u in step.get("uses") or []], inline=True,
@@ -113,7 +138,8 @@ def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc
             ]) if generic else None,
             *[html.Div([dbc.Label(name, className="small mb-0 fw-semibold"),
                         dbc.Textarea(id={"type": "wf-file", "index": index, "file": name}, value=text,
-                                     className="font-monospace small", style={"minHeight": "180px"},
+                                     className="font-monospace small",
+                                     style={"minHeight": "320px" if name in ("pw.in", "POSCAR") else "180px"},
                                      spellCheck=False)], className="mb-2")
               for name, text in files.items()],
             html.Div(["Filled in on the compute node: ", *[html.Code("{{" + p + "}}", className="me-1")
@@ -182,7 +208,7 @@ def load_editor(workflow_id):
         workflow = client.custom_workflow(workflow_id) if workflow_id else None
         runs = client.custom_workflow_runs(workflow_id) if workflow_id else []
     except AuthExpired:
-        return (no_update,) * 7 + (_expired(),)
+        return (no_update,) * 7 + (session_expired(),)
     except ApiError as exc:
         return (no_update,) * 7 + (alert(error_message(exc)),)
     options = [material_option(m) for m in materials]
@@ -213,10 +239,11 @@ def render_cards(steps, templates):
     Input({"type": "wf-remove", "index": ALL}, "n_clicks"),
     State("wf-steps", "data"),
     State("wf-templates", "data"),
+    State("wf-run-material", "value"),
     *STEP_STATES,
     prevent_initial_call=True,
 )
-def add_or_remove(add_clicks, remove_clicks, steps, templates, *states):
+def add_or_remove(add_clicks, remove_clicks, steps, templates, material_id, *states):
     trigger = ctx.triggered_id
     if not isinstance(trigger, dict) or not (any(add_clicks or []) or any(remove_clicks or [])):
         return no_update
@@ -227,11 +254,96 @@ def add_or_remove(add_clicks, remove_clicks, steps, templates, *states):
         current.append({"key": f"step{n}", "label": f"Step {n}", "program_id": program, "method_id": None,
                         "files": dict(((templates or {}).get(program) or {}).get("files", {})), "uses": [],
                         "resources": {"nodes": 1, "walltime_hours": 1}})
+        if program in IMPORTS and material_id:
+            current[-1]["files"] = import_into(current[-1], material_id)[0] or current[-1]["files"]
     else:
         removed = current.pop(trigger["index"])
         for s in current:
             s["uses"] = [u for u in s["uses"] if u["step"] != removed.get("key")]
     return current
+
+
+# --- editor: material (upload, structure import into QE steps) ---------------------------------------
+
+def import_into(step: dict, material_id: str) -> tuple[dict | None, str | None]:
+    """The step's files with the material's structure written in, or (None, error message)."""
+    try:
+        body = session_client().import_structure(step["program_id"], material_id, step.get("files") or {})
+    except AuthExpired:
+        raise
+    except ApiError as exc:
+        return None, error_message(exc)
+    return body["files"], None
+
+
+@callback(
+    Output("wf-material-upload-alert", "children"),
+    Output("wf-run-material", "options", allow_duplicate=True),
+    Output("wf-run-material", "value"),
+    Input("wf-material-upload", "contents"),
+    State("wf-material-upload", "filename"),
+    prevent_initial_call=True,
+)
+def upload_material(contents, filename):
+    if not contents or not filename:
+        return no_update, no_update, no_update
+    try:
+        text = decode_upload(contents)
+    except ValueError as exc:
+        return alert(str(exc)), no_update, no_update
+    try:
+        client = session_client()
+        result = client.upload_material(filename, text)
+        materials = client.list_materials().get("results", [])
+    except AuthExpired:
+        return session_expired(), no_update, no_update
+    except ApiError as exc:
+        return alert(error_message(exc)), no_update, no_update
+    material = result["material"]
+    note = (f"Already in your materials as “{material['name']}”; selected." if result.get("duplicate")
+            else f"Uploaded {material['formula']} from {filename}.")
+    return alert(note, "info" if result.get("duplicate") else "success"), \
+        [material_option(m) for m in materials], material["material_id"]
+
+
+@callback(
+    Output("wf-steps", "data", allow_duplicate=True),
+    Output("wf-material-info", "children"),
+    Input("wf-run-material", "value"),
+    State("wf-steps", "data"),
+    *STEP_STATES,
+    prevent_initial_call=True,
+)
+def choose_material(material_id, steps, *states):
+    """Choosing a material writes its structure into every QE step that does not take one from an earlier step."""
+    if not material_id:
+        return no_update, None
+    current = collect_steps(steps, *states)
+    try:
+        material = session_client().material(material_id)
+        targets = [i for i, s in enumerate(current) if s["program_id"] in IMPORTS and not structure_source(s)]
+        problems = []
+        for i in targets:
+            files, err = import_into(current[i], material_id)
+            if files is None:
+                problems.append(f"Step {current[i]['key'] or i + 1}: {err}")
+            else:
+                current[i]["files"] = files
+    except AuthExpired:
+        return no_update, session_expired()
+    except ApiError as exc:
+        return no_update, alert(error_message(exc))
+    sg = (material.get("spacegroup") or {}).get("symbol")
+    info = html.Div([
+        html.Div([html.Span(material.get("formula") or material.get("name"), className="fw-semibold"),
+                  html.Span(f" · {material.get('n_sites')} atoms" + (f" · {sg}" if sg else ""),
+                            className="text-muted")]),
+        html.Div(f"Structure imported into {len(targets) - len(problems)} "
+                 f"step{'s' if len(targets) - len(problems) != 1 else ''}." if targets else
+                 "QE and VASP steps you add get this structure written in.", className="text-muted mt-1"),
+        alert(html.Ul([html.Li(p) for p in problems], className="mb-0"), "warning") if problems else None,
+    ])
+    return (current if targets else no_update), info
 
 
 # --- editor: actions ---------------------------------------------------------------------------------

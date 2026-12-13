@@ -477,7 +477,7 @@ SLURM_MONITORING_ENABLED=false         # no SLURM commands on this PC; the clust
 
 In **Admin > Catalog**:
 1. For each program, set **jobflow-remote exec_config** to its name in the project files (`vasp`,
-   `cp2k`, `abinit`, `aims`, `forcefields`).
+   `cp2k`, `abinit`, `aims`, `forcefields`, `qe`, `lammps`).
 2. Disable the programs that are not installed on the cluster.
 
 In **Admin > Policies**, check the walltime, node and concurrency limits against the partition.

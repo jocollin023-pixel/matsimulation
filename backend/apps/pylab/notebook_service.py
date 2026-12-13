@@ -425,10 +425,11 @@ def _legacy_outputs(cell: dict) -> list[dict]:
             out.append({"output_type": "execute_result", "execution_count": cell.get("execution_count"),
                         "metadata": {}, "data": {"text/plain": o.get("text", "")}})
         elif kind == "table":
-            head = "".join(f"<th>{c}</th>" for c in [""] + o.get("columns", []))
+            head = "".join(f"<th>{c}</th>" for c in ["", *o.get("columns", [])])
+            rows = list(zip(o.get("index", []), o.get("rows", [])))
             body = "".join("<tr>" + f"<th>{i}</th>" + "".join(f"<td>{v}</td>" for v in row) + "</tr>"
-                           for i, row in zip(o.get("index", []), o.get("rows", [])))
-            text = "\n".join("  ".join(str(v) for v in [i] + row) for i, row in zip(o.get("index", []), o.get("rows", [])))
+                           for i, row in rows)
+            text = "\n".join("  ".join(str(v) for v in [i, *row]) for i, row in rows)
             out.append({"output_type": "execute_result", "execution_count": cell.get("execution_count"),
                         "metadata": {}, "data": {"text/html": f"<table><thead><tr>{head}</tr></thead>"
                                                               f"<tbody>{body}</tbody></table>",

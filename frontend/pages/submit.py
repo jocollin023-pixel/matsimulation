@@ -8,11 +8,11 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from frontend import session as auth_session
-from frontend.pages import batches as batches_page
 from frontend.api_client import ApiError, AuthExpired, session_client
 from frontend.components.common import login_required_notice, page_header
 from frontend.components.structure_viewer import viewer_layout
-from frontend.components.submission import material_option, step_card
+from frontend.components.submission import material_option, program_options, step_card
+from frontend.pages import batches as batches_page
 
 MAX_UPLOAD_BYTES = 2 * 1024 * 1024
 
@@ -26,7 +26,22 @@ def db_import_panel():
                        size="sm", className="mb-2"),
     ])
 
-def layout(**_):
+def project_picker(projects: list[dict], wanted: str | None) -> html.Div:
+    """Which project the calculation (or batch) goes into; preselected from ``/submit?project=<id>``."""
+    default = next((p["project_id"] for p in projects if p.get("is_default")), None)
+    value = wanted if any(p["project_id"] == wanted for p in projects) else default
+    return html.Div([
+        dbc.Label("Project", html_for="submit-project", className="mb-1"),
+        html.Div([
+            dcc.Dropdown(id="submit-project", value=value, clearable=False, style={"minWidth": "18rem"},
+                         options=[{"label": p["name"] + (" (default)" if p.get("is_default") else ""),
+                                   "value": p["project_id"]} for p in projects]),
+            dcc.Link("Manage projects", href="/projects", className="small"),
+        ], className="d-flex align-items-center gap-3 flex-wrap"),
+    ], className="msp-submit-project mb-3")
+
+
+def layout(project: str | None = None, **_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     try:
@@ -40,12 +55,17 @@ def layout(**_):
         return dbc.Alert(exc.message, color="danger")
 
     try:
+        projects = client.projects()
+    except ApiError:
+        projects = []          # the calculation then goes into the default project
+    try:
         db_import = client.materials_import_enabled()
     except ApiError:
         db_import = False  # import by ID is optional: never block the page on it
 
     step1 = step_card(1, "Select a material", [
         dbc.Row([
+            dbc.Col(viewer_layout(), lg=7),
             dbc.Col([
                 dbc.Label("Upload a structure (CIF, POSCAR or CONTCAR)"),
                 dcc.Upload(id="material-upload", max_size=MAX_UPLOAD_BYTES, multiple=False,
@@ -62,21 +82,19 @@ def layout(**_):
                              placeholder="Select a material", className="mb-3"),
                 html.Div(id="material-summary"),
             ], lg=5),
-            dbc.Col(viewer_layout(), lg=7),
         ]),
     ])
 
     step2 = step_card(2, "Select a modeling program", [
         dbc.RadioItems(id="program-select", value=programs[0]["program_id"] if len(programs) == 1 else None,
-                       options=[{"label": html.Span([html.Span(p["name"], className="fw-semibold"),
-                                                     html.Div(p.get("description", ""), className="small text-muted")]),
-                                 "value": p["program_id"]} for p in programs]),
+                       options=program_options(programs), className="msp-program-select"),
         html.Div("No modeling programs are available yet. Ask an administrator to seed the catalog.",
                  className="text-muted") if not programs else None,
     ])
     step3 = step_card(3, "Select properties", [
         html.Div("Select a program first.", id="property-hint", className="small text-muted mb-2"),
-        dbc.Checklist(id="property-select", options=[], value=[]),
+        dcc.Store(id="property-select", data=[]),          # selected property ids of all group cards
+        dbc.Row(id="property-cards", className="g-3"),
     ])
     step4 = step_card(4, "Select a calculation method", [dbc.RadioItems(id="method-select", options=[], value=None)])
     step5 = step_card(5, "Select a calculation profile", [dbc.RadioItems(id="profile-select", options=[], value=None)])
@@ -103,7 +121,9 @@ def layout(**_):
         dcc.Loading(html.Div(id="estimate-result", className="mt-3")),
     ])
 
-    header = page_header("New calculation", eyebrow="Calculations / create",
+    header = page_header("Submit", icon="plus", eyebrow="Calculations / submit",
                          lead="Start with a material. Define the physics. Run on your cluster.")
-    return html.Div([header, step1, step2, step3, step4, step5, step6,
-                     step7])
+    picker = project_picker(projects, project) if projects else dcc.Store(id="submit-project")
+    # steps 4 and 5 side by side (stacked on narrow screens)
+    steps45 = dbc.Row([dbc.Col(step4, lg=6), dbc.Col(step5, lg=6)], className="g-3 msp-step-row")
+    return html.Div([header, picker, step1, step2, step3, steps45, step6, step7], className="msp-submit-page")

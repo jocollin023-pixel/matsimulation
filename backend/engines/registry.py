@@ -7,7 +7,7 @@ a service asks for it. ``override_engine`` replaces one engine in tests.
 from __future__ import annotations
 
 import threading
-from typing import Callable
+from collections.abc import Callable
 
 from backend.engines.base import Engine
 

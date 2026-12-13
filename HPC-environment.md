@@ -11,9 +11,9 @@ VASP, SLURM, and MongoDB.
   HPC scheduler             SLURM
   Compute nodes             8
   CPU cores per node        16
-  RAM per node              64 GB
+  RAM per node              32 GB
   Total CPU cores           128
-  Total RAM                 512 GB
+  Total RAM                 256 GB
   Python                    3.12
   Frontend                  Dash 4.0
   Workflow framework        atomate2 + jobflow
@@ -280,6 +280,8 @@ A file is used for an element when its name starts with the symbol followed by `
 jobs from it (`backend.engines.workflow` does not need Django). The administrator then sets
 the QE program's exec_config to `qe` on the Catalog admin page.
 
+**Property engines.** Projected DOS, charge density, optics, infrared/Raman and the work function also need QE's post-processing programs (projwfc.x, pp.x, epsilon.x, ph.x, dynmat.x) from the same QE build (`QE_BIN_DIR`). Some properties need optional pseudopotential families or Python packages (phono3py, BoltzTraP2). See [docs/qe-properties.md](docs/qe-properties.md).
+
 **Smoke test before enabling QE for users.** The QEpy calls are isolated in
 `adapters/qe/qepy_runner.py`. The platform's tests replace that module, so it must be checked
 here, on a compute node, inside an allocation:
@@ -417,13 +419,14 @@ release requires it.
 Create two logical worker profiles:
 
 **`vasp_single`** - Local worker - SLURM scheduler - One node - 16 tasks
-per node - One CPU per task - Example memory request: 56 GB per node -
+per node - One CPU per task - Example memory request: about 28 GB per node (below the
+node's usable RealMemory from `scontrol show node`) -
 Example wall time: 4 hours - Multiple independent jobs allowed, subject
 to SLURM limits
 
 **`vasp_multi`** - Local worker - SLURM scheduler - Eight nodes - 16
-tasks per node - One CPU per task - Example memory request: 56 GB per
-node - Example wall time: 24 hours - One large job at a time as an
+tasks per node - One CPU per task - Example memory request: about 28 GB per
+node (below the usable RealMemory) - Example wall time: 24 hours - One large job at a time as an
 initial operational policy
 
 The worker's exact resource keys, `max_jobs` behavior, `pre_run`
@@ -495,7 +498,7 @@ single_resources = {
     "nodes": 1,
     "ntasks_per_node": 16,
     "cpus_per_task": 1,
-    "mem": "56G",
+    "mem": "28G",
     "partition": "SITE_PARTITION",
     "time": "04:00:00",
 }
@@ -508,7 +511,7 @@ multi_resources = {
     "nodes": 8,
     "ntasks_per_node": 16,
     "cpus_per_task": 1,
-    "mem": "56G",
+    "mem": "28G",
     "partition": "SITE_PARTITION",
     "time": "24:00:00",
 }

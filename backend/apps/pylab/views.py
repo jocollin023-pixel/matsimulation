@@ -8,6 +8,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from backend.apps.pylab import notebook_service as svc
+from backend.apps.pylab import packages
 from backend.common.permissions import IsExpertOrAdmin
 
 
@@ -91,3 +92,43 @@ class ExportView(LabView):
     def get(self, request, notebook_id: str):
         name, content = svc.export_ipynb(request.user, notebook_id)
         return Response({"filename": name, "content": content})
+
+
+class PackagesView(LabView):
+    """The notebook's project environment (Package Manager).
+
+    GET: environment status and installed packages. POST {op, packages: [{name, version}]}: start ``create``,
+    ``install``, ``remove``, ``sync``, ``check`` or ``delete``; returns ``op_id`` (poll ``ops/<op_id>/``).
+    """
+
+    def get(self, request, notebook_id: str):
+        return Response(packages.status(request.user, notebook_id))
+
+    def post(self, request, notebook_id: str):
+        return Response(packages.start(request.user, notebook_id, _data(request)), status=status.HTTP_202_ACCEPTED)
+
+
+class PackageOperationView(LabView):
+    """GET: an operation's state, progress {percent, phase} and log."""
+
+    def get(self, request, notebook_id: str, op_id: str):
+        return Response(packages.operation(request.user, notebook_id, op_id))
+
+
+class PackageIndexView(LabView):
+    """GET ?q=&offset=&limit=: browse or search the private package index (A-Z when q is empty)."""
+
+    def get(self, request):
+        params = request.query_params
+        try:
+            offset, limit = int(params.get("offset", 0)), int(params.get("limit", 25))
+        except ValueError:
+            offset, limit = 0, 25
+        return Response(packages.search(params.get("q", ""), offset, limit))
+
+
+class PackageVersionsView(LabView):
+    """GET: a package's versions on the index, marked installable for the environments' Python."""
+
+    def get(self, request, name: str):
+        return Response(packages.versions(name))

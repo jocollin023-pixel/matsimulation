@@ -10,21 +10,35 @@ from backend.engines.workflow.adapters.aims import catalog as aims_catalog
 from backend.engines.workflow.adapters.base import CalculationRequest, ClusterLimits, StructureFacts
 from backend.engines.workflow.adapters.cp2k import catalog as cp2k_catalog
 from backend.engines.workflow.adapters.forcefields import catalog as forcefields_catalog
+from backend.engines.workflow.adapters.lammps import catalog as lammps_catalog
 from backend.engines.workflow.adapters.registry import ADAPTERS
 from backend.engines.workflow.adapters.staged import kpoints_from_density, kpoints_from_reciprocal_density
 from backend.engines.workflow.adapters.vasp import catalog as vasp_catalog
 from backend.engines.workflow.parameters import validate_schema
 
 from . import structures as st
-from .test_materials import upload
+from .helpers import upload
 
-CATALOGS = [vasp_catalog, cp2k_catalog, abinit_catalog, aims_catalog, forcefields_catalog]
+CATALOGS = [vasp_catalog, cp2k_catalog, abinit_catalog, aims_catalog, forcefields_catalog, lammps_catalog]
 EXPECTED_PROPERTIES = {
-    "vasp": ["relaxation", "static", "band_structure", "dos", "phonons", "elastic", "eos", "dielectric", "optics"],
-    "cp2k": ["relaxation", "static", "band_structure", "dos"],
-    "abinit": ["relaxation", "static", "band_structure", "dos"],
-    "aims": ["relaxation", "static", "band_structure", "phonons", "elastic", "eos"],
+    "vasp": ["relaxation", "static", "band_structure", "dos", "pdos", "charge_density", "phonons", "thermal_expansion",
+             "thermal_conductivity", "raman_ir", "molecular_dynamics", "elastic", "eos", "formation_energy",
+             "magnetism", "magnetic_anisotropy", "spin_orbit_bands", "optics", "dielectric", "transport",
+             "polarization", "point_defects", "migration_barrier", "surfaces", "gw", "bse", "dft_u"],
+    "cp2k": ["relaxation", "static", "band_structure", "dos", "pdos", "charge_density", "phonons",
+             "thermal_expansion", "molecular_dynamics", "elastic", "eos", "formation_energy", "magnetism", "optics",
+             "dielectric", "transport", "polarization", "point_defects", "migration_barrier", "surfaces", "dft_u"],
+    "abinit": ["relaxation", "static", "band_structure", "dos", "pdos", "charge_density", "phonons",
+               "thermal_expansion", "elastic", "eos", "formation_energy", "magnetism", "magnetic_anisotropy",
+               "spin_orbit_bands", "optics", "dielectric", "transport", "polarization", "point_defects",
+               "migration_barrier", "surfaces", "gw", "bse", "dft_u"],
+    "aims": ["relaxation", "static", "band_structure", "dos", "pdos", "charge_density", "phonons", "thermal_expansion",
+             "molecular_dynamics", "elastic", "eos", "formation_energy", "magnetism", "spin_orbit_bands", "optics",
+             "dielectric", "transport", "polarization", "point_defects", "migration_barrier", "surfaces", "gw",
+             "dft_u"],
     "forcefields": ["relaxation", "static", "phonons", "elastic", "eos"],
+    "lammps": ["relaxation", "static", "phonons", "thermal_expansion", "thermal_conductivity", "molecular_dynamics",
+               "elastic", "eos", "formation_energy", "point_defects", "migration_barrier", "surfaces"],
 }
 LIMITS = ClusterLimits(cores_per_node=32, max_nodes=8, max_concurrent_jobs=8, max_walltime_hours=48,
                        single_node_walltime_hours=12)
@@ -106,7 +120,8 @@ def test_api_lists_program_properties_and_validates_each(auth_client, catalog, m
     props = client.get(f"/api/v1/modeling-programs/{pid}/properties/").json()["results"]
     assert [p["property_id"] for p in props] == EXPECTED_PROPERTIES[pid]
     mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
-    method = module.METHODS[0]["method_id"]
+    method = next(m["method_id"] for m in module.METHODS               # a potential that covers silicon
+                  if "Si" in ((m.get("program_settings") or {}).get("elements") or ["Si"]))
     for prop in EXPECTED_PROPERTIES[pid]:
         body = client.post("/api/v1/calculations/estimate/", {
             "material_id": mid, "program_id": pid, "properties": [prop], "method_id": method,

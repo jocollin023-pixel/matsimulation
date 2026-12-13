@@ -23,7 +23,8 @@ _KEYS = {
 
 class CatalogRepository:
     def programs(self) -> list[dict]:
-        return list(collection(MODELING_PROGRAMS).find({}, _NO_ID).sort([("order", ASCENDING), ("program_id", ASCENDING)]))
+        order = [("order", ASCENDING), ("program_id", ASCENDING)]
+        return list(collection(MODELING_PROGRAMS).find({}, _NO_ID).sort(order))
 
     def program(self, program_id: str) -> dict | None:
         return collection(MODELING_PROGRAMS).find_one({"program_id": program_id}, _NO_ID)
@@ -40,11 +41,21 @@ class CatalogRepository:
     def profiles(self, program_id: str) -> list[dict]:
         return self._for_program(PROFILES, program_id)
 
-    def upsert(self, name: str, doc: dict, *, overwrite: bool) -> str:
-        """Insert a seed document. Existing documents are kept unless ``overwrite`` (admin edits win)."""
+    def upsert(self, name: str, doc: dict, *, overwrite: bool, fields: list[str] | None = None) -> str:
+        """Insert a seed document. Existing documents are kept unless ``overwrite`` (admin edits win);
+        with ``fields``, only those fields of an existing document are replaced by the code defaults."""
         key = {k: doc[k] for k in _KEYS[name]}
         now = utc_now()
-        if overwrite:
+        if fields:
+            values = {k: doc[k] for k in fields if k in doc}
+            rest = {k: v for k, v in doc.items() if k not in values}
+            update = {"$setOnInsert": {**rest, "created_at": now}}
+            if values:
+                update["$set"] = {**values, "updated_at": now}
+            else:
+                update["$setOnInsert"]["updated_at"] = now
+            result = collection(name).update_one(key, update, upsert=True)
+        elif overwrite:
             result = collection(name).update_one(
                 key, {"$set": {**doc, "updated_at": now}, "$setOnInsert": {"created_at": now}}, upsert=True)
         else:
@@ -52,4 +63,4 @@ class CatalogRepository:
                 key, {"$setOnInsert": {**doc, "created_at": now, "updated_at": now}}, upsert=True)
         if result.upserted_id is not None:
             return "created"
-        return "updated" if overwrite and result.modified_count else "unchanged"
+        return "updated" if (overwrite or fields) and result.modified_count else "unchanged"

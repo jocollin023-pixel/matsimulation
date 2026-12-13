@@ -25,6 +25,7 @@ urlpatterns = [
     path("approvals/<str:calculation_id>/approve/", views.AdminApproveView.as_view(), name="admin-approve"),
     path("approvals/<str:calculation_id>/reject/", views.AdminRejectView.as_view(), name="admin-reject"),
     path("usage/", views.AdminUsageReportView.as_view(), name="admin-usage"),
+    path("stats/", views.AdminStatsView.as_view(), name="admin-stats"),
     path("policies/", views.AdminPoliciesView.as_view(), name="admin-policies"),
     # cluster monitoring (5.7), read-only
     path("cluster/nodes/", AdminClusterNodesView.as_view(), name="admin-cluster-nodes"),

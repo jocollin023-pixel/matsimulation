@@ -13,14 +13,14 @@ import numpy as np
 import pytest
 
 from backend.common.db import collection
-from backend.integrations.mongodb.collections import CALCULATIONS
 from backend.engines.workflow.adapters.qe import inputs, jobs, outputs, qepy_runner
+from backend.engines.workflow.adapters.qe.engine import atoms_of
 from backend.engines.workflow.adapters.qe.inputs import PseudopotentialError
 from backend.engines.workflow.results.normalize import normalize
+from backend.integrations.mongodb.collections import CALCULATIONS
 
 from . import structures as st
-from .test_materials import upload
-from .test_submission import gateway, no_sync_throttle, submit  # noqa: F401  (fixtures)
+from .helpers import submit, upload
 
 
 def copper():
@@ -30,16 +30,6 @@ def copper():
 
 SETTINGS = inputs.qe_settings({"ecutwfc": 40, "kspacing": 0.4, "relax_fmax": 0.05, "relax_steps": 60,
                                "band_line_density": 5, "dos_kspacing": 0.4}, {"pseudo_family": "SSSP_efficiency"})
-
-
-@pytest.fixture
-def pseudo_root(tmp_path, monkeypatch):
-    lib = tmp_path / "pseudo" / "SSSP_efficiency"
-    lib.mkdir(parents=True)
-    for name in ("Cu_pbe_v1.2.uspp.F.UPF", "si_pbe_v1.uspp.F.UPF", "Si.extra.txt"):
-        (lib / name).write_text("fake")
-    monkeypatch.setenv(inputs.PSEUDO_ENV, str(tmp_path / "pseudo"))
-    return lib
 
 
 # --- catalog and planning --------------------------------------------------------------------
@@ -98,7 +88,7 @@ def test_pseudopotentials_are_matched_by_element(pseudo_root):
 
 
 def test_pw_input_with_explicit_band_path(tmp_path, pseudo_root):
-    atoms = jobs._atoms(st.silicon().as_dict())
+    atoms = atoms_of(st.silicon().as_dict())
     data = inputs.input_data(SETTINGS, "bands", pseudo_directory=pseudo_root, nbnd=16)
     path = inputs.write_pw_input(tmp_path / "pw.in", atoms, data, {"Si": "si_pbe_v1.uspp.F.UPF"},
                                  explicit_kpoints=[[0, 0, 0], [0.5, 0, 0.5]])

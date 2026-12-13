@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+
 from dash import Input, Output, State, callback, dcc, html, no_update
 
 from frontend import session as auth_session
@@ -38,10 +40,8 @@ def login(_clicks, _submits, username, password):
 def logout(n_clicks, n_clicks_home=None):
     if not n_clicks and not n_clicks_home:
         return no_update
-    try:
+    with contextlib.suppress(ApiError):   # the session may already be invalid; clear the local one regardless
         session_client().logout()
-    except ApiError:
-        pass  # the session may already be invalid; clear the local session regardless
     auth_session.logout_session()
     return "/login"
 

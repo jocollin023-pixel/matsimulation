@@ -8,7 +8,7 @@ changes behave exactly as before the engine layer existed.
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 from backend.integrations.jobflow_remote.gateway import WorkflowGateway, get_gateway
 

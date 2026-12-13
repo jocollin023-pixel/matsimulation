@@ -1,0 +1,92 @@
+"""Constant relaxation-time Boltzmann transport from band energies (BoltzTraP2)."""
+
+from __future__ import annotations
+
+import numpy as np
+
+E_CHARGE = 1.602176634e-19
+
+
+HARTREE_EV = 27.211386245988
+
+
+INTERPOLATION_FACTOR = 5          # interpolated k-points per input k-point
+
+
+DOS_POINTS = 4000
+
+
+MU_WINDOW_EV = 1.0                # chemical potentials E_F ± 1 eV
+
+
+MU_POINTS = 81
+
+
+REFERENCE_T = 300.0
+
+
+def _boltztrap():
+    try:
+        from BoltzTraP2 import bandlib, fite, sphere, units
+    except ImportError as exc:
+        from backend.engines.workflow.adapters.errors import ToolMissing
+        raise ToolMissing("Transport properties need BoltzTraP2, which is not installed in the worker environment "
+                          "(an administrator installs it; see docs/qe-properties.md).") from exc
+    return bandlib, fite, sphere, units
+
+
+def _trace(tensor) -> np.ndarray:
+    return np.trace(tensor, axis1=-2, axis2=-1) / 3.0
+
+
+def boltzmann(atoms, kpts, bands, fermi: float, nelect: float, dosweight: float, tau: float, t_max: float) -> dict:
+    """Constant relaxation-time transport (BoltzTraP2) from band energies in eV (nbands x nk) on the irreducible
+    k-points ``kpts`` (fractional) of ``atoms``; shared by every transport engine."""
+    bandlib, fite, sphere, units = _boltztrap()
+
+    class Data:                                     # BoltzTraP2's "custom loader" interface
+        def __init__(self):
+            self.atoms, self.kpoints, self.magmom, self.mommat = atoms, kpts, None, None
+            self.ebands = bands / HARTREE_EV
+            self.fermi, self.nelect, self.dosweight = fermi / HARTREE_EV, nelect, dosweight
+
+        def get_lattvec(self):
+            return self.atoms.get_cell().T * units.Angstrom
+
+    data = Data()
+    equivalences = sphere.get_equivalences(data.atoms, data.magmom, len(kpts) * INTERPOLATION_FACTOR)
+    coeffs = fite.fitde3D(data, equivalences)
+    eband, vvband, _ = fite.getBTPbands(equivalences, coeffs, data.get_lattvec())
+    epsilon, dos, vvdos, _ = bandlib.BTPDOS(eband, vvband, npts=DOS_POINTS)
+    temps = np.arange(100.0, t_max + 1e-6, 50.0)
+    volume = atoms.get_volume() * units.Angstrom ** 3
+    volume_cm3 = atoms.get_volume() * 1e-24
+
+    def solve(mus_ev, ts):
+        mur = np.asarray(mus_ev) / HARTREE_EV
+        n, l0, l1, l2, _ = bandlib.fermiintegrals(epsilon, dos, vvdos, mur=mur, Tr=ts, dosweight=dosweight)
+        sigma, seebeck, kappa, _ = bandlib.calc_Onsager_coefficients(l0, l1, l2, mur, ts, volume)
+        carriers = n + nelect                                       # per cell; > 0: holes, < 0: electrons
+        s = _trace(sigma) * tau                                     # S/m
+        conc = carriers / volume_cm3                                # cm⁻³
+        with np.errstate(divide="ignore", invalid="ignore"):
+            mobility = np.where(np.abs(conc) > 1e10, s / 100.0 / (np.abs(conc) * E_CHARGE), np.nan)   # cm²/(V·s)
+        seeb = _trace(seebeck) * 1e6                                # μV/K
+        return {"conductivity_s_per_m": s, "seebeck_uv_per_k": seeb, "kappa_e_w_per_mk": _trace(kappa) * tau,
+                "power_factor_uw_per_cmk2": (seeb * 1e-6) ** 2 * s * 1e4, "carriers_per_cm3": conc,
+                "mobility_cm2_per_vs": mobility}
+
+    def rows(values: dict, index) -> dict:
+        return {k: [None if not np.isfinite(x) else float(f"{x:.6g}") for x in v[index]] for k, v in values.items()}
+
+    vs_t = solve([fermi], temps)
+    mus = np.linspace(fermi - MU_WINDOW_EV, fermi + MU_WINDOW_EV, MU_POINTS)
+    vs_mu = solve(mus, np.array([REFERENCE_T]))
+    return {
+        "temperature_k": temps.tolist(), "vs_temperature": rows(vs_t, (slice(None), 0)),
+        "mu_ev": [round(float(m - fermi), 4) for m in mus], "reference_temperature_k": REFERENCE_T,
+        "vs_mu": rows(vs_mu, (0, slice(None))), "tau_s": tau, "efermi_ev": round(fermi, 4),
+        "notes": ["Constant relaxation-time approximation (BoltzTraP2): σ, κₑ and the mobility scale with τ; the "
+                  "Seebeck coefficient does not. Electron-phonon scattering is not computed.",
+                  "Carrier concentration: positive for holes, negative for electrons, relative to the neutral "
+                  "crystal; μ is the chemical potential relative to the Fermi level."]}

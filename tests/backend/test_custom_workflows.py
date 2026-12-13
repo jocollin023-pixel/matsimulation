@@ -5,17 +5,13 @@ import uuid
 
 import pytest
 
-from backend.common.db import collection
-from backend.integrations.mongodb.collections import CALCULATIONS
 from backend.engines.workflow.custom import runners
 from backend.engines.workflow.custom.builder import run_custom_step
 from backend.engines.workflow.results.normalize import normalize
 from shared.enums import UserRole
 
 from . import structures as st
-from .test_materials import upload
-from .test_qe_adapter import pseudo_root  # noqa: F401  (fixture)
-from .test_submission import gateway, no_sync_throttle  # noqa: F401  (fixtures)
+from .helpers import upload
 
 W = "/api/v1/workflows"
 QE = runners.QeRawRunner()
@@ -218,7 +214,9 @@ def test_qe_runner_fills_placeholders():
 
 def test_qe_step_job_with_qepy_replaced(tmp_path, pseudo_root, monkeypatch):
     from ase.calculators.emt import EMT
+
     from backend.engines.workflow.adapters.qe import qepy_runner
+
     from .test_qe_adapter import copper
     lib = pseudo_root
     (lib / "Cu.pbe.UPF").write_text("fake")
@@ -261,3 +259,66 @@ def test_validate_returns_a_plan_preview(expert):
     body = client.post(f"{W}/validate/", {"steps": two_steps()}, format="json").json()
     assert body["valid"] and body["plan"]["edges"] == [["scf", "bands"]]
     assert body["plan"]["estimate"]["total_core_hours"] > 0
+
+
+def test_qe_structure_import_writes_species_and_positions():
+    imported = QE.import_structure(QE.template(), st.rocksalt().as_dict())["pw.in"]
+    assert "{{ATOMIC_POSITIONS}}" not in imported and "{{NAT}}" not in imported
+    assert "ATOMIC_SPECIES\n  Cl 35.4530 {{PSEUDO_CL}}\n  Na 22.9898 {{PSEUDO_NA}}" in imported
+    assert "ATOMIC_POSITIONS crystal\n  Na 0.0000000000" in imported and "ibrav = 0" in imported
+    assert imported.index("ATOMIC_POSITIONS") < imported.index("K_POINTS")
+    again = QE.import_structure({"pw.in": imported}, st.silicon().as_dict())["pw.in"]    # replaces, not appends
+    assert again.count("ATOMIC_POSITIONS") == 1 and "Na" not in again and "nat = 8" in again
+    assert QE.written_species({"pw.in": again}) == ["Si"] * 8 and QE.written_species(QE.template()) is None
+    filled = QE.fill({"pw.in": again}, st.silicon().as_dict(), "/p", {"Si": "Si.upf"})["pw.in"]
+    assert "{{" not in filled and "Si 28.0855 Si.upf" in filled
+    with pytest.raises(runners.StepInputError):                 # imported Na/Cl, but the run is silicon
+        QE.fill({"pw.in": imported}, st.silicon().as_dict(), "/p", {"Si": "Si.upf"})
+
+
+def test_import_structure_endpoint_and_run_check(expert, auth_client):
+    client, _, mid = expert
+    resp = client.post(f"{W}/import-structure/", {"program_id": "qe", "material_id": mid,
+                                                   "files": QE.template()}, format="json")
+    assert resp.status_code == 200, resp.json()
+    body = resp.json()
+    assert body["material"]["species"] == [{"element": "Si", "count": 8}]
+    assert "Si 0.0000000000" in body["files"]["pw.in"]
+    assert client.post(f"{W}/import-structure/", {"program_id": "generic", "material_id": mid, "files": {}},
+                       format="json").status_code == 400
+    assert client.post(f"{W}/import-structure/", {"program_id": "qe", "material_id": "mat-nope", "files": {}},
+                       format="json").status_code == 400
+    # a step with the imported structure runs on that material, and is refused on another one
+    step = {**qe_step("scf"), "files": body["files"]}
+    wf = create(client, [step]).json()["workflow"]
+    assert run(client, wf["workflow_id"], mid).status_code == 201
+    salt = upload(client, "nacl.cif", st.cif(st.rocksalt())).json()["material"]["material_id"]
+    refused = run(client, wf["workflow_id"], salt)
+    assert refused.status_code == 400 and "different structure" in str(refused.json())
+    # a step that takes its structure from an earlier one must keep the placeholder
+    bad = [qe_step("scf"), {**qe_step("bands", uses=[("scf", "structure")], calculation="bands"),
+                            "files": body["files"]}]
+    assert "placeholder" in str(create(client, bad).json())
+
+
+def test_vasp_structure_import_writes_poscar(expert):
+    vasp = runners.VaspRawRunner()
+    imported = vasp.import_structure(vasp.template(), st.rocksalt().as_dict())
+    assert imported["INCAR"] == vasp.template()["INCAR"] and "{{POSCAR}}" not in imported["POSCAR"]
+    lines = imported["POSCAR"].splitlines()
+    assert lines[5].split() == ["Na", "Cl"] and vasp.written_species(imported) == ["Na"] * 4 + ["Cl"] * 4
+    again = vasp.import_structure(imported, st.silicon().as_dict())
+    assert vasp.written_species(again) == ["Si"] * 8 and vasp.written_species(vasp.template()) is None
+    assert vasp.fill(again, st.silicon().as_dict())["POSCAR"] == again["POSCAR"]      # run as written
+    client, _, mid = expert
+    body = client.post(f"{W}/import-structure/", {"program_id": "vasp", "material_id": mid,
+                                                   "files": vasp.template()}, format="json").json()
+    step = {"key": "static", "label": "Static", "program_id": "vasp", "method_id": None, "files": body["files"],
+            "uses": [], "resources": {"nodes": 1, "walltime_hours": 1}}
+    wf = create(client, [step]).json()["workflow"]
+    assert run(client, wf["workflow_id"], mid).status_code == 201
+    salt = upload(client, "nacl.cif", st.cif(st.rocksalt())).json()["material"]["material_id"]
+    refused = run(client, wf["workflow_id"], salt)
+    assert refused.status_code == 400 and "POSCAR holds a different structure" in str(refused.json())
+    chained = [{**step, "key": "relax"}, {**step, "uses": [{"step": "relax", "output": "structure"}]}]
+    assert "POSCAR must keep" in str(create(client, chained).json())

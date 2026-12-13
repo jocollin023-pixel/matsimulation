@@ -17,8 +17,19 @@ SECTIONS = [("approvals", "Approvals", "/admin/approvals"),
             ("workflows", "Workflows", "/admin/workflows"), ("calculations", "Calculations", "/admin/calculations"),
             ("policies", "Policies", "/admin/policies"), ("cluster", "Cluster", "/admin/cluster"),
             ("audit", "Audit log", "/admin/audit")]
-STATUSES = ["pending_approval", "rejected", "queued", "submitted", "running", "completed", "partially_completed", "failed", "cancelled",
-            "recovery_required", "pending", "submitting", "cancelling"]
+# the icons of the administration sidebar (layouts/shell.py ADMIN_ICONS), by section
+SECTION_ICONS = {"approvals": "bolt", "users": "user", "catalog": "layers", "workflows": "flow",
+                 "calculations": "chart", "policies": "tools", "cluster": "server", "audit": "chat"}
+LEADS = {"approvals": "Calculations waiting for an administrator's decision.",
+         "users": "Accounts, roles and access.",
+         "catalog": "Modeling programs, methods and properties offered to users.",
+         "workflows": "Custom workflows available on the platform.",
+         "calculations": "Every calculation on the platform.",
+         "policies": "Limits and rules that apply to submissions.",
+         "cluster": "Nodes, partitions and jobs on the HPC cluster.",
+         "audit": "Who did what, and when."}
+STATUSES = ["pending_approval", "rejected", "queued", "submitted", "running", "completed", "partially_completed",
+            "failed", "cancelled", "recovery_required", "pending", "submitting", "cancelling"]
 
 
 def is_admin() -> bool:
@@ -36,8 +47,9 @@ def _guard():
 
 def admin_nav(active: str) -> html.Div:
     return html.Div([
-        page_header("Admin overview", eyebrow="Administration",
-                    lead="Keep your team, infrastructure, and research resources in balance."),
+        page_header({key: label for key, label, _ in SECTIONS}.get(active, "Administration"),
+                    eyebrow="Administration", lead=LEADS.get(active),
+                    icon=SECTION_ICONS.get(active, "shield")),
         dbc.Nav([dbc.NavItem(dbc.NavLink(label, href=href, active=key == active)) for key, label, href in SECTIONS],
                 pills=True, className="mb-3 flex-wrap"),
     ])
@@ -54,22 +66,25 @@ def _refresh(id_: str, label: str = "Refresh") -> dbc.Button:
 
 # --- pages -----------------------------------------------------------------------------------------------
 
+STAT_PERIODS = [(7, "7 days"), (30, "30 days"), (90, "90 days"), (365, "12 months")]
+
+
 def overview_layout(**_):
+    """Administration overview: platform statistics (callbacks/admin_stats.py)."""
     blocked = _guard()
     if blocked:
         return blocked
-    cards = [dbc.Col(dbc.Card(dbc.CardBody([html.H5(dcc.Link(label, href=href)), html.Div(text, className="small")]),
-                              className="shadow-sm h-100"), md=6, lg=4, className="mb-3")
-             for (key, label, href), text in zip(SECTIONS, [
-                 "Users' calculations waiting for approval before they are queued.",
-                 "Search accounts, change roles, enable or disable accounts, reset passwords.",
-                 "Programs, properties, methods, profiles, parameters, prices and estimation coefficients.",
-                 "Workflow implementations, stages and dependencies, execution history and failures.",
-                 "All calculations with filters; reconcile, cancel and retry.",
-                 "Resource limits and per-user submission limits.",
-                 "Nodes, the full queue, platform resource usage, utilization and monitoring health.",
-                 "Every administrative and security-relevant action."])]
-    return html.Div([admin_nav(""), dbc.Row(cards)])
+    return html.Div([
+        page_header("Statistics", icon="shield", eyebrow="Administration",
+                    lead="Who uses the platform, what runs on it, and how it is going.",
+                    actions=[dbc.RadioItems(id="admin-stats-days", value=30, inline=True,
+                                            className="msp-seg-radio", input_class_name="btn-check",
+                                            label_class_name="btn btn-sm btn-outline-secondary",
+                                            label_checked_class_name="active",
+                                            options=[{"label": label, "value": d} for d, label in STAT_PERIODS])]),
+        dcc.Interval(id="admin-stats-refresh", interval=60_000, n_intervals=0),
+        dcc.Loading(html.Div(id="admin-stats-body"), delay_show=400),
+    ])
 
 
 def approvals_layout(**_):
@@ -115,6 +130,15 @@ def user_detail_layout(user_id: str | None = None, **_):
                  dcc.Store(id="admin-user-version", data=0),
                  html.Div(id="admin-user-alert"),
                  dcc.Loading(html.Div(id="admin-user-body")),
+                 dbc.Card([dbc.CardHeader("Unix account on the cluster"), dbc.CardBody([
+                     html.Div("The platform creates the user's personal Unix account in the site directory (LDAP); "
+                              "it has the same UID/GID on every node and is needed for JupyterLab on the cluster. "
+                              "Accounts are never deleted; locking stops logins and new sessions.",
+                              className="small text-muted mb-2"),
+                     dcc.Store(id="admin-hpc-version", data=0),
+                     html.Div(id="admin-hpc-alert"),
+                     dcc.Loading(html.Div(id="admin-hpc-body")),
+                 ])], className="shadow-sm mb-3"),
                  dbc.Card([dbc.CardHeader("Reset password"), dbc.CardBody([
                      html.Div("Sets a new password and signs the user out everywhere. Tell the user the new password "
                               "through a secure channel; they can change it on their Account page.",
@@ -157,7 +181,8 @@ def calculations_layout(**_):
                      dbc.Col(dcc.Dropdown(id="admin-calc-program", placeholder="Program"), md=2),
                      dbc.Col(dbc.Input(id="admin-calc-property", placeholder="Property id", debounce=True), md=2),
                      dbc.Col(dcc.Dropdown(id="admin-calc-status", placeholder="Status",
-                                          options=[{"label": s.replace("_", " "), "value": s} for s in STATUSES]), md=2),
+                                          options=[{"label": s.replace("_", " "), "value": s} for s in STATUSES]),
+                                          md=2),
                      dbc.Col(dcc.DatePickerRange(id="admin-calc-dates", display_format="YYYY-MM-DD",
                                                  max_date_allowed=today + timedelta(days=1), clearable=True), md=4),
                  ], className="g-2 mb-2"),
@@ -216,13 +241,13 @@ def audit_layout(**_):
 
 
 ADMIN_PAGES = [
-    ("admin", "/admin", "Administration", overview_layout),
+    ("admin", "/admin", "Statistics", overview_layout),
     ("admin_approvals", "/admin/approvals", "Approvals", approvals_layout),
     ("admin_users", "/admin/users", "Users", users_layout),
     ("admin_catalog", "/admin/catalog", "Catalog", catalog_layout),
     ("admin_workflows", "/admin/workflows", "Workflows", workflows_layout),
-    ("admin_calculations", "/admin/calculations", "Calculations (admin)", calculations_layout),
+    ("admin_calculations", "/admin/calculations", "Calculations", calculations_layout),
     ("admin_policies", "/admin/policies", "Policies", policies_layout),
-    ("admin_cluster", "/admin/cluster", "Cluster (admin)", cluster_layout),
+    ("admin_cluster", "/admin/cluster", "Cluster", cluster_layout),
     ("admin_audit", "/admin/audit", "Audit log", audit_layout),
 ]

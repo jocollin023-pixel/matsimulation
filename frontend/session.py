@@ -9,7 +9,7 @@ absolute session lifetime).
 from __future__ import annotations
 
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from flask import session
 
@@ -30,12 +30,12 @@ def _parse(value: str | None) -> datetime | None:
         when = datetime.fromisoformat(value)
     except ValueError:
         return None
-    return when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+    return when if when.tzinfo else when.replace(tzinfo=UTC)
 
 
 def _expired(value: str | None, *, margin_seconds: int = 0) -> bool:
     when = _parse(value)
-    return when is None or (when - datetime.now(timezone.utc)).total_seconds() <= margin_seconds
+    return when is None or (when - datetime.now(UTC)).total_seconds() <= margin_seconds
 
 
 def login_session(tokens: dict, user: dict) -> None:
@@ -96,19 +96,18 @@ def user_check_due() -> bool:
 
 
 def refresh_user(user: dict) -> bool:
-    """Store the user as the backend now reports it; True when the role changed (the navigation, which
-    depends on the role, is then dropped and rebuilt)."""
+    """Store the user as the backend now reports it; True when the role changed. The cached navigation is
+    dropped every time, so it is rebuilt from the backend: a changed role, or a service added or removed
+    since login, shows in the sidebar within USER_REFRESH_SECONDS, without logging in again."""
     old = session.get(_USER) or {}
     update_user(user)
     session[_USER_CHECKED] = time.time()
-    changed = old.get("role") != user.get("role")
-    if changed:
-        session.pop(_NAV, None)
-    return changed
+    session.pop(_NAV, None)
+    return old.get("role") != user.get("role")
 
 
 # Navigation entries from the backend's service registry (GET /api/v1/services/), cached in the
-# session; dropped when the user's role changes (refresh_user) and at login.
+# session; dropped at each periodic user check (refresh_user) and at login.
 _NAV = "nav"
 
 

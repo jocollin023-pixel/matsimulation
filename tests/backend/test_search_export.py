@@ -13,10 +13,7 @@ from backend.integrations.mongodb.collections import AUDIT_LOGS, CALCULATIONS
 from shared.enums import UserRole
 
 from . import structures as st
-from .test_catalog_and_requests import req
-from .test_materials import upload
-from .test_results import _complete, vasp_task
-from .test_submission import detail, gateway, no_sync_throttle, setup, submitted  # noqa: F401  (fixtures)
+from .helpers import complete_flow, detail, req, submitted, upload, vasp_task
 
 C = "/api/v1/calculations"
 
@@ -26,7 +23,7 @@ def finished(setup, gateway):
     """One completed static calculation on Si (with results read once) and one queued on NaCl."""
     client, user, mid = setup
     done = submitted(client, req(mid, ["static"]))
-    _complete(gateway, {"relax": vasp_task(st.silicon()), "static": vasp_task(st.silicon())})
+    complete_flow(gateway, {"relax": vasp_task(st.silicon()), "static": vasp_task(st.silicon())})
     assert detail(client, done["calculation_id"])["status"] == "completed"
     client.get(f"{C}/{done['calculation_id']}/results/")       # caches result_summary
     nacl = upload(client, "nacl.cif", st.cif(st.rocksalt())).json()["material"]["material_id"]

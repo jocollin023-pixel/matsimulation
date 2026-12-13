@@ -31,7 +31,8 @@ def test_services_endpoint_lists_navigation(auth_client):
     ids = [s["id"] for s in body["services"]]
     assert "calculations" in ids
     calc = next(s for s in body["services"] if s["id"] == "calculations")
-    assert [n["path"] for n in calc["nav"]] == ["/dashboard", "/submit", "/jobs", "/batches", "/results"]
+    assert [n["path"] for n in calc["nav"]] == ["/dashboard", "/projects", "/submit", "/jobs", "/batches",
+                                                 "/results"]
 
 
 def test_services_endpoint_requires_login(api):
@@ -43,7 +44,8 @@ def test_service_visibility_follows_role():
                                    nav=(NavEntry("X", "/x"), NavEntry("Y", "/y", min_role=UserRole.ADMIN)))
     assert not admin_only.visible_to(UserRole.USER)
     assert admin_only.visible_to(UserRole.ADMIN)
-    open_service = ServiceDescriptor(id="o", name="O", nav=(NavEntry("A", "/a"), NavEntry("B", "/b", min_role=UserRole.ADMIN)))
+    open_service = ServiceDescriptor(id="o", name="O",
+                                     nav=(NavEntry("A", "/a"), NavEntry("B", "/b", min_role=UserRole.ADMIN)))
     assert [n["path"] for n in open_service.to_public_dict(UserRole.USER)["nav"]] == ["/a"]
     assert [n["path"] for n in open_service.to_public_dict(UserRole.ADMIN)["nav"]] == ["/a", "/b"]
     assert all(s.visible_to(UserRole.USER) for s in visible_services(UserRole.USER))

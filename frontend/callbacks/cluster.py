@@ -2,9 +2,9 @@
 
 from dash import Input, Output, callback
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, session_client
-from frontend.components.common import alert, login_required_notice
+from frontend.callbacks.common import session_expired
+from frontend.components.common import alert
 from frontend.pages.cluster import cluster_view
 
 
@@ -13,7 +13,6 @@ def refresh_cluster(_n):
     try:
         return cluster_view(session_client().cluster_summary())
     except AuthExpired:
-        auth_session.logout_session()
-        return login_required_notice()
+        return session_expired()
     except ApiError as exc:
         return alert(exc.message, "warning")

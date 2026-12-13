@@ -1,4 +1,4 @@
-from django.urls import path
+from django.urls import path, re_path
 
 from backend.apps.pylab import views
 
@@ -12,4 +12,10 @@ urlpatterns = [
     path("notebooks/<str:notebook_id>/files/", views.FilesView.as_view(), name="pylab-files"),
     path("notebooks/<str:notebook_id>/connect/", views.ConnectView.as_view(), name="pylab-connect"),
     path("notebooks/<str:notebook_id>/export/", views.ExportView.as_view(), name="pylab-export"),
+    path("notebooks/<str:notebook_id>/packages/", views.PackagesView.as_view(), name="pylab-packages"),
+    path("notebooks/<str:notebook_id>/packages/ops/<str:op_id>/", views.PackageOperationView.as_view(),
+         name="pylab-package-op"),
+    path("packages/", views.PackageIndexView.as_view(), name="pylab-package-index"),
+    re_path(r"^packages/(?P<name>[A-Za-z0-9][A-Za-z0-9._-]{0,99})/$", views.PackageVersionsView.as_view(),
+            name="pylab-package-versions"),
 ]

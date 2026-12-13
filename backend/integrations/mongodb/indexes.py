@@ -30,6 +30,8 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
         IndexModel([("owner_id", ASCENDING), ("status", ASCENDING)], name="owner_status"),
         IndexModel([("material.elements", ASCENDING)], name="material_elements"),
         IndexModel([("batch_id", ASCENDING)], name="batch_id"),
+        IndexModel([("owner_id", ASCENDING), ("project_id", ASCENDING), ("submitted_at", DESCENDING)],
+                   name="owner_project_submitted"),
         IndexModel([("properties", ASCENDING)], name="properties"),
         IndexModel([("shared_with", ASCENDING)], name="shared_with"),
     ],
@@ -63,6 +65,30 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
     c.PYLAB_NOTEBOOKS: [
         IndexModel([("notebook_id", ASCENDING)], unique=True, name="uniq_notebook_id"),
         IndexModel([("owner_id", ASCENDING), ("updated_at", DESCENDING)], name="owner_updated"),
+    ],
+    # One Unix account per platform user; names and numbers are never reused (accounts are never deleted).
+    c.LAB_HPC_ACCOUNTS: [
+        IndexModel([("user_id", ASCENDING)], unique=True, name="uniq_user_id"),
+        IndexModel([("unix_username", ASCENDING)], unique=True, name="uniq_unix_username"),
+        IndexModel([("uid", ASCENDING)], unique=True, name="uniq_uid"),
+    ],
+    c.LAB_TICKETS: [
+        IndexModel([("ticket_hash", ASCENDING)], unique=True, name="uniq_ticket_hash"),
+        IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=3600, name="ttl_expires_at"),
+    ],
+    c.LAB_TOKENS: [
+        IndexModel([("token_hash", ASCENDING)], unique=True, name="uniq_token_hash"),
+        IndexModel([("user_id", ASCENDING), ("revoked_at", ASCENDING)], name="user_revoked"),
+        IndexModel([("sid", ASCENDING)], name="sid"),
+        IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=7 * 86400, name="ttl_expires_at"),
+    ],
+    c.LAB_NONCES: [
+        IndexModel([("nonce", ASCENDING)], unique=True, name="uniq_nonce"),
+        IndexModel([("expires_at", ASCENDING)], expireAfterSeconds=0, name="ttl_expires_at"),
+    ],
+    c.PROJECTS: [
+        IndexModel([("project_id", ASCENDING)], unique=True, name="uniq_project_id"),
+        IndexModel([("owner_id", ASCENDING), ("name_normalized", ASCENDING)], unique=True, name="uniq_owner_name"),
     ],
     c.BATCHES: [
         IndexModel([("batch_id", ASCENDING)], unique=True, name="uniq_batch_id"),

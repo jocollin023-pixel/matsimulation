@@ -44,6 +44,130 @@ PROPERTY_INFO = {
         description="Energy-volume curve from six fixed-volume calculations; equilibrium volume and bulk modulus.",
         expected_outputs=["energy_volume_curve", "equilibrium_volume", "bulk_modulus"],
         visualization_types=["eos_curve"], base_credits=3.0, order=70),
+    "formation_energy": dict(
+        name="Formation and cohesive energy", category="structural",
+        description="Total, cohesive and formation energy per atom with isolated atoms and elemental reference "
+                    "phases computed at the same settings; stability against the elements.",
+        expected_outputs=["total_energy", "cohesive_energy", "formation_energy", "pressure"],
+        visualization_types=["table"], base_credits=3.0, order=80),
+    "pdos": dict(
+        name="Projected DOS and charges", category="electronic",
+        description="Density of states projected on atoms and orbitals (s, p, d, f), Löwdin charges and charge "
+                    "transfer.",
+        expected_outputs=["pdos", "orbital_contributions", "atomic_contributions", "lowdin_charges"],
+        visualization_types=["dos", "table"], base_credits=2.5, order=45),
+    "charge_density": dict(
+        name="Charge density and potential", category="electronic",
+        description="Electron density, charge-density difference, electrostatic potential, electron localization "
+                    "function and spin density (cube files and planar averages), Löwdin charge transfer.",
+        expected_outputs=["electron_density", "density_difference", "electrostatic_potential", "elf",
+                          "charge_transfer"],
+        visualization_types=["planar_average", "table"], base_credits=2.0, order=48),
+    "magnetism": dict(
+        name="Magnetic ordering", category="magnetic",
+        description="Magnetic moments and energies of the non-magnetic, ferromagnetic and antiferromagnetic "
+                    "states; FM/AFM energy differences and the magnetic ground state.",
+        expected_outputs=["magnetic_moments", "magnetic_ordering", "fm_afm_energy_difference"],
+        visualization_types=["table"], base_credits=4.0, order=90),
+    "magnetic_anisotropy": dict(
+        name="Magnetic anisotropy", category="magnetic",
+        description="Magnetic anisotropy energy from spin-orbit-coupled calculations with the moments along "
+                    "[001], [100], [110] and [111]; easy and hard axes.",
+        expected_outputs=["magnetic_anisotropy_energy", "easy_axis"],
+        visualization_types=["table"], base_credits=6.0, order=95),
+    "thermal_expansion": dict(
+        name="Quasi-harmonic thermodynamics", category="vibrational",
+        description="Gibbs free energy, thermal expansion, temperature-dependent volume and bulk modulus and the "
+                    "constant-pressure heat capacity from phonons at several volumes (quasi-harmonic approximation).",
+        expected_outputs=["gibbs_free_energy", "thermal_expansion", "heat_capacity_p", "bulk_modulus_t"],
+        visualization_types=["line"], base_credits=10.0, order=55),
+    "thermal_conductivity": dict(
+        name="Lattice thermal conductivity", category="vibrational",
+        description="Lattice thermal conductivity κ(T) from third-order force constants (phono3py, "
+                    "relaxation-time approximation).",
+        expected_outputs=["lattice_thermal_conductivity"],
+        visualization_types=["line"], base_credits=20.0, order=57),
+    "molecular_dynamics": dict(
+        name="Molecular dynamics", category="vibrational",
+        description="Ab initio molecular dynamics at a set temperature (NVT, NPT or NVE): temperature and energy "
+                    "traces, radial distribution functions, coordination numbers, mean-square displacements and "
+                    "self-diffusion coefficients.",
+        expected_outputs=["trajectory", "radial_distribution_function", "mean_square_displacement",
+                          "diffusion_coefficient"],
+        visualization_types=["line", "table"], base_credits=15.0, order=59),
+    "optics": dict(
+        name="Optical properties", category="optical",
+        description="Dielectric function, absorption, reflectivity, refractive index, extinction coefficient, "
+                    "optical conductivity and interband transitions.",
+        expected_outputs=["dielectric_function", "absorption", "reflectivity", "refractive_index",
+                          "optical_conductivity"],
+        visualization_types=["spectrum"], base_credits=4.0, order=100),
+    "raman_ir": dict(
+        name="Infrared and Raman spectra", category="vibrational",
+        description="Γ-point phonon modes with infrared intensities and Raman activities, Born effective charges "
+                    "and the electronic dielectric tensor (density-functional perturbation theory).",
+        expected_outputs=["gamma_modes", "ir_intensities", "raman_activities", "born_charges",
+                          "dielectric_tensor"],
+        visualization_types=["spectrum", "table"], base_credits=6.0, order=58),
+    "dielectric": dict(
+        name="Dielectric, Born charges and piezoelectricity", category="optical",
+        description="Electronic and static dielectric tensors, Born effective charges, piezoelectric and "
+                    "relaxed-ion elastic tensors and infrared-active modes (density-functional perturbation theory).",
+        expected_outputs=["dielectric_tensor", "born_charges", "piezoelectric_tensor", "ir_intensities"],
+        visualization_types=["tensor", "table"], base_credits=6.0, order=101),
+    "polarization": dict(
+        name="Electric polarization", category="transport",
+        description="Berry-phase electric polarization of an insulator and the polarization quantum.",
+        expected_outputs=["polarization"], visualization_types=["table"], base_credits=2.0, order=106),
+    "spin_orbit_bands": dict(
+        name="Spin-orbit band structure", category="magnetic",
+        description="Band structure with spin-orbit coupling (non-collinear spinors) compared with the "
+                    "scalar-relativistic bands: SOC splittings and the change of the gap.",
+        expected_outputs=["band_structure", "band_gap", "soc_gap_change"],
+        visualization_types=["band_structure"], base_credits=4.0, order=96),
+    "point_defects": dict(
+        name="Point defects", category="defects",
+        description="Formation energies of neutral vacancies, interstitials and substitutional dopants in a "
+                    "supercell, with relaxed positions.",
+        expected_outputs=["vacancy_formation_energy", "interstitial_formation_energy",
+                          "substitution_energy"],
+        visualization_types=["table"], base_credits=10.0, order=110),
+    "migration_barrier": dict(
+        name="Migration barriers", category="defects",
+        description="Vacancy-mediated migration barriers from climbing-image nudged elastic band calculations.",
+        expected_outputs=["migration_barrier", "energy_path"],
+        visualization_types=["line"], base_credits=12.0, order=115),
+    "surfaces": dict(
+        name="Surface energy, work function and adsorption", category="surfaces",
+        description="Surface energy of a facet, its work function and, optionally, adsorption energies of an "
+                    "adsorbate at the top, bridge and hollow sites.",
+        expected_outputs=["surface_energy", "work_function", "adsorption_energy"],
+        visualization_types=["table", "planar_average"], base_credits=8.0, order=120),
+    "transport": dict(
+        name="Electronic transport", category="transport",
+        description="Electrical conductivity, Seebeck coefficient, electronic thermal conductivity, power factor "
+                    "and mobility in the constant relaxation-time approximation (BoltzTraP2).",
+        expected_outputs=["electrical_conductivity", "seebeck_coefficient", "electronic_thermal_conductivity",
+                          "mobility"],
+        visualization_types=["line"], base_credits=4.0, order=105),
+    "gw": dict(
+        name="Quasiparticle gap (GW)", category="advanced",
+        description="One-shot G₀W₀ quasiparticle energies: corrected band gap, band-edge shifts, renormalization "
+                    "factors and the quasiparticle band structure.",
+        expected_outputs=["quasiparticle_gap", "qp_corrections", "band_structure"],
+        visualization_types=["band_structure", "table"], base_credits=20.0, order=130),
+    "bse": dict(
+        name="Excitons and optical absorption (BSE)", category="advanced",
+        description="Optical absorption with electron-hole interaction from the Bethe-Salpeter equation: "
+                    "excitonic dielectric function, first excitonic peak and exciton binding estimate.",
+        expected_outputs=["excitonic_dielectric_function", "absorption", "exciton_binding_energy"],
+        visualization_types=["spectrum"], base_credits=20.0, order=131),
+    "dft_u": dict(
+        name="DFT+U (Hubbard correction)", category="advanced",
+        description="Ground state with a Hubbard U on the d or f shell compared with plain DFT: band gap, band "
+                    "edges and magnetic moments.",
+        expected_outputs=["band_gap", "magnetic_moments"], visualization_types=["table"], base_credits=4.0,
+        order=132),
 }
 
 # (property, stages, relaxation rule) used by most programs
@@ -55,6 +179,26 @@ STANDARD_STAGES = {
     "phonons": (["phonon_displacement", "phonon_analysis"], "always"),
     "elastic": (["elastic_deformation", "elastic_analysis"], "always"),
     "eos": (["eos_deformation", "eos_analysis"], "always"),
+    "formation_energy": (["static", "energetics"], "optional"),
+    "pdos": (["static", "nscf_uniform", "pdos"], "optional"),
+    "charge_density": (["static", "charge"], "optional"),
+    "magnetism": (["magnetic"], "optional"),
+    "magnetic_anisotropy": (["magnetic_anisotropy"], "optional"),
+    "thermal_expansion": (["qha"], "always"),
+    "thermal_conductivity": (["thermal_conductivity"], "always"),
+    "molecular_dynamics": (["md"], "optional"),
+    "optics": (["optics"], "optional"),
+    "raman_ir": (["dfpt"], "always"),
+    "dielectric": (["dielectric"], "always"),
+    "polarization": (["polarization"], "optional"),
+    "spin_orbit_bands": (["soc_bands"], "optional"),
+    "point_defects": (["defects"], "always"),
+    "migration_barrier": (["migration"], "always"),
+    "surfaces": (["surface"], "always"),
+    "transport": (["static", "nscf_uniform", "transport"], "optional"),
+    "gw": (["gw"], "optional"),
+    "bse": (["bse"], "optional"),
+    "dft_u": (["hubbard"], "optional"),
 }
 
 
@@ -117,3 +261,33 @@ def standard_profiles(program_id: str, levels: dict[str, dict]) -> list[dict]:
                                                                      "parameters.",
                      "defaults": dict(levels["standard"])})
     return profiles
+
+
+# --- parameters shared between programs ----------------------------------------------------------
+
+def shared_parameters(*keys: str, sources: tuple[str, ...] = ("abinit", "qe"), keep_program_key: bool = False,
+                      applies: tuple[str, ...] | list[str] | None = None) -> list[dict]:
+    """Program-independent parameters, defined once in another program's catalog: the Quantum ESPRESSO catalog,
+    or the ABINIT catalog for charged defects and DFT+U (later ``sources`` win). ``program_key`` is cleared (the
+    parameter has no keyword in the borrowing program) unless ``keep_program_key``; ``applies`` overrides
+    ``applies_to``."""
+    import importlib
+
+    by_key: dict[str, dict] = {}
+    for name in sources:
+        catalog = importlib.import_module(f"backend.engines.workflow.adapters.{name}.catalog")
+        by_key.update({p["key"]: p for p in catalog.PROGRAM["parameter_schema"]})
+    out = []
+    for key in keys:
+        param = dict(by_key[key])
+        if not keep_program_key:
+            param["program_key"] = None
+        if applies is not None:
+            param["applies_to"] = list(applies)
+        out.append(param)
+    return out
+
+
+def applies_to(param: dict, *properties: str) -> dict:
+    """``param`` restricted to ``properties``."""
+    return {**param, "applies_to": list(properties)}

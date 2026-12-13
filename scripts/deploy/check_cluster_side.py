@@ -12,6 +12,10 @@ Only the jobflow-remote/atomate2 packages are needed (no Django, no .env). It ch
 - whether the Runner is running
 - SLURM (partition, `sbatch --test-only`)
 - the atomate2 and pymatgen settings the jobs use
+- Quantum ESPRESSO (when offered): QEpy, the pseudopotential root, the post-processing programs and the
+  optional packages of the property engines (docs/qe-properties.md)
+- ABINIT and CP2K (when offered): executables, data files and the optional packages of the property engines
+  (docs/abinit-properties.md, docs/cp2k-properties.md)
 
 It changes nothing. `sbatch --test-only` validates a job request without submitting it, and a
 temporary empty file is created and removed in each work_dir.
@@ -73,7 +77,8 @@ def check_host() -> None:
     if not jf:
         say("FAIL", "jf on PATH", "not found", f"export PATH={Path(sys.executable).parent}:$PATH (deploy/runner.env)")
     elif Path(jf).resolve() != mine.resolve():
-        say("WARN", "jf on PATH", jf, f"Not this environment's jf ({mine}); the Runner must use the worker environment.")
+        say("WARN", "jf on PATH", jf,
+            f"Not this environment's jf ({mine}); the Runner must use the worker environment.")
     else:
         say("PASS", "jf on PATH", jf)
 
@@ -141,7 +146,7 @@ def check_workers(project) -> None:
             say("WARN", f"Worker {name} resources", str(w.resources),
                 "Ignored for platform jobs; set SBATCH_PARTITION/SBATCH_ACCOUNT in the Runner's environment.")
     ec = project.exec_config or {}
-    for prog in ("vasp", "qe", "cp2k", "abinit", "aims", "forcefields"):
+    for prog in ("vasp", "qe", "cp2k", "abinit", "aims", "forcefields", "lammps"):
         if prog not in ec:
             say("SKIP", f"exec_config {prog}", "not defined (fine if the program is not offered)")
             continue
@@ -161,7 +166,8 @@ def check_databases(project) -> None:
         jc = JobController.from_project(project)
         names = jc.db.list_collection_names()
     except Exception as exc:  # noqa: BLE001
-        say("FAIL", "Queue database", short(exc), "Check queue.store (host, port, user, password) and that mongod runs.")
+        say("FAIL", "Queue database", short(exc),
+            "Check queue.store (host, port, user, password) and that mongod runs.")
         return
     if jc.db.name.endswith("_dev"):
         say("FAIL", "Queue database", f"{jc.db.name} ends in _dev", "Use a production database name.")
@@ -269,6 +275,289 @@ def check_job_settings(project) -> None:
                 "pip install mace-torch chgnet matgl (only the models you offer)")
 
 
+QE_PROGRAMS = {"projwfc.x": "projected DOS, Löwdin charges", "pp.x": "charge density, potential, ELF, work function",
+               "epsilon.x": "optics", "ph.x": "infrared/Raman", "dynmat.x": "infrared/Raman"}
+QE_PACKAGES = {"phonopy": "phonons, quasi-harmonic thermodynamics", "phono3py": "lattice thermal conductivity",
+               "BoltzTraP2": "electronic transport"}
+
+
+def check_qe(project) -> None:
+    """QE property engines: read-only checks (imports, directories, executables on this node's PATH)."""
+    ec = project.exec_config if project else {}
+    if "qe" not in ec:
+        return
+    import importlib.util
+    section("Quantum ESPRESSO property engines")
+    export = ec["qe"].export or {}
+    found = importlib.util.find_spec("qepy") is not None
+    say("PASS" if found else "FAIL", "QEpy", "importable" if found else "not importable",
+        "Build QEpy in the worker environment (HPC-environment.md, Quantum ESPRESSO).")
+    root = export.get("QE_PSEUDO_DIR") or os.environ.get("QE_PSEUDO_DIR")
+    if not root or not Path(root).is_dir():
+        say("FAIL", "QE_PSEUDO_DIR", root or "(not exported by exec_config.qe)",
+            "export QE_PSEUDO_DIR=<root with one folder per pseudopotential family>")
+    else:
+        families = sorted(d.name for d in Path(root).iterdir() if d.is_dir())
+        say("PASS", "QE_PSEUDO_DIR", f"{root}: {', '.join(families) or 'no families'}")
+    bin_dir = export.get("QE_BIN_DIR") or os.environ.get("QE_BIN_DIR")
+    for program, used_for in QE_PROGRAMS.items():
+        path = (Path(bin_dir) / program) if bin_dir and (Path(bin_dir) / program).is_file() else shutil.which(program)
+        say("PASS" if path else "WARN", program, str(path) if path else f"not found (needed for {used_for})",
+            "Set QE_BIN_DIR in exec_config.qe to the bin directory of the QE build QEpy uses. This checks the "
+            "head node; compute nodes must see the same path.")
+    for package, used_for in QE_PACKAGES.items():
+        ok = importlib.util.find_spec(package) is not None
+        say("PASS" if ok else "WARN", package, "installed" if ok else f"missing (needed for {used_for})",
+            f"pip install {package.lower()} in the worker environment (only if the property is offered).")
+    say("PASS" if export.get("QE_MPI_COMMAND") else "WARN", "QE_MPI_COMMAND",
+        export.get("QE_MPI_COMMAND") or "not set: post-processing programs run serially",
+        "e.g. QE_MPI_COMMAND=srun in exec_config.qe")
+
+
+ABINIT_PROGRAMS = {"abinit": ("ABINIT_CMD", "every ABINIT property"),
+                   "mrgddb": ("ABINIT_MRGDDB_CMD", "DFPT phonons, dielectric, QHA"),
+                   "anaddb": ("ABINIT_ANADDB_CMD", "DFPT phonons, dielectric, QHA"),
+                   "optic": ("ABINIT_OPTIC_CMD", "optics")}
+ABINIT_TABLES = ("ONCVPSP-PBE-SR-PDv0.4", "ONCVPSP-PBEsol-SR-PDv0.4")
+
+
+def check_abinit(project) -> None:
+    """ABINIT property engines: read-only checks (abipy, executables, PseudoDojo tables, optional packages)."""
+    ec = project.exec_config if project else {}
+    if "abinit" not in ec:
+        return
+    import importlib.util
+    section("ABINIT property engines")
+    try:
+        import abipy
+        say("PASS", "abipy", getattr(abipy, "__version__", "importable"))
+    except Exception as exc:  # noqa: BLE001
+        say("FAIL", "abipy", short(exc), "pip install abipy in the worker environment (requirements/worker.txt).")
+    try:
+        from atomate2 import SETTINGS as a2
+    except Exception:  # noqa: BLE001
+        a2 = None
+    abinit_cmd = getattr(a2, "ABINIT_CMD", None) or "abinit"
+    for program, (setting, used_for) in ABINIT_PROGRAMS.items():
+        configured = os.environ.get(setting) if program == "optic" else getattr(a2, setting, None)
+        if program == "optic" and not configured and os.sep in abinit_cmd:
+            sibling = Path(abinit_cmd.split()[0]).with_name("optic")
+            configured = str(sibling) if sibling.exists() else None
+        exe = (configured or program).split()[0]
+        path = exe if Path(exe).is_file() else shutil.which(exe)
+        say("PASS" if path else ("FAIL" if program == "abinit" else "WARN"), program,
+            str(path) if path else f"not found (needed for {used_for})",
+            f"Set {setting} ({'environment' if program == 'optic' else 'atomate2 settings'}) or add it to PATH. "
+            "This checks the head node; compute nodes must see the same path.")
+    mpi = getattr(a2, "ABINIT_MPIRUN_CMD", None) or os.environ.get("ABINIT_MPIRUN_CMD")
+    say("PASS" if mpi else "WARN", "ABINIT_MPIRUN_CMD", mpi or "not set: the property engines run ABINIT serially",
+        "e.g. ABINIT_MPIRUN_CMD=srun in the atomate2 settings")
+    try:
+        from abipy.flowtk.psrepos import get_repo_from_name
+        for name in ABINIT_TABLES:
+            repo = get_repo_from_name(name)
+            ok = repo.is_installed()
+            say("PASS" if ok else "WARN", f"PseudoDojo {name}", str(repo.dirpath) if ok else "not installed",
+                f"abips.py install {name} (only the tables the methods use)")
+    except Exception as exc:  # noqa: BLE001
+        say("SKIP", "PseudoDojo tables", short(exc))
+    ok = importlib.util.find_spec("BoltzTraP2") is not None
+    say("PASS" if ok else "WARN", "BoltzTraP2", "installed" if ok else "missing (needed for transport)",
+        "pip install boltztrap2 in the worker environment (only if the property is offered).")
+    say("SKIP", "fr_pseudos / paw_pseudos", "method settings in the catalog (magnetic anisotropy and spin-orbit "
+        "bands need fr_pseudos, DFT+U needs paw_pseudos); see docs/abinit-properties.md")
+
+
+CP2K_PACKAGES = {"phonopy": "phonons, quasi-harmonic thermodynamics, dielectric response",
+                 "BoltzTraP2": "electronic transport"}
+CP2K_FEATURES = {"libint": "hybrid functionals (PBE0, HSE06) and hybrid TDDFT", "libxc": "extra functionals"}
+MPI_LAUNCHERS = {"srun", "mpirun", "mpiexec", "aprun", "ibrun"}
+
+
+def check_cp2k(project) -> None:
+    """CP2K property engines: read-only checks (executable and its build flags, D3 data, optional packages)."""
+    ec = project.exec_config if project else {}
+    if "cp2k" not in ec:
+        return
+    import importlib.util
+    import shlex
+    section("CP2K property engines")
+    try:
+        from atomate2 import SETTINGS as a2
+    except Exception:  # noqa: BLE001
+        a2 = None
+    argv = shlex.split(getattr(a2, "CP2K_CMD", None) or "cp2k.psmp")
+    exe = next((a for a in argv if "cp2k" in Path(a).name), argv[-1])
+    path = exe if Path(exe).is_file() else shutil.which(exe)
+    say("PASS" if path else "FAIL", "CP2K", str(path) if path else f"{exe} not found",
+        "Set CP2K_CMD in the atomate2 settings (e.g. 'srun cp2k.psmp') or add CP2K to PATH. This checks the head "
+        "node; compute nodes must see the same path.")
+    if path and not MPI_LAUNCHERS & {Path(a).name for a in argv}:
+        try:
+            out = run([str(path), "--version"], timeout=30).stdout
+            version = next((ln.strip() for ln in out.splitlines() if "CP2K version" in ln), "version not printed")
+            say("PASS", "CP2K version", version)
+            flags = " ".join(ln for ln in out.splitlines() if "cp2kflags" in ln.lower())
+            for feature, used_for in CP2K_FEATURES.items():
+                if flags:
+                    ok = feature in flags.lower()
+                    say("PASS" if ok else "WARN", f"CP2K built with {feature}", "yes" if ok else "no",
+                        f"needed for {used_for}")
+        except Exception as exc:  # noqa: BLE001
+            say("SKIP", "CP2K version", short(exc))
+    else:
+        say("SKIP", "CP2K version", "CP2K_CMD starts an MPI launcher: not run on the head node")
+    data_dir = os.environ.get("CP2K_DATA_DIR")
+    if data_dir and (Path(data_dir) / "dftd3.dat").exists():
+        say("PASS", "CP2K_DATA_DIR", f"{data_dir} (dftd3.dat present)")
+    else:
+        say("WARN", "CP2K_DATA_DIR", f"{data_dir or 'not set'}: dftd3.dat not found (needed for PBE-D3)",
+            "CP2K usually finds its data directory by itself; set CP2K_DATA_DIR in the job environment if the "
+            "D3 method fails.")
+    for package, used_for in CP2K_PACKAGES.items():
+        ok = importlib.util.find_spec(package) is not None
+        say("PASS" if ok else "WARN", package, "installed" if ok else f"missing (needed for {used_for})",
+            f"pip install {package.lower()} in the worker environment (only if the properties are offered).")
+
+
+AIMS_PACKAGES = {"phonopy": "quasi-harmonic thermodynamics", "BoltzTraP2": "electronic transport"}
+AIMS_LEVELS = ("light", "intermediate", "tight")
+
+
+def check_aims(project) -> None:
+    """FHI-aims property engines: read-only checks (executable, species defaults, optional packages)."""
+    ec = project.exec_config if project else {}
+    if "aims" not in ec:
+        return
+    import importlib.util
+    import shlex
+    section("FHI-aims property engines")
+    try:
+        from atomate2 import SETTINGS as a2
+    except Exception:  # noqa: BLE001
+        a2 = None
+    cmd = getattr(a2, "AIMS_CMD", None) or "aims.x > aims.out"
+    argv = shlex.split(cmd.split(">")[0]) or ["aims.x"]
+    exe = next((a for a in reversed(argv) if "aims" in Path(a).name.lower()), argv[-1])
+    path = exe if Path(exe).is_file() else shutil.which(exe)
+    say("PASS" if path else "FAIL", "FHI-aims", str(path) if path else f"{exe} not found",
+        "Set AIMS_CMD in the atomate2 settings (e.g. 'srun aims.x > aims.out') or add FHI-aims to PATH. This "
+        "checks the head node; compute nodes must see the same path. FHI-aims is not started here.")
+    root = None
+    try:
+        from pymatgen.core import SETTINGS as pmg
+        root = pmg.get("AIMS_SPECIES_DIR")
+    except Exception:  # noqa: BLE001
+        pass
+    root = root or os.environ.get("AIMS_SPECIES_DIR")
+    if root and Path(root).is_dir():
+        for level in AIMS_LEVELS:
+            found = (Path(root) / level).is_dir() or (Path(root) / "defaults_2020" / level).is_dir()
+            say("PASS" if found else "WARN", f"species defaults: {level}", "present" if found else "missing",
+                f"{root}/{level} (or defaults_2020/{level}) holds the <ZZ>_<El>_default files")
+    else:
+        say("FAIL", "AIMS_SPECIES_DIR", root or "not set",
+            "Set AIMS_SPECIES_DIR (pymatgen settings or the job environment) to the species_defaults root of the "
+            "FHI-aims installation.")
+    for package, used_for in AIMS_PACKAGES.items():
+        ok = importlib.util.find_spec(package) is not None
+        say("PASS" if ok else "WARN", package, "installed" if ok else f"missing (needed for {used_for})",
+            f"pip install {package.lower()} in the worker environment (only if the properties are offered).")
+
+
+
+LAMMPS_PACKAGES = {"phonopy": "phonons and quasi-harmonic thermodynamics",
+                   "phono3py": "thermal conductivity with kappa_method bte"}
+# Potential files of the default LAMMPS methods (backend/engines/workflow/adapters/lammps/catalog.py)
+LAMMPS_POTENTIALS = ("Al99.eam.alloy", "Cu_u3.eam", "Ni_u3.eam", "NiAlH_jea.eam.alloy", "Fe_mm.eam.fs", "Si.sw",
+                     "Si.tersoff", "SiC.tersoff", "GaN.tersoff")
+
+
+def check_lammps(project) -> None:
+    """LAMMPS property engines: read-only checks (executable, potentials directory and files, packages)."""
+    ec = project.exec_config if project else {}
+    if "lammps" not in ec:
+        return
+    import importlib.util
+    import shlex
+    section("LAMMPS property engines")
+    export = ec["lammps"].export or {}
+    try:
+        from atomate2 import SETTINGS as a2
+    except Exception:  # noqa: BLE001
+        a2 = None
+    cmd = str(export.get("ATOMATE2_LAMMPS_CMD") or getattr(a2, "LAMMPS_CMD", None) or "lmp")
+    exe = (shlex.split(cmd) or ["lmp"])[0]
+    path = exe if Path(exe).is_file() else shutil.which(exe)
+    say("PASS" if path else "FAIL", "LAMMPS", str(path) if path else f"{exe} not found",
+        "Set ATOMATE2_LAMMPS_CMD in exec_config.lammps (e.g. 'lmp') or load the LAMMPS module. This checks the "
+        "head node; compute nodes must see the same path. LAMMPS is not started here.")
+    if not (export.get("ATOMATE2_LAMMPS_MPICMD") or getattr(a2, "LAMMPS_MPICMD", None)):
+        say("WARN", "LAMMPS MPI launcher", "ATOMATE2_LAMMPS_MPICMD not set",
+            "Molecular dynamics and Green-Kubo runs would use one process; set it to e.g. 'srun'.")
+    directory = str(export.get("LAMMPS_POTENTIALS") or os.environ.get("LAMMPS_POTENTIALS") or "")
+    if directory and Path(directory).is_dir():
+        missing = [f for f in LAMMPS_POTENTIALS if not (Path(directory) / f).is_file()]
+        say("WARN" if missing else "PASS", "Potential files of the default methods",
+            f"missing: {', '.join(missing)}" if missing else f"all {len(LAMMPS_POTENTIALS)} present",
+            "Disable the methods whose files are missing (Admin > Catalog), or copy the files into "
+            f"{directory}.")
+    else:
+        say("FAIL", "LAMMPS_POTENTIALS", directory or "not set",
+            "Set LAMMPS_POTENTIALS in exec_config.lammps.export to the potentials/ directory of the LAMMPS "
+            "installation.")
+    for package, used_for in LAMMPS_PACKAGES.items():
+        ok = importlib.util.find_spec(package) is not None
+        say("PASS" if ok else "WARN", package, "installed" if ok else f"missing (needed for {used_for})",
+            f"pip install {package} in the worker environment (only if the properties are offered).")
+
+
+VASP_PACKAGES = {"phonopy": "phonons, quasi-harmonic thermodynamics, infrared/Raman mode analysis",
+                 "phono3py": "lattice thermal conductivity", "BoltzTraP2": "electronic transport"}
+
+
+def _vasp_executable(cmd: str, default: str) -> tuple[str, str | None]:
+    import shlex
+    argv = shlex.split(cmd.split(">")[0]) or [default]
+    exe = next((a for a in reversed(argv) if "vasp" in Path(a).name.lower()), argv[-1])
+    return exe, exe if Path(exe).is_file() else shutil.which(exe)
+
+
+def check_vasp(project) -> None:
+    """VASP property engines: read-only checks (vasp_std/vasp_ncl, platform checkout, bader, packages)."""
+    ec = project.exec_config if project else {}
+    if "vasp" not in ec:
+        return
+    import importlib.util
+    section("VASP property engines")
+    export = ec["vasp"].export or {}
+    try:
+        from atomate2 import SETTINGS as a2
+    except Exception:  # noqa: BLE001
+        a2 = None
+    for key, default, used_for in (("VASP_CMD", "vasp_std", "every VASP run"),
+                                   ("VASP_NCL_CMD", "vasp_ncl", "spin-orbit bands and magnetic anisotropy")):
+        cmd = str(export.get(f"ATOMATE2_{key}") or getattr(a2, key, None) or default)
+        exe, path = _vasp_executable(cmd, default)
+        say("PASS" if path else ("FAIL" if key == "VASP_CMD" else "WARN"), f"VASP ({default})",
+            str(path) if path else f"{exe} not found (needed for {used_for})",
+            f"Set ATOMATE2_{key} in exec_config.vasp (e.g. 'srun {default}') or load the VASP module. This checks "
+            "the head node; compute nodes must see the same path. VASP is not started here.")
+    checkout = str(export.get("PYTHONPATH") or "")
+    found = any((Path(p) / "backend" / "engines").is_dir() for p in checkout.split(os.pathsep) if p)
+    say("PASS" if found else "FAIL", "Platform checkout (PYTHONPATH)",
+        checkout or "not set in exec_config.vasp",
+        "The VASP property engines are Python jobs of this platform: set PYTHONPATH in exec_config.vasp.export "
+        "to the platform checkout (the directory that contains backend/).")
+    bader = shutil.which("bader")
+    say("PASS" if bader else "WARN", "bader", bader or "not found (optional: Bader charges of pdos/charge_density)",
+        "Install the Henkelman group's 'bader' program on the compute nodes' PATH to get Bader charges.")
+    for package, used_for in VASP_PACKAGES.items():
+        ok = importlib.util.find_spec(package) is not None
+        say("PASS" if ok else "WARN", package, "installed" if ok else f"missing (needed for {used_for})",
+            f"pip install {package.lower()} in the worker environment (only if the properties are offered).")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--project", default=os.environ.get("JFREMOTE_PROJECT"), help="default: $JFREMOTE_PROJECT")
@@ -287,6 +576,12 @@ def main() -> int:
         check_runner(project)
     check_slurm(args.partition, args.account)
     check_job_settings(project)
+    check_qe(project)
+    check_abinit(project)
+    check_cp2k(project)
+    check_aims(project)
+    check_lammps(project)
+    check_vasp(project)
 
     print(f"\nSummary: {COUNTS['PASS']} passed, {COUNTS['WARN']} warnings, {COUNTS['FAIL']} failed, "
           f"{COUNTS['SKIP']} skipped")

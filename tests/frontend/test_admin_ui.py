@@ -6,9 +6,9 @@ import plotly
 
 from frontend import session as auth_session
 from frontend.callbacks import admin as cb
-from frontend.layouts.shell import navbar
-from frontend.services import FALLBACK_NAV
+from frontend.layouts.shell import admin_nav, home_header, navbar, topbar
 from frontend.pages import admin as pages
+from frontend.services import FALLBACK_NAV
 
 from .conftest import USER, token_pair
 
@@ -24,6 +24,23 @@ def test_admin_link_only_for_admins():
     assert "/admin" not in _render(navbar({**USER, "role": "user"}, FALLBACK_NAV))
 
 
+def test_administration_is_separate_from_the_workspace():
+    side = navbar(ADMIN_USER, FALLBACK_NAV)
+    workspace, admin = side.children[1], side.children[2]
+    assert "/admin" not in _render(workspace)                         # not in the workspace menu
+    assert "msp-nav-workspace" in workspace.className and "msp-nav-admin" in admin.className
+    menu = _render(admin_nav())
+    for href in ("/admin", "/admin/approvals", "/admin/users", "/admin/audit", "/dashboard"):
+        assert f'"href": "{href}"' in menu, href
+    assert navbar({**USER, "role": "user"}, FALLBACK_NAV).children[2] is None
+    assert '"href": "/admin"' in _render(home_header(ADMIN_USER))      # landing header button
+    assert '"href": "/admin"' not in _render(home_header({**USER, "role": "expert"}))
+    top = _render(topbar(ADMIN_USER))
+    assert '"href": "/admin"' in top and "crumb-admin" in top
+    assert "msp-workspace-link" in top and '"href": "/dashboard"' in top          # back to the workspace
+    assert "msp-workspace-link" not in _render(topbar({**USER, "role": "expert"}))
+
+
 def test_admin_pages_blocked_for_regular_users(app):
     with app.server.test_request_context("/admin/users"):
         auth_session.login_session(token_pair(), {**USER, "role": "user"})
@@ -35,9 +52,10 @@ def test_admin_pages_blocked_for_regular_users(app):
 def test_admin_pages_render_for_admins(app):
     with app.server.test_request_context("/admin"):
         auth_session.login_session(token_pair(), ADMIN_USER)
-        for _, path, _, layout in pages.ADMIN_PAGES:
+        for _, path, title, layout in pages.ADMIN_PAGES:
             out = _render(layout())
             assert "Administration" in out and "Administrator access" not in out, path
+            assert f'"children": "{title}"' in out, path                    # heading = sidebar name
 
 
 def test_users_and_audit_callbacks(app, fake_api):
@@ -45,7 +63,8 @@ def test_users_and_audit_callbacks(app, fake_api):
                           "role": "user", "status": "disabled", "calculations": 3, "last_login_at": None}],
              "count": 1}
     audit = {"results": [{"at": "2026-11-22T10:00:00+00:00", "action": "user.disabled", "actor": "root",
-                          "target_type": "user", "target": "bob", "details": {"sessions_revoked": 2}, "ip": "10.0.0.1"}],
+                          "target_type": "user", "target": "bob", "details": {"sessions_revoked": 2},
+                          "ip": "10.0.0.1"}],
              "count": 1, "page": 1, "page_size": 50, "actions": ["user.disabled"]}
     fake_api({("GET", "/admin/users/"): (200, users), ("GET", "/admin/audit-logs/"): (200, audit)}, cb)
     with app.server.test_request_context("/admin/users"):
@@ -165,3 +184,90 @@ def test_approvals_list_and_decisions(app, fake_api, monkeypatch):
                                                                          "action": "approve", "id": "calc-p1"}})())
         alert_, version = cb.decide_approval([1, 0], None, 1)
         assert "approved" in _render(alert_) and "queued" in _render(alert_) and version == 2
+
+
+def _ctx_for(action):
+    return type("Ctx", (), {"triggered_id": {"type": "admin-hpc-action", "action": action}})()
+
+
+def test_unix_account_card_create_preview_and_lock(app, fake_api, monkeypatch):
+    none = {"configured": True, "account": None, "suggested_name": "bob", "active_tokens": 0}
+    plan = {"dry_run": True, "unix_username": "bob", "uid": 5001, "gid": 5001,
+            "entries": [{"op": "add", "dn": "cn=bob,ou=groups,dc=x"}, {"op": "add", "dn": "uid=bob,ou=people,dc=x"},
+                        {"op": "modify", "dn": "cn=mpp-lab,ou=groups,dc=x"}]}
+    account = {"unix_username": "bob", "uid": 5001, "gid": 5001, "home": "/home/bob", "state": "active",
+               "created_at": None, "error": None}
+    http = fake_api({("GET", "/lab/admin/users/u9/hpc-account/"): (200, none),
+                     ("POST", "/lab/admin/users/u9/hpc-account/"): (201, {"dry_run": False, "account": account}),
+                     ("POST", "/lab/admin/users/u9/hpc-account/lock/"): (200, {"account": {**account,
+                                                                                         "state": "locked"}})}, cb)
+    with app.server.test_request_context("/admin/users/u9"):
+        auth_session.login_session(token_pair(), ADMIN_USER)
+        out = _render(cb.hpc_account("u9", 0, 0))
+        assert "Create account" in out and "Preview" in out and '"placeholder": "bob"' in out
+
+        http.routes[("POST", "/lab/admin/users/u9/hpc-account/")] = (200, plan)
+        monkeypatch.setattr(cb, "ctx", _ctx_for("preview"))
+        alert_, version = cb.hpc_action([1, 0], [None], "u9", 0)
+        assert "UID/GID 5001" in _render(alert_) and "uid=bob,ou=people" in _render(alert_)
+        assert http.calls[-1][2]["json"] == {"dry_run": True}
+
+        http.routes[("POST", "/lab/admin/users/u9/hpc-account/")] = (201, {"dry_run": False, "account": account})
+        monkeypatch.setattr(cb, "ctx", _ctx_for("create"))
+        alert_, version = cb.hpc_action([0, 1], ["bsmith"], "u9", 0)
+        assert "Created bob" in _render(alert_) and version == 1
+        assert http.calls[-1][2]["json"] == {"dry_run": False, "unix_username": "bsmith"}
+
+        http.routes[("GET", "/lab/admin/users/u9/hpc-account/")] = (200, {**none, "account": account,
+                                                                         "active_tokens": 2})
+        out = _render(cb.hpc_account("u9", 1, 0))
+        assert "Lock account" in out and "5001 / 5001" in out
+        monkeypatch.setattr(cb, "ctx", _ctx_for("lock"))
+        alert_, _ = cb.hpc_action([1], [], "u9", 1)
+        assert "locked" in _render(alert_) and http.calls[-1][2]["json"]["locked"] is True
+
+
+def test_unix_account_card_when_ldap_is_not_configured(app, fake_api):
+    fake_api({("GET", "/lab/admin/users/u9/hpc-account/"): (200, {"configured": False, "account": None,
+                                                                 "suggested_name": "bob"})}, cb)
+    with app.server.test_request_context("/admin/users/u9"):
+        auth_session.login_session(token_pair(), ADMIN_USER)
+        assert "not configured" in _render(cb.hpc_account("u9", 0, 0))
+
+
+STATS = {
+    "days": 30, "since": "2026-11-06T00:00:00+00:00", "until": "2026-12-06T00:00:00+00:00",
+    "users": {"total": 12, "by_role": {"user": 8, "expert": 3, "admin": 1}, "by_status": {"active": 11},
+              "new": 2, "signed_in": 9, "submitting": 5},
+    "calculations": {
+        "submitted": 40, "by_group": {"completed": 30, "failed": 4, "running": 3, "pending": 3},
+        "by_status": {}, "success_rate": 88.2, "credits": {"estimated": 120.0, "consumed": 96.5},
+        "avg_runtime_minutes": 45.0, "by_program": [{"name": "vasp", "count": 32}, {"name": "qe", "count": 8}],
+        "by_property": [{"name": "band_structure", "count": 20}, {"name": "static", "count": 18}],
+        "daily": [{"date": f"2026-12-0{i}", "submitted": i, "completed": i - 1, "failed": 0} for i in range(1, 6)],
+        "top_users": [{"user_id": "u2", "username": "bob", "count": 22, "completed": 20, "credits": 50.0}]},
+    "now": {"pending_approvals": 3, "running": 2, "queued": 1},
+    "totals": {"calculations": 410, "materials": 120, "projects": 14, "batches": 6, "notebooks": 9,
+               "workflows": 2, "messages": 31},
+}
+
+
+def test_overview_is_platform_statistics(app, fake_api):
+    from frontend.callbacks import admin_stats
+    with app.server.test_request_context("/admin"):
+        auth_session.login_session(token_pair(), ADMIN_USER)
+        page = _render(pages.overview_layout())
+        assert '"children": "Statistics"' in page and "admin-stats-days" in page and "admin-stats-body" in page
+        assert "Statistics" in _render(admin_nav())
+        http = fake_api({("GET", "/admin/stats/"): (200, STATS)}, admin_stats)
+        out = _render(admin_stats.load_stats(90, 0))
+        assert http.calls[-1][2]["params"] == {"days": 90}
+        for text in ("Platform totals", "Most active users", "bob", "88%", "Quantum ESPRESSO", "band structure",
+                     "Awaiting approval", "45 min", "96.5", "8 · 3 · 1", "Submitted", "Completed", "Failed"):
+            assert text in out, text
+        http.routes[("GET", "/admin/stats/")] = (200, {**STATS, "calculations": {
+            **STATS["calculations"], "submitted": 0, "by_group": {}, "by_program": [], "by_property": [],
+            "top_users": [], "success_rate": None, "avg_runtime_minutes": None}})
+        assert "No calculations in the last 30 days" in _render(admin_stats.load_stats(30, 0))
+        http.routes[("GET", "/admin/stats/")] = (403, {"error": {"code": "forbidden", "message": "Not allowed."}})
+        assert "Not allowed" in _render(admin_stats.load_stats(30, 0))

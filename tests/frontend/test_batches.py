@@ -87,7 +87,7 @@ def test_submit_batch_shows_invalid_structures(logged_in, fake_api):
 
 
 def test_batch_pages(logged_in, fake_api, monkeypatch):
-    http = fake_api({("GET", "/calculations/batches/"): (200, {"results": [BATCH], "count": 1}),
+    fake_api({("GET", "/calculations/batches/"): (200, {"results": [BATCH], "count": 1}),
                      ("GET", "/calculations/batches/batch-1/"): (200, {"batch": BATCH}),
                      ("POST", "/calculations/batches/batch-1/cancel/"): (200, {"done": ["calc-b"], "errors": []})},
                     cb)
@@ -105,7 +105,7 @@ def test_admin_approvals_show_batches(logged_in, fake_api, monkeypatch):
                                                        "count": 5, "owner": "ursula", "program": "vasp",
                                                        "properties": ["static"], "submitted_at": None,
                                                        "estimate": {"total_core_hours": 50}}]}
-    http = fake_api({("GET", "/admin/approvals/"): (200, pending),
+    fake_api({("GET", "/admin/approvals/"): (200, pending),
                      ("POST", "/admin/approvals/batches/batch-1/approve/"): (200, {"statuses": {"a": "queued"}})},
                     admin_cb)
     auth_session.login_session(token_pair(), {**USER, "role": "admin"})

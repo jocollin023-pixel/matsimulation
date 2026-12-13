@@ -1,7 +1,7 @@
 /* =====================================================================================
    Modern theme: loaded after 10-app.css and overrides its tokens and key components.
-   Sans-serif display type (Inter, tight tracking), neutral surfaces, vivid orange accent
-   with a teal secondary, rounder corners, layered shadows, a frosted top bar and gradient
+   Sans-serif display type (Inter, tight tracking), neutral surfaces, royal-blue accent
+   with a cyan gradient partner, rounder corners, layered shadows, a frosted top bar and gradient
    accents on the landing page. Delete this file to return to the classic design.
    ===================================================================================== */
 
@@ -11,16 +11,16 @@
   --msp-surface: #ffffff;
   --msp-sidebar: #ffffff;
   --msp-subtle: #f1f1f3;
-  --msp-soft-green: #fff1ea;        /* active nav / quiet panels: a warm accent tint */
+  --msp-soft-green: #e8f1fd;        /* active nav / quiet panels: a light blue tint */
   --msp-border: #e7e7ea;
   --msp-border-strong: #d6d6db;
   --msp-text: #0f1012;
   --msp-muted: #5d5f66;
   --msp-faint: #8e9098;
-  --msp-accent: #f0531c;
-  --msp-accent-hover: #d9440f;
-  --msp-accent-2: #e8336b;          /* gradient partner of the accent */
-  --msp-accent-soft: #ffe9df;
+  --msp-accent: #0a63d1;
+  --msp-accent-hover: #0852ad;
+  --msp-accent-2: #00a9e0;          /* gradient partner of the accent: cyan */
+  --msp-accent-soft: #e3effd;
   --msp-green: #0f8f7e;             /* teal: links, completed */
   --msp-green-soft: #dcf5f0;
   --msp-sage: #5fb3a6;
@@ -28,17 +28,17 @@
   --msp-amber-soft: #fdf0d8;
   --msp-red: #d92d20;
   --msp-red-soft: #fee4e2;
-  --msp-ink: #0d0f12;
-  --msp-ink-text: #f4f4f6;
-  --msp-ink-muted: #a1a3ab;
-  --msp-ink-line: #24272d;
+  --msp-ink: #eef4fd;               /* "ink" panels are light in the light theme (no black cards) */
+  --msp-ink-text: #0f1012;
+  --msp-ink-muted: #5a6475;
+  --msp-ink-line: #d5e1f2;
   --msp-shadow: 0 1px 2px rgba(16, 18, 24, .04), 0 2px 8px rgba(16, 18, 24, .04);
   --msp-shadow-lg: 0 2px 4px rgba(16, 18, 24, .04), 0 12px 32px rgba(16, 18, 24, .08);
   --msp-glass: rgba(255, 255, 255, .72);
-  --bs-link-color-rgb: 15, 143, 126;
-  --bs-link-hover-color: #0b6f62;
-  --bs-link-hover-color-rgb: 11, 111, 98;
-  --bs-primary-rgb: 240, 83, 28;
+  --bs-link-color-rgb: 10, 99, 209;
+  --bs-link-hover-color: #0852ad;
+  --bs-link-hover-color-rgb: 8, 82, 173;
+  --bs-primary-rgb: 10, 99, 209;
   --bs-success-rgb: 15, 143, 126;
 }
 
@@ -47,16 +47,16 @@
   --msp-surface: #121215;
   --msp-sidebar: #0d0d10;
   --msp-subtle: #1a1a1f;
-  --msp-soft-green: #2a1710;
+  --msp-soft-green: #0f1f36;
   --msp-border: #232329;
   --msp-border-strong: #2f2f37;
   --msp-text: #f4f4f6;
   --msp-muted: #a1a1aa;
   --msp-faint: #71717a;
-  --msp-accent: #ff6a33;
-  --msp-accent-hover: #ff8455;
-  --msp-accent-2: #ff4d86;
-  --msp-accent-soft: #3a1a0f;
+  --msp-accent: #3d9bff;
+  --msp-accent-hover: #63b0ff;
+  --msp-accent-2: #22c7ee;
+  --msp-accent-soft: #0f2440;
   --msp-green: #2dd4bf;
   --msp-green-soft: #0d2e2a;
   --msp-sage: #5eead4;
@@ -71,10 +71,10 @@
   --msp-shadow: 0 1px 2px rgba(0, 0, 0, .4);
   --msp-shadow-lg: 0 12px 40px rgba(0, 0, 0, .5);
   --msp-glass: rgba(9, 9, 11, .72);
-  --bs-link-color-rgb: 45, 212, 191;
-  --bs-link-hover-color: #5eead4;
-  --bs-link-hover-color-rgb: 94, 234, 212;
-  --bs-primary-rgb: 255, 106, 51;
+  --bs-link-color-rgb: 90, 174, 255;
+  --bs-link-hover-color: #8cc6ff;
+  --bs-link-hover-color-rgb: 140, 198, 255;
+  --bs-primary-rgb: 61, 155, 255;
   --bs-success-rgb: 45, 212, 191;
 }
 
@@ -127,7 +127,7 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .card { border-radius: var(--msp-radius); border-color: var(--msp-border); }
 .card-header { font-weight: 600; font-size: 1rem; letter-spacing: -.01em; }
 .msp-ink { border-radius: var(--msp-radius); position: relative; overflow: hidden;
-           background: radial-gradient(120% 80% at 100% 0%, rgba(240, 83, 28, .22), transparent 55%),
+           background: radial-gradient(120% 80% at 100% 0%, rgba(10, 99, 209, .22), transparent 55%),
                        var(--msp-ink) !important; }
 .msp-quiet { border-radius: var(--msp-radius); }
 .msp-stat-value { font-weight: 650; letter-spacing: -.03em; font-feature-settings: "tnum"; }
@@ -137,12 +137,35 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .btn { border-radius: 10px; font-weight: 600; letter-spacing: -.005em; transition: transform .12s, box-shadow .15s,
        background-color .15s, border-color .15s; }
 .btn:active { transform: translateY(1px); }
-.btn-primary { background-image: var(--msp-gradient); border-color: transparent;
-               box-shadow: 0 1px 2px rgba(240, 83, 28, .25), 0 6px 16px -6px rgba(232, 51, 107, .45); }
-.btn-primary:hover { background-image: var(--msp-gradient); filter: brightness(1.05);
-                     box-shadow: 0 2px 4px rgba(240, 83, 28, .3), 0 10px 22px -8px rgba(232, 51, 107, .55); }
-.btn-success { --bs-btn-hover-bg: #0b7a6b; --bs-btn-hover-border-color: #0b7a6b; }
-.btn-outline-secondary, .btn-outline-dark, .btn-light, .btn-outline-primary { box-shadow: var(--msp-shadow); }
+/* Buttons are outlines: no fill, the colour is in the border and the text; a faint tint on hover and press */
+.btn { --msp-btn: var(--msp-accent); --msp-btn-hover: var(--msp-accent-hover); --msp-btn-rgb: var(--bs-primary-rgb);
+       border-width: 1.5px; }
+.btn-primary   { --msp-btn: var(--msp-accent); --msp-btn-hover: var(--msp-accent-hover); --msp-btn-rgb: var(--bs-primary-rgb); }
+.btn-success   { --msp-btn: var(--msp-green); --msp-btn-hover: var(--msp-green); --msp-btn-rgb: var(--bs-success-rgb); }
+.btn-danger    { --msp-btn: var(--msp-red); --msp-btn-hover: var(--msp-red); --msp-btn-rgb: 217, 45, 32; }
+.btn-warning   { --msp-btn: var(--msp-amber); --msp-btn-hover: var(--msp-amber); --msp-btn-rgb: 180, 105, 14; }
+.btn-outline-primary { --msp-btn: var(--msp-accent); --msp-btn-hover: var(--msp-accent-hover); --msp-btn-rgb: var(--bs-primary-rgb); }
+.btn-outline-success { --msp-btn: var(--msp-green); --msp-btn-hover: var(--msp-green); --msp-btn-rgb: var(--bs-success-rgb); }
+.btn-outline-danger { --msp-btn: var(--msp-red); --msp-btn-hover: var(--msp-red); --msp-btn-rgb: 217, 45, 32; }
+.btn-outline-info { --msp-btn: var(--msp-accent-2); --msp-btn-hover: var(--msp-accent-2); --msp-btn-rgb: 0, 169, 224; }
+.btn-info      { --msp-btn: var(--msp-accent-2); --msp-btn-hover: var(--msp-accent-2); --msp-btn-rgb: 0, 169, 224; }
+.btn-secondary, .btn-dark, .btn-light {
+                 --msp-btn: var(--msp-text); --msp-btn-hover: var(--msp-text); --msp-btn-rgb: 120, 124, 135; }
+[data-bs-theme="dark"] .btn-danger { --msp-btn-rgb: 249, 112, 102; }
+[data-bs-theme="dark"] .btn-warning { --msp-btn-rgb: 251, 191, 36; }
+[data-bs-theme="dark"] .btn-info { --msp-btn-rgb: 34, 199, 238; }
+.btn-primary, .btn-success, .btn-danger, .btn-danger:not(.btn-outline-danger), .btn-warning, .btn-info,
+.btn-secondary, .btn-dark, .btn-light,
+.btn-outline-primary, .btn-outline-danger, .btn-outline-success, .btn-outline-info {
+  --bs-btn-color: var(--msp-btn); --bs-btn-bg: transparent; --bs-btn-border-color: var(--msp-btn);
+  --bs-btn-hover-color: var(--msp-btn-hover); --bs-btn-hover-bg: rgba(var(--msp-btn-rgb), .08);
+  --bs-btn-hover-border-color: var(--msp-btn-hover);
+  --bs-btn-active-color: var(--msp-btn-hover); --bs-btn-active-bg: rgba(var(--msp-btn-rgb), .14);
+  --bs-btn-active-border-color: var(--msp-btn-hover);
+  --bs-btn-disabled-color: var(--msp-btn); --bs-btn-disabled-bg: transparent; --bs-btn-disabled-border-color: var(--msp-btn);
+  --bs-btn-focus-shadow-rgb: var(--msp-btn-rgb);
+  background-image: none !important; box-shadow: none !important; filter: none !important; }
+.btn-outline-secondary, .btn-outline-dark { --bs-btn-bg: transparent; box-shadow: none !important; }
 .btn-sm { border-radius: 8px; }
 
 /* --- forms ------------------------------------------------------------------------- */
@@ -179,18 +202,29 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
                    border-bottom: 1px solid color-mix(in srgb, var(--msp-border) 70%, transparent); }
 .msp-landing-nav .msp-brand { padding: 0; }      /* the sidebar's bottom padding misaligned the header */
 .msp-landing-nav > div { align-items: center; }
-.msp-hero { position: relative; padding: 5.5rem 0 3.5rem; grid-template-columns: 2.1fr 1fr; }
-@media (max-width: 991px) { .msp-hero { grid-template-columns: 1fr; } }
-.msp-hero::before { content: ""; position: absolute; z-index: -1; inset: -12rem -50vw auto; height: 820px;
-                    background:
-                      radial-gradient(40% 55% at 22% 30%, rgba(240, 83, 28, .16), transparent 70%),
-                      radial-gradient(35% 50% at 70% 20%, rgba(232, 51, 107, .12), transparent 70%),
-                      radial-gradient(30% 45% at 55% 75%, rgba(15, 143, 126, .10), transparent 70%);
-                    pointer-events: none; }
-.msp-hero h1 { font-size: clamp(2.6rem, 5.2vw, 4.5rem); font-weight: 700; letter-spacing: -.05em; line-height: .98; }
-.msp-hero h1 em { font-style: normal; background: var(--msp-gradient); -webkit-background-clip: text;
-                  background-clip: text; color: transparent; }
-.msp-hero .tag { font-size: 1.2rem; font-weight: 600; letter-spacing: -.02em; }
+/* hero: a full-width blue banner (assets/hero-wave.svg, drawn by scripts/design/hero_art.py) with a slanted
+   bottom edge; white type on the left, a short note on the right */
+.msp-hero { position: relative; width: 100vw; margin-left: calc(50% - 50vw); margin-top: 0; color: #fff;
+            grid-template-columns: 2.1fr 1fr; align-items: center; gap: 3rem;
+            padding: clamp(5rem, 9vw, 8.5rem) max(calc((100vw - 1180px) / 2 + 1.5rem), 1.5rem) clamp(7.5rem, 11vw, 10rem);
+            background: #0a3fa6 url("hero-wave.svg") center / cover no-repeat;
+            clip-path: polygon(0 0, 100% 0, 100% 84%, 0 100%); }
+@media (max-width: 991px) { .msp-hero { grid-template-columns: 1fr; clip-path: polygon(0 0, 100% 0, 100% 92%, 0 100%); } }
+.msp-hero::after { content: ""; position: absolute; inset: 0; pointer-events: none;     /* keeps the type readable */
+                   background: linear-gradient(90deg, rgba(6, 34, 110, .55) 0%, rgba(6, 34, 110, .15) 55%, transparent 80%); }
+.msp-hero > * { position: relative; z-index: 1; }
+.msp-hero .msp-eyebrow { color: #9fe8ff; }
+.msp-hero h1 { color: #fff; font-size: clamp(2.6rem, 5.2vw, 4.4rem); font-weight: 700; letter-spacing: -.04em;
+               line-height: 1.05; text-shadow: 0 2px 18px rgba(4, 24, 80, .35); }
+.msp-hero h1 em { font-style: normal; color: #8ae6ff; }
+.msp-hero .tag { font-size: 1.2rem; font-weight: 600; letter-spacing: -.02em; color: #fff; }
+.msp-hero .text-muted, .msp-hero .small { color: rgba(255, 255, 255, .82) !important; }
+/* on the blue banner and the call-to-action band, buttons are white outlines */
+.msp-hero .btn-primary, .msp-band-accent .btn-light { --msp-btn: #fff; --msp-btn-hover: #fff; --msp-btn-rgb: 255, 255, 255;
+                                                      border-width: 2px; }
+.msp-hero .btn-outline-secondary { color: #fff; border-color: rgba(255, 255, 255, .65); background: rgba(255, 255, 255, .06);
+                                   box-shadow: none; }
+.msp-hero .btn-outline-secondary:hover { background: rgba(255, 255, 255, .16); color: #fff; border-color: #fff; }
 .msp-section { border-top: 0; padding: 4.5rem 0; }
 .msp-section h2, .msp-results h2 { font-size: clamp(2rem, 3.8vw, 3rem); letter-spacing: -.04em; }
 
@@ -215,7 +249,7 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-landing .card:hover, .msp-step:hover { transform: translateY(-3px); box-shadow: var(--msp-shadow-lg) !important; }
 .msp-states span { border-radius: 999px; text-align: center; font-family: var(--msp-sans); font-weight: 600; }
 .msp-results { border-radius: 24px !important; padding: 4rem 3.5rem;
-               background: radial-gradient(60% 70% at 90% 10%, rgba(240, 83, 28, .25), transparent 60%),
+               background: radial-gradient(60% 70% at 90% 10%, rgba(10, 99, 209, .25), transparent 60%),
                            radial-gradient(50% 60% at 0% 100%, rgba(15, 143, 126, .18), transparent 60%),
                            var(--msp-ink) !important; }
 .msp-results-card { border-radius: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
@@ -342,3 +376,273 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
 .msp-status-toggle.is-active { background: var(--msp-green-soft); color: var(--msp-green); }
 .msp-status-toggle.is-disabled { background: var(--msp-red-soft); color: var(--msp-red); }
 .msp-status-toggle:hover, .msp-status-toggle:focus-visible { border-color: currentColor; box-shadow: var(--msp-shadow); }
+
+/* Python Lab: Package Manager (callbacks/lab_packages.py) */
+.msp-pkg-list { max-height: 26rem; overflow: auto; border-top: 1px solid var(--msp-border); }
+.msp-pkg-row { padding: .5rem .25rem; border-bottom: 1px solid var(--msp-border); }
+.msp-pkg-row:hover { background: color-mix(in srgb, var(--msp-border) 35%, transparent); }
+.msp-pkg-badge { display: inline-block; margin-left: .4rem; padding: .05rem .45rem; border-radius: 999px; font-size: .72rem;
+  font-weight: 600; }
+.msp-pkg-badge.ok { background: color-mix(in srgb, #22c55e 18%, transparent); color: #16a34a; }
+.msp-pkg-badge.warn { background: color-mix(in srgb, #f59e0b 20%, transparent); color: #b45309; }
+.msp-pkg-hint { font-size: .85rem; padding: .4rem .6rem; margin-bottom: .5rem; border-radius: .5rem;
+  background: color-mix(in srgb, var(--msp-border) 45%, transparent); }
+.msp-pkg-detail { margin-top: .75rem; padding: .6rem .75rem; border: 1px solid var(--msp-border); border-radius: .6rem; }
+.msp-pkg-installed { max-height: 30rem; overflow: auto; }
+.msp-pkg-table td { padding: .2rem .35rem; font-size: .85rem; }
+.msp-pkg-log { max-height: 14rem; overflow: auto; font-size: .72rem; white-space: pre-wrap; margin: .25rem 0 0;
+  padding: .5rem; border-radius: .4rem; background: color-mix(in srgb, var(--msp-border) 30%, transparent); }
+.msp-pkg-op .progress-bar { transition: width .6s ease; }
+
+/* --- sidebar: an icon rail that opens while hovered, or while it has keyboard focus (desktop). Keyboard focus only
+   (:focus-visible): a link clicked with the mouse keeps focus, and the rail must still close when the pointer leaves. */
+/* Smooth: one easing curve; the panel widens first, labels fade and slide in just after; section titles keep
+   their height in both states (a line when closed, text when open), so nothing below them moves. */
+@media (min-width: 992px) {
+  .msp-sidebar { --rail: 68px; --open: 288px; --ease: cubic-bezier(.22, .8, .24, 1); --dur: .3s;
+                 position: fixed; left: 0; top: 0; bottom: 0; z-index: 1040; width: var(--rail); flex: none;
+                 padding: .9rem .6rem 1rem; overflow-x: hidden; overflow-y: auto; scrollbar-width: none;
+                 will-change: width; box-shadow: 0 0 0 rgba(0, 0, 0, 0);
+                 /* closing: start at once */
+                 transition: width var(--dur) var(--ease), box-shadow var(--dur) var(--ease); }
+  .msp-sidebar::-webkit-scrollbar { display: none; }
+  .msp-main { margin-left: 68px; }
+  .msp-root.is-home .msp-main { margin-left: 0; }
+
+  .msp-sidebar .msp-brand { padding: 0 .1rem 1rem; gap: .8rem; }
+  .msp-sidebar .msp-brand img { width: 36px; height: 36px; }
+  .msp-sidebar .msp-brand span { overflow: hidden; text-overflow: ellipsis; font-size: .9rem; }
+
+  .msp-sidebar .nav-link { justify-content: flex-start; gap: 1rem; width: 44px; padding: .6rem 12px;
+                           margin-bottom: 4px; border-radius: 12px; overflow: hidden;
+                           transition: width var(--dur) var(--ease), background-color .15s, color .15s; }
+  .msp-sidebar .nav-link .msp-ico { width: 20px; height: 20px; flex-basis: 20px; }
+
+  /* text that appears when open: labels, brand name, the user line */
+  .msp-sidebar .msp-brand span,
+  .msp-sidebar .nav-link > span:not(.msp-ico),
+  .msp-sidebar .msp-sidebar-foot { white-space: nowrap; opacity: 0; transform: translateX(-6px);
+                                   transition: opacity .12s ease, transform .12s ease; }
+
+  /* section titles: same height open or closed */
+  .msp-sidebar .msp-nav-label { position: relative; height: 2.1rem; padding: 0 .7rem; margin: 0;
+                                display: flex; align-items: flex-end; padding-bottom: .4rem;
+                                color: transparent; white-space: nowrap; overflow: hidden;
+                                transition: color .12s ease; }
+  .msp-sidebar .msp-nav-label::before { content: ""; position: absolute; left: .7rem; right: .7rem; top: 50%;
+                                        height: 1px; background: var(--msp-border);
+                                        transition: opacity .15s ease; }
+
+  /* the active page: a filled accent tile */
+  .msp-sidebar .nav-link.active { background: var(--msp-accent); color: #fff; }
+  .msp-sidebar .nav-link.active .msp-ico { color: #fff; }
+
+  /* open */
+  .msp-sidebar:hover, .msp-sidebar:has(:focus-visible) {
+    width: var(--open); box-shadow: 10px 0 32px rgba(0, 0, 0, .12);
+    transition-delay: .06s;                       /* a pointer just passing over does not open it */
+  }
+  .msp-sidebar:hover .nav-link, .msp-sidebar:has(:focus-visible) .nav-link { width: 100%; transition-delay: .06s, 0s, 0s; }
+  .msp-sidebar:hover .msp-brand span, .msp-sidebar:has(:focus-visible) .msp-brand span,
+  .msp-sidebar:hover .nav-link > span:not(.msp-ico), .msp-sidebar:has(:focus-visible) .nav-link > span:not(.msp-ico),
+  .msp-sidebar:hover .msp-sidebar-foot, .msp-sidebar:has(:focus-visible) .msp-sidebar-foot {
+    opacity: 1; transform: none; transition: opacity .22s ease .14s, transform .26s var(--ease) .12s; }
+  .msp-sidebar:hover .msp-nav-label, .msp-sidebar:has(:focus-visible) .msp-nav-label {
+    color: var(--msp-faint); transition: color .22s ease .14s; }
+  .msp-sidebar:hover .msp-nav-label::before, .msp-sidebar:has(:focus-visible) .msp-nav-label::before { opacity: 0; }
+}
+/* Reduced motion (on by default on Windows Server, where "animations" are off): the panel still opens with
+   a short, plain resize and fade, which reads as calmer than a sudden jump; only the labels' slide is dropped. */
+@media (min-width: 992px) and (prefers-reduced-motion: reduce) {
+  .msp-sidebar .msp-brand span, .msp-sidebar .nav-link > span:not(.msp-ico), .msp-sidebar .msp-sidebar-foot,
+  .msp-sidebar:hover .nav-link > span:not(.msp-ico), .msp-sidebar:has(:focus-visible) .nav-link > span:not(.msp-ico) {
+    transform: none !important; }
+}
+.ico-folder { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='M3.5 6.5a1.5 1.5 0 0 1 1.5-1.5h4.2l2 2.2H19a1.5 1.5 0 0 1 1.5 1.5v9.3A1.5 1.5 0 0 1 19 19.5H5A1.5 1.5 0 0 1 3.5 18z'/%3E%3Cpath d='M3.5 10h17'/%3E%3C/svg%3E"); }
+
+/* --- projects -------------------------------------------------------------------------------- */
+.msp-proj-card { height: 100%; min-height: 168px; display: flex; flex-direction: column; gap: .55rem; padding: 1.1rem 1.2rem;
+                 border: 1px solid var(--msp-border); border-radius: 14px; background: var(--msp-card-bg, var(--bs-body-bg));
+                 transition: border-color .15s, box-shadow .15s, transform .15s; }
+.msp-proj-card:hover { border-color: var(--msp-accent); box-shadow: 0 6px 22px rgba(0, 0, 0, .08); transform: translateY(-1px); }
+.msp-proj-icon { color: var(--msp-accent); }
+.msp-proj-name { font-weight: 650; font-size: 1.02rem; }
+.msp-proj-default { font-size: .68rem; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; padding: .1rem .45rem;
+                    border-radius: 999px; background: var(--msp-subtle); color: var(--msp-muted); }
+.msp-proj-desc { font-size: .88rem; color: var(--msp-muted); display: -webkit-box; -webkit-line-clamp: 2;
+                 -webkit-box-orient: vertical; overflow: hidden; }
+.msp-proj-counts { display: flex; flex-wrap: wrap; gap: .35rem .8rem; font-size: .85rem; }
+.msp-proj-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: .75rem; }
+.msp-proj-stat { border: 1px solid var(--msp-border); border-radius: 12px; padding: .7rem .9rem; }
+.msp-proj-stat-value { font-size: 1.5rem; font-weight: 650; line-height: 1.1; }
+.msp-proj-stat-label { font-size: .78rem; color: var(--msp-muted); }
+.msp-submit-project { padding: .8rem 1rem; border: 1px solid var(--msp-border); border-radius: 12px; }
+
+/* --- landing page: white page, each section on its own full-width band ---------------------------------- */
+[data-bs-theme="light"]:has(.msp-landing-page) { --msp-bg: #ffffff; }
+.msp-band { position: relative; isolation: isolate; }
+.msp-band::before { content: ""; position: absolute; z-index: -1; top: 0; bottom: 0; left: calc(50% - 50vw);
+                    width: 100vw; background: var(--band, transparent); }
+.msp-band-pad { padding: 4.5rem 0; }
+.msp-band-preview { padding: 1rem 0 3.5rem; }
+.msp-landing-page .msp-results { margin-top: 0 !important; }
+/* one tint per section: preview white · ecosystem sky · workflow cool grey · tools cyan mist · results slate ·
+   FAQ white · call to action indigo */
+.msp-band-white  { --band: #ffffff; }
+.msp-band-sky    { --band: linear-gradient(180deg, #eef5ff 0%, #e4effd 100%); }
+.msp-band-cool   { --band: #f6f8fb; }
+.msp-band-mist   { --band: linear-gradient(180deg, #e6f7fc 0%, #f0fafd 100%); }
+.msp-band-slate  { --band: #e9eef6; }
+.msp-band-indigo { --band: linear-gradient(180deg, #eceffd 0%, #f4f5fe 100%); }
+.msp-band:not(.msp-band-white)::before { border-top: 1px solid rgba(10, 99, 209, .07);
+                                         border-bottom: 1px solid rgba(10, 99, 209, .07); }
+.msp-band:not(.msp-band-white) .msp-step, .msp-band-mist .card:not(.msp-ink) { background: #ffffff; }
+[data-bs-theme="dark"] .msp-band-white  { --band: var(--msp-bg); }
+[data-bs-theme="dark"] .msp-band-sky    { --band: linear-gradient(180deg, #0b1424 0%, #0d1a2e 100%); }
+[data-bs-theme="dark"] .msp-band-cool   { --band: #0f1013; }
+[data-bs-theme="dark"] .msp-band-mist   { --band: #0a171d; }
+[data-bs-theme="dark"] .msp-band-slate  { --band: #10141c; }
+[data-bs-theme="dark"] .msp-band-indigo { --band: #0f1124; }
+[data-bs-theme="dark"] .msp-band:not(.msp-band-white) .msp-step,
+[data-bs-theme="dark"] .msp-band-mist .card:not(.msp-ink) { background: var(--msp-surface); }
+
+/* --- light theme: the former dark "ink" panels are light blue cards ------------------------------------ */
+[data-bs-theme="light"] .msp-ink { border: 1px solid var(--msp-border) !important; background: #ffffff !important; }
+[data-bs-theme="light"] .msp-results {
+  background: radial-gradient(60% 70% at 90% 10%, rgba(10, 99, 209, .12), transparent 60%),
+              radial-gradient(50% 60% at 0% 100%, rgba(0, 169, 224, .12), transparent 60%), var(--msp-ink) !important;
+  border: 1px solid #d5e1f2; }
+[data-bs-theme="light"] .msp-results-card { box-shadow: 0 14px 40px rgba(10, 60, 140, .12); border: 1px solid #e3ebf7; }
+[data-bs-theme="light"] .msp-eyebrow.on-ink { color: var(--msp-accent); }
+[data-bs-theme="light"] .badge.bg-dark, [data-bs-theme="light"] .badge.bg-primary {
+  background: var(--msp-accent-soft) !important; color: var(--msp-accent) !important; }
+/* the example workspace on the landing page: the calculation only, no mock sidebar */
+.msp-mock.msp-mock-solo { grid-template-columns: 1fr; }
+.msp-mock-solo .msp-mock-main { padding: 0 1.75rem 1.5rem; }
+
+/* --- administration area: its own sidebar menu and breadcrumb root (shell.py, msp-root.is-admin) ------- */
+.msp-nav-admin, .crumb-admin { display: none; }
+.msp-root.is-admin .msp-nav-admin { display: block; }
+.msp-root.is-admin .msp-nav-workspace, .msp-root.is-admin .crumb-workspace { display: none; }
+.msp-root.is-admin .crumb-admin { display: inline; }
+.msp-workspace-link, .msp-root.is-admin .msp-admin-link { display: none; }
+.msp-root.is-admin .msp-workspace-link { display: inline-block; }
+.msp-admin-link .btn, .msp-workspace-link .btn { display: inline-flex; align-items: center; gap: .4rem; white-space: nowrap; }
+.msp-admin-link .msp-ico, .msp-workspace-link .msp-ico { width: 15px; height: 15px; }
+
+/* --- custom workflow editor (pages/workflows.py) ------------------------------------------------------ */
+.msp-dropzone { border: 1.5px dashed var(--msp-border); border-radius: 10px; padding: .8rem; text-align: center;
+  cursor: pointer; color: var(--msp-muted); transition: border-color .15s, background-color .15s; }
+.msp-dropzone:hover { border-color: var(--msp-accent); background: rgba(10, 99, 209, .04); }
+.msp-wf-field-label { font-size: .8rem; font-weight: 500; color: var(--msp-muted); margin-bottom: .25rem; }
+.msp-wf-structure { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .35rem; }
+.msp-wf-structure span { border: 1px solid var(--msp-border); border-radius: 999px; padding: .05rem .55rem; }
+
+/* --- submit: program tiles and grouped properties ------------------------------------------ */
+.msp-program-select { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: 1rem; }
+.msp-program-select .form-check { position: relative; margin: 0; padding: 0; border: 1px solid var(--msp-border);
+  border-radius: .75rem; background: var(--msp-surface); box-shadow: var(--msp-shadow-sm, 0 1px 2px rgba(0,0,0,.05));
+  transition: border-color .15s, box-shadow .15s, transform .15s; }
+.msp-program-select .form-check:hover { border-color: var(--msp-accent); transform: translateY(-2px);
+  box-shadow: 0 6px 16px rgba(10, 99, 209, .12); }
+.msp-program-select .form-check-input { position: absolute; top: .75rem; right: .75rem; margin: 0; float: none; }
+.msp-program-select .form-check:has(.form-check-input:checked) { border-color: var(--msp-accent);
+  background: var(--msp-accent-soft); box-shadow: 0 0 0 2px var(--msp-accent) inset; }
+.msp-program-select .form-check:has(.form-check-input:focus-visible) { outline: 2px solid var(--msp-accent);
+  outline-offset: 2px; }
+.msp-program-select .form-check-label { display: block; height: 100%; min-height: 13rem; padding: 1.5rem 1.25rem;
+  cursor: pointer; }
+.msp-program-option { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .9rem; }
+.msp-program-text .fw-semibold { font-size: 1.1rem; }
+.msp-program-text .small { line-height: 1.4; font-size: .9rem; margin-top: .25rem; }
+.msp-program-logo { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 11rem; height: 5.5rem; border-radius: .6rem; color: #fff; font-weight: 700; font-size: 1.4rem;
+  letter-spacing: .02em; font-family: var(--bs-font-monospace, monospace); }
+.msp-program-logo.has-image { background: transparent; border: 0; padding: 0; }
+.msp-program-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+/* property groups of the submit page: one card each, image from assets/figures/categories (design/) */
+.msp-prop-card { overflow: hidden; border: 1px solid var(--msp-border); border-top: 3px solid var(--cat);
+  transition: box-shadow .15s ease, border-color .15s ease; }
+.msp-prop-card:hover { box-shadow: 0 .4rem 1.2rem rgba(16, 24, 40, .08); }
+.msp-prop-card:has(.form-check-input:checked) { border-color: var(--cat);
+  box-shadow: 0 0 0 1px var(--cat), 0 .4rem 1.2rem rgba(16, 24, 40, .08); }
+.msp-prop-card { flex-direction: row; }                        /* horizontal: image left, list right */
+.msp-prop-card-img { flex: 0 0 min(32%, 18rem); width: min(32%, 18rem); aspect-ratio: 16 / 9; height: auto; align-self: stretch; object-fit: cover;
+  background: #0b1220; border-radius: 0; }
+.msp-prop-card > .card-body { flex: 1 1 auto; min-width: 0; }
+.cat-magnetic .msp-prop-card-img { object-position: left center; }   /* keep the image's title text whole */
+@media (max-width: 575.98px) {                                  /* phones: image on top again */
+  .msp-prop-card { flex-direction: column; }
+  .msp-prop-card-img { width: 100%; flex-basis: auto; aspect-ratio: 16 / 9; min-height: 0; }
+}
+.msp-prop-card-title { font-size: .85rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em;
+  color: var(--cat); margin-bottom: .6rem; }
+.cat-structural { --cat: #0a63d1; }
+.cat-electronic { --cat: #7b3fe4; }
+.cat-magnetic { --cat: #c2185b; }
+.cat-optical { --cat: #e08600; }
+.cat-vibrational { --cat: #00897b; }
+.cat-mechanical { --cat: #5d6d7e; }
+.cat-transport { --cat: #2e7d32; }
+.cat-defects { --cat: #a0522d; }
+.cat-other { --cat: #78909c; }
+/* a property's description shows once it is ticked */
+.msp-property-select .msp-prop-desc { display: none; margin-top: .15rem; }
+.msp-property-select .form-check:has(.form-check-input:checked) .msp-prop-desc { display: block; }
+.msp-property-select .form-check { margin-bottom: .35rem; }
+.msp-property-select .form-check:last-child { margin-bottom: 0; }
+
+/* page title icon (the page's sidebar icon) */
+.msp-page-head h2 { display: flex; align-items: center; gap: .65rem; }
+.msp-page-icon { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center;
+  width: 1.45em; height: 1.45em; border-radius: .35em; background: var(--msp-accent-soft); color: var(--msp-accent); }
+.msp-page-icon .msp-ico { width: .8em; height: .8em; flex-basis: .8em; }
+
+/* submit page: steps side by side in one row have equal height */
+.msp-step-row > [class*="col"] > .card { height: calc(100% - 1rem); }
+
+/* coloured card headers on the submit page only (.msp-submit-page, pages/submit.py): a soft accent → cyan tint
+   (both themes), the step numbers as accent badges */
+.msp-submit-page .card > .card-header {
+  background: linear-gradient(90deg, var(--msp-accent-soft),
+                              color-mix(in srgb, var(--msp-accent-2) 10%, var(--msp-surface)));
+  border-bottom: 1px solid color-mix(in srgb, var(--msp-accent) 22%, var(--msp-border));
+  color: var(--msp-text);
+}
+.msp-submit-page .card > .card-header:first-child {
+  border-radius: calc(var(--msp-radius) - 1px) calc(var(--msp-radius) - 1px) 0 0; }
+.msp-submit-page .card-header .msp-step-num { display: inline-flex; align-items: center; justify-content: center;
+  align-self: center; min-width: 2rem; height: 1.6rem; padding: 0 .45rem; border-radius: 999px; font-size: .8rem;
+  color: #fff; background: linear-gradient(135deg, var(--msp-accent), var(--msp-accent-2)); }
+
+/* --- landing page pictures (design/ images, assets/figures) -------------------------------------------- */
+.msp-scale-card { overflow: hidden; }
+.msp-scale-figure { position: relative; }
+.msp-scale-img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #0b1220; }
+.msp-img-credit { position: absolute; right: .5rem; bottom: .35rem; font-size: .68rem; color: rgba(255, 255, 255, .8);
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .6); }
+.msp-prop-tile { position: relative; display: block; overflow: hidden; border-radius: var(--msp-radius);
+  aspect-ratio: 4 / 3; background: #0b1220; box-shadow: var(--msp-shadow); text-decoration: none; }
+.msp-prop-tile img { width: 100%; height: 100%; object-fit: cover; transition: transform .35s ease; }
+.msp-prop-tile::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(180deg, transparent 45%, rgba(5, 10, 20, .82) 100%); }
+.msp-prop-tile-title { position: absolute; z-index: 1; left: 1rem; right: 1rem; bottom: .85rem; color: #fff;
+  font-weight: 650; font-size: 1.05rem; line-height: 1.25; border-left: 3px solid var(--cat); padding-left: .6rem; }
+.msp-prop-tile:hover img { transform: scale(1.06); }
+.msp-prop-tile:focus-visible { outline: 3px solid var(--msp-accent); outline-offset: 2px; }
+.cat-magnetic.msp-prop-tile img { object-position: left center; }
+@media (prefers-reduced-motion: reduce) { .msp-prop-tile img { transition: none; } .msp-prop-tile:hover img { transform: none; } }
+
+/* --- landing hero: animated background (atoms and bonds on a canvas, assets/30-hero-anim.js, and two
+       drifting glows), under the readability gradient (::after) and the text --------------------------- */
+.msp-hero > .msp-hero-anim { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.msp-hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.msp-hero-glow { position: absolute; width: 46vw; height: 46vw; max-width: 720px; max-height: 720px; border-radius: 50%;
+  filter: blur(60px); opacity: .55; mix-blend-mode: screen; will-change: transform; }
+.msp-hero-glow.g1 { left: -8vw; top: -18vw; background: radial-gradient(circle, #22c7ee 0%, transparent 65%);
+  animation: msp-hero-drift-1 22s ease-in-out infinite alternate; }
+.msp-hero-glow.g2 { right: -10vw; bottom: -22vw; background: radial-gradient(circle, #7b3fe4 0%, transparent 65%);
+  animation: msp-hero-drift-2 28s ease-in-out infinite alternate; }
+@keyframes msp-hero-drift-1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(18vw, 10vw) scale(1.15); } }
+@keyframes msp-hero-drift-2 { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(-20vw, -8vw) scale(.95); } }
+@media (prefers-reduced-motion: reduce) { .msp-hero-glow { animation: none; } }

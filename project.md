@@ -24,7 +24,7 @@ without interacting directly with the HPC scheduler.
   Simulation engine                  VASP
   Primary database                   MongoDB
   Large calculation-object storage   MongoDB GridFS
-  HPC resources                      8 nodes, 16 CPU cores and 64 GB RAM per node
+  HPC resources                      8 nodes, 16 CPU cores and 32 GB RAM per node
 
 **Storage decision:** use MongoDB as the database and storage platform.
 GridFS is a storage facility provided by MongoDB itself, not a separate
@@ -91,14 +91,14 @@ HPC login node
             v
         SLURM scheduler
             |
-            +-- Compute node 1: 16 cores, 64 GB RAM
-            +-- Compute node 2: 16 cores, 64 GB RAM
-            +-- Compute node 3: 16 cores, 64 GB RAM
-            +-- Compute node 4: 16 cores, 64 GB RAM
-            +-- Compute node 5: 16 cores, 64 GB RAM
-            +-- Compute node 6: 16 cores, 64 GB RAM
-            +-- Compute node 7: 16 cores, 64 GB RAM
-            +-- Compute node 8: 16 cores, 64 GB RAM
+            +-- Compute node 1: 16 cores, 32 GB RAM
+            +-- Compute node 2: 16 cores, 32 GB RAM
+            +-- Compute node 3: 16 cores, 32 GB RAM
+            +-- Compute node 4: 16 cores, 32 GB RAM
+            +-- Compute node 5: 16 cores, 32 GB RAM
+            +-- Compute node 6: 16 cores, 32 GB RAM
+            +-- Compute node 7: 16 cores, 32 GB RAM
+            +-- Compute node 8: 16 cores, 32 GB RAM
                     |
                     v
                   VASP
@@ -149,7 +149,7 @@ The cluster has:
   ----------- ---------- ---------------
   Nodes                1               8
   CPU cores           16             128
-  RAM              64 GB          512 GB
+  RAM              32 GB          256 GB
 
 The cluster uses SLURM.
 
@@ -165,11 +165,12 @@ Illustrative resource profile:
 nodes: 1
 ntasks_per_node: 16
 cpus_per_task: 1
-mem: 56G
+mem: 28G
 time: "04:00:00"
 ```
 
-The memory request is an example that leaves headroom on a 64 GB node.
+The memory request is an example that leaves headroom on a 32 GB node (usable RealMemory is
+lower than the installed RAM; check `scontrol show node`).
 The actual request must follow the cluster's memory accounting and
 partition policy.
 
@@ -186,7 +187,7 @@ Illustrative resource profile:
 nodes: 8
 ntasks_per_node: 16
 cpus_per_task: 1
-mem: "56G"
+mem: "28G"
 time: "24:00:00"
 ```
 

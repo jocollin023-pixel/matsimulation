@@ -18,6 +18,7 @@ from rest_framework.exceptions import ValidationError
 from backend.apps.administration.audit import AuditLog
 from backend.apps.materials.repository import MaterialRepository, to_public
 from backend.common.exceptions import AppError
+from backend.engines.workflow.structures import StructureError, parse_structure
 from backend.integrations.materials_db.client import (
     MaterialsDbError,
     MaterialsDbSettings,
@@ -25,7 +26,6 @@ from backend.integrations.materials_db.client import (
     get_client,
     valid_id,
 )
-from backend.engines.workflow.structures import StructureError, parse_structure
 
 
 class MaterialsDbDown(AppError):

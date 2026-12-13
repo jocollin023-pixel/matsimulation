@@ -15,7 +15,7 @@ def list_layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     return html.Div([
-        page_header("Batches", eyebrow="One setup, many structures",
+        page_header("Batches", icon="layers", eyebrow="One setup, many structures",
                     lead="Follow every structure of a batch calculation from one place.",
                     actions=[dcc.Link(dbc.Button("+ New batch", color="primary"), href="/submit")]),
         dcc.Interval(id="batches-refresh", interval=REFRESH_MS, n_intervals=0),

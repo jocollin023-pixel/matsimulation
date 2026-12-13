@@ -5,12 +5,7 @@ from pymatgen.core import Lattice, Structure
 from backend.integrations.mongodb.collections import MATERIALS
 
 from . import structures as st
-
-UPLOAD = "/api/v1/materials/upload/"
-
-
-def upload(client, filename, content, name=""):
-    return client.post(UPLOAD, {"filename": filename, "content": content, "name": name}, format="json")
+from .helpers import upload
 
 
 def test_upload_cif_and_read_back(auth_client):

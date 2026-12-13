@@ -37,7 +37,8 @@ def calculation_table(rows: list[dict], *, actions: bool = False) -> html.Div:
     columns = COLUMNS + (["Actions"] if actions else [])
     body = [
         html.Tr([
-            html.Td(dcc.Link(html.Code(r.get("calculation_id") or "—"), href=f"/calculations/{r.get('calculation_id')}")),
+            html.Td(dcc.Link(html.Code(r.get("calculation_id") or "—"),
+                             href=f"/calculations/{r.get('calculation_id')}")),
             html.Td(r.get("material") or "—"),
             html.Td((r.get("program") or "—").upper()),
             html.Td(", ".join(p.replace("_", " ") for p in r.get("properties") or []) or "—"),
@@ -63,7 +64,8 @@ def activity_list(rows: list[dict], empty: str) -> html.Div:
         [
             dbc.ListGroupItem(
                 html.Div([
-                    html.Div([dcc.Link(html.Code(r.get("calculation_id")), href=f"/calculations/{r.get('calculation_id')}"),
+                    html.Div([dcc.Link(html.Code(r.get("calculation_id")),
+                                       href=f"/calculations/{r.get('calculation_id')}"),
                               " ", html.Span(r.get("material") or "")]),
                     html.Div([status_badge(r.get("status")),
                               html.Small(" " + fmt_time(r.get("updated_at") or r.get("completed_at")),

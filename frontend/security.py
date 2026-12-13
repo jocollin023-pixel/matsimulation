@@ -106,6 +106,8 @@ def init_security(server: Flask, settings: FrontendSettings) -> None:
             response.set_cookie(CSRF_COOKIE, token, secure=settings.session_cookie_secure,
                                 httponly=False, samesite="Lax", path="/")
         response.headers.setdefault("X-Frame-Options", "DENY")
+        # The platform is never framed (also not by the lab origin, where user code runs).
+        response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "same-origin")
         return response

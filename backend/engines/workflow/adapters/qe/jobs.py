@@ -18,24 +18,15 @@ from __future__ import annotations
 
 import re
 import shutil
-import warnings
 from pathlib import Path
 
 from jobflow import job
 
 from backend.engines.workflow.adapters.qe import inputs, outputs, qepy_runner
+from backend.engines.workflow.adapters.qe.engine import atoms_of
 
 SCF_LOG = "pw_scf.out"
 NSCF_LOG = "pw_nscf.out"
-
-
-def _atoms(structure: dict):
-    from pymatgen.core import Structure
-    from pymatgen.io.ase import AseAtomsAdaptor
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        return AseAtomsAdaptor.get_atoms(Structure.from_dict(structure))
 
 
 def _structure(atoms) -> dict:
@@ -45,6 +36,8 @@ def _structure(atoms) -> dict:
 
 
 def _prepare(atoms, settings: dict, calculation: str, input_name: str, **kpoints) -> Path:
+    from backend.engines.workflow.adapters.qe.engine import seed_magnetization
+    seed_magnetization(atoms, settings)          # spin-polarized runs need non-zero starting moments
     directory = inputs.pseudo_dir(settings["pseudo_family"])
     pseudos = inputs.pseudopotentials(sorted(set(atoms.get_chemical_symbols())), directory)
     data = inputs.input_data(settings, calculation, pseudo_directory=directory, nbnd=kpoints.pop("nbnd", None))
@@ -72,6 +65,13 @@ def electrons(log: Path) -> float | None:
     return float(m.group(1)) if m else None
 
 
+def _magnetization(settings: dict) -> dict | None:
+    if not settings.get("spin_polarized"):
+        return None
+    from backend.engines.workflow.adapters.qe.engine import magnetization
+    return magnetization(Path.cwd() / SCF_LOG)
+
+
 def _scf_results(atoms):
     return (float(atoms.get_potential_energy()), atoms.get_forces().tolist(),
             # ASE stress: eV/Å³ Voigt; reported like VASP in kbar (1 eV/Å³ = 1602.1766 kbar)
@@ -83,7 +83,7 @@ def qe_relax(structure: dict, settings: dict) -> dict:
     from ase.filters import FrechetCellFilter
     from ase.optimize import BFGS
 
-    atoms = _atoms(structure)
+    atoms = atoms_of(structure)
     input_path = _prepare(atoms, settings, "scf", "pw_relax.in", kspacing=settings["kspacing"])
     atoms.calc = qepy_runner.calculator(input_path, Path.cwd() / SCF_LOG)
     steps: list[dict] = []
@@ -99,17 +99,19 @@ def qe_relax(structure: dict, settings: dict) -> dict:
                            f"reached (fmax {settings['relax_fmax']} eV/Å).")
     energy, forces, stress = _scf_results(atoms)
     return outputs.task_document(structure=_structure(atoms), energy=energy, forces=forces, stress=stress,
-                                 efermi=_efermi(Path.cwd() / SCF_LOG), ionic_steps=steps, dir_name=str(Path.cwd()))
+                                 efermi=_efermi(Path.cwd() / SCF_LOG), ionic_steps=steps, dir_name=str(Path.cwd()),
+                                 magnetization=_magnetization(settings))
 
 
 @job
 def qe_scf(structure: dict, settings: dict) -> dict:
-    atoms = _atoms(structure)
+    atoms = atoms_of(structure)
     input_path = _prepare(atoms, settings, "scf", "pw_scf.in", kspacing=settings["kspacing"])
     atoms.calc = qepy_runner.calculator(input_path, Path.cwd() / SCF_LOG)
     energy, forces, stress = _scf_results(atoms)
     return outputs.task_document(structure=_structure(atoms), energy=energy, forces=forces, stress=stress,
-                                 efermi=_efermi(Path.cwd() / SCF_LOG), dir_name=str(Path.cwd()))
+                                 efermi=_efermi(Path.cwd() / SCF_LOG), dir_name=str(Path.cwd()),
+                                 magnetization=_magnetization(settings))
 
 
 def _copy_save(scf_dir: str) -> None:
@@ -123,7 +125,7 @@ def _copy_save(scf_dir: str) -> None:
 
 
 def _nscf(structure: dict, settings: dict, scf_dir: str, calculation: str, **kpoints):
-    atoms = _atoms(structure)
+    atoms = atoms_of(structure)
     _copy_save(scf_dir)
     nelec = electrons(Path(scf_dir) / SCF_LOG)
     nbnd = max(8, int(round(settings["nbnd_factor"] * nelec / 2)) + 4) if nelec else None

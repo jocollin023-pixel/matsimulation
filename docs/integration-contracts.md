@@ -244,6 +244,7 @@ atomate2 flow builder (`workflow.py`). Planning, checks and estimation are share
 | ABINIT (`abinit`) | relax, static, nscf_line, nscf_uniform | none |
 | FHI-aims (`aims`) | relax, static, bands, phonon_*, elastic_*, eos_* | `phonon static aims`, `elastic relax` |
 | ML force fields (`forcefields`) | relax, static, phonon_*, elastic_*, eos_* (all single-process) | `phonon static`, `elastic relax` |
+| LAMMPS (`lammps`) | relax, static, eos, elastic, phonons, energetics, surface, qha, thermal_conductivity, md, defects, migration (one engine job each; md and thermal_conductivity use the whole allocation, the rest one process) | none |
 
 - EOS volume jobs are created when the flow is built, so they get stage resources directly.
 - Phonon and elastic deformation jobs are created at runtime, so they get resources through the name filters above.

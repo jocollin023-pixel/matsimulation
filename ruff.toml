@@ -1,0 +1,39 @@
+# Code style of the platform (ruff: https://docs.astral.sh/ruff/). Run from the repository root:
+#   ruff check .          lint
+#   ruff check --fix .    apply the safe fixes
+line-length = 120
+target-version = "py312"
+# Standard-library scripts that run with a host's own python3 must stay compatible with Python 3.8.
+per-file-target-version = { "hpc/**" = "py38", "jupyter/pypi_index/**" = "py38", "scripts/deploy/publish_to_private_pypi.py" = "py38" }
+extend-exclude = ["**/node_modules", "**/lib", "var", "requirements", "design", ".venv-*"]
+
+[lint]
+select = [
+    "E", "W",    # pycodestyle
+    "F",         # pyflakes
+    "I",         # import order
+    "B",         # bugbear
+    "UP",        # modern syntax for the target version
+    "SIM",       # simplifications
+    "C4",        # comprehensions
+    "RUF",       # ruff-specific
+    "BLE",       # blind except: each broad except says why ("# noqa: BLE001 - reason")
+]
+ignore = [
+    "RUF001", "RUF002", "RUF003",  # Greek letters, ×, Å, ≈ … are intended in physics strings and docs
+    "B905",                        # zip() without strict=: lengths are equal by construction
+    "E741",                        # l, I as physics symbols (angular momentum, identity)
+    "RUF012",                      # mutable class attributes of Django/DRF classes
+    "SIM108",                      # if/else blocks are often clearer than conditional expressions
+    "C408", "C405", "SIM905",      # dict(key=value), set("Fe Co Ni".split()) and "a b".split() are fine
+    "RUF100",                      # keep explanatory noqa comments even for rules not enabled here
+    "RUF046",                      # int(round(x)): round() of a numpy float is not always an int
+]
+
+[lint.per-file-ignores]
+"tests/**" = ["B011", "RUF059", "RUF043", "B007"]
+"**/__init__.py" = ["F401"]
+"backend/config/settings.py" = ["F405", "E402"]
+
+[lint.isort]
+known-first-party = ["backend", "frontend", "shared", "tests", "mpp_jupyterlab", "mpp_jupyterhub"]

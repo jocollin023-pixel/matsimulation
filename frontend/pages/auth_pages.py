@@ -12,7 +12,8 @@ USERNAME_HELP = "3-32 characters: letters, digits, '.', '_' or '-'."
 
 
 def _already_logged_in():
-    return dbc.Alert(["You are already logged in. ", dcc.Link("Go to the dashboard", href="/dashboard", className="alert-link")],
+    return dbc.Alert(["You are already logged in. ",
+                      dcc.Link("Go to the dashboard", href="/dashboard", className="alert-link")],
                      color="info")
 
 

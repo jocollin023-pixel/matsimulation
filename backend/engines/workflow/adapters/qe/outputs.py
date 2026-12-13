@@ -17,13 +17,14 @@ DOS_WINDOW_EV = 12.0
 
 def task_document(*, structure: dict, energy: float | None, forces, stress, efermi: float | None,
                   ionic_steps: list[dict] | None = None, dir_name: str | None = None, objects: dict | None = None,
-                  bandgap: float | None = None) -> dict:
+                  bandgap: float | None = None, magnetization: dict | None = None) -> dict:
     n = len(structure.get("sites") or []) or None
     is_metal = None if bandgap is None else bandgap <= 0.0
     return {
         "output": {"energy": energy, "energy_per_atom": (energy / n) if (energy is not None and n) else None,
                    "structure": structure, "forces": _plain(forces), "stress": _plain(stress),
-                   "efermi": efermi, "bandgap": bandgap, "ionic_steps": ionic_steps or []},
+                   "efermi": efermi, "bandgap": bandgap, "ionic_steps": ionic_steps or [],
+                   "magnetization": magnetization},
         "calcs_reversed": [{"output": {"efermi": efermi, "bandgap": bandgap, "is_metal": is_metal}}],
         "qe_objects": objects or {},
         "dir_name": dir_name,

@@ -7,7 +7,8 @@ from dash import Input, Output, State, callback, dcc, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
-from frontend.components.common import alert, fmt_time, login_required_notice
+from frontend.callbacks.common import session_expired
+from frontend.components.common import alert, fmt_time
 
 ROLE_LABEL = {"admin": "administrator", "expert": "expert", "user": "user"}
 
@@ -49,8 +50,7 @@ def message_list(rows: list[dict]):
 
 def _error(exc: Exception):
     if isinstance(exc, AuthExpired):
-        auth_session.logout_session()
-        return login_required_notice()
+        return session_expired()
     return alert(error_message(exc))
 
 

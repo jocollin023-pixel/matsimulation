@@ -53,6 +53,15 @@ FIELDS: tuple[Field, ...] = (
           "Most structures one batch calculation may contain."),
     Field("max_core_hours_per_calculation", "Core-hours per calculation", float, 0, 10_000_000, "core-h",
           "Largest estimated cost of a single calculation (0 = unlimited)."),
+    # JupyterLab sessions on the cluster (backend/apps/labhub, jupyter/hub): the hub caps every session request.
+    Field("lab_max_cores", "JupyterLab cores per session", int, 1, 1024, "cores",
+          "Most CPU cores one JupyterLab session may request (at most the cores of a node)."),
+    Field("lab_max_memory_gb", "JupyterLab memory per session", float, 0.5, 4096, "GB",
+          "Most memory one JupyterLab session may request (leave room for the node's own processes)."),
+    Field("lab_max_hours", "JupyterLab session length", float, 0.25, 720, "h",
+          "Walltime of a JupyterLab session; Slurm ends it after this."),
+    Field("lab_max_env_mb", "Project environment size", int, 100, 1_000_000, "MB",
+          "Largest per-project Python environment a user may build in JupyterLab."),
 )
 BY_KEY = {f.key: f for f in FIELDS}
 
@@ -70,6 +79,10 @@ def defaults() -> dict[str, Any]:
         "max_core_hours_per_calculation": 0,
         "approval_required": 1,
         "max_batch_size": 50,
+        "lab_max_cores": 4,
+        "lab_max_memory_gb": 16.0,
+        "lab_max_hours": 8.0,
+        "lab_max_env_mb": 4096,
     }
 
 
@@ -109,6 +122,8 @@ def validate(changes: dict) -> tuple[dict, dict[str, str]]:
     merged = {**current(), **clean}
     if merged["single_node_walltime_hours"] > merged["max_walltime_hours"]:
         errors["single_node_walltime_hours"] = "Must not exceed the maximum walltime."
+    if merged["lab_max_cores"] > merged["cores_per_node"]:
+        errors["lab_max_cores"] = "Must not exceed the cores of a node."
     return clean, errors
 
 

@@ -18,7 +18,7 @@ def layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
     return html.Div([
-        page_header("Cluster", eyebrow="Connected compute",
+        page_header("Cluster", icon="server", eyebrow="Connected compute",
                     lead="Nodes, cores and the queue of your HPC cluster (read-only, aggregated)."),
         dcc.Interval(id="cluster-refresh", interval=REFRESH_MS, n_intervals=0),
         dcc.Loading(html.Div(id="cluster-body"), delay_show=600),
@@ -27,7 +27,8 @@ def layout(**_):
 
 def _card(label, value, color="primary"):
     return dbc.Col(dbc.Card(dbc.CardBody([html.Div(label, className="small text-muted text-uppercase"),
-                                          html.H3(value, className=f"mb-0 text-{color}")]), className="shadow-sm h-100"),
+                                          html.H3(value, className=f"mb-0 text-{color}")]),
+                                          className="shadow-sm h-100"),
                    xs=6, md=3, className="mb-3")
 
 
@@ -49,7 +50,7 @@ def cluster_view(data: dict) -> html.Div:
     parts = data["partitions"]
     cpu_fig = go.Figure([
         go.Bar(name="allocated", x=[p["partition"] for p in parts], y=[p["cpus_allocated"] for p in parts],
-               marker_color="#f0531c"),
+               marker_color="#0a63d1"),
         go.Bar(name="idle", x=[p["partition"] for p in parts], y=[p["cpus_idle"] for p in parts],
                marker_color="#5fb3a6"),
     ])

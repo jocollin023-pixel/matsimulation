@@ -53,6 +53,10 @@ def qe_settings(parameters: dict, method_settings: dict) -> dict:
     """The stage-independent settings every QE job receives (JSON-serializable)."""
     return {
         "pseudo_family": method_settings.get("pseudo_family", "SSSP_efficiency"),
+        # optional libraries an administrator configures per method (never guessed): fully relativistic
+        # (magnetic anisotropy) and norm-conserving (epsilon.x optics, Raman) pseudopotentials
+        "fr_pseudo_family": method_settings.get("fr_pseudo_family"),
+        "nc_pseudo_family": method_settings.get("nc_pseudo_family"),
         "input_dft": method_settings.get("input_dft"),
         "ecutwfc": float(parameters["ecutwfc"]),
         "ecutrho": float(parameters.get("ecutrho") or 8 * float(parameters["ecutwfc"])),
@@ -66,6 +70,34 @@ def qe_settings(parameters: dict, method_settings: dict) -> dict:
         "relax_fmax": float(parameters.get("relax_fmax") or 0.02),
         "relax_steps": int(parameters.get("relax_steps") or 100),
         "nbnd_factor": float(parameters.get("nbnd_factor") or 1.5),
+        # property engines (qe/mechanics.py, qe/energetics.py, ...)
+        "eos_points": int(parameters.get("eos_points") or 7),
+        "eos_strain": float(parameters.get("eos_strain") or 0.06),
+        "elastic_strain": float(parameters.get("elastic_strain") or 0.01),
+        "reference_box": float(parameters.get("reference_box") or 12.0),
+        # vibrational and thermal (qe/phonons.py), optics (qe/optics.py)
+        "phonon_min_length": float(parameters.get("phonon_min_length") or 10.0),
+        "phonon_displacement": float(parameters.get("phonon_displacement") or 0.01),
+        "thermal_t_max": float(parameters.get("thermal_t_max") or 1000.0),
+        "qha_points": int(parameters.get("qha_points") or 5),
+        "qha_strain": float(parameters.get("qha_strain") or 0.03),
+        "kappa_min_length": float(parameters.get("kappa_min_length") or 8.0),
+        "kappa_mesh": int(parameters.get("kappa_mesh") or 11),
+        "optics_nbnd_factor": float(parameters.get("optics_nbnd_factor") or 3.0),
+        "optics_broadening": float(parameters.get("optics_broadening") or 0.1),
+        "optics_max_energy": float(parameters.get("optics_max_energy") or 20.0),
+        # defects, migration, surfaces, transport (qe/defects.py, surfaces.py, transport.py)
+        "defect_min_length": float(parameters.get("defect_min_length") or 8.0),
+        "defect_dopant": None if parameters.get("defect_dopant") in (None, "none") else parameters["defect_dopant"],
+        "defect_max_interstitials": int(parameters.get("defect_max_interstitials") or 1),
+        "neb_images": int(parameters.get("neb_images") or 5),
+        "neb_fmax": float(parameters.get("neb_fmax") or 0.05),
+        "surface_miller": parameters.get("surface_miller") or "1 1 1",
+        "slab_thickness": float(parameters.get("slab_thickness") or 10.0),
+        "slab_vacuum": float(parameters.get("slab_vacuum") or 15.0),
+        "adsorbate": None if parameters.get("adsorbate") in (None, "none") else parameters["adsorbate"],
+        "transport_tau": float(parameters.get("transport_tau_fs") or 10.0) * 1e-15,
+        "transport_t_max": float(parameters.get("transport_t_max") or 800.0),
     }
 
 

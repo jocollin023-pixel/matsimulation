@@ -86,6 +86,12 @@ def validate_steps(steps, *, max_nodes: int, max_walltime_hours: float,
             structure_sources += kind == "structure"
         if structure_sources > 1:
             errors.append(f"Step {name}: take the structure from at most one step.")
+        written = getattr(runner, "written_species", None)
+        if structure_sources and written and written(files) is not None:
+            kept = ("POSCAR must keep {{POSCAR}}" if runner.program_id == "vasp"
+                    else "pw.in must keep the {{ATOMIC_POSITIONS}} placeholder")
+            errors.append(f"Step {name}: it takes its structure from an earlier step, so {kept} instead of an "
+                          "imported structure.")
         res = step.get("resources") or {}
         try:
             nodes, hours = int(res.get("nodes", 1)), float(res.get("walltime_hours", 1))

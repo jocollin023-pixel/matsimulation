@@ -76,15 +76,15 @@ GENERIC = {"key": "post", "label": "Post", "program_id": "generic",
 def test_generic_step_card_and_input_rename():
     templates = {**TEMPLATES, "generic": {"files": {"run.sh": "", "input.in": ""}, "outputs": ["structure"],
                                           "consumes": ["structure"], "placeholders": ["CIF"], "free_files": True}}
-    out = _render(cb.render_cards(STEPS[:1] + [GENERIC], templates))
+    out = _render(cb.render_cards([*STEPS[:1], GENERIC], templates))
     assert "Step 2 \\u00b7 Generic" in out and "input_name" in out and "output.cif" in out
     ids, values, *rest = states([GENERIC])
-    renamed = cb.collect_steps([GENERIC], ids + [{"type": "wf-field", "index": 0, "field": "input_name"}],
-                               values + ["cp2k.inp"], *rest)
+    renamed = cb.collect_steps([GENERIC], [*ids, {"type": "wf-field", "index": 0, "field": "input_name"}],
+                               [*values, "cp2k.inp"], *rest)
     assert renamed[0]["files"] == {"run.sh": "my_code < input.in", "cp2k.inp": "x = 1"}
     for bad in ("run.sh", "", None):           # the script's name and empty names are ignored
-        kept = cb.collect_steps([GENERIC], ids + [{"type": "wf-field", "index": 0, "field": "input_name"}],
-                                values + [bad], *rest)
+        kept = cb.collect_steps([GENERIC], [*ids, {"type": "wf-field", "index": 0, "field": "input_name"}],
+                                [*values, bad], *rest)
         assert kept[0]["files"] == GENERIC["files"]
 
 
@@ -96,8 +96,11 @@ def test_collect_steps_round_trips_the_cards():
 
 def test_cards_offer_only_compatible_uses():
     out = _render(cb.render_cards(STEPS, TEMPLATES))
-    assert "charge density of scf" in out and "structure of scf" in out and "{{ATOMIC_POSITIONS}}" in out
-    mixed = STEPS[:1] + [{**STEPS[1], "program_id": "vasp", "files": TEMPLATES["vasp"]["files"]}]
+    assert "charge density of scf" in out and "structure of scf" in out
+    assert "{{ATOMIC_POSITIONS}}" not in out              # only placeholders still in the files are listed
+    template = _render(cb.render_cards([{**STEPS[0], "files": TEMPLATES["qe"]["files"]}], TEMPLATES))
+    assert "Filled in on the compute node" in template and "{{ATOMIC_POSITIONS}}" in template
+    mixed = [*STEPS[:1], {**STEPS[1], "program_id": "vasp", "files": TEMPLATES["vasp"]["files"]}]
     values = [o["value"] for o in cb.uses_options(mixed, 1, TEMPLATES)]
     assert values == ["scf:structure"]          # densities only between steps of one program
 
@@ -105,11 +108,11 @@ def test_cards_offer_only_compatible_uses():
 def test_add_and_remove_keep_typed_values(monkeypatch):
     typed = [{**STEPS[0], "files": {"pw.in": "edited by hand"}}, STEPS[1]]
     monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "wf-add", "program": "vasp"}})())
-    added = cb.add_or_remove([0, 1], [0, 0], STEPS, TEMPLATES, *states(typed))
+    added = cb.add_or_remove([0, 1], [0, 0], STEPS, TEMPLATES, None, *states(typed))
     assert added[0]["files"]["pw.in"] == "edited by hand" and added[2]["program_id"] == "vasp"
     assert added[2]["files"] == TEMPLATES["vasp"]["files"]
     monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "wf-remove", "index": 0}})())
-    removed = cb.add_or_remove([0, 0], [1, 0], STEPS, TEMPLATES, *states(STEPS))
+    removed = cb.add_or_remove([0, 0], [1, 0], STEPS, TEMPLATES, None, *states(STEPS))
     assert [s["key"] for s in removed] == ["bands"] and removed[0]["uses"] == []
 
 
@@ -155,3 +158,55 @@ def test_run_submits_with_a_key(logged_in, fake_api):
     assert "calc-9" in out and "pending approval" in out
     assert http.calls[-1][2]["json"] == {"material_id": "mat-1"}
     assert http.calls[-1][2]["headers"]["Idempotency-Key"].startswith("k" * 32)
+
+
+SI = {"material_id": "mat-si", "name": "Si", "formula": "Si", "n_sites": 2, "spacegroup": {"symbol": "Fd-3m"}}
+IMPORTED = "&CONTROL\n/\nATOMIC_POSITIONS crystal\n  Si 0.0 0.0 0.0\n"
+
+
+def test_step_fields_have_their_own_labels(logged_in):
+    card = _render(cb.step_card(0, STEPS[0], STEPS, TEMPLATES))
+    for label in ("Key", "Label", "Nodes", "Walltime (h)"):
+        assert f'"children": "{label}"' in card, label
+    assert "key · label · nodes" not in card and "Structure: imported" in card
+    assert "choose or upload a material" in _render(cb.step_card(0, {**STEPS[0], "files": TEMPLATES["qe"]["files"]},
+                                                                 STEPS, TEMPLATES))
+    vasp = {**STEPS[0], "program_id": "vasp", "files": TEMPLATES["vasp"]["files"]}
+    assert "import its species, lattice and positions" in _render(cb.step_card(0, vasp, [vasp], TEMPLATES))
+    written = "Si\n1.0\n5 0 0\n0 5 0\n0 0 5\nSi\n1\ndirect\n0 0 0\n"
+    poscar = {**vasp, "files": {**vasp["files"], "POSCAR": written}}
+    assert "are in POSCAR below" in _render(cb.step_card(0, poscar, [poscar], TEMPLATES))
+    assert "from step scf" in _render(cb.step_card(1, {**STEPS[1], "uses": [{"step": "scf", "output": "structure"}]},
+                                                   STEPS, TEMPLATES))
+
+
+def test_editor_has_material_upload(logged_in):
+    editor = _render(pages.editor_layout("new"))
+    assert "wf-material-upload" in editor and "wf-run-material" in editor and "wf-material-info" in editor
+
+
+def test_upload_selects_the_new_material(logged_in, fake_api):
+    import base64
+    http = fake_api({("POST", "/materials/upload/"): (201, {"material": SI}),
+                     ("GET", "/materials/"): (200, {"results": [SI]})}, cb)
+    contents = "data:text/plain;base64," + base64.b64encode(b"data_Si\n").decode()
+    note, options, value = cb.upload_material(contents, "si.cif")
+    assert value == "mat-si" and options[0]["value"] == "mat-si" and "Uploaded Si" in _render(note)
+    assert http.calls[0][2]["json"]["filename"] == "si.cif"
+
+
+def test_choosing_a_material_imports_it_into_qe_steps(logged_in, fake_api, monkeypatch):
+    steps = [STEPS[0], {**STEPS[1], "uses": [{"step": "scf", "output": "structure"}]},
+             {**STEPS[0], "key": "v", "program_id": "vasp", "files": {"POSCAR": "{{POSCAR}}"}}]
+    http = fake_api({("GET", "/materials/mat-si/"): (200, {"material": SI}),
+                     ("POST", "/workflows/import-structure/"): (200, {"files": {"pw.in": IMPORTED}})}, cb)
+    new_steps, info = cb.choose_material("mat-si", steps, *states(steps))
+    imports = [c for c in http.calls if c[1].endswith("/import-structure/")]
+    # the QE scf step and the VASP step; not bands, which takes its structure from scf
+    assert [c[2]["json"]["program_id"] for c in imports] == ["qe", "vasp"]
+    assert imports[0][2]["json"]["material_id"] == "mat-si"
+    assert new_steps[0]["files"]["pw.in"] == IMPORTED and new_steps[1]["files"]["pw.in"] == "bands input"
+    assert "into 2 steps." in _render(info) and "Fd-3m" in _render(info)
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "wf-add", "program": "qe"}})())
+    added = cb.add_or_remove([1, 0], [0, 0], STEPS, TEMPLATES, "mat-si", *states(STEPS))
+    assert added[-1]["files"]["pw.in"] == IMPORTED                                    # new QE steps too

@@ -1,4 +1,6 @@
 import json
+import re
+from pathlib import Path
 
 import plotly
 
@@ -37,6 +39,7 @@ def test_login_page_public_and_sets_csrf_cookie(client):
     assert resp.status_code == 200
     assert client.get_cookie(CSRF_COOKIE) is not None
     assert resp.headers["X-Frame-Options"] == "DENY"
+    assert resp.headers["Content-Security-Policy"] == "frame-ancestors 'none'"
     assert resp.headers["X-Content-Type-Options"] == "nosniff"
 
 
@@ -142,6 +145,17 @@ def test_landing_layout_for_visitors_and_members(app):
         assert "to material insight." in member and "/dashboard" in member and "/register" not in member
 
 
+def test_landing_pictures_exist(app):
+    assets = Path(landing.__file__).resolve().parents[1] / "assets"
+    with app.server.test_request_context("/"):
+        rendered = _render(landing.layout())
+    images = set(re.findall(r'"(/assets/figures/[^"]+\.jpg)"', rendered))
+    assert "/assets/figures/landing/hpc.jpg" in images and "/assets/figures/categories/defects.jpg" in images
+    assert "What you can calculate" in rendered and "Image: HPCwire" in rendered
+    for src in images:
+        assert (assets / src.removeprefix("/assets/")).is_file(), src
+
+
 def test_dashboard_layout(app):
     with app.server.test_request_context("/dashboard"):
         auth_session.login_session(token_pair(), USER)
@@ -218,6 +232,10 @@ def test_shell_has_sidebar_theme_toggle_and_crumb(app):
         shell = _render(serve_layout())
         assert "msp-sidebar" in shell and "theme-toggle" in shell and "msp-crumb" in shell
         assert "ico-bolt" in shell or "ico-plus" in shell
+        # in both logged-in headers the theme switch sits right before the "Log out" button
+        for toggle, logout in (("theme-toggle", "logout-button"), ("theme-toggle-home", "logout-button-home")):
+            ids = re.findall(r'"id": "([^"]+)"', shell)
+            assert ids.index(logout) == ids.index(toggle) + 1, (toggle, ids)
     assert page_title("/jobs") == "My jobs"
     assert page_title("/calculations/calc-1") == "Calculation"
     assert page_title("/admin/users/u1") == "User"

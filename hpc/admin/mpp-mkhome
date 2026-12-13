@@ -1,0 +1,39 @@
+#!/bin/bash
+# mpp-mkhome <unix-name>: create the home and projects folder of a platform-created account (idempotent).
+#
+# Install (administrators): install -o root -g root -m 0755 mpp-mkhome /usr/local/sbin/mpp-mkhome
+# Configuration: /etc/mpp/mkhome.conf (root-owned), for example:
+#     UID_MIN=200000          # LAB_LDAP_UID_MIN
+#     UID_MAX=299999          # LAB_LDAP_UID_MAX
+#     HOME_PREFIX=/shared/home
+# Only accounts in the platform's UID range whose home is under HOME_PREFIX are touched. Existing directories keep
+# their contents; only missing ones are created (0700, owned by the user).
+set -euo pipefail
+umask 077
+
+CONF=/etc/mpp/mkhome.conf
+[[ -r $CONF ]] || { echo "mpp-mkhome: $CONF missing" >&2; exit 2; }
+# shellcheck disable=SC1090
+source "$CONF"
+: "${UID_MIN:?}" "${UID_MAX:?}" "${HOME_PREFIX:?}"
+
+name=${1:-}
+[[ $# -eq 1 && $name =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || { echo "usage: mpp-mkhome <unix-name>" >&2; exit 2; }
+
+entry=$(getent passwd -- "$name") || { echo "mpp-mkhome: $name is not known (LDAP)" >&2; exit 3; }
+IFS=: read -r _ _ uid gid _ home _ <<<"$entry"
+(( uid >= UID_MIN && uid <= UID_MAX )) || { echo "mpp-mkhome: $name (uid $uid) is not a platform account" >&2; exit 4; }
+case $home in
+  "$HOME_PREFIX"/*) ;;
+  *) echo "mpp-mkhome: home $home is outside $HOME_PREFIX" >&2; exit 4 ;;
+esac
+[[ $home != *..* ]] || { echo "mpp-mkhome: invalid home $home" >&2; exit 4; }
+
+for dir in "$home" "$home/mpp" "$home/mpp/projects"; do
+  if [[ -L $dir ]]; then echo "mpp-mkhome: $dir is a symlink; refusing" >&2; exit 5; fi
+  if [[ ! -d $dir ]]; then
+    install -d -o "$uid" -g "$gid" -m 0700 -- "$dir"
+    echo "created $dir"
+  fi
+done
+logger -t mpp-mkhome "home ready for $name ($uid:$gid) at $home"

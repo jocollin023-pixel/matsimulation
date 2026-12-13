@@ -6,19 +6,33 @@ from dash import Input, Output, State, callback, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, session_client
+from frontend.callbacks.common import session_expired
 from frontend.components import results as rv
 from frontend.components import structure_viewer
-from frontend.components.common import alert, login_required_notice
+from frontend.components.common import alert
 from frontend.components.files import files_view
 from frontend.pages.calculation_detail import TABS
 
 HIDDEN = {"display": "none"}
 SHOWN: dict = {}
-KIND_ORDER = ("convergence", "band_structure", "dos", "phonons", "elastic", "eos", "dielectric", "optics")
+KIND_ORDER = ("energetics", "structure_analysis", "convergence", "band_structure", "band_analysis", "spin_orbit", "dos",
+              "charges", "charge_density", "magnetism", "phonons", "thermal", "thermal_conductivity",
+              "vibrational_spectra", "md", "elastic", "eos", "dielectric", "optics", "transport", "defects",
+              "migration", "surface", "gw", "excitons", "hubbard")
 KIND_TITLES = {"convergence": "Geometry optimization convergence", "band_structure": "Electronic band structure",
                "dos": "Density of states", "phonons": "Phonons", "elastic": "Elastic properties",
                "eos": "Equation of state", "dielectric": "Dielectric and piezoelectric response",
-               "optics": "Optical properties"}
+               "optics": "Optical properties", "structure_analysis": "Crystal structure and geometry",
+               "energetics": "Energetics", "band_analysis": "Band edges and effective masses",
+               "charges": "Atomic charges and charge transfer", "charge_density": "Charge density and potential",
+               "magnetism": "Magnetic properties", "thermal": "Quasi-harmonic thermodynamics",
+               "thermal_conductivity": "Lattice thermal conductivity",
+               "vibrational_spectra": "Infrared and Raman spectra", "transport": "Electronic transport",
+               "defects": "Point defects", "migration": "Migration barriers",
+               "surface": "Surface energy, work function and adsorption",
+               "spin_orbit": "Spin-orbit coupling", "gw": "Quasiparticle energies (G₀W₀)",
+               "excitons": "Excitons and optical absorption (Bethe-Salpeter)", "hubbard": "DFT+U",
+               "md": "Molecular dynamics"}
 
 
 @callback(
@@ -49,14 +63,40 @@ def results_views(client, calc_id: str, overview: dict) -> list:
         "eos": rv.eos_view,
         "dielectric": rv.dielectric_view,
         "optics": rv.optics_view,
+        "structure_analysis": rv.structure_analysis_view,
+        "energetics": rv.energetics_view,
+        "band_analysis": rv.band_analysis_view,
+        "charges": rv.charges_view,
+        "charge_density": rv.charge_density_view,
+        "magnetism": rv.magnetism_view,
+        "thermal": rv.thermal_view,
+        "thermal_conductivity": rv.thermal_conductivity_view,
+        "vibrational_spectra": rv.spectra_view,
+        "transport": rv.transport_view,
+        "defects": rv.defects_view,
+        "migration": rv.migration_view,
+        "surface": rv.surface_view,
+        "spin_orbit": rv.spin_orbit_view,
+        "gw": rv.gw_view,
+        "excitons": rv.excitons_view,
+        "hubbard": rv.hubbard_view,
+        "md": rv.md_view,
     }
     for kind in KIND_ORDER:
-        for item in fetched.get(kind, []):
+        items = fetched.get(kind, [])
+        if kind in ("structure_analysis", "charges"):
+            items = [i for i in items if i.get("data")][-1:]     # the final structure / one set of charges
+        for item in items:
             if not item.get("data"):
                 continue
-            subtitle = item.get("stage_label") if kind == "convergence" else None
+            subtitle = item.get("stage_label") if kind in ("convergence", "structure_analysis") else None
             if kind == "dos" and bands:
                 subtitle = "element- and orbital-projected (click legend entries to show or hide)"
+            if kind == "dos" and (item["data"].get("at_fermi") or {}).get("total") is not None:
+                at_fermi = f"N(E_F) = {item['data']['at_fermi']['total']:.3f} states/eV"
+                subtitle = f"{subtitle} · {at_fermi}" if subtitle else at_fermi
+            if kind == "magnetism":
+                subtitle = item.get("stage_label")
             cards.append(rv.card(KIND_TITLES[kind], builders[kind](item["data"]), subtitle=subtitle))
     return cards
 
@@ -81,8 +121,7 @@ def load_results(active, _clicks, _version, calc_id):
         structures = client.calculation_structures(calc_id)
         body = results_views(client, calc_id, overview)
     except AuthExpired:
-        auth_session.logout_session()
-        return login_required_notice(), None, None, no_update, SHOWN
+        return session_expired(), None, None, no_update, SHOWN
     except ApiError as exc:
         return alert(exc.message), None, None, no_update, SHOWN
 

@@ -25,7 +25,9 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import secrets
+import shutil
 import signal
 import socket
 import subprocess
@@ -45,6 +47,14 @@ PACKAGES = ("ipykernel", "jupyter_server", "numpy", "pandas", "matplotlib", "sci
 # Environment passed to the server and its kernels; everything else (secrets included) is dropped.
 PASS_ENV = ("PATH", "SYSTEMROOT", "WINDIR", "COMSPEC", "PATHEXT", "TEMP", "TMP", "TMPDIR", "LANG", "LC_ALL",
             "TZ", "NUMBER_OF_PROCESSORS", "PROCESSOR_ARCHITECTURE", "APPDATA", "LOCALAPPDATA", "PROGRAMDATA")
+
+
+KERNEL_NAME_RE = re.compile(r"^pylab-[a-z0-9]{6,40}$")    # project environment kernels
+
+
+def stripped_environ() -> dict:
+    """The environment the server, its kernels and the Package Manager's pip start from (no backend secrets)."""
+    return {k: os.environ[k] for k in PASS_ENV if k in os.environ}
 
 
 class JupyterError(RuntimeError):
@@ -122,13 +132,42 @@ class JupyterEngine:
             self._api("DELETE", f"/api/contents/{_q(path)}")
 
     # --- sessions and kernels ----------------------------------------------------------------
-    def session_for(self, path: str) -> dict:
-        """The notebook's session (and kernel), started when missing."""
+    def session_for(self, path: str, kernel_name: str = KERNEL_NAME) -> dict:
+        """The notebook's session (and kernel), started when missing. A session with another kernel (the
+        project's environment was created or deleted meanwhile) is replaced."""
         for session in self._api("GET", "/api/sessions"):
             if session.get("path") == path and session.get("kernel"):
-                return session
+                if session["kernel"].get("name") == kernel_name:
+                    return session
+                self._api("DELETE", f"/api/sessions/{session['id']}")
         return self._api("POST", "/api/sessions", json={"path": path, "type": "notebook", "name": path,
-                                                         "kernel": {"name": KERNEL_NAME}})
+                                                         "kernel": {"name": kernel_name}})
+
+    def stop_sessions_under(self, folder: str) -> int:
+        """Stop every session of the notebooks in a project folder (relative to <root>/projects)."""
+        prefix = folder.rstrip("/") + "/"
+        stopped = 0
+        with contextlib.suppress(JupyterError, requests.RequestException):
+            for session in self._api("GET", "/api/sessions"):
+                if str(session.get("path", "")).startswith(prefix):
+                    self._api("DELETE", f"/api/sessions/{session['id']}")
+                    stopped += 1
+        return stopped
+
+    # --- kernelspecs of project environments (backend/apps/pylab/packages.py) ----------------------
+    def write_kernelspec(self, name: str, python: str, display_name: str) -> None:
+        """A kernel running ``python`` (a project's venv) through launcher.py, with the same limits."""
+        if not KERNEL_NAME_RE.match(name):
+            raise ValueError(f"Invalid kernel name {name!r}.")
+        self._write_spec(name, python, display_name, block_pip=False)
+
+    def remove_kernelspec(self, name: str) -> None:
+        if not KERNEL_NAME_RE.match(name):
+            raise ValueError(f"Invalid kernel name {name!r}.")
+        shutil.rmtree(self.home / "share" / "kernels" / name, ignore_errors=True)
+
+    def has_kernelspec(self, name: str) -> bool:
+        return bool(KERNEL_NAME_RE.match(name)) and (self.home / "share" / "kernels" / name / "kernel.json").is_file()
 
     def stop_session(self, path: str) -> bool:
         stopped = False
@@ -224,25 +263,32 @@ class JupyterEngine:
                 lock.unlink()
 
     def _write_kernelspec(self) -> Path:
-        share = self.home / "share"
-        spec = share / "kernels" / KERNEL_NAME
+        # The default kernel runs on the backend's own Python: pip must not install into it (%pip install would
+        # change the platform's environment). Packages go into a project environment (Package Manager).
+        self._write_spec(KERNEL_NAME, self.python, "Python 3 (Python Lab)", block_pip=True)
+        return self.home / "share"
+
+    def _write_spec(self, name: str, python: str, display_name: str, *, block_pip: bool) -> None:
+        spec = self.home / "share" / "kernels" / name
         spec.mkdir(parents=True, exist_ok=True)
-        (spec / "kernel.json").write_text(json.dumps({
-            "argv": [self.python, "-I", str(LAUNCHER), "-f", "{connection_file}"],
-            "display_name": "Python 3 (Python Lab)", "language": "python",
-            "env": {"PYLAB_MEMORY_BYTES": str(self.limits.memory_mb * 1024 * 1024),
-                    "PYLAB_FILE_BYTES": str(self.limits.file_mb * 1024 * 1024),
-                    "OMP_NUM_THREADS": str(self.limits.cpus), "OPENBLAS_NUM_THREADS": str(self.limits.cpus),
-                    "MKL_NUM_THREADS": str(self.limits.cpus)},
-            "metadata": {"debugger": False}}, indent=1), encoding="utf-8")
-        return share
+        env = {"PYLAB_MEMORY_BYTES": str(self.limits.memory_mb * 1024 * 1024),
+               "PYLAB_FILE_BYTES": str(self.limits.file_mb * 1024 * 1024),
+               "OMP_NUM_THREADS": str(self.limits.cpus), "OPENBLAS_NUM_THREADS": str(self.limits.cpus),
+               "MKL_NUM_THREADS": str(self.limits.cpus)}
+        if block_pip:
+            env.update({"PIP_NO_INDEX": "1", "PIP_FIND_LINKS": ""})
+        tmp = spec / "kernel.json.tmp"
+        tmp.write_text(json.dumps({"argv": [python, "-I", str(LAUNCHER), "-f", "{connection_file}"],
+                                   "display_name": display_name, "language": "python", "env": env,
+                                   "metadata": {"debugger": False}}, indent=1), encoding="utf-8")
+        os.replace(tmp, spec / "kernel.json")
 
     def _start(self) -> dict:
         self.notebook_root.mkdir(parents=True, exist_ok=True)
         share = self._write_kernelspec()
         token = secrets.token_hex(24)
         port = _free_port()
-        env = {k: os.environ[k] for k in PASS_ENV if k in os.environ}
+        env = stripped_environ()
         env.update({"JUPYTER_CONFIG_DIR": str(self.home / "config"), "JUPYTER_DATA_DIR": str(self.home / "data"),
                     "JUPYTER_RUNTIME_DIR": str(self.home / "runtime"), "JUPYTER_PATH": str(share),
                     "JUPYTER_PLATFORM_DIRS": "1", "IPYTHONDIR": str(self.home / "ipython"),

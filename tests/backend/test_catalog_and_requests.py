@@ -5,12 +5,12 @@ from django.conf import settings
 from django.core.management import call_command
 
 from backend.common.db import collection
-from backend.integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
 from backend.engines.workflow.adapters import registry
 from backend.engines.workflow.adapters.vasp.adapter import VaspAdapter
+from backend.integrations.mongodb.collections import METHODS, MODELING_PROGRAMS, PROFILES, PROPERTIES
 
 from . import structures as st
-from .test_materials import upload
+from .helpers import req, upload
 
 
 @pytest.fixture
@@ -20,11 +20,6 @@ def user_with_si(auth_client, catalog):
     return client, mid
 
 
-def req(material_id, properties=("band_structure",), method="pbe", profile="standard", **params):
-    return {"material_id": material_id, "program_id": "vasp", "properties": list(properties), "method_id": method,
-            "profile_id": profile, "parameters": params}
-
-
 def fields(body, kind="errors"):
     return {e["field"] for e in body[kind]}
 
@@ -32,18 +27,42 @@ def fields(body, kind="errors"):
 # --- catalog seeding ---------------------------------------------------------------
 
 def test_seed_is_idempotent_and_keeps_admin_edits(catalog):
-    # VASP 9 + QE 4 + CP2K 4 + ABINIT 4 + FHI-aims 6 + force fields 5 properties
-    assert collection(MODELING_PROGRAMS).count_documents({}) == 6
-    assert collection(PROPERTIES).count_documents({}) == 32
-    assert collection(METHODS).count_documents({}) == 15
-    assert collection(PROFILES).count_documents({}) == 30
+    from backend.apps.administration.management.commands.seed_catalog import CATALOGS
+    assert collection(MODELING_PROGRAMS).count_documents({}) == 7
+    assert collection(PROPERTIES).count_documents({}) == sum(len(m.PROPERTIES) for m in CATALOGS)
+    assert collection(METHODS).count_documents({}) == sum(len(m.METHODS) for m in CATALOGS)
+    assert collection(PROFILES).count_documents({}) == 35
     collection(MODELING_PROGRAMS).update_one({"program_id": "vasp"}, {"$set": {"pricing.credits_per_core_hour": 3}})
     out = StringIO()
     call_command("seed_catalog", stdout=out)
-    assert "83 unchanged" in out.getvalue()
+    total = sum(len(m.PROPERTIES) + len(m.METHODS) + len(m.PROFILES) + 1 for m in CATALOGS)
+    assert f"{total} unchanged" in out.getvalue()
     assert collection(MODELING_PROGRAMS).find_one({"program_id": "vasp"})["pricing"]["credits_per_core_hour"] == 3
     call_command("seed_catalog", "--update", stdout=StringIO())
     assert collection(MODELING_PROGRAMS).find_one({"program_id": "vasp"})["pricing"]["credits_per_core_hour"] == 1.0
+
+
+def test_seed_refreshes_selected_fields_of_one_program(catalog):
+    from django.core.management.base import CommandError
+
+    from backend.engines.workflow.adapters.qe import catalog as qe_catalog
+    qe = {"program_id": "qe"}
+    collection(MODELING_PROGRAMS).update_one(qe, {"$set": {"execution.exec_config": "qe", "enabled": False,
+                                                           "parameter_schema": []}})
+    collection(MODELING_PROGRAMS).update_one({"program_id": "vasp"}, {"$set": {"parameter_schema": []}})
+    collection(PROPERTIES).delete_one({"program_id": "qe", "property_id": "surfaces"})
+    out = StringIO()
+    call_command("seed_catalog", "--program", "qe", "--fields", "parameter_schema,estimation_model", stdout=out)
+    doc = collection(MODELING_PROGRAMS).find_one(qe)
+    assert len(doc["parameter_schema"]) == len(qe_catalog.PROGRAM["parameter_schema"])
+    assert doc["execution"]["exec_config"] == "qe" and doc["enabled"] is False          # admin edits kept
+    assert collection(MODELING_PROGRAMS).find_one({"program_id": "vasp"})["parameter_schema"] == []   # other program
+    assert collection(PROPERTIES).find_one({"program_id": "qe", "property_id": "surfaces"})     # missing: inserted
+    assert "1 created" in out.getvalue() and "1 updated" in out.getvalue()
+    with pytest.raises(CommandError):
+        call_command("seed_catalog", "--program", "nope", stdout=StringIO())
+    with pytest.raises(CommandError):
+        call_command("seed_catalog", "--update", "--fields", "parameter_schema", stdout=StringIO())
 
 
 # --- catalog API ---------------------------------------------------------------------
@@ -51,11 +70,11 @@ def test_seed_is_idempotent_and_keeps_admin_edits(catalog):
 def test_program_and_property_listing(auth_client, catalog):
     client, _ = auth_client()
     programs = client.get("/api/v1/modeling-programs/").json()["results"]
-    assert [p["program_id"] for p in programs] == ["vasp", "qe", "cp2k", "abinit", "aims", "forcefields"]
+    assert [p["program_id"] for p in programs] == ["vasp", "qe", "cp2k", "abinit", "aims", "forcefields", "lammps"]
     assert "estimation_model" not in programs[0] and "parameter_schema" not in programs[0]
     props = client.get("/api/v1/modeling-programs/vasp/properties/").json()["results"]
-    assert [p["property_id"] for p in props] == ["relaxation", "static", "band_structure", "dos", "phonons",
-                                                 "elastic", "eos", "dielectric", "optics"]
+    assert [p["property_id"] for p in props][:4] == ["relaxation", "static", "band_structure", "dos"]
+    assert len(props) == 27 and {"gw", "bse", "raman_ir", "magnetic_anisotropy"} <= {p["property_id"] for p in props}
     assert all(p["validated"] is False for p in props)
 
 
@@ -142,7 +161,8 @@ def test_invalid_selections(user_with_si, payload_changes, field):
 
 def test_unknown_program(user_with_si):
     client, mid = user_with_si
-    body = client.post("/api/v1/calculations/validate/", {**req(mid), "program_id": "nonexistent"}, format="json").json()
+    body = client.post("/api/v1/calculations/validate/", {**req(mid), "program_id": "nonexistent"},
+                       format="json").json()
     assert body["valid"] is False and fields(body) == {"program_id"}
 
 

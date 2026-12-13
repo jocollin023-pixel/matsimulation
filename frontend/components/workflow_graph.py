@@ -6,7 +6,7 @@ import plotly.graph_objects as go
 
 # Design palette (frontend/theme.py).
 STATE_COLORS = {
-    "completed": "#0f8f7e", "running": "#f0531c", "queued": "#d08a1c", "pending": "#a7ab9f",
+    "completed": "#0f8f7e", "running": "#0a63d1", "queued": "#d08a1c", "pending": "#a7ab9f",
     "failed": "#b3261e", "stopped": "#4b5a4d",
 }
 PREVIEW_COLORS = {"shared": "#5fb3a6", "single": "#0f8f7e", "reusable": "#d08a1c"}
@@ -48,7 +48,8 @@ def workflow_figure(plan: dict, stage_states: dict[str, str] | None = None, heig
     xs = [p[0] for p in pos.values()] or [0]
     ys = [p[1] for p in pos.values()] or [0]
     fig.update_layout(
-        height=height, margin={"l": 20, "r": 20, "t": 10, "b": 10}, plot_bgcolor="rgba(0,0,0,0)", paper_bgcolor="rgba(0,0,0,0)",
+        height=height, margin={"l": 20, "r": 20, "t": 10, "b": 10}, plot_bgcolor="rgba(0,0,0,0)",
+        paper_bgcolor="rgba(0,0,0,0)",
         xaxis={"visible": False, "range": [min(xs) - 0.6, max(xs) + 0.6]},
         yaxis={"visible": False, "range": [min(ys) - 0.9, max(ys) + 0.6]},
         dragmode=False,

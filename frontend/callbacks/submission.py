@@ -12,19 +12,20 @@ import uuid
 
 from dash import ALL, Input, Output, State, callback, html, no_update
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
-from frontend.components.common import alert, login_required_notice
+from frontend.callbacks.common import session_expired
 from frontend.components import structure_viewer
+from frontend.components.common import alert
 from frontend.components.submission import (
     estimate_view,
     material_option,
     material_summary,
+    merge_property_values,
     method_options,
     parameter_form,
     plan_view,
     profile_options,
-    property_options,
+    property_cards,
 )
 
 DEFAULT_PROFILE = "standard"
@@ -44,11 +45,6 @@ def decode_upload(contents: str) -> str:
         except UnicodeDecodeError:
             continue
     raise ValueError("The file is not a text file.")  # pragma: no cover - latin-1 decodes any bytes
-
-
-def _expired():
-    auth_session.logout_session()
-    return login_required_notice()
 
 
 # --- step 1: material ------------------------------------------------------------
@@ -74,7 +70,7 @@ def upload_material(contents, filename, name):
         result = client.upload_material(filename, text, (name or "").strip())
         materials = client.list_materials().get("results", [])
     except AuthExpired:
-        return _expired(), no_update, no_update
+        return session_expired(), no_update, no_update
     except ApiError as exc:
         return alert(error_message(exc)), no_update, no_update
     material = result["material"]
@@ -107,7 +103,7 @@ def show_material(material_id):
         client = session_client()
         return material_summary(client.material(material_id)), client.material_structure(material_id), HIDDEN
     except AuthExpired:
-        return _expired(), no_update, SHOWN
+        return session_expired(), no_update, SHOWN
     except ApiError as exc:
         return alert(exc.message), no_update, SHOWN
 
@@ -115,14 +111,15 @@ def show_material(material_id):
 # --- steps 2-5: catalog selections ------------------------------------------------
 
 @callback(
-    Output("property-select", "options"),
-    Output("property-select", "value"),
+    Output("property-cards", "children"),
+    Output("property-select", "data", allow_duplicate=True),
     Output("property-hint", "children"),
     Output("profile-select", "options"),
     Output("profile-select", "value"),
     Input("program-select", "value"),
-    State("property-select", "value"),
+    State("property-select", "data"),
     State("profile-select", "value"),
+    prevent_initial_call="initial_duplicate",
 )
 def load_program(program_id, selected_properties, selected_profile):
     if not program_id:
@@ -132,7 +129,7 @@ def load_program(program_id, selected_properties, selected_profile):
         properties = client.program_properties(program_id)
         profiles = client.program_profiles(program_id)
     except AuthExpired:
-        return [], [], _expired(), [], None
+        return [], [], session_expired(), [], None
     except ApiError as exc:
         return [], [], alert(exc.message), [], None
     available = {p["property_id"] for p in properties}
@@ -142,14 +139,25 @@ def load_program(program_id, selected_properties, selected_profile):
         DEFAULT_PROFILE if DEFAULT_PROFILE in profile_ids else (profile_ids[0] if profile_ids else None))
     hint = "Select one or more properties. Shared stages run once." if properties else \
         "This program has no available properties."
-    return property_options(properties), kept, hint, profile_options(profiles), profile
+    return property_cards(properties, kept), kept, hint, profile_options(profiles), profile
+
+
+@callback(
+    Output("property-select", "data"),
+    Input({"type": "property-group", "group": ALL}, "value"),
+    State({"type": "property-group", "group": ALL}, "id"),
+    prevent_initial_call=True,
+)
+def select_properties(values, ids):
+    """The group cards' ticks, merged into one list (load_program sets it when the cards are rebuilt)."""
+    return merge_property_values(ids or [], values or [])
 
 
 @callback(
     Output("method-select", "options"),
     Output("method-select", "value"),
     Input("program-select", "value"),
-    Input("property-select", "value"),
+    Input("property-select", "data"),
     State("method-select", "value"),
 )
 def load_methods(program_id, properties, selected):
@@ -172,7 +180,7 @@ def load_methods(program_id, properties, selected):
     Output("parameter-form", "children"),
     Output("param-schema", "data"),
     Input("program-select", "value"),
-    Input("property-select", "value"),
+    Input("property-select", "data"),
     Input("profile-select", "value"),
 )
 def load_parameters(program_id, properties, profile_id):
@@ -182,7 +190,7 @@ def load_parameters(program_id, properties, profile_id):
     try:
         schema = session_client().parameter_schema(program_id, properties, profile_id)
     except AuthExpired:
-        return _expired(), None
+        return session_expired(), None
     except ApiError as exc:
         return alert(exc.message), None
     return parameter_form(schema), schema
@@ -229,7 +237,7 @@ def _review_summary(payload: dict, body: dict) -> list[str]:
     Input("estimate-button", "n_clicks"),
     State("material-select", "value"),
     State("program-select", "value"),
-    State("property-select", "value"),
+    State("property-select", "data"),
     State("method-select", "value"),
     State("profile-select", "value"),
     State("param-schema", "data"),
@@ -250,7 +258,7 @@ def estimate(_clicks, material_id, program_id, properties, method_id, profile_id
     try:
         body = session_client().plan_calculation(payload)
     except AuthExpired:
-        return (_expired(), *blocked)
+        return (session_expired(), *blocked)
     except ApiError as exc:
         return (alert(error_message(exc)), *blocked)
     view = plan_view(body, _review_summary(payload, body)) if body.get("valid") else estimate_view(body)
@@ -266,15 +274,17 @@ def estimate(_clicks, material_id, program_id, properties, method_id, profile_id
     Input("submit-button", "n_clicks"),
     State("plan-payload", "data"),
     State("idempotency-key", "data"),
+    State("submit-project", "value"),
     prevent_initial_call=True,
 )
-def submit_calculation(n_clicks, payload, key):
+def submit_calculation(n_clicks, payload, key, project_id=None):
     if not n_clicks or not payload or not key:
         return no_update, alert("Preview the workflow before submitting.", "warning")
     try:
-        calc = session_client().submit_calculation(payload, key)["calculation"]
+        body = {**payload, "project_id": project_id} if project_id else payload
+        calc = session_client().submit_calculation(body, key)["calculation"]
     except AuthExpired:
-        return no_update, _expired()
+        return no_update, session_expired()
     except ApiError as exc:
         return no_update, alert(error_message(exc))
     return f"/calculations/{calc['calculation_id']}", None
@@ -301,7 +311,7 @@ def import_material(n, db_id):
             return alert(f"{result['db_id']}: {result.get('error')}"), no_update, no_update
         materials = client.list_materials().get("results", [])
     except AuthExpired:
-        return _expired(), no_update, no_update
+        return session_expired(), no_update, no_update
     except ApiError as exc:
         return alert(error_message(exc)), no_update, no_update
     material = result["material"]

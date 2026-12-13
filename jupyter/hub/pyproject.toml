@@ -1,0 +1,19 @@
+[build-system]
+requires = ["hatchling>=1.21"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mpp-jupyterhub"
+version = "0.1.0"
+description = "JupyterHub authenticator and Slurm spawner of the Materials Simulation Platform"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "jupyterhub>=5.2,<6",
+    "batchspawner>=1.3,<2",
+    "tornado>=6.4",
+    "traitlets>=5.9",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["mpp_jupyterhub"]

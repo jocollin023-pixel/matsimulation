@@ -23,7 +23,6 @@ from frontend.config import FrontendSettings, load_settings, set_settings
 from frontend.downloads import init_downloads
 from frontend.lab_ws import init_lab_ws
 from frontend.layouts.shell import serve_layout
-from frontend.pages import admin as admin_pages
 from frontend.pages import (
     account,
     auth_pages,
@@ -36,11 +35,13 @@ from frontend.pages import (
     landing,
     messages,
     not_found,
+    projects,
     results_browser,
     submit,
     tools,
     workflows,
 )
+from frontend.pages import admin as admin_pages
 from frontend.security import init_security
 from frontend.theme import register as register_plot_theme
 
@@ -52,7 +53,8 @@ PAGES = [
     ("dashboard", "/dashboard", "Dashboard", dashboard.layout),
     ("login", "/login", "Log in", auth_pages.login_layout),
     ("register", "/register", "Register", auth_pages.register_layout),
-    ("submit", "/submit", "Submit calculation", submit.layout),
+    ("projects", "/projects", "Projects", projects.list_layout),
+    ("submit", "/submit", "Submit", submit.layout),
     ("jobs", "/jobs", "My jobs", jobs.layout),
     ("batches", "/batches", "Batches", batches.list_layout),
     ("results_browser", "/results", "Results", results_browser.layout),
@@ -94,6 +96,8 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     dash.register_page("calculation_detail", path_template="/calculations/<calculation_id>",
                        title="Calculation · Materials Modeling Platform", name="Calculation",
                        layout=calculation_detail.layout)
+    dash.register_page("project_detail", path_template="/projects/<project_id>",
+                       title="Project · Materials Modeling Platform", name="Project", layout=projects.detail_layout)
     dash.register_page("batch_detail", path_template="/batches/<batch_id>",
                        title="Batch · Materials Modeling Platform", name="Batch", layout=batches.detail_layout)
     dash.register_page("workflow_editor", path_template="/workflows/<workflow_id>",

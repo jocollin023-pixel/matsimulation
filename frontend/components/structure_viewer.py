@@ -17,7 +17,7 @@ that outputs a pymatgen ``Structure.as_dict()`` to ``Output(data_id(), "data")``
 
 from __future__ import annotations
 
-from functools import lru_cache
+from functools import cache
 from itertools import chain
 
 from crystal_toolkit.components.structure import StructureMoleculeComponent
@@ -52,7 +52,7 @@ def viewer(name: str = "material") -> StructureMoleculeComponent:
     return _viewer(name)
 
 
-@lru_cache(maxsize=None)
+@cache
 def _viewer(name: str) -> StructureMoleculeComponent:
     return StructureMoleculeComponent(
         id=VIEWERS[name],

@@ -5,6 +5,7 @@ The backend is never contacted: tests inject a fake HTTP layer into ApiClient.
 
 import os
 import sys
+from datetime import UTC
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,8 +61,8 @@ class FakeHttp:
 
 
 def iso_in(seconds: int) -> str:
-    from datetime import datetime, timedelta, timezone
-    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
+    from datetime import datetime, timedelta
+    return (datetime.now(UTC) + timedelta(seconds=seconds)).isoformat()
 
 
 def token_pair(access="acc", refresh="ref", access_in=900, refresh_in=3600) -> dict:

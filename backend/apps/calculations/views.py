@@ -18,11 +18,12 @@ from backend.apps.calculations.request_service import (
     validate_request,
 )
 from backend.apps.calculations.serializers import (
-    viewer_actions,
     CalculationListQuerySerializer,
     calculation_detail,
     calculation_summary,
+    viewer_actions,
 )
+from backend.apps.projects import project_service
 from backend.common.exceptions import NotFound
 from backend.common.throttling import SubmitThrottle, UserRateThrottle
 
@@ -34,8 +35,10 @@ class CalculationListView(APIView):
         q = CalculationListQuerySerializer(data=request.query_params)
         q.is_valid(raise_exception=True)
         params = q.validated_data
+        scope = project_service.jobs_filter(request.user, params["project"]) if params.get("project") else None
         items, total = CalculationRepository().list_for_user(
             request.user.id,
+            scope=scope,
             search=params["search"],
             status=params.get("status"),
             program_id=params.get("program"),
@@ -87,8 +90,9 @@ class CalculationSubmitView(APIView):
     throttle_classes = [SubmitThrottle]
 
     def post(self, request):
+        project_id = request.data.get("project_id") if isinstance(request.data, dict) else None
         doc, created = submission_service.submit(request.user, _request_data(request),
-                                                 request.headers.get("Idempotency-Key"))
+                                                 request.headers.get("Idempotency-Key"), project_id=project_id)
         body = {"calculation": calculation_detail(doc, viewer_id=request.user.id,
                                                   viewer_is_admin=request.user.is_admin), "created": created}
         return Response(body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)

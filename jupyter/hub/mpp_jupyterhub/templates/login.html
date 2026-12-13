@@ -1,0 +1,15 @@
+{% extends "page.html" %}
+{# Shown only if someone reaches the hub's login page directly: sign-in happens on the platform. #}
+{% block main %}
+<div id="login-main" class="container">
+  <div class="text-center" style="max-width: 32rem; margin: 4rem auto;">
+    <h1 style="font-weight: 600;">Materials Simulation Platform</h1>
+    <p class="lead">JupyterLab is opened from the platform.</p>
+    {% if login_error %}<p class="alert alert-danger">{{ login_error }}</p>{% endif %}
+    <p>Sign in to the platform, go to <strong>Python Lab</strong> and choose <strong>Open JupyterLab</strong>.</p>
+    {% if authenticator_login_url %}
+    <a role="button" class="btn btn-primary btn-lg" href="{{ authenticator_login_url | safe }}">Go to the platform</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

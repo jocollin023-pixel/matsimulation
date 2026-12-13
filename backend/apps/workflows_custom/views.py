@@ -5,7 +5,8 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from backend.apps.calculations.serializers import calculation_detail
-from backend.apps.workflows_custom import run_service, workflow_service as svc
+from backend.apps.workflows_custom import run_service
+from backend.apps.workflows_custom import workflow_service as svc
 from backend.common.throttling import SubmitThrottle, UserRateThrottle
 
 
@@ -25,6 +26,16 @@ class WorkflowsView(APIView):
 class TemplatesView(APIView):
     def get(self, request):
         return Response({"programs": svc.templates(request.user)})
+
+
+class ImportStructureView(APIView):
+    """POST {program_id, material_id, files} -> {files, material}: a material's structure written into the
+    step's input (species, cell, atomic positions) for the editor."""
+
+    def post(self, request):
+        data = _data(request)
+        return Response(svc.import_structure(request.user, data.get("program_id"), data.get("material_id"),
+                                             data.get("files")))
 
 
 class ValidateView(APIView):

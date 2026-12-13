@@ -11,13 +11,14 @@ older records.
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import UTC, date, datetime, time, timedelta
 
 from rest_framework.exceptions import ValidationError
 
 from backend.apps.calculations.repository import CalculationRepository, visible_to
 from backend.apps.calculations.serializers import calculation_summary, viewer_actions
 from backend.apps.users.repository import UserRepository
+from backend.common.params import int_param
 
 ELEMENT = re.compile(r"^[A-Z][a-z]?$")
 
@@ -26,7 +27,7 @@ def _date(value: str | None, field: str):
     if not value:
         return None
     try:
-        return datetime.combine(date.fromisoformat(value), time.min, tzinfo=timezone.utc)
+        return datetime.combine(date.fromisoformat(value), time.min, tzinfo=UTC)
     except ValueError:
         raise ValidationError({field: ["Use YYYY-MM-DD."]}) from None
 
@@ -42,13 +43,6 @@ def _elements(value: str | None) -> list[str]:
     return sorted(set(items))
 
 
-def _int(value, default: int) -> int:
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
-
-
 def search(user, params) -> dict:
     scope = {} if user.is_admin else visible_to(user.id)
     owner_ids = None
@@ -58,7 +52,7 @@ def search(user, params) -> dict:
     if params.get("mine") in ("1", "true", "yes"):
         owner_ids = [user.id]
     to = _date(params.get("to"), "to")
-    page, page_size = _int(params.get("page"), 1), _int(params.get("page_size"), 25)
+    page, page_size = int_param(params.get("page"), 1), int_param(params.get("page_size"), 25)
     docs, total = CalculationRepository().search(
         scope, formula=(params.get("formula") or "")[:100], elements=_elements(params.get("elements")),
         program_id=params.get("program") or None, property_id=params.get("property") or None,

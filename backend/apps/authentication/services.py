@@ -96,7 +96,10 @@ class AuthService:
         return tokens
 
     def logout(self, sid: str) -> None:
+        from backend.apps.labhub import tokens as lab_tokens
+
         self.jwt.sessions.revoke(sid)
+        lab_tokens.revoke_for_session(sid)      # JupyterLab sessions started from this platform session
 
     def change_password(self, user: AppUser, *, current_password: str, new_password: str, current_sid: str,
                         ip: str | None = None) -> None:
@@ -106,4 +109,7 @@ class AuthService:
         self.users.set_password_hash(user.id, make_password(new_password))
         # Sign out every other session; keep the one that made the change.
         self.jwt.sessions.revoke_all_for_user(user.id, keep_sid=current_sid)
+        from backend.apps.labhub import tokens as lab_tokens
+
+        lab_tokens.revoke_for_user(user.id, "password changed")
         self.audit.record("user.password_changed", actor_id=user.id, target_type="user", target_id=user.id, ip=ip)

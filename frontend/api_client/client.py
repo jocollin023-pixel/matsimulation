@@ -8,7 +8,8 @@ updated), and retries the request.
 
 from __future__ import annotations
 
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 import requests
 
@@ -165,8 +166,10 @@ class ApiClient:
         return self._request("GET", "dashboard/summary/")
 
     def list_calculations(self, *, search: str = "", status: str | None = None, page: int = 1,
-                          page_size: int = 25) -> dict:
+                          page_size: int = 25, project: str | None = None) -> dict:
         params = {"page": page, "page_size": page_size}
+        if project:
+            params["project"] = project
         if search:
             params["search"] = search
         if status:
@@ -196,9 +199,10 @@ class ApiClient:
         return self._request("POST", "calculations/batches/validate/",
                              json={"config": config, "material_ids": material_ids}, timeout=self.RESULTS_TIMEOUT)
 
-    def submit_batch(self, config: dict, material_ids: list[str], idempotency_key: str, name: str = "") -> dict:
+    def submit_batch(self, config: dict, material_ids: list[str], idempotency_key: str, name: str = "",
+                     project_id: str | None = None) -> dict:
         return self._request("POST", "calculations/batches/", json={"config": config, "material_ids": material_ids,
-                                                                    "name": name},
+                                                                    "name": name, "project_id": project_id},
                              headers={"Idempotency-Key": idempotency_key}, timeout=self.RESULTS_TIMEOUT)
 
     def batches(self) -> dict:
@@ -266,6 +270,26 @@ class ApiClient:
         return self._request("POST", "calculations/submit/", json=payload,
                              headers={"Idempotency-Key": idempotency_key})
 
+    # --- projects (groups of calculations) ---
+
+    def projects(self) -> list[dict]:
+        return self._request("GET", "projects/")["results"]
+
+    def project(self, project_id: str) -> dict:
+        return self._request("GET", f"projects/{project_id}/")["project"]
+
+    def create_project(self, name: str, description: str = "") -> dict:
+        return self._request("POST", "projects/", json={"name": name, "description": description})["project"]
+
+    def update_project(self, project_id: str, **fields) -> dict:
+        return self._request("PATCH", f"projects/{project_id}/", json=fields)["project"]
+
+    def delete_project(self, project_id: str) -> dict:
+        return self._request("DELETE", f"projects/{project_id}/")
+
+    def move_to_project(self, project_id: str, calculation_ids: list[str]) -> dict:
+        return self._request("POST", f"projects/{project_id}/jobs/", json={"calculation_ids": calculation_ids})
+
     def calculation(self, calculation_id: str) -> dict:
         return self._request("GET", f"calculations/{calculation_id}/")["calculation"]
 
@@ -279,7 +303,8 @@ class ApiClient:
         return self._request("GET", f"calculations/{calculation_id}/share/")["shared_with"]
 
     def share_calculation(self, calculation_id: str, usernames: list[str]) -> list[dict]:
-        return self._request("POST", f"calculations/{calculation_id}/share/", json={"usernames": usernames})["shared_with"]
+        return self._request("POST", f"calculations/{calculation_id}/share/",
+                             json={"usernames": usernames})["shared_with"]
 
     def unshare_calculation(self, calculation_id: str, usernames: list[str]) -> list[dict]:
         return self._request("DELETE", f"calculations/{calculation_id}/share/",
@@ -347,6 +372,11 @@ class ApiClient:
 
     def custom_workflow(self, workflow_id: str) -> dict:
         return self._request("GET", f"workflows/{workflow_id}/")["workflow"]
+
+    def import_structure(self, program_id: str, material_id: str, files: dict) -> dict:
+        """A material's structure written into a step's input files: {files, material}."""
+        return self._request("POST", "workflows/import-structure/",
+                             json={"program_id": program_id, "material_id": material_id, "files": files})
 
     def validate_custom_workflow(self, steps: list[dict]) -> dict:
         return self._request("POST", "workflows/validate/", json={"steps": steps})
@@ -418,6 +448,23 @@ class ApiClient:
     def lab_environment(self) -> dict:
         return self._request("GET", "pylab/environment/")["environment"]
 
+    # Package Manager: the notebook's project environment, packages from the private index
+    def lab_packages(self, notebook_id: str) -> dict:
+        return self._request("GET", f"pylab/notebooks/{notebook_id}/packages/")
+
+    def lab_package_start(self, notebook_id: str, op: str, packages: list[dict] | None = None) -> str:
+        return self._request("POST", f"pylab/notebooks/{notebook_id}/packages/",
+                             json={"op": op, "packages": packages or []})["op_id"]
+
+    def lab_package_op(self, notebook_id: str, op_id: str) -> dict:
+        return self._request("GET", f"pylab/notebooks/{notebook_id}/packages/ops/{op_id}/")
+
+    def lab_package_index(self, query: str = "", offset: int = 0, limit: int = 25) -> dict:
+        return self._request("GET", "pylab/packages/", params={"q": query, "offset": offset, "limit": limit})
+
+    def lab_package_versions(self, name: str) -> dict:
+        return self._request("GET", f"pylab/packages/{name}/")
+
     def custom_workflow_runs(self, workflow_id: str) -> list[dict]:
         return self._request("GET", f"workflows/{workflow_id}/runs/")["results"]
 
@@ -467,6 +514,24 @@ class ApiClient:
     def admin_reset_password(self, user_id: str, new_password: str) -> dict:
         return self._request("POST", f"admin/users/{user_id}/reset-password/", json={"new_password": new_password})
 
+    # --- JupyterLab on the cluster: Unix accounts (backend/apps/labhub) --------------------------------
+    def admin_hpc_account(self, user_id: str) -> dict:
+        return self._request("GET", f"lab/admin/users/{user_id}/hpc-account/")
+
+    def admin_create_hpc_account(self, user_id: str, unix_username: str | None = None, dry_run: bool = False) -> dict:
+        body = {"dry_run": dry_run, **({"unix_username": unix_username} if unix_username else {})}
+        return self._request("POST", f"lab/admin/users/{user_id}/hpc-account/", json=body)
+
+    def admin_lock_hpc_account(self, user_id: str, locked: bool, reason: str = "") -> dict:
+        return self._request("POST", f"lab/admin/users/{user_id}/hpc-account/lock/",
+                             json={"locked": locked, "reason": reason})
+
+    def lab_status(self) -> dict:
+        return self._request("GET", "lab/status/")
+
+    def lab_launch(self) -> dict:
+        return self._request("POST", "lab/launch/", json={})
+
     def admin_catalog(self) -> dict:
         return self._request("GET", "admin/catalog/")
 
@@ -490,10 +555,14 @@ class ApiClient:
                              timeout=self.RESULTS_TIMEOUT)["calculation"]
 
     def admin_reject(self, calculation_id: str, reason: str) -> dict:
-        return self._request("POST", f"admin/approvals/{calculation_id}/reject/", json={"reason": reason})["calculation"]
+        return self._request("POST", f"admin/approvals/{calculation_id}/reject/",
+                             json={"reason": reason})["calculation"]
 
     def admin_reconcile(self) -> dict:
         return self._request("POST", "admin/calculations/reconcile/", timeout=self.RESULTS_TIMEOUT)
+
+    def admin_stats(self, days: int = 30) -> dict:
+        return self._request("GET", "admin/stats/", params={"days": days})
 
     def admin_usage(self, **params) -> dict:
         return self._request("GET", "admin/usage/", params={k: v for k, v in params.items() if v},

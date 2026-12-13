@@ -12,9 +12,10 @@ from backend.engines.workflow.adapters.aims.adapter import AimsAdapter
 from backend.engines.workflow.adapters.base import ProgramAdapter
 from backend.engines.workflow.adapters.cp2k.adapter import Cp2kAdapter
 from backend.engines.workflow.adapters.forcefields.adapter import ForceFieldAdapter
+from backend.engines.workflow.adapters.lammps.adapter import LammpsAdapter
 from backend.engines.workflow.adapters.qe.adapter import QeAdapter
-from backend.engines.workflow.custom.adapter import CustomWorkflowAdapter
 from backend.engines.workflow.adapters.vasp.adapter import VaspAdapter
+from backend.engines.workflow.custom.adapter import CustomWorkflowAdapter
 
 ADAPTERS: dict[str, ProgramAdapter | CustomWorkflowAdapter] = {
     "vasp": VaspAdapter(),
@@ -22,6 +23,7 @@ ADAPTERS: dict[str, ProgramAdapter | CustomWorkflowAdapter] = {
     "abinit": AbinitAdapter(),
     "aims": AimsAdapter(),
     "forcefields": ForceFieldAdapter(),
+    "lammps": LammpsAdapter(),
     "qe": QeAdapter(),
     # Custom workflows (next.md D): only used after submission (status, results).
     "custom": CustomWorkflowAdapter(),

@@ -8,17 +8,12 @@ import uuid
 import dash_bootstrap_components as dbc
 from dash import Input, Output, State, callback, ctx, html, no_update
 
-from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
+from frontend.callbacks.common import session_expired
 from frontend.callbacks.submission import decode_upload
 from frontend.components.calculation_table import calculation_table
-from frontend.components.common import alert, fmt_time, login_required_notice, status_badge
+from frontend.components.common import alert, fmt_time, status_badge
 from frontend.components.submission import material_option
-
-
-def _expired():
-    auth_session.logout_session()
-    return login_required_notice()
 
 
 def structures_table(items: list[dict]):
@@ -76,7 +71,7 @@ def add_to_batch(n, contents, filenames, db_ids_text, current):
         results = client.bulk_materials(payload)["results"]
         materials = client.list_materials().get("results", [])
     except AuthExpired:
-        return no_update, _expired(), no_update, no_update
+        return no_update, session_expired(), no_update, no_update
     except ApiError as exc:
         return no_update, alert(error_message(exc)), no_update, no_update
     results += [{"label": e.split(":", 1)[0], "ok": False, "error": e.split(":", 1)[-1].strip()} for e in errors]
@@ -120,9 +115,10 @@ def batch_button(structures, payload):
     State("plan-payload", "data"),
     State("batch-structures", "data"),
     State("batch-key", "data"),
+    State("submit-project", "value"),
     prevent_initial_call=True,
 )
-def submit_batch(n, payload, structures, key):
+def submit_batch(n, payload, structures, key, project_id=None):
     if not n or not payload or not structures:
         return no_update, alert("Add structures and preview the workflow first.", "warning")
     config = {k: v for k, v in payload.items() if k != "material_id"}
@@ -135,9 +131,9 @@ def submit_batch(n, payload, structures, key):
                    for i in report["items"] if not i["valid"]]
             return no_update, alert(html.Div(["Some structures cannot be calculated with these settings:",
                                               html.Ul(bad, className="mb-0")]))
-        batch = client.submit_batch(config, ids, key or uuid.uuid4().hex)["batch"]
+        batch = client.submit_batch(config, ids, key or uuid.uuid4().hex, project_id=project_id)["batch"]
     except AuthExpired:
-        return no_update, _expired()
+        return no_update, session_expired()
     except ApiError as exc:
         return no_update, alert(error_message(exc))
     return f"/batches/{batch['batch_id']}", None
@@ -164,7 +160,7 @@ def load_batches(_n):
     try:
         data = session_client().batches()
     except AuthExpired:
-        return _expired()
+        return session_expired()
     except ApiError as exc:
         return alert(error_message(exc))
     if not data["results"]:
@@ -192,7 +188,7 @@ def load_batch(_n, _version, batch_id):
     try:
         batch = session_client().batch(batch_id)
     except AuthExpired:
-        return _expired(), None, True
+        return session_expired(), None, True
     except ApiError as exc:
         return alert(error_message(exc)), None, True
     can_cancel = any(c.get("can_cancel") for c in batch["children"])
@@ -207,8 +203,8 @@ def load_batch(_n, _version, batch_id):
                   dbc.Button("Retry failed", id="batch-retry", color="outline-primary", size="sm", n_clicks=0,
                              disabled=not can_retry)]),
     ], className="d-flex justify-content-between align-items-start mb-2")
-    body = html.Div([progress(batch), html.Div(f"{batch['done']} of {batch['count']} finished", className="small "
-                                                                                                         "text-muted mb-2"),
+    body = html.Div([progress(batch),
+                     html.Div(f"{batch['done']} of {batch['count']} finished", className="small text-muted mb-2"),
                      calculation_table(batch["children"])])
     return header, body, batch["status"] in ("completed", "failed", "cancelled", "rejected", "partially_completed")
 
@@ -230,7 +226,7 @@ def batch_action(cancel_clicks, retry_clicks, batch_id, version):
         client = session_client()
         result = client.cancel_batch(batch_id) if trigger == "batch-cancel" else client.retry_batch(batch_id)
     except AuthExpired:
-        return _expired(), no_update
+        return session_expired(), no_update
     except ApiError as exc:
         return alert(error_message(exc)), no_update
     verb = "cancelled" if trigger == "batch-cancel" else "resubmitted"

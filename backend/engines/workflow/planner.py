@@ -16,8 +16,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Callable
 
 from backend.engines.workflow.adapters.base import CalculationRequest, ClusterLimits, Estimate, ProgramAdapter
 from backend.engines.workflow.dag import layout, topological_order

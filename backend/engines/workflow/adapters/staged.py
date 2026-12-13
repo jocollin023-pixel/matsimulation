@@ -66,10 +66,10 @@ ANALYSIS_STAGES = frozenset({"phonon_analysis", "elastic_analysis", "eos_analysi
 # Which normalized results a completed stage provides (webapp.md 4.4, 4.5), and how to pick the
 # job whose output holds them: a name fragment (analysis jobs), or None for the stage's own job.
 RESULT_SOURCES: dict[str, tuple[tuple[str, ...], str | None]] = {
-    "relax": (("summary", "convergence"), None),
-    "static": (("summary",), None),
-    "bands": (("summary", "band_structure"), None),
-    "nscf_line": (("band_structure",), None),
+    "relax": (("summary", "convergence", "structure_analysis"), None),
+    "static": (("summary", "structure_analysis"), None),
+    "bands": (("summary", "band_structure", "band_analysis"), None),
+    "nscf_line": (("band_structure", "band_analysis"), None),
     "nscf_uniform": (("dos",), None),
     "nscf_optics": (("optics",), None),
     "dielectric": (("dielectric",), None),
@@ -275,3 +275,26 @@ class StagedAdapter(ProgramAdapter):
             notes.append("Shared stages are counted once.")
         return Estimate(stages=stages, total_core_hours=total, estimated_runtime_hours=max(finish.values()),
                         credits=base_credits + rate * total, notes=notes)
+
+
+# --- atomate2 flows ---------------------------------------------------------------------------------
+
+def assign_eos_jobs(eos_flow, job_stages: dict, compute_jobs: dict) -> None:
+    """EOS volume calculations are compute jobs; strain generation and the fit are light helpers."""
+    for job in iter_jobs(eos_flow):
+        lname = job.name.lower()
+        if "postprocess" in lname or "fit" in lname:
+            job_stages[job.uuid] = "eos_analysis"
+        else:
+            job_stages[job.uuid] = "eos_deformation"
+            if "relax" in lname or "static" in lname:
+                compute_jobs.setdefault("eos_deformation", []).append(job)
+
+
+def iter_jobs(flow):
+    """All jobs of a (nested) flow."""
+    for item in flow.jobs:
+        if hasattr(item, "jobs"):
+            yield from iter_jobs(item)
+        else:
+            yield item

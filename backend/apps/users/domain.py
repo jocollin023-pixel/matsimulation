@@ -60,7 +60,7 @@ class AppUser:
         return self.status == AccountStatus.ACTIVE
 
     @classmethod
-    def from_doc(cls, doc: dict) -> "AppUser":
+    def from_doc(cls, doc: dict) -> AppUser:
         return cls(
             id=str(doc["_id"]),
             username=doc["username"],

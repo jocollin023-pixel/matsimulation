@@ -18,7 +18,8 @@ logger = logging.getLogger(__name__)
 # Used while the backend is unreachable, so the navbar never disappears.
 FALLBACK_NAV = [
     {"label": "Dashboard", "path": "/dashboard", "order": 10},
-    {"label": "Submit calculation", "path": "/submit", "order": 20},
+    {"label": "Projects", "path": "/projects", "order": 15},
+    {"label": "Submit", "path": "/submit", "order": 20},
     {"label": "My jobs", "path": "/jobs", "order": 30},
     {"label": "Batches", "path": "/batches", "order": 35},
     {"label": "Results", "path": "/results", "order": 40},

@@ -3,6 +3,7 @@
 from frontend.callbacks import (  # noqa: F401
     account,
     admin,
+    admin_stats,
     auth,
     batches,
     calculation,
@@ -10,7 +11,9 @@ from frontend.callbacks import (  # noqa: F401
     dashboard,
     jobs,
     lab,
+    lab_packages,
     messages,
+    projects,
     results,
     results_browser,
     submission,

@@ -29,7 +29,7 @@ def test_jobflow_remote_project_template_is_valid():
         assert worker.type == "local"
         assert worker.scheduler_type == "slurm"
         assert not worker.resources  # partition etc. come from SBATCH_* (job resources replace this)
-    assert set(project.exec_config) == {"vasp", "cp2k", "abinit", "aims", "forcefields", "qe"}
+    assert set(project.exec_config) == {"vasp", "cp2k", "abinit", "aims", "forcefields", "qe", "lammps"}
     assert "aims.out" in project.exec_config["aims"].export["ATOMATE2_AIMS_CMD"]
     assert not project.queue.store["database"].endswith("_dev")
 
@@ -46,10 +46,10 @@ def test_template_worker_names_match_settings_defaults():
 
 
 def test_template_has_an_exec_config_per_program_adapter():
-    import backend.engines.workflow.adapters as adapters
+    from backend.engines.workflow.adapters.base import ProgramAdapter
+    from backend.engines.workflow.adapters.registry import ADAPTERS
 
-    programs = {d.name for d in Path(adapters.__file__).parent.iterdir()
-                if d.is_dir() and (d / "__init__.py").exists()}
+    programs = {key for key, adapter in ADAPTERS.items() if isinstance(adapter, ProgramAdapter)}
     assert programs == set(_project_dict()["exec_config"])
 
 
@@ -60,7 +60,7 @@ def test_atomate2_template_is_valid(monkeypatch):
     assert set(values) <= set(Atomate2Settings.model_fields), "unknown keys make atomate2 refuse the file"
     assert not [k for k in values if k.endswith("_CMD")], "commands belong in the project file's exec_config"
     monkeypatch.setenv("ATOMATE2_CONFIG_FILE", str(DEPLOY / "atomate2.yaml"))
-    assert Atomate2Settings().SYMPREC == pytest.approx(0.1)
+    assert pytest.approx(0.1) == Atomate2Settings().SYMPREC
 
 
 def test_pmgrc_template_keys():
