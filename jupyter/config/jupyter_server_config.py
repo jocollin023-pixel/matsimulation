@@ -2,7 +2,7 @@
 # <env>/etc/jupyter/jupyter_server_config.py). JupyterLab's own features (notebooks, terminal, file browser,
 # kernels) stay as they are; mpp-jupyterlab adds the platform panels.
 #
-# Values marked CHANGE come from the assessment (docs/deployment-variables.md, section 7).
+# Values marked CHANGE come from the assessment (docs/project overview/deployment-variables.md, section 7).
 import os
 
 c = get_config()  # noqa: F821

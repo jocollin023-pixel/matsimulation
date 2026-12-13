@@ -20,7 +20,7 @@ __pycache__/
 .coverage
 htmlcov/
 
-# Node and JupyterLab extension builds (jupyter/; rebuilt with jlpm build, see docs/jupyterlab-extensions.md)
+# Node and JupyterLab extension builds (jupyter/; rebuilt with jlpm build, see docs/project overview/jupyterlab-extensions.md)
 node_modules/
 .yarn/
 *.tsbuildinfo

@@ -153,7 +153,7 @@ def check_ldap(s) -> None:
         say("PASS", "Lab group", lab_group)
     else:
         say("FAIL", "Lab group", f"{lab_group} not found under {s.LAB_LDAP['GROUPS_DN']}",
-            "Create the posixGroup (docs/lab-operations.md, section 1).")
+            "Create the posixGroup (docs/project overview/lab-operations.md, section 1).")
     low = s.LAB_LDAP["UID_MIN"]
     if directory.number_in_use(low) and not _platform_owns(low):
         say("WARN", "UID range", f"{low} is already used in LDAP by an account the platform did not create",

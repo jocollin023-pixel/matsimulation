@@ -1,7 +1,7 @@
 # How the code works
 
 A guided tour of the code, for anyone who has to read, debug or extend it. The specification
-is [webapp.md](../webapp.md). Deployment is covered in [hpc-connection.md](hpc-connection.md).
+is [webapp.md](../../webapp.md). Deployment is covered in [hpc-connection.md](../hpc-connection.md).
 
 1. [The big picture](#1-the-big-picture)
 2. [Layers and the import rules](#2-layers-and-the-import-rules)

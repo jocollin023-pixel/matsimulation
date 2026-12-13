@@ -84,7 +84,7 @@ def cp2k_transport(structure: dict, settings: dict) -> dict:
         import BoltzTraP2  # noqa: F401
     except ImportError as exc:
         raise ToolMissing("Transport properties need BoltzTraP2, which is not installed in the worker environment "
-                          "(an administrator installs it; see docs/cp2k-properties.md).") from exc
+                          "(an administrator installs it; see docs/modeling program/cp2k-properties.md).") from exc
     from pymatgen.io.ase import AseAtomsAdaptor
 
     from backend.engines.workflow.adapters.analysis.transport import boltzmann

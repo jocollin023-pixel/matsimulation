@@ -3,17 +3,17 @@
 A web platform for submitting, monitoring and analysing computational materials
 calculations on an existing HPC cluster. The specification is in
 [webapp.md](webapp.md). Integration contracts and assumptions are in
-[docs/integration-contracts.md](docs/integration-contracts.md).
+[docs/project overview/integration-contracts.md](docs/project%20overview/integration-contracts.md).
 
-To understand the code, start with [docs/architecture.md](docs/architecture.md): the layers,
+To understand the code, start with [docs/project overview/architecture.md](docs/project%20overview/architecture.md): the layers,
 where things are, and the life of a calculation from upload to results.
 
 **Status: Phases 1–4 and 6 done, plus Revision Spec v2 ([next.md](next.md)).** Phase 5 (credits and
 subscriptions) has not been started.
 
-- **Revision v2** (details in [docs/architecture.md](docs/architecture.md)):
+- **Revision v2** (details in [docs/project overview/architecture.md](docs/project%20overview/architecture.md)):
   - A2: pluggable services and engines; the navbar is built from `GET /api/v1/services/`
-    ([docs/adding-a-service.md](docs/adding-a-service.md))
+    ([docs/project overview/adding-a-service.md](docs/project%20overview/adding-a-service.md))
   - B: roles user / expert / admin, sharing calculations with experts, administrator approval of
     users' calculations (`approval_required` policy), messaging between users, experts and admins
   - C:
@@ -30,7 +30,7 @@ subscriptions) has not been started.
       runners have not been run against real QE or VASP here (tests replace them); follow the
       smoke test in [HPC-environment.md](HPC-environment.md)
     - the materials-database contract must be implemented by the database project
-      ([docs/integration-contracts.md](docs/integration-contracts.md))
+      ([docs/project overview/integration-contracts.md](docs/project%20overview/integration-contracts.md))
 
 - **Phase 6 (administration):** an Admin section in the navbar, shown to administrators only:
   - users: search, details and activity, role changes, enable/disable (signs the user out), password reset
@@ -252,7 +252,7 @@ uses Dash 3.x (webapp.md 2.4). The first start takes longer while it is imported
 To connect the platform to the HPC cluster (jobflow-remote project, Runner, SLURM, program
 setup), follow [docs/hpc-connection.md](docs/hpc-connection.md). The configuration templates are in
 [deploy/](deploy/README.md). Collect the values listed in
-[docs/deployment-variables.md](docs/deployment-variables.md), then run
+[docs/project overview/deployment-variables.md](docs/project%20overview/deployment-variables.md), then run
 `scripts/deploy/check_head_node.py` on the head node until it reports no failures.
 
 If the backend must run on a Windows PC, with only the jobs on the cluster, follow

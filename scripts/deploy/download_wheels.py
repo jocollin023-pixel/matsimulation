@@ -14,7 +14,7 @@ the right one on each machine. Contents per platform:
             jupyter-hub.txt, plus waitress
 
 mpp-jupyterlab and mpp-jupyterhub are this repository's own packages: pip takes them from the bundle folder (the
-committed copies) or from requirements/wheels/_built after a rebuild (docs/jupyterlab-extensions.md,
+committed copies) or from requirements/wheels/_built after a rebuild (docs/project overview/jupyterlab-extensions.md,
 jupyter/hub/README.md).
 
 All for CPython 3.12 (the version of the environments and the cluster). Packages published only as

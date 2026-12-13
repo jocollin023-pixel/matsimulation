@@ -8,10 +8,10 @@ or the MongoDB administrator. Each row says where the value goes:
 - the admin pages, after the first start
 
 Templates for the project file, `~/.atomate2.yaml`, `.pmgrc.yaml` and the Runner's environment
-are in [deploy/](../deploy/README.md). Each value to replace is marked `CHANGE` with the row
+are in [deploy/](../../deploy/README.md). Each value to replace is marked `CHANGE` with the row
 number from this worksheet.
 
-The full procedure is in [hpc-connection.md](hpc-connection.md). When everything is filled in,
+The full procedure is in [hpc-connection.md](../hpc-connection.md). When everything is filled in,
 run the check script:
 
 ```bash
@@ -169,7 +169,7 @@ export SBATCH_ACCOUNT=<H6>
 export SBATCH_QOS=<H7>        # only if used
 ```
 
-Template: [deploy/runner.env](../deploy/runner.env).
+Template: [deploy/runner.env](../../deploy/runner.env).
 
 Then `chmod 600 .env ~/.jfremote/<S4>.yaml`. Both files contain secrets.
 

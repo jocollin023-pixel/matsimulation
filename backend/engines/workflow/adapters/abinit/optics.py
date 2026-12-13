@@ -164,7 +164,7 @@ def abinit_transport(structure: dict, settings: dict) -> dict:
     except ImportError as exc:
         from backend.engines.workflow.adapters.abinit.engine import ToolMissing
         raise ToolMissing("Transport properties need BoltzTraP2, which is not installed in the worker environment "
-                          "(an administrator installs it; see docs/abinit-properties.md).") from exc
+                          "(an administrator installs it; see docs/modeling program/abinit-properties.md).") from exc
     s = as_structure(structure)
     occupied = int(np.ceil(make_input(s, settings).num_valence_electrons / 2))
     inp = make_input(s, settings, kppa=settings["dos_kppa"], nband=occupied + 2 * EXTRA_BANDS,

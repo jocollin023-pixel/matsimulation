@@ -6,7 +6,7 @@
   the platform's lab policy, an allow-list of partitions/QOS, and an identity check (the job always runs as the
   user's own Unix account, with the UID the platform created).
 
-See docs/lab-operations.md.
+See docs/project overview/lab-operations.md.
 """
 
 import os

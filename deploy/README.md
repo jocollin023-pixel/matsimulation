@@ -2,7 +2,7 @@
 
 Copy these files into place as the **service account** (for example `mpplatform`). Then replace
 every value marked `CHANGE`. The row numbers in the comments (H4, M3, P2 ...) refer to
-[docs/deployment-variables.md](../docs/deployment-variables.md). The whole procedure is in
+[docs/project overview/deployment-variables.md](../docs/project%20overview/deployment-variables.md). The whole procedure is in
 [docs/hpc-connection.md](../docs/hpc-connection.md).
 
 | Template | Install as | Read by | Contains |

@@ -1,7 +1,7 @@
 # matsimulation — Revision Spec v2
 
 You are extending matsimulation, a materials-simulation web app. Read `README.md`,
-`docs/architecture.md`, `webapp.md` and `docs/integration-contracts.md` before
+`docs/project overview/architecture.md`, `webapp.md` and `docs/project overview/integration-contracts.md` before
 starting. Keep the existing layering and conventions:
 
 - Frontend: Dash 3 + Crystal Toolkit (`frontend/`). It talks to the backend only via `frontend/api_client/client.py`.
@@ -35,7 +35,7 @@ running user Python code, others not yet defined), so generalize the flow:
 - Define an `Engine` contract for execution back-ends (jobflow-remote/SLURM today;
   e.g. a sandboxed Python runner later). Engines must not import Django.
 - The frontend navigation is built from the registry, so a new service appears when it is registered.
-- Deliverable: `docs/adding-a-service.md`, with a minimal "hello" example service used in tests.
+- Deliverable: `docs/project overview/adding-a-service.md`, with a minimal "hello" example service used in tests.
 
 ---
 
@@ -91,7 +91,7 @@ running user Python code, others not yet defined), so generalize the flow:
 ### C4. Import from the external materials database
 - The database is a separate project. Integrate only via its HTTP API, in a new
   `backend/integrations/materials_db/` client (no Django imports, timeouts, retries, fake for tests).
-- Base URL and API key come from deployment variables (document them in `docs/deployment-variables.md`).
+- Base URL and API key come from deployment variables (document them in `docs/project overview/deployment-variables.md`).
 - UI: "Import by ID" (single or a list) → preview the structure → use in a calculation or a batch.
 - [NEEDS INPUT: API spec of the database project — endpoint paths, auth, response format.]
 

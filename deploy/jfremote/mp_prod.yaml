@@ -3,7 +3,7 @@
 # Install as the service account:
 #   mkdir -p ~/.jfremote && cp deploy/jfremote/mp_prod.yaml ~/.jfremote/mp_prod.yaml
 #   chmod 600 ~/.jfremote/mp_prod.yaml          # contains the MongoDB password
-# Replace every value marked CHANGE (see docs/deployment-variables.md for the row numbers),
+# Replace every value marked CHANGE (see docs/project overview/deployment-variables.md for the row numbers),
 # then:
 #   export JFREMOTE_PROJECT=mp_prod
 #   jf project check --errors
@@ -62,7 +62,7 @@ exec_config:
       ATOMATE2_VASP_CMD: "srun vasp_std"                   # CHANGE (P2)
       ATOMATE2_VASP_GAMMA_CMD: "srun vasp_gam"             # custodian switches to it for Gamma-only k-points
       ATOMATE2_VASP_NCL_CMD: "srun vasp_ncl"               # spin-orbit runs (atomate2 and the property engines)
-      # The VASP property engines (docs/vasp-properties.md) are Python jobs of this platform.
+      # The VASP property engines (docs/modeling program/vasp-properties.md) are Python jobs of this platform.
       PYTHONPATH: /opt/mpplatform/app                      # CHANGE (H3): the platform checkout
       OMP_NUM_THREADS: 1
   cp2k:
@@ -98,7 +98,7 @@ exec_config:
       # TORCH_HOME: /opt/mpplatform/models/torch
       # XDG_CACHE_HOME: /opt/mpplatform/models/cache
   lammps:
-    # LAMMPS property engines (docs/lammps-properties.md): Python jobs of this platform that start LAMMPS.
+    # LAMMPS property engines (docs/modeling program/lammps-properties.md): Python jobs of this platform that start LAMMPS.
     modules: [lammps/2Aug2023]                             # CHANGE (P13)
     export:
       ATOMATE2_LAMMPS_CMD: "lmp"                           # CHANGE (P13): the LAMMPS executable

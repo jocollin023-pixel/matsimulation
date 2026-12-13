@@ -1,7 +1,7 @@
 """Read access to application calculation records (``<prefix>calculations``).
 
 Phase 1 only reads. Records are created by the submission pipeline in Phase 3.
-Document shape (integration contract, see docs/integration-contracts.md)::
+Document shape (integration contract, see docs/project overview/integration-contracts.md)::
 
     {
       calculation_id, owner_id, shared_with: [user_id, ...], project_id (None: the default project),

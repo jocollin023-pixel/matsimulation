@@ -1,4 +1,4 @@
-# /etc/systemd/system/mpp-jupyterhub.service -- TEMPLATE (runs on the hub host, not the platform host) (docs/lab-operations.md, section 5)
+# /etc/systemd/system/mpp-jupyterhub.service -- TEMPLATE (runs on the hub host, not the platform host) (docs/project overview/lab-operations.md, section 5)
 [Unit]
 Description=JupyterHub of the Materials Simulation Platform
 After=network-online.target sssd.service

@@ -8,7 +8,7 @@ Run it from the project root as the platform's service account, with the backend
 
 It reads `.env`, the jobflow-remote project file, MongoDB and SLURM and reports
 PASS / WARN / FAIL / SKIP for each item, with a hint on how to fix it. The guide is
-docs/hpc-connection.md; the values to collect are listed in docs/deployment-variables.md.
+docs/hpc-connection.md; the values to collect are listed in docs/project overview/deployment-variables.md.
 
 The script changes nothing:
 * MongoDB is only read (no index creation, no seeding).
@@ -139,7 +139,8 @@ def check_env_file(r: Report) -> None:
     r.section(".env file")
     env_file = ROOT / ".env"
     if not env_file.is_file():
-        r.fail(".env", "missing", "Copy .env.example to .env and fill it in (docs/deployment-variables.md).")
+        r.fail(".env", "missing",
+               "Copy .env.example to .env and fill it in (docs/project overview/deployment-variables.md).")
         return
     r.ok(".env", str(env_file))
     if _mode_too_open(env_file):

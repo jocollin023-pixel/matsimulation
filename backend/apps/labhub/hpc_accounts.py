@@ -12,7 +12,7 @@ Lifecycle (administrators only):
 
 A dry run reports the entries that would be written, without writing anything.
 Home directories are not created by LDAP. ``hpc/admin/mpp-mkhome`` does that, run by the administrators or
-through the single sudoers rule documented in docs/lab-operations.md.
+through the single sudoers rule documented in docs/project overview/lab-operations.md.
 """
 
 from __future__ import annotations

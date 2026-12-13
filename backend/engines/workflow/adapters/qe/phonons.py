@@ -92,6 +92,6 @@ def qe_thermal_conductivity(structure: dict, settings: dict) -> dict:
     from backend.engines.workflow.adapters.errors import ToolMissing
 
     missing = ToolMissing("Lattice thermal conductivity needs phono3py, which is not installed in the worker "
-                          "environment (an administrator installs it; see docs/qe-properties.md).")
+                          "environment (an administrator installs it; see docs/modeling program/qe-properties.md).")
     doc = thermal_conductivity(structure, settings, forces=displaced_forces, source="pw.x", missing=missing)
     return {**doc, "program": "qe", "dir_name": str(Path.cwd())}

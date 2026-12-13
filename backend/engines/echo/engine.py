@@ -1,7 +1,7 @@
 """In-memory example :class:`~backend.engines.base.TaskEngine` (tests and docs only).
 
 It "runs" a task instantly and returns the payload's ``message`` upper-cased. It exists to show
-the TaskEngine contract end to end; see docs/adding-a-service.md.
+the TaskEngine contract end to end; see docs/project overview/adding-a-service.md.
 """
 
 from __future__ import annotations

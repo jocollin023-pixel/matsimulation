@@ -1,7 +1,7 @@
 # PEP 503 index for the private PyPI
 
 `mpp_simple_index.py` adds a pip-compatible `simple/` index to the existing `http.server` package
-directory without changing the server or the package files. Full documentation: [docs/private-pypi-index.md](../../docs/private-pypi-index.md).
+directory without changing the server or the package files. Full documentation: [docs/project overview/private-pypi-index.md](../../docs/project%20overview/private-pypi-index.md).
 
 ```bash
 python3 mpp_simple_index.py --root <docroot> --dry-run     # shows what would be written

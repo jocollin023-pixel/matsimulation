@@ -11,7 +11,7 @@ It covers:
 4. the Windows PC: SSH key, MongoDB tunnel, project file, `.env`, starting the services
 5. testing, daily operation and troubleshooting
 
-Values marked like **(H5)** refer to the rows of [deployment-variables.md](deployment-variables.md).
+Values marked like **(H5)** refer to the rows of [deployment-variables.md](project%20overview/deployment-variables.md).
 
 ---
 

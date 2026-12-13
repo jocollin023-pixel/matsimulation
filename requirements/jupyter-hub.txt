@@ -1,4 +1,4 @@
-# JupyterHub host (runs as the service account; docs/lab-operations.md section 5).
+# JupyterHub host (runs as the service account; docs/project overview/lab-operations.md section 5).
 # The proxy (configurable-http-proxy) is a Node.js program: install it from npm (or the site's mirror) on the hub host.
 jupyterhub==5.5.5
 batchspawner==1.3.0

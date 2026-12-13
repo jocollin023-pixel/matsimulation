@@ -103,7 +103,7 @@ program, file or package.
 ## What the administrator provides
 
 All of these are site decisions. The platform never guesses them (worksheet rows P13 and P14 in
-`docs/deployment-variables.md`).
+`docs/project overview/deployment-variables.md`).
 
 1. **LAMMPS in the worker environment.**
    - Add `exec_config.lammps` to the jobflow-remote project file (`deploy/jfremote/mp_prod.yaml`): the modules, the

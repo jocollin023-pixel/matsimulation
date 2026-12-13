@@ -4,7 +4,7 @@ This guide connects the Materials Modeling Platform to a SLURM cluster, so that 
 calculations actually run. It is written for whoever deploys the platform on the cluster,
 usually together with the HPC administrator.
 
-**Start by collecting the values in [deployment-variables.md](deployment-variables.md).** The
+**Start by collecting the values in [deployment-variables.md](project%20overview/deployment-variables.md).** The
 configuration files are ready as templates in [deploy/](../deploy/README.md). After
 each step, run the check script, which reports what is still missing:
 

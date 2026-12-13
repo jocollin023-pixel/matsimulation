@@ -7,7 +7,7 @@ the FHI-aims command for atomate2 in the workflow environment.
 
 Relaxation, static, band structure, phonons, elastic constants and the equation of
 state are atomate2 stages; every other property is a property engine in this
-package (docs/aims-properties.md).
+package (docs/modeling program/aims-properties.md).
 
 Every property starts as "testing" and is validated on the cluster first.
 """

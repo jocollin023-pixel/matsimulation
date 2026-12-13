@@ -57,7 +57,7 @@ def abinit_hubbard(structure: dict, settings: dict) -> dict:
 
     if not settings.get("paw_pseudos"):
         raise PseudopotentialError("DFT+U needs PAW datasets: the administrator sets the method setting "
-                                   "paw_pseudos (see docs/abinit-properties.md).")
+                                   "paw_pseudos (see docs/modeling program/abinit-properties.md).")
     s = as_structure(structure)
     shells = correlated_shells(s)
     if not shells:

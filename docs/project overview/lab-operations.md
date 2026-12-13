@@ -39,7 +39,7 @@ PyPI host is something an administrator runs, after reviewing it.
       by dn.exact="cn=mpplatform,ou=services,dc=example,dc=org" write by * break
    ```
 
-4. Fill `LAB_LDAP_*` in the backend `.env` (see `.env.example` and docs/deployment-variables.md LD1–LD7). Use
+4. Fill `LAB_LDAP_*` in the backend `.env` (see `.env.example` and docs/project overview/deployment-variables.md LD1–LD7). Use
    `ldaps://` or STARTTLS with `LAB_LDAP_CA_FILE`; certificates are always verified.
 
 FreeIPA and Active Directory manage POSIX attributes through their own APIs and are **not** supported by this

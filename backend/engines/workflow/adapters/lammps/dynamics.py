@@ -201,7 +201,7 @@ def _bte_document(s, settings: dict) -> dict:
 
     doc = kit.bte_document(lammps_ops(settings), s, settings,
                            ToolMissing("The phonon Boltzmann method needs phono3py, which is not installed in the "
-                                       "worker environment (see docs/lammps-properties.md)."))
+                                       "worker environment (see docs/modeling program/lammps-properties.md)."))
     doc["thermal_conductivity"]["method"] = (
         "Phonon Boltzmann equation in the relaxation-time approximation (phono3py) with second- and third-order "
         f"force constants from LAMMPS forces ({settings['pair_style']} {settings['potential_file']}).")

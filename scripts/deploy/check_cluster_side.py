@@ -13,9 +13,9 @@ Only the jobflow-remote/atomate2 packages are needed (no Django, no .env). It ch
 - SLURM (partition, `sbatch --test-only`)
 - the atomate2 and pymatgen settings the jobs use
 - Quantum ESPRESSO (when offered): QEpy, the pseudopotential root, the post-processing programs and the
-  optional packages of the property engines (docs/qe-properties.md)
+  optional packages of the property engines (docs/modeling program/qe-properties.md)
 - ABINIT and CP2K (when offered): executables, data files and the optional packages of the property engines
-  (docs/abinit-properties.md, docs/cp2k-properties.md)
+  (docs/modeling program/abinit-properties.md, docs/modeling program/cp2k-properties.md)
 
 It changes nothing. `sbatch --test-only` validates a job request without submitting it, and a
 temporary empty file is created and removed in each work_dir.
@@ -365,7 +365,7 @@ def check_abinit(project) -> None:
     say("PASS" if ok else "WARN", "BoltzTraP2", "installed" if ok else "missing (needed for transport)",
         "pip install boltztrap2 in the worker environment (only if the property is offered).")
     say("SKIP", "fr_pseudos / paw_pseudos", "method settings in the catalog (magnetic anisotropy and spin-orbit "
-        "bands need fr_pseudos, DFT+U needs paw_pseudos); see docs/abinit-properties.md")
+        "bands need fr_pseudos, DFT+U needs paw_pseudos); see docs/modeling program/abinit-properties.md")
 
 
 CP2K_PACKAGES = {"phonopy": "phonons, quasi-harmonic thermodynamics, dielectric response",

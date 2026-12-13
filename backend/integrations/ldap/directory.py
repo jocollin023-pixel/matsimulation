@@ -10,7 +10,7 @@ the same name, UID and GID on every node. Each account is:
   the lab's Slurm QOS are tied to.
 
 The bind identity is the one service account the administrators created. Its ACLs should allow writing only the
-users and groups subtrees (docs/lab-operations.md). Its password is never logged or returned.
+users and groups subtrees (docs/project overview/lab-operations.md). Its password is never logged or returned.
 
 FreeIPA and Active Directory manage POSIX attributes through their own APIs. This module refuses to run against
 them, and they need a different backend.

@@ -39,7 +39,7 @@ Other stages of the same calculation still finish. The catalog records the requi
 
 All of these are site decisions. The platform never guesses them.
 
-1. **QEpy and pseudopotentials**: see [HPC-environment.md](../HPC-environment.md), "Quantum ESPRESSO".
+1. **QEpy and pseudopotentials**: see [HPC-environment.md](../../HPC-environment.md), "Quantum ESPRESSO".
    `QE_PSEUDO_DIR` holds one folder per family.
 2. **QE post-processing programs** from the same QE build that QEpy was compiled from. Either set
    `QE_BIN_DIR` to its `bin` directory in `exec_config.qe`, or put them on `PATH`. `QE_MPI_COMMAND`

@@ -15,4 +15,4 @@ pip install dist/mpp_jupyterlab-*.whl
 jupyter labextension list && jupyter server extension list
 ```
 
-Documentation: [docs/jupyterlab-extensions.md](../../docs/jupyterlab-extensions.md). Tests: `tests/jupyter/`.
+Documentation: [docs/project overview/jupyterlab-extensions.md](../../docs/project%20overview/jupyterlab-extensions.md). Tests: `tests/jupyter/`.

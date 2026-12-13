@@ -31,7 +31,7 @@ def _boltztrap():
     except ImportError as exc:
         from backend.engines.workflow.adapters.errors import ToolMissing
         raise ToolMissing("Transport properties need BoltzTraP2, which is not installed in the worker environment "
-                          "(an administrator installs it; see docs/qe-properties.md).") from exc
+                          "(an administrator installs it; see docs/modeling program/qe-properties.md).") from exc
     return bandlib, fite, sphere, units
 
 

@@ -10,5 +10,5 @@ One package per engine:
 * ``echo/``            in-memory example TaskEngine (tests and docs only)
 
 Shared: :mod:`backend.engines.base` (the contracts) and :mod:`backend.engines.registry`.
-See docs/adding-a-service.md.
+See docs/project overview/adding-a-service.md.
 """

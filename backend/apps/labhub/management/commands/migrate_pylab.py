@@ -5,7 +5,7 @@
     python backend/manage.py migrate_pylab --export /srv/mpp/pylab-export-2026-12-06
 
 Each user's bundle is then imported by that user (as their Unix account) with
-hpc/admin/import_pylab_bundle.py. See docs/lab-operations.md, section 8.
+hpc/admin/import_pylab_bundle.py. See docs/project overview/lab-operations.md, section 8.
 """
 
 from pathlib import Path

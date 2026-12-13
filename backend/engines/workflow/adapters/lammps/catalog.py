@@ -5,7 +5,7 @@ nanoseconds of dynamics are cheap, but every result is only as good as the poten
 element and phase of the material. The method is the potential: its pair style, its file (in the directory named by
 ``LAMMPS_POTENTIALS`` on the compute nodes) and the elements it covers. The default methods are potential files
 distributed with LAMMPS; the HPC administrator adds or removes methods for the files installed at the site
-(docs/lammps-properties.md).
+(docs/modeling program/lammps-properties.md).
 
 No stage uses atomate2's LAMMPS support: every stage is a property engine (one jobflow job each).
 Every property starts as "testing" and is validated on the cluster first.

@@ -1,4 +1,5 @@
-"""Descriptor of the JupyterLab-on-the-cluster service (JupyterHub + BatchSpawner, docs/lab-operations.md).
+"""Descriptor of the JupyterLab-on-the-cluster service (JupyterHub + BatchSpawner,
+docs/project overview/lab-operations.md).
 
 It has no navigation entry of its own: the "Python Lab" entry (/lab) becomes the JupyterLab launcher once the hub
 is configured, and the old in-platform Python Lab stays until its notebooks are migrated.

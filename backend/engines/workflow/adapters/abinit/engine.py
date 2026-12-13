@@ -16,7 +16,7 @@ results back with abipy:
 Executables come from the same settings atomate2 already uses for the ABINIT stages (``ABINIT_CMD``,
 ``ABINIT_MPIRUN_CMD``, ``ABINIT_MRGDDB_CMD``, ``ABINIT_ANADDB_CMD`` in atomate2's configuration or environment);
 ``optic`` is looked up next to ``abinit`` unless ``ABINIT_OPTIC_CMD`` is set. A missing program fails the stage
-with a message naming it (docs/abinit-properties.md).
+with a message naming it (docs/modeling program/abinit-properties.md).
 
 Units: energies in eV, lengths in Å, forces in eV/Å and stress in eV/Å³ with the physical sign (positive =
 tensile), like the QE engines, so that the shared analysis helpers work for both programs.

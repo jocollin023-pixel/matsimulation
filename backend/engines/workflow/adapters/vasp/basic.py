@@ -151,5 +151,5 @@ def vasp_qha(structure: dict, settings: dict) -> dict:
 def vasp_thermal_conductivity(structure: dict, settings: dict) -> dict:
     doc = kit.bte_document(vasp_ops(settings), as_structure(structure), settings, ToolMissing(
         "Lattice thermal conductivity needs phono3py, which is not installed in the worker environment (an "
-        "administrator installs it; see docs/vasp-properties.md)."))
+        "administrator installs it; see docs/modeling program/vasp-properties.md)."))
     return {**doc, "program": "vasp", "dir_name": str(Path.cwd())}

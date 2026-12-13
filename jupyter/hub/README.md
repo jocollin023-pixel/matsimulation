@@ -13,5 +13,5 @@ JupyterHub integration of the Materials Simulation Platform:
 
 Build: `python -m build --wheel` (or `pip wheel --no-deps .`). Then publish the wheel to the private PyPI.
 Configuration, installation and operations are covered in
-[docs/lab-operations.md](../../docs/lab-operations.md) and `jupyter/config/jupyterhub_config.py.template`.
+[docs/project overview/lab-operations.md](../../docs/project%20overview/lab-operations.md) and `jupyter/config/jupyterhub_config.py.template`.
 Tests: `tests/jupyter/test_hub.py`.

@@ -13,7 +13,7 @@ The stage costs below are uncalibrated starting points. Tune them from real
 
 Relaxation, static, band structure, DOS, phonons, elastic constants, the equation of
 state, the dielectric tensor and optics are atomate2 stages; every other property is a
-property engine in this package (docs/vasp-properties.md).
+property engine in this package (docs/modeling program/vasp-properties.md).
 """
 
 from backend.engines.workflow.adapters.catalog_common import property_doc, shared_parameters

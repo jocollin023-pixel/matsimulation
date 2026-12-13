@@ -18,7 +18,7 @@ dump files:
 
 Potentials come from the method (``pair_style`` and the potential file); LAMMPS finds the file in the directory
 named by ``LAMMPS_POTENTIALS``, which the administrator sets to the potentials directory of the LAMMPS
-installation (docs/lammps-properties.md).
+installation (docs/modeling program/lammps-properties.md).
 
 Units: LAMMPS ``metal`` units (eV, Å, ps, bar). Results use eV, Å, eV/Å and eV/Å³ with the physical sign (positive
 = tensile), rotated back from LAMMPS' box orientation to the structure's own frame, like the other engines.

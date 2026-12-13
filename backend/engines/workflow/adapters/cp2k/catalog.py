@@ -5,7 +5,7 @@ basis sets (MOLOPT-UZH, with ADMM auxiliary bases) and GTH pseudopotentials are
 made for PBE, so the methods are PBE, PBE with D3(BJ) dispersion and the PBE-based
 hybrids PBE0 and HSE06 (ADMM, Γ point). The HPC administrator must install CP2K
 and configure the CP2K command for atomate2 in the workflow environment. Property
-engines beyond the atomate2 stages are in this package (docs/cp2k-properties.md).
+engines beyond the atomate2 stages are in this package (docs/modeling program/cp2k-properties.md).
 
 Every property starts as "testing" and is validated end to end on the cluster
 before users see it in production. The stage costs are uncalibrated starting

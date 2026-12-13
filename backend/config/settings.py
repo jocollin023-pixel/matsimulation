@@ -135,7 +135,7 @@ MATERIALS = {
     "SYMPREC": float(env_str("MATERIALS_SYMPREC", "0.1")),
 }
 
-# --- External materials database (next.md C4, docs/integration-contracts.md) ------
+# --- External materials database (next.md C4, docs/project overview/integration-contracts.md) ------
 MATERIALS_DB = {
     "URL": env_str("MATERIALS_DB_URL", ""),           # empty: import by ID is switched off
     "API_KEY": env_str("MATERIALS_DB_API_KEY", ""),
@@ -211,7 +211,7 @@ FEATURES = {
     "CREDITS_ENABLED": env_bool("FEATURE_CREDITS_ENABLED", False),
 }
 
-# --- Pluggable services (backend/services, docs/adding-a-service.md) ----------
+# --- Pluggable services (backend/services, docs/project overview/adding-a-service.md) ----------
 # Each entry is a dotted path to a ServiceDescriptor. Order = navigation order on ties.
 PLATFORM_SERVICES = [
     "backend.apps.calculations.service.SERVICE",
@@ -244,7 +244,7 @@ PYLAB = {
     "MAX_ENV_MB": int(env_str("PYLAB_MAX_ENV_MB", "3072")),
     "PACKAGE_TIMEOUT_SECONDS": int(env_str("PYLAB_PACKAGE_TIMEOUT_SECONDS", "1200")),
 }
-# --- JupyterLab on the cluster (backend/apps/labhub, jupyter/hub; docs/lab-operations.md) ----------
+# --- JupyterLab on the cluster (backend/apps/labhub, jupyter/hub; docs/project overview/lab-operations.md) ----------
 # The hub (JupyterHub + BatchSpawner) signs its calls to the platform with LAB_HUB_SECRET (HMAC-SHA256, at least
 # 32 characters; LAB_HUB_SECRET_PREVIOUS is still accepted during a rotation). Without LAB_HUB_URL and the secret
 # the lab is "not configured" and every lab endpoint says so.
@@ -263,7 +263,7 @@ LAB = {
 }
 # Unix accounts are created by the platform in the site's LDAP directory (OpenLDAP / 389-DS), bound as the one
 # service account the administrators created. UIDs/GIDs come from LAB_LDAP_UID_MIN..MAX, a range reserved for
-# platform-created accounts (docs/deployment-variables.md, LD1-LD7).
+# platform-created accounts (docs/project overview/deployment-variables.md, LD1-LD7).
 LAB_LDAP = {
     "URI": env_str("LAB_LDAP_URI", ""),
     "BIND_DN": env_str("LAB_LDAP_BIND_DN", ""),

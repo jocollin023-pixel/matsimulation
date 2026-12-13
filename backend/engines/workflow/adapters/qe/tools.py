@@ -13,7 +13,7 @@ QEpy embeds pw.x only. Properties that need QE's other programs run them as sepa
 Where they are is a site decision, never guessed here: ``$QE_BIN_DIR`` (the ``bin`` directory of the QE build
 that QEpy was compiled from) or the job's ``PATH``. ``$QE_MPI_COMMAND`` (for example ``srun`` or
 ``mpirun -np 16``) is put in front of the parallel programs when set; otherwise they run serially. A missing
-program fails the stage with a message naming it (see docs/qe-properties.md).
+program fails the stage with a message naming it (see docs/modeling program/qe-properties.md).
 """
 
 from __future__ import annotations

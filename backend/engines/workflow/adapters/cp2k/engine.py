@@ -16,7 +16,7 @@ settings into a CP2K input, runs CP2K and reads the results:
 
 The command is atomate2's ``CP2K_CMD`` (configuration file or ``ATOMATE2_CP2K_CMD``), the same one the atomate2
 stages use; it may include the MPI launcher (``srun cp2k.psmp``). A missing executable fails the stage with a
-message naming it (docs/cp2k-properties.md).
+message naming it (docs/modeling program/cp2k-properties.md).
 
 Units: energies in eV, lengths in Å, forces in eV/Å and stress in eV/Å³ with the physical sign (positive =
 tensile; CP2K prints the opposite sign), like the QE and ABINIT engines, so that the shared analysis helpers
