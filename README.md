@@ -130,6 +130,8 @@ cp .env.example .env   # then edit it
 Ubuntu (22.04/24.04 LTS) is the main platform: the step-by-step installation, from system packages to
 systemd and nginx with HTTPS, is in [docs/ubuntu-setup.md](docs/ubuntu-setup.md). Windows is supported for
 development and for running the backend off-cluster ([docs/windows-backend.md](docs/windows-backend.md)).
+A cluster without a scheduler gets Slurm from [docs/slurm-head-node.md](docs/slurm-head-node.md) and
+[docs/slurm-client-node.md](docs/slurm-client-node.md).
 On Windows, use `.venv-backend\Scripts\python.exe` instead of `.venv-backend/bin/...`.
 The `.lock` files were generated on Windows. Regenerate them on the Linux head
 node before going to production (`pip freeze > requirements/backend.lock` in a fresh venv).

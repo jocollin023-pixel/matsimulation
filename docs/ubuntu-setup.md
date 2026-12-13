@@ -588,79 +588,20 @@ munge key, the same user accounts and the same shared file system. The HPC admin
 4. The controller must be reachable: `SlurmctldPort` (6817 by default) on the controller, and `6819` on the
    slurmdbd host for `sacct`/`sreport`. `scontrol ping` checks the first.
 
-Then continue with 12.1.
+The same steps, with troubleshooting, are in [slurm-client-node.md](slurm-client-node.md) section 9. Then
+continue with 12.1.
 
 ### 12.3 Installing Slurm on new Ubuntu nodes (HPC administrator)
 
-Only for a cluster that has no scheduler yet. This is an outline of a standard installation, not a complete HPC
-setup; SchedMD's [Quick Start Administrator Guide](https://slurm.schedmd.com/quickstart_admin.html) and
-[accounting guide](https://slurm.schedmd.com/accounting.html) are the reference.
+Only for a cluster that has no scheduler yet. The full installation is in two guides:
 
-Before starting, every node needs:
-- the same users with the same UID/GID (LDAP and sssd),
-- the shared file system at the same path,
-- synchronized clocks (`sudo apt install -y chrony`).
+- [slurm-head-node.md](slurm-head-node.md): munge, MariaDB and slurmdbd, `slurm.conf` and `cgroup.conf` for the 8 ×
+  16-core × 32 GB nodes, the controller, accounts and users, the firewall, and the first test jobs.
+- [slurm-client-node.md](slurm-client-node.md): each compute node (munge key, slurmd, hardware check,
+  configuration, firewall), plus submit-only machines such as a login node or this platform host.
 
-1. **munge on every node, with one key.**
-   1. Install munge on every node: `sudo apt install -y munge`.
-   2. On the controller, create the key if the package did not: `sudo mungekey --create`, or
-      `sudo /usr/sbin/create-munge-key` on older munge.
-   3. Copy `/etc/munge/munge.key` to every node (owner `munge`, mode 0400) and restart munge there.
-
-2. **Packages.**
-
-   ```bash
-   sudo apt install -y slurmctld slurm-client          # controller (often the head node)
-   sudo apt install -y slurmd                          # every compute node
-   sudo apt install -y slurmdbd mariadb-server         # accounting, usually on the controller
-   ```
-
-3. **`/etc/slurm/slurm.conf`**, identical on every node. `slurmd -C` on a compute node prints its exact
-   `NodeName` line. Take `RealMemory` from it, and keep it somewhat below the physical 32 GB so the operating
-   system keeps some memory.
-
-   ```ini
-   ClusterName=<cluster name>
-   SlurmctldHost=<controller host name>
-   AuthType=auth/munge
-   SlurmUser=slurm
-   StateSaveLocation=/var/spool/slurmctld
-   SlurmdSpoolDir=/var/spool/slurmd
-   ProctrackType=proctrack/cgroup
-   TaskPlugin=task/cgroup,task/affinity
-   SelectType=select/cons_tres
-   SelectTypeParameters=CR_Core_Memory
-   JobAcctGatherType=jobacct_gather/cgroup
-   AccountingStorageType=accounting_storage/slurmdbd
-   AccountingStorageEnforce=associations,limits,qos
-
-   NodeName=node[01-08] CPUs=16 RealMemory=<from slurmd -C> State=UNKNOWN
-   PartitionName=<partition> Nodes=node[01-08] Default=YES MaxTime=48:00:00 State=UP
-   ```
-
-   `/etc/slurm/cgroup.conf` on every node, so that a job cannot use more cores or memory than it was given:
-
-   ```ini
-   ConstrainCores=yes
-   ConstrainRAMSpace=yes
-   ```
-
-4. **Accounting.**
-   1. Create a MariaDB user for slurmdbd.
-   2. Write `/etc/slurm/slurmdbd.conf`: `DbdHost`, `StorageType=accounting_storage/mysql`, `StorageUser`,
-      `StoragePass`. Make it owned by `slurm`, mode 0600.
-   3. Start the daemons: `sudo systemctl enable --now slurmdbd slurmctld` on the controller, and
-      `sudo systemctl enable --now slurmd` on the nodes.
-   4. Register the cluster and the platform's account:
-
-   ```bash
-   sudo sacctmgr -i add cluster <cluster name>
-   sudo sacctmgr -i add account materials Description="Materials platform"
-   sudo sacctmgr -i add user mpplatform account=materials
-   ```
-
-5. **Test:** `sinfo` shows the nodes `idle`, `srun -N8 hostname` prints the eight host names, and `sacct` lists
-   the job. Then continue with 12.1.
+On Ubuntu 22.04, Slurm 21.08 does not support the cgroup v2 that Ubuntu uses. Both guides explain the
+workaround; Ubuntu 24.04 (Slurm 23.11) does not need it. Then continue with 12.1.
 
 ---
 
