@@ -6,11 +6,15 @@ A runner knows, for one program:
 * the **placeholders** it fills in on the compute node (the structure handed down from the
   previous step, pseudopotentials, ...),
 * which **outputs** it produces and can consume (structure, charge density, wavefunction),
+* the file names it **reserves** (files it generates or parses),
 * how to **run** the step and turn its result into a task document the platform's result
   normalizers read.
 
-Hand-edited inputs are executed as given: beyond the checks here, validation is limited.
-The generic runner runs a user's own ``run.sh``; see :class:`GenericScriptRunner` for who may use it.
+Every step may add further input files of its own (``MAX_FILES`` per step), written to the job
+directory next to the program's files, and may take the **result files** of earlier steps
+(:func:`copy_result_files`). Hand-edited inputs are executed as given: beyond the checks here,
+validation is limited. The generic runner runs a user's own ``run.sh``; see
+:class:`GenericScriptRunner` for who may use it.
 """
 
 from __future__ import annotations
@@ -22,7 +26,13 @@ import warnings
 from pathlib import Path
 
 MAX_FILE_BYTES = 100_000
-OUTPUT_KINDS = ("structure", "charge_density", "wavefunction")
+MAX_STEP_BYTES = 400_000          # all of a step's files together (a workflow is one MongoDB document)
+MAX_FILES = 10                    # per step, the program's own files included
+FILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+# "files": every result file an earlier step left in its job directory (any program to any program).
+OUTPUT_KINDS = ("structure", "charge_density", "wavefunction", "files")
+# jobflow-remote's own files in every job directory: never input names, never copied between steps.
+BOOKKEEPING = ("jfremote_in.json", "jfremote_out.json", "submit.sh", "queue.out", "queue.err")
 
 
 class StepInputError(ValueError):
@@ -36,6 +46,30 @@ def _fill(text: str, values: dict[str, str]) -> str:
             raise StepInputError(f"Unknown placeholder {{{{{key}}}}}.")
         return values[key]
     return re.sub(r"\{\{\s*([A-Z_]+)\s*\}\}", repl, text)
+
+
+def reserved_names(runner) -> set[str]:
+    """File names a step of ``runner`` cannot use for its input files."""
+    return set(BOOKKEEPING) | set(runner.reserved)
+
+
+def copy_result_files(upstream: dict[str, str], workdir: Path, runner) -> list[str]:
+    """Copy the job directories of the steps used for their "files" (``upstream["files:<step>"]``) into
+    ``workdir``, in the order the step lists them, before the step writes its own input files (which
+    therefore win on a name clash). jobflow-remote's files and the files this step's program generates or
+    parses are left out, so a stale result is never read as this step's. Returns the steps copied."""
+    skip = set(BOOKKEEPING) | set(runner.not_copied)
+    copied = []
+    for key, source in upstream.items():
+        if not key.startswith("files:"):
+            continue
+        src = Path(source)
+        if not src.is_dir():
+            raise FileNotFoundError(f"No such directory: the result files of step {key[6:]} ({src}) are missing.")
+        shutil.copytree(src, workdir, symlinks=True, dirs_exist_ok=True,
+                        ignore=lambda d, names, top=src: [n for n in names if n in skip] if Path(d) == top else [])
+        copied.append(key[6:])
+    return copied
 
 
 def _structure(structure: dict):
@@ -75,6 +109,8 @@ class QeRawRunner:
     consumes = ("structure", "charge_density")
     calculations = ("scf", "nscf", "bands")
     placeholders = ("NAT", "NTYP", "CELL_PARAMETERS", "ATOMIC_POSITIONS", "ATOMIC_SPECIES", "PSEUDO_DIR")
+    reserved = ("pw.out", "out")          # input file names it cannot take
+    not_copied = ("pw.out",)              # result files of earlier steps it does not take (parsed here)
 
     def template(self) -> dict[str, str]:
         return {"pw.in": """&CONTROL
@@ -135,7 +171,7 @@ K_POINTS automatic
     def fill(self, files: dict[str, str], structure: dict, pseudo_dir: str, pseudos: dict[str, str]) -> dict:
         values = {**self.structure_values(structure, pseudos), "PSEUDO_DIR": pseudo_dir,
                   **{f"PSEUDO_{el.upper()}": name for el, name in pseudos.items()}}
-        return {"pw.in": _fill(files["pw.in"], values)}
+        return {name: _fill(text, values) for name, text in files.items()}
 
     def import_structure(self, files: dict[str, str], structure: dict) -> dict[str, str]:
         """Write ``structure`` into pw.in: species, cell, atomic positions, nat, ntyp and ibrav = 0. Replaces the
@@ -181,8 +217,9 @@ K_POINTS automatic
             if not source.is_dir():
                 raise FileNotFoundError(f"No such file: the upstream charge density {source} is missing.")
             shutil.copytree(source, workdir / "out" / "mp.save", dirs_exist_ok=True)
+        for name, text in filled.items():          # pw.in and the step's further input files
+            (workdir / name).write_text(text)
         path = workdir / "pw.in"
-        path.write_text(filled["pw.in"])
         log = workdir / "pw.out"
         if re.search(r"calculation\s*=\s*['\"](nscf|bands)['\"]", filled["pw.in"], re.I):
             qepy_runner.run_nscf(path, log)
@@ -207,6 +244,8 @@ class VaspRawRunner:
     outputs = ("structure", "charge_density", "wavefunction")
     consumes = ("structure", "charge_density", "wavefunction")
     placeholders = ("POSCAR",)
+    reserved = ("vasprun.xml", "OUTCAR", "OSZICAR")      # POTCAR: see check()
+    not_copied = ("POTCAR", "vasprun.xml", "OUTCAR", "OSZICAR")   # regenerated or parsed by this step
 
     def template(self) -> dict[str, str]:
         return {"INCAR": "PREC = Accurate\nENCUT = 520\nEDIFF = 1E-6\nISMEAR = 0\nSIGMA = 0.05\nLWAVE = .TRUE.\n"
@@ -283,14 +322,12 @@ class GenericScriptRunner:
 
     program_id = "generic"
     files = ("run.sh",)                   # required; further input files are named freely
-    free_files = True
-    max_files = 6
     outputs = ("structure",)
     consumes = ("structure",)
     placeholders = ("POSCAR", "CIF", "XYZ", "NAT", "FORMULA")
     output_structure = "output.cif"
     reserved = ("run.out", "run.err", "POTCAR")
-    FILE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+    not_copied = ("run.out", "run.err", "output.cif")   # an earlier step's output.cif must not pass as this step's
 
     def template(self) -> dict[str, str]:
         return {"run.sh": "#!/bin/bash\n# Runs with bash in the job directory on the compute node.\n"
@@ -300,14 +337,7 @@ class GenericScriptRunner:
                 "input.in": ""}
 
     def check(self, files: dict[str, str]) -> list[str]:
-        errors = []
-        if len(files) > self.max_files:
-            errors.append(f"at most {self.max_files} files (run.sh included).")
-        bad = sorted(n for n in files if not self.FILE_NAME.match(n) or n in self.reserved)
-        if bad:
-            errors.append(f"invalid file name(s) {', '.join(bad)}: use letters, digits, '.', '_' or '-' "
-                          f"(not {', '.join(self.reserved)}).")
-        return errors
+        return []                         # file names and counts: validate.validate_steps, as for every step
 
     def fill(self, files: dict[str, str], structure: dict) -> dict[str, str]:
         from pymatgen.io.cif import CifWriter

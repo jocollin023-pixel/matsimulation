@@ -1,5 +1,6 @@
 """Custom workflow pages (next.md D)."""
 
+import base64
 import json
 
 import plotly
@@ -39,6 +40,7 @@ def logged_in(app):
 def states(steps):
     """The pattern-matching (ids, values) the editor's inputs would send for ``steps``."""
     field_ids, field_values, file_ids, file_values, uses_ids, uses_values = [], [], [], [], [], []
+    fname_ids, fname_values = [], []
     for i, s in enumerate(steps):
         for field, value in (("key", s["key"]), ("label", s["label"]), ("nodes", s["resources"]["nodes"]),
                              ("walltime", s["resources"]["walltime_hours"])):
@@ -47,9 +49,12 @@ def states(steps):
         for name, text in s["files"].items():
             file_ids.append({"type": "wf-file", "index": i, "file": name})
             file_values.append(text)
+            if name not in cb.REQUIRED[s["program_id"]]:
+                fname_ids.append({"type": "wf-fname", "index": i, "file": name})
+                fname_values.append(name)
         uses_ids.append({"type": "wf-uses", "index": i})
         uses_values.append([f"{u['step']}:{u['output']}" for u in s["uses"]])
-    return field_ids, field_values, file_ids, file_values, uses_ids, uses_values
+    return field_ids, field_values, file_ids, file_values, uses_ids, uses_values, fname_ids, fname_values
 
 
 def test_layouts(logged_in):
@@ -73,19 +78,79 @@ GENERIC = {"key": "post", "label": "Post", "program_id": "generic",
            "resources": {"nodes": 1, "walltime_hours": 1}}
 
 
-def test_generic_step_card_and_input_rename():
-    templates = {**TEMPLATES, "generic": {"files": {"run.sh": "", "input.in": ""}, "outputs": ["structure"],
-                                          "consumes": ["structure"], "placeholders": ["CIF"], "free_files": True}}
+GENERIC_TEMPLATE = {"files": {"run.sh": "", "input.in": ""}, "required": ["run.sh"], "outputs": ["structure"],
+                    "consumes": ["structure"], "placeholders": ["CIF"], "max_files": 10,
+                    "max_file_bytes": 100_000, "reserved": ["run.out", "submit.sh"]}
+
+
+def test_generic_step_card_and_file_rename():
+    templates = {**TEMPLATES, "generic": GENERIC_TEMPLATE}
     out = _render(cb.render_cards([*STEPS[:1], GENERIC], templates))
-    assert "Step 2 \\u00b7 Generic" in out and "input_name" in out and "output.cif" in out
-    ids, values, *rest = states([GENERIC])
-    renamed = cb.collect_steps([GENERIC], [*ids, {"type": "wf-field", "index": 0, "field": "input_name"}],
-                               [*values, "cp2k.inp"], *rest)
+    assert "Step 2 \\u00b7 Generic" in out and "output.cif" in out and "wf-fname" in out
+    assert '"file": "input.in"' in out and "+ Add file" in out and "Upload files" in out
+    *head, fname_ids, fname_values = states([GENERIC])
+    renamed = cb.collect_steps([GENERIC], *head, fname_ids, ["cp2k.inp"])
     assert renamed[0]["files"] == {"run.sh": "my_code < input.in", "cp2k.inp": "x = 1"}
-    for bad in ("run.sh", "", None):           # the script's name and empty names are ignored
-        kept = cb.collect_steps([GENERIC], [*ids, {"type": "wf-field", "index": 0, "field": "input_name"}],
-                                [*values, bad], *rest)
+    for bad in ("run.sh", "", None):           # a clash with another file and empty names are ignored
+        kept = cb.collect_steps([GENERIC], *head, fname_ids, [bad])
         assert kept[0]["files"] == GENERIC["files"]
+
+
+def test_every_step_lists_its_own_files_with_name_and_remove():
+    step = {**STEPS[0], "files": {"pw.in": "scf", "notes.txt": "n", "extra.dat": "1"}}
+    out = _render(cb.render_cards([step], TEMPLATES))
+    assert out.count('"type": "wf-fname"') == 2 and out.count('"type": "wf-rmfile"') == 2   # pw.in is fixed
+    assert "3 of at most 10" in out
+    *head, fname_ids, fname_values = states([step])
+    swapped = cb.collect_steps([step], *head, fname_ids, ["extra.dat", "notes.txt"])
+    assert swapped[0]["files"] == step["files"]         # renaming onto another file's name is refused
+
+
+def _ctx(monkeypatch, trigger, value=1):
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": trigger,
+                                                     "triggered": [{"prop_id": "x", "value": value}]})())
+
+
+def _data_url(text: bytes) -> str:
+    return "data:text/plain;base64," + base64.b64encode(text).decode()
+
+
+def test_add_upload_and_remove_files(monkeypatch):
+    templates = {**TEMPLATES, "generic": GENERIC_TEMPLATE}
+    steps = [{**GENERIC, "files": {"run.sh": "go", "input.in": "x"}}]
+    typed = [{**GENERIC, "files": {"run.sh": "typed", "input.in": "x"}}]
+    _ctx(monkeypatch, {"type": "wf-addfile", "index": 0})
+    added, _ = cb.edit_files([1], [0], [None], [None], [{"type": "wf-upload", "index": 0}], steps, templates,
+                             *states(typed))
+    assert added[0]["files"] == {"run.sh": "typed", "input.in": "x", "input2.in": ""}
+
+    _ctx(monkeypatch, {"type": "wf-upload", "index": 0}, value=["c"])
+    uploads = [_data_url(b"&input\n"), _data_url(b"\x00\x01bin"), _data_url(b"r"), _data_url(b"y" * 100_001),
+               _data_url(b"new x")]
+    names = ["C:\\data\\my file.inp", "WAVECAR", "submit.sh", "big.txt", "input.in"]
+    uploaded, note = cb.edit_files([0], [0], [uploads], [names], [{"type": "wf-upload", "index": 0}], steps,
+                                   templates, *states(steps))
+    assert uploaded[0]["files"] == {"run.sh": "go", "input.in": "new x", "my_file.inp": "&input\n"}
+    text = _render(note)
+    assert "added 2 files" in text and "not a text file" in text and "cannot be used" in text and "100 kB" in text
+
+    _ctx(monkeypatch, {"type": "wf-rmfile", "index": 0, "file": "input.in"})
+    *head, fname_ids, _ = states(steps)
+    removed, _ = cb.edit_files([0], [1], [None], [None], [], steps, templates, *head, fname_ids, ["renamed.in"])
+    assert removed[0]["files"] == {"run.sh": "go"}      # removed although renamed in its box meanwhile
+    _ctx(monkeypatch, {"type": "wf-rmfile", "index": 0, "file": "run.sh"})
+    kept, _ = cb.edit_files([0], [1], [None], [None], [], steps, templates, *states(steps))
+    assert "run.sh" in kept[0]["files"]                 # required files stay
+    _ctx(monkeypatch, {"type": "wf-addfile", "index": 0}, value=0)
+    assert cb.edit_files([0], [0], [None], [None], [], steps, templates, *states(steps))[0] is cb.no_update
+
+
+def test_upload_respects_the_file_limit():
+    step = {**GENERIC, "files": {"run.sh": "go", **{f"f{i}": "" for i in range(9)}}}
+    problems = cb.add_uploads(step, [("a.in", _data_url(b"a")), ("f1", _data_url(b"replaced"))],
+                              {"generic": GENERIC_TEMPLATE})
+    assert problems == ["a.in: a step has at most 10 files."] and step["files"]["f1"] == "replaced"
+    assert cb.safe_file_name("../../etc/passwd") == "passwd" and cb.safe_file_name(".hidden rc") == "hidden_rc"
 
 
 def test_collect_steps_round_trips_the_cards():
@@ -102,7 +167,8 @@ def test_cards_offer_only_compatible_uses():
     assert "Filled in on the compute node" in template and "{{ATOMIC_POSITIONS}}" in template
     mixed = [*STEPS[:1], {**STEPS[1], "program_id": "vasp", "files": TEMPLATES["vasp"]["files"]}]
     values = [o["value"] for o in cb.uses_options(mixed, 1, TEMPLATES)]
-    assert values == ["scf:structure"]          # densities only between steps of one program
+    assert values == ["scf:structure", "scf:files"]   # densities only between steps of one program
+    assert "result files of scf" in out and "copied into this step" in out
 
 
 def test_add_and_remove_keep_typed_values(monkeypatch):

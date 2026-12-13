@@ -227,8 +227,15 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
 
 ### Custom workflows (next.md D)
 - `/workflows` lists saved workflows and `/workflows/<id>` edits one. A workflow is a DAG of
-  steps, each with a program (QE or VASP), hand-edited input files, the outputs it takes from
-  earlier steps (structure, charge density, wavefunction) and its resources.
+  steps, each with a program (QE, VASP, or a generic `run.sh` step for experts), hand-edited input
+  files, the outputs it takes from earlier steps and its resources.
+  - Input files: the program's required files (`pw.in`; `INCAR`, `KPOINTS`, `POSCAR`; `run.sh`)
+    plus any further files the user adds or uploads, at most 10 per step (100 kB each, 400 kB per
+    step). Names that jobflow-remote or the program writes itself are refused.
+  - Outputs taken from earlier steps: structure, charge density and wavefunction (the last two only
+    between steps of one program), or **result files**: every file the earlier step left in its job
+    directory, from any program, copied in before the step runs. The step's own input files win on
+    a name clash, and jobflow-remote's files and the outputs this step's program parses are not copied.
 - Every save is a new, immutable version (`apps/workflows_custom/workflow_service.py`,
   collection `app_custom_workflows`). Owners can share a workflow with experts.
 - `engines/workflow/custom/` has no Django imports:
@@ -236,7 +243,8 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
     there are no cycles (`dag.topological_order`).
   - `runners.py` holds one raw runner per program. A runner fills the placeholders such as
     `{{ATOMIC_POSITIONS}}` and `{{POSCAR}}` on the compute node, copies upstream charge
-    densities, runs the step and returns a task document.
+    densities, runs the step and returns a task document. `copy_result_files` copies the result
+    files of the steps used for "files" first (`run_custom_step`).
   - `builder.py` builds the plan (the user's resources) and one `run_custom_step` job per step.
 - A run (`POST /workflows/<id>/runs/`) is an ordinary calculation with `kind="custom"`,
   `workflow.implementation="custom"` and a snapshot of the version. It goes through the same

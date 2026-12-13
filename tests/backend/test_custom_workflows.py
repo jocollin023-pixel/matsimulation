@@ -56,7 +56,9 @@ def test_templates(expert, auth_client):
     programs = client.get(f"{W}/templates/").json()["programs"]
     assert set(programs) == {"qe", "vasp", "generic"} and "{{ATOMIC_POSITIONS}}" in programs["qe"]["files"]["pw.in"]
     assert programs["vasp"]["files"]["POSCAR"].strip() == "{{POSCAR}}"
-    assert set(programs["generic"]["files"]) == {"run.sh", "input.in"} and programs["generic"]["free_files"]
+    assert set(programs["generic"]["files"]) == {"run.sh", "input.in"} and programs["generic"]["required"] == ["run.sh"]
+    assert programs["qe"]["required"] == ["pw.in"] and programs["qe"]["max_files"] == runners.MAX_FILES
+    assert "pw.out" in programs["qe"]["reserved"] and "jfremote_in.json" in programs["vasp"]["reserved"]
     researcher, _ = auth_client("rita")
     assert set(researcher.get(f"{W}/templates/").json()["programs"]) == {"qe", "vasp"}
 
@@ -83,7 +85,9 @@ def test_generic_steps_for_experts_and_admins_only(expert, auth_client):
     ({"run.sh": "", "input.in": ""}, "missing run.sh"),
     ({"run.sh": "x", "../evil": ""}, "invalid file name"),
     ({"run.sh": "x", "run.out": ""}, "invalid file name"),
-    ({"run.sh": "x", **{f"f{i}": "" for i in range(6)}}, "at most 6 files"),
+    ({"run.sh": "x", **{f"f{i}": "" for i in range(10)}}, "at most 10 files"),
+    ({"run.sh": "x", "submit.sh": ""}, "invalid file name"),
+    ({"run.sh": "x", **{f"f{i}": "x" * 90_000 for i in range(5)}}, "together are larger than"),
 ])
 def test_generic_step_files_are_checked(expert, files, message):
     client, *_ = expert
@@ -110,6 +114,76 @@ def test_invalid_definitions_are_explained(expert, steps, message):
     assert resp.status_code == 400 and message in str(resp.json()), resp.json()
     check = client.post(f"{W}/validate/", {"steps": steps}, format="json").json()
     assert check["valid"] is False
+
+
+def test_every_step_takes_several_input_files(expert):
+    client, *_ = expert
+    vasp = {"key": "v", "program_id": "vasp", "files": {**runners.VaspRawRunner().template(), "ICONST": "R 1 2 0\n"},
+            "uses": [], "resources": {"nodes": 1, "walltime_hours": 1}}
+    qe = qe_step("q")
+    qe["files"].update({"notes.txt": "{{NAT}} atoms", "extra.dat": "1 2 3"})
+    body = client.post(f"{W}/validate/", {"steps": [vasp, qe]}, format="json").json()
+    assert body["valid"], body
+    wf = create(client, [vasp, qe]).json()["workflow"]
+    assert set(wf["steps"][1]["files"]) == {"pw.in", "notes.txt", "extra.dat"}
+    bad = qe_step("b")
+    bad["files"]["pw.out"] = ""
+    body = client.post(f"{W}/validate/", {"steps": [bad]}, format="json").json()
+    assert not body["valid"] and "invalid file name(s) pw.out" in str(body["errors"])
+
+
+def test_result_files_pass_between_any_programs(expert):
+    client, *_ = expert
+    vasp = {"key": "v", "program_id": "vasp", "files": runners.VaspRawRunner().template(), "uses": [],
+            "resources": {"nodes": 1, "walltime_hours": 1}}
+    steps = [vasp, qe_step("q", uses=[("v", "files")])]
+    body = client.post(f"{W}/validate/", {"steps": steps}, format="json").json()
+    assert body["valid"] and body["plan"]["edges"] == [["v", "q"]], body
+    wf = create(client, steps).json()["workflow"]
+    assert wf["steps"][1]["uses"] == [{"step": "v", "output": "files"}]
+    body = client.post(f"{W}/validate/", {"steps": [qe_step("q", uses=[("q", "files")])]}, format="json").json()
+    assert not body["valid"] and "unknown step" in str(body["errors"])
+
+
+def test_copy_result_files_skips_bookkeeping_and_regenerated_outputs(tmp_path):
+    a, b, work = tmp_path / "a", tmp_path / "b", tmp_path / "work"
+    for d in (a, b, work):
+        d.mkdir()
+    (a / "CONTCAR").write_text("from a")
+    (a / "shared.txt").write_text("a")
+    (a / "jfremote_out.json").write_text("{}")
+    (a / "output.cif").write_text("stale")
+    (a / "sub").mkdir()
+    (a / "sub" / "output.cif").write_text("nested is kept")
+    (b / "shared.txt").write_text("b")
+    upstream = {"charge_density": str(b), "files:a": str(a), "files:b": str(b), "_after_x": str(b)}
+    assert runners.copy_result_files(upstream, work, runners.GenericScriptRunner()) == ["a", "b"]
+    assert (work / "CONTCAR").read_text() == "from a" and (work / "shared.txt").read_text() == "b"
+    assert not (work / "jfremote_out.json").exists() and not (work / "output.cif").exists()
+    assert (work / "sub" / "output.cif").read_text() == "nested is kept"
+    with pytest.raises(FileNotFoundError, match="result files of step gone"):
+        runners.copy_result_files({"files:gone": str(tmp_path / "nope")}, work, runners.QeRawRunner())
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash")
+def test_step_job_gets_result_files_and_its_inputs_win(tmp_path, monkeypatch):
+    prev, work = tmp_path / "prev", tmp_path / "work"
+    prev.mkdir()
+    work.mkdir()
+    (prev / "result.dat").write_text("42")
+    (prev / "input.in").write_text("old")
+    monkeypatch.chdir(work)
+    files = {"run.sh": "cat result.dat input.in extra.in > seen.txt\n", "input.in": "new", "extra.in": "!"}
+    run_custom_step.original("generic", files, st.silicon().as_dict(), {"files:prev": str(prev)}, {})
+    assert (work / "seen.txt").read_text() == "42new!"
+
+
+def test_built_flow_passes_result_file_directories(expert):
+    from backend.engines.workflow.custom.builder import build_custom_workflow
+    steps = [generic_step("a"), generic_step("b"), generic_step("c", uses=[("a", "files"), ("b", "files")])]
+    built = build_custom_workflow(steps, st.silicon(), "wf", {})
+    upstream = built.compute_jobs["c"][0].function_args[3]
+    assert list(upstream) == ["files:a", "files:b"]
 
 
 def test_charge_density_only_between_same_program(expert):

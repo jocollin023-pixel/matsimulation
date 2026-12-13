@@ -1,12 +1,19 @@
 """Custom workflow pages (next.md D): list, step-card editor, check/save/duplicate, run and share.
 
-The step cards are rendered from the ``wf-steps`` store only when steps are loaded, added or
-removed. Typing changes only the inputs, and every action rebuilds the steps from the inputs'
+The step cards are rendered from the ``wf-steps`` store only when steps or files are loaded, added
+or removed. Typing changes only the inputs, and every action rebuilds the steps from the inputs'
 current values (:func:`collect_steps`), so focus and edits are never lost to a re-render.
+
+A step has its program's required files and any further input files the user adds (blank, or
+uploaded several at a time), renames or removes. Under "Uses from earlier steps" every step can
+also take the **result files** of any other step: they are copied into its job directory before it
+runs, and its own input files win on a name clash.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import re
 import uuid
 
@@ -20,14 +27,25 @@ from frontend.components.calculation_table import calculation_table
 from frontend.components.common import alert, fmt_time
 from frontend.components.submission import material_option
 from frontend.components.workflow_graph import workflow_figure
+from frontend.pages.workflows import MAX_UPLOAD_BYTES
 
-OUTPUT_LABELS = {"structure": "structure", "charge_density": "charge density", "wavefunction": "wavefunction"}
+OUTPUT_LABELS = {"structure": "structure", "charge_density": "charge density", "wavefunction": "wavefunction",
+                 "files": "result files"}
 PROGRAM_LABELS = {"qe": "QE", "vasp": "VASP", "generic": "Generic"}
-SCRIPT = "run.sh"   # the command file of a generic step; its other file is the input, named by the user
+# Fallbacks when the templates do not say (the backend's runners are authoritative).
+REQUIRED = {"qe": ["pw.in"], "vasp": ["INCAR", "KPOINTS", "POSCAR"], "generic": ["run.sh"]}
+MAX_FILES, MAX_FILE_BYTES = 10, 100_000
+RESULT_FILES_HELP = ("Result files: every file that step left in its job directory is copied into this step's "
+                     "directory before it runs; this step's own input files win on a name clash.")
 
 
-def _input_name(files: dict) -> str | None:
-    return next((name for name in files if name != SCRIPT), None)
+def required_files(program_id: str, templates: dict) -> list[str]:
+    return list((templates.get(program_id) or {}).get("required") or REQUIRED.get(program_id, []))
+
+
+def _limits(program_id: str, templates: dict) -> tuple[int, int, set[str]]:
+    t = templates.get(program_id) or {}
+    return t.get("max_files", MAX_FILES), t.get("max_file_bytes", MAX_FILE_BYTES), set(t.get("reserved") or [])
 
 
 def _call(fn):
@@ -69,6 +87,8 @@ def uses_options(steps: list[dict], index: int, templates: dict) -> list[dict]:
         for out in (templates.get(other["program_id"]) or {}).get("outputs", []):
             if out in consumes and (out == "structure" or other["program_id"] == me["program_id"]):
                 options.append({"label": f"{OUTPUT_LABELS[out]} of {other['key']}", "value": f"{other['key']}:{out}"})
+        # result files: from any step, whatever its program
+        options.append({"label": f"result files of {other['key']}", "value": f"{other['key']}:files"})
     return options
 
 
@@ -101,6 +121,24 @@ def structure_note(step: dict) -> html.Div:
     return html.Div(note, className="small text-muted mb-2")
 
 
+def file_block(index: int, name: str, text: str, *, required: bool) -> html.Div:
+    """One input file of a step: a required file by its fixed name, or a file of the user's with a name box and
+    a remove button."""
+    if required:
+        head = dbc.Label(name, className="small mb-0 fw-semibold")
+    else:
+        head = html.Div([
+            dbc.Input(id={"type": "wf-fname", "index": index, "file": name}, value=name, size="sm", maxLength=64,
+                      placeholder="file name", style={"maxWidth": "18rem"}),
+            dbc.Button("Remove", id={"type": "wf-rmfile", "index": index, "file": name}, size="sm", color="link",
+                       n_clicks=0, className="p-0 text-danger small"),
+        ], className="d-flex align-items-center gap-2 mb-1")
+    height = "320px" if name in ("pw.in", "POSCAR") else "180px" if required else "140px"
+    return html.Div([head, dbc.Textarea(id={"type": "wf-file", "index": index, "file": name}, value=text,
+                                        className="font-monospace small", style={"minHeight": height},
+                                        spellCheck=False)], className="mb-2")
+
+
 def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc.Card:
     res = step.get("resources") or {}
     files = step.get("files") or {}
@@ -109,6 +147,9 @@ def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc
     placeholders = present if files_text.strip() else (templates.get(step["program_id"]) or {}).get("placeholders", [])
     generic = step["program_id"] == "generic"
     program = PROGRAM_LABELS.get(step["program_id"], step["program_id"].upper())
+    required = required_files(step["program_id"], templates)
+    max_files, max_bytes, _ = _limits(step["program_id"], templates)
+    uses = [f"{u['step']}:{u['output']}" for u in step.get("uses") or []]
     return dbc.Card([
         dbc.CardHeader(html.Div([
             html.Span(f"Step {index + 1} · {program}", className="fw-semibold"),
@@ -126,22 +167,24 @@ def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc
             structure_note(step) if step["program_id"] in IMPORTS else None,
             dbc.Label("Uses from earlier steps", className="small mb-0"),
             dbc.Checklist(id={"type": "wf-uses", "index": index}, options=uses_options(steps, index, templates),
-                          value=[f"{u['step']}:{u['output']}" for u in step.get("uses") or []], inline=True,
-                          className="small mb-2"),
+                          value=uses, inline=True, className="small mb-1"),
+            html.Div(RESULT_FILES_HELP, className="small text-muted mb-2") if len(steps) > 1 else None,
+            html.Div("run.sh runs with bash in the job directory. Write output.cif to pass a structure on.",
+                     className="small text-muted mb-2") if generic else None,
+            html.Div([html.Span("Input files", className="small fw-semibold"),
+                      html.Span(f" · {len(files)} of at most {max_files}", className="small text-muted")],
+                     className="mb-1"),
+            *[file_block(index, name, text, required=name in required) for name, text in files.items()],
             html.Div([
-                dbc.Label("Input file name", className="small mb-0"),
-                dbc.Input(id={"type": "wf-field", "index": index, "field": "input_name"},
-                          value=_input_name(files) or "input.in", placeholder="e.g. input.inp", size="sm",
-                          maxLength=64, className="mb-1", style={"maxWidth": "18rem"}),
-                html.Div("run.sh runs with bash in the job directory. Write output.cif to pass a structure on.",
-                         className="small text-muted mb-2"),
-            ]) if generic else None,
-            *[html.Div([dbc.Label(name, className="small mb-0 fw-semibold"),
-                        dbc.Textarea(id={"type": "wf-file", "index": index, "file": name}, value=text,
-                                     className="font-monospace small",
-                                     style={"minHeight": "320px" if name in ("pw.in", "POSCAR") else "180px"},
-                                     spellCheck=False)], className="mb-2")
-              for name, text in files.items()],
+                dbc.Button("+ Add file", id={"type": "wf-addfile", "index": index}, size="sm",
+                           color="outline-secondary", n_clicks=0, disabled=len(files) >= max_files),
+                dcc.Upload(dbc.Button("Upload files", size="sm", color="outline-secondary",
+                                      disabled=len(files) >= max_files),
+                           id={"type": "wf-upload", "index": index}, multiple=True, max_size=MAX_UPLOAD_BYTES,
+                           disabled=len(files) >= max_files),
+                html.Span(f"Text files up to {max_bytes // 1000} kB each; one with the same name is replaced.",
+                          className="small text-muted"),
+            ], className="d-flex align-items-center gap-2 mb-2"),
             html.Div(["Filled in on the compute node: ", *[html.Code("{{" + p + "}}", className="me-1")
                                                            for p in placeholders]],
                      className="small text-muted") if placeholders else None,
@@ -149,8 +192,10 @@ def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc
     ], className="shadow-sm mb-3")
 
 
-def collect_steps(steps, field_ids, field_values, file_ids, file_values, uses_ids, uses_values) -> list[dict]:
-    """The steps as currently typed in the cards (program and file names come from the store)."""
+def collect_steps(steps, field_ids, field_values, file_ids, file_values, uses_ids, uses_values,
+                  fname_ids=None, fname_values=None) -> list[dict]:
+    """The steps as currently typed in the cards (program and file names come from the store; the user's own
+    files are renamed from their name boxes)."""
     out = [{"key": None, "label": None, "program_id": s["program_id"], "method_id": s.get("method_id"),
             "files": dict(s.get("files") or {}), "uses": [], "resources": dict(s.get("resources") or {})}
            for s in steps or []]
@@ -171,13 +216,23 @@ def collect_steps(steps, field_ids, field_values, file_ids, file_values, uses_id
         if uid["index"] < len(out):
             out[uid["index"]]["uses"] = [{"step": v.split(":", 1)[0], "output": v.split(":", 1)[1]}
                                          for v in values or []]
-    for fid, value in zip(field_ids or [], field_values or []):     # rename a generic step's input file
-        if fid["field"] != "input_name" or fid["index"] >= len(out):
-            continue
-        files = out[fid["index"]]["files"]
-        old, new = _input_name(files), (value or "").strip()
-        if old and new and new != old and new != SCRIPT and new not in files:
-            out[fid["index"]]["files"] = {(new if name == old else name): text for name, text in files.items()}
+    renames: dict[int, dict[str, str]] = {}
+    for fid, value in zip(fname_ids or [], fname_values or []):
+        new = (value or "").strip()
+        if fid["index"] < len(out) and new and new != fid["file"]:
+            renames.setdefault(fid["index"], {})[fid["file"]] = new
+    for index, mapping in renames.items():                # a clash with another file keeps the old name
+        files = out[index]["files"]
+        taken = set(files)
+        renamed = {}
+        for name, text in files.items():
+            new = mapping.get(name)
+            if new and new not in taken and new not in renamed:
+                taken.discard(name)
+                taken.add(new)
+                name = new
+            renamed[name] = text
+        out[index]["files"] = renamed
     return out
 
 
@@ -186,7 +241,9 @@ STEP_STATES = [State({"type": "wf-field", "index": ALL, "field": ALL}, "id"),
                State({"type": "wf-file", "index": ALL, "file": ALL}, "id"),
                State({"type": "wf-file", "index": ALL, "file": ALL}, "value"),
                State({"type": "wf-uses", "index": ALL}, "id"),
-               State({"type": "wf-uses", "index": ALL}, "value")]
+               State({"type": "wf-uses", "index": ALL}, "value"),
+               State({"type": "wf-fname", "index": ALL, "file": ALL}, "id"),
+               State({"type": "wf-fname", "index": ALL, "file": ALL}, "value")]
 
 
 @callback(
@@ -261,6 +318,106 @@ def add_or_remove(add_clicks, remove_clicks, steps, templates, material_id, *sta
         for s in current:
             s["uses"] = [u for u in s["uses"] if u["step"] != removed.get("key")]
     return current
+
+
+# --- editor: a step's input files (add, upload, remove) ----------------------------------------------
+
+def _new_name(files: dict) -> str:
+    n, name = 1, "input.in"
+    while name in files:
+        n += 1
+        name = f"input{n}.in"
+    return name
+
+
+def safe_file_name(name: str) -> str:
+    """An uploaded file's name as a step file name: letters, digits, '.', '_' and '-', starting with a letter or
+    digit (directories dropped)."""
+    base = re.split(r"[\\/]", name or "")[-1]
+    return re.sub(r"^[^A-Za-z0-9]+", "", re.sub(r"[^A-Za-z0-9._-]", "_", base))[:64]
+
+
+def decode_text_file(contents: str, max_bytes: int) -> str:
+    try:
+        raw = base64.b64decode(contents.split(",", 1)[1], validate=True)
+    except (IndexError, ValueError, binascii.Error) as exc:
+        raise ValueError("could not be read") from exc
+    if len(raw) > max_bytes:
+        raise ValueError(f"is larger than {max_bytes // 1000} kB")
+    if b"\x00" in raw:
+        raise ValueError("is not a text file")
+    for encoding in ("utf-8-sig", "latin-1"):
+        try:
+            return raw.decode(encoding)
+        except UnicodeDecodeError:
+            continue
+    raise ValueError("is not a text file")  # pragma: no cover - latin-1 decodes any bytes
+
+
+def add_uploads(step: dict, uploads: list[tuple[str, str]], templates: dict) -> list[str]:
+    """Add uploaded (filename, contents) pairs to ``step``'s files; returns the problems, one per skipped file."""
+    max_files, max_bytes, reserved = _limits(step["program_id"], templates)
+    files, problems = step["files"], []
+    for filename, contents in uploads:
+        name = safe_file_name(filename)
+        try:
+            text = decode_text_file(contents, max_bytes)
+        except ValueError as exc:
+            problems.append(f"{filename} {exc}.")
+            continue
+        if not name or name in reserved:
+            problems.append(f"{filename}: this file name cannot be used.")
+        elif name not in files and len(files) >= max_files:
+            problems.append(f"{filename}: a step has at most {max_files} files.")
+        else:
+            files[name] = text            # a file of the same name (a required one too) is replaced
+    return problems
+
+
+@callback(
+    Output("wf-steps", "data", allow_duplicate=True),
+    Output("wf-alert", "children", allow_duplicate=True),
+    Input({"type": "wf-addfile", "index": ALL}, "n_clicks"),
+    Input({"type": "wf-rmfile", "index": ALL, "file": ALL}, "n_clicks"),
+    Input({"type": "wf-upload", "index": ALL}, "contents"),
+    State({"type": "wf-upload", "index": ALL}, "filename"),
+    State({"type": "wf-upload", "index": ALL}, "id"),
+    State("wf-steps", "data"),
+    State("wf-templates", "data"),
+    *STEP_STATES,
+    prevent_initial_call=True,
+)
+def edit_files(_add, _remove, contents, filenames, upload_ids, steps, templates, *states):
+    trigger = ctx.triggered_id
+    if not isinstance(trigger, dict) or not (ctx.triggered and ctx.triggered[0].get("value")):
+        return no_update, no_update            # cards just rendered: nothing was clicked or dropped
+    current = collect_steps(steps, *states)
+    index = trigger["index"]
+    if index >= len(current):
+        return no_update, no_update
+    step, templates = current[index], templates or {}
+    if trigger["type"] == "wf-addfile":
+        if len(step["files"]) < _limits(step["program_id"], templates)[0]:
+            step["files"][_new_name(step["files"])] = ""
+        return current, None
+    if trigger["type"] == "wf-rmfile":
+        # by position: the file may have been renamed in its box since the card was drawn
+        stored = list(steps[index].get("files") or {})
+        names = list(step["files"])
+        if trigger["file"] in stored and trigger["file"] not in required_files(step["program_id"], templates) \
+                and len(names) == len(stored):
+            step["files"].pop(names[stored.index(trigger["file"])], None)
+        return current, None
+    position = next((i for i, uid in enumerate(upload_ids or []) if uid["index"] == index), None)
+    if position is None or not contents[position]:
+        return no_update, no_update
+    names = filenames[position] or []
+    problems = add_uploads(step, list(zip(names, contents[position])), templates)
+    added = len(names) - len(problems)
+    note = alert(html.Div([html.Div(f"Step {step['key'] or index + 1}: added {added} file{'s' if added != 1 else ''}."),
+                           html.Ul([html.Li(p) for p in problems], className="mb-0") if problems else None]),
+                 "warning" if problems else "success")
+    return current, note
 
 
 # --- editor: material (upload, structure import into QE steps) ---------------------------------------
