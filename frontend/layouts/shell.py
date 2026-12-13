@@ -93,8 +93,9 @@ def navbar(user: dict | None, nav: list[dict] | None = None):
     if not user:
         return html.Header([
             brand(),
-            html.Div([theme_toggle(), dcc.Link("Log in", href="/login", className="text-reset"),
-                      dcc.Link(dbc.Button("Get started", color="primary", size="sm"), href="/register")],
+            html.Div([dcc.Link("Log in", href="/login", className="text-reset"),
+                      dcc.Link(dbc.Button("Get started", color="primary", size="sm"), href="/register"),
+                      theme_toggle()],                # the theme switch sits at the right end of the header
                      className="d-flex align-items-center gap-3"),
         ], className="msp-landing-nav msp-landing")
     entries = nav if nav is not None else services.nav_entries()
