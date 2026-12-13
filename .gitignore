@@ -1,6 +1,10 @@
-# Secrets
+# Secrets: real values live in .env (template: .env.example) and are never committed
 .env
+.env.*
+!.env.example
 *.pem
+*.key
+.claude/settings.local.json
 
 # Virtual environments
 .venv*/
@@ -9,23 +13,38 @@ venv/
 # Python
 __pycache__/
 *.py[cod]
-.pytest_cache/
 *.egg-info/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Node and JupyterLab extension builds (jupyter/; rebuilt with jlpm build, see docs/jupyterlab-extensions.md)
+node_modules/
+.yarn/
+*.tsbuildinfo
+jupyter/lab-extension/lib/
+jupyter/lab-extension/mpp_jupyterlab/labextension/
+jupyter/*/dist/
 
 # Editors / OS
 .vscode/
 .idea/
+*.swp
 .DS_Store
 Thumbs.db
 
+# Archives and packages
 *.tar.gz
-
 *.zip
 *.deb
+
 # Python Lab notebooks, project files and kernel registry (PYLAB_ROOT)
 var/
 
-# Offline package bundles (scripts/deploy/download_wheels.py; see requirements/wheels/README.md):
-# large and rebuilt on demand, so only the README is version-controlled
+# Local stand-in for the private PyPI (hpc/dev/build_virtual_pypi.py); rebuilt on demand
+requirements/virtual-pypi/
 
-!requirements/wheels/README.md
+# Offline package bundles under requirements/wheels/ (scripts/deploy/download_wheels.py, see its README) are
+# version-controlled so the cluster can install without internet access.
