@@ -23,7 +23,7 @@ from backend.apps.users.repository import UserRepository
 from backend.common.db import collection
 from backend.common.exceptions import NotFound
 from backend.common.timeutils import iso, utc_now
-from backend.engines.workflow.custom.runners import EXPERT_ONLY, RUNNERS
+from backend.engines.workflow.custom.runners import EXPERT_ONLY, MAX_FILE_BYTES, MAX_FILES, RUNNERS, reserved_names
 from backend.engines.workflow.custom.validate import validate_steps
 from backend.integrations.mongodb.collections import CUSTOM_WORKFLOWS
 from shared.enums import UserRole
@@ -176,10 +176,12 @@ def share(user, workflow_id: str, usernames, *, remove: bool = False) -> dict:
 
 
 def templates(user=None) -> dict:
-    """Starting files per program the user may use, and what each program can pass on (for the editor)."""
+    """Starting files per program the user may use, which of them are required, the file limits, and what each
+    program can pass on (for the editor). Every step can also take the result files of any earlier step."""
     allowed = allowed_programs(user)
-    return {pid: {"files": r.template(), "outputs": list(r.outputs), "consumes": list(r.consumes),
-                  "placeholders": list(r.placeholders), "free_files": bool(getattr(r, "free_files", False))}
+    return {pid: {"files": r.template(), "required": list(r.files), "outputs": list(r.outputs),
+                  "consumes": list(r.consumes), "placeholders": list(r.placeholders), "max_files": MAX_FILES,
+                  "max_file_bytes": MAX_FILE_BYTES, "reserved": sorted(reserved_names(r))}
             for pid, r in RUNNERS.items() if allowed is None or pid in allowed}
 
 

@@ -1,8 +1,9 @@
 """Plan and jobflow Flow for a custom workflow (next.md D). No Django imports.
 
 Each step becomes one job of :func:`run_custom_step`. A step's structure comes from the step
-it ``uses`` for "structure", or from the calculation's material. Charge densities and
-wavefunctions are passed as the producing job's directory. The plan reuses the engine's DAG
+it ``uses`` for "structure", or from the calculation's material. Charge densities,
+wavefunctions and result files ("files", keyed ``files:<step>``) are passed as the producing
+job's directory. The plan reuses the engine's DAG
 layout and fingerprints, with the user's resources as the estimate.
 """
 
@@ -13,7 +14,7 @@ from pathlib import Path
 from jobflow import job
 
 from backend.engines.workflow.adapters.base import BuiltWorkflow, Estimate, StageEstimate
-from backend.engines.workflow.custom.runners import get_runner
+from backend.engines.workflow.custom.runners import copy_result_files, get_runner
 from backend.engines.workflow.custom.validate import dependencies
 from backend.engines.workflow.dag import topological_order
 from backend.engines.workflow.planner import PlanStage, WorkflowPlan, _fingerprint
@@ -62,6 +63,7 @@ def _longest_path(deps: dict[str, list[str]], hours: dict[str, float]) -> float:
 def run_custom_step(program_id: str, files: dict, structure: dict, upstream: dict, method_settings: dict) -> dict:
     """Run one hand-edited step in the job's directory (on the compute node)."""
     runner = get_runner(program_id)
+    copy_result_files(upstream, Path.cwd(), runner)     # earlier steps' result files first: the inputs win
     return runner.run(files, structure, upstream, Path.cwd(), method_settings)
 
 
@@ -77,7 +79,8 @@ def build_custom_workflow(steps: list[dict], structure, name: str, method_settin
         uses = s.get("uses") or []
         source = next((u["step"] for u in uses if u["output"] == "structure"), None)
         step_structure = jobs_by_key[source].output["output"]["structure"] if source else structure.as_dict()
-        upstream = {u["output"]: jobs_by_key[u["step"]].output["dir_name"] for u in uses if u["output"] != "structure"}
+        upstream = {("files:" + u["step"] if u["output"] == "files" else u["output"]):
+                    jobs_by_key[u["step"]].output["dir_name"] for u in uses if u["output"] != "structure"}
         # Steps that only need another step's files still wait for it.
         for u in uses:
             if u["output"] == "structure" and u["step"] != source:

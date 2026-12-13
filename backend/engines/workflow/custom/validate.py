@@ -3,16 +3,29 @@
 step::
 
     {"key": "scf", "label": "SCF", "program_id": "qe", "method_id": "pbe" | None,
-     "files": {"pw.in": "..."},        # generic steps: {"run.sh": "...", "<any name>": "..."}
-     "uses": [{"step": "relax", "output": "structure" | "charge_density" | "wavefunction"}],
+     "files": {"pw.in": "...", "<any name>": "..."},   # the program's files plus further input files
+     "uses": [{"step": "relax", "output": "structure" | "charge_density" | "wavefunction" | "files"}],
      "resources": {"nodes": 1, "walltime_hours": 2.0}}
+
+A step has the program's own files (``runner.files``, required) and up to ``MAX_FILES`` in all; the
+other files are named by the user. "files" in ``uses`` copies every result file of that step into this
+step's job directory before it runs (any program to any program, see runners.copy_result_files).
 """
 
 from __future__ import annotations
 
 import re
 
-from backend.engines.workflow.custom.runners import MAX_FILE_BYTES, OUTPUT_KINDS, RUNNERS, get_runner
+from backend.engines.workflow.custom.runners import (
+    FILE_NAME,
+    MAX_FILE_BYTES,
+    MAX_FILES,
+    MAX_STEP_BYTES,
+    OUTPUT_KINDS,
+    RUNNERS,
+    get_runner,
+    reserved_names,
+)
 from backend.engines.workflow.dag import CycleError, topological_order
 
 MAX_STEPS = 20
@@ -53,16 +66,21 @@ def validate_steps(steps, *, max_nodes: int, max_walltime_hours: float,
         if not isinstance(files, dict) or not all(isinstance(v, str) for v in files.values()):
             errors.append(f"Step {name}: files must map file names to text.")
             continue
-        unknown = [] if getattr(runner, "free_files", False) else sorted(set(files) - set(runner.files))
-        if unknown:
-            errors.append(f"Step {name}: {runner.program_id} steps take {', '.join(runner.files)}; "
-                          f"not {', '.join(unknown)}.")
         missing = [f for f in runner.files if not files.get(f, "").strip()]
         if missing:
             errors.append(f"Step {name}: missing {', '.join(missing)}.")
+        if len(files) > MAX_FILES:
+            errors.append(f"Step {name}: at most {MAX_FILES} files per step ({', '.join(runner.files)} included).")
+        reserved = reserved_names(runner)
+        bad = sorted(f for f in files if f not in runner.files and (not FILE_NAME.match(f) or f in reserved))
+        if bad:
+            errors.append(f"Step {name}: invalid file name(s) {', '.join(bad)}: use letters, digits, '.', '_' or "
+                          f"'-' (not {', '.join(sorted(reserved))}).")
         too_big = [f for f, text in files.items() if len(text.encode()) > MAX_FILE_BYTES]
         if too_big:
             errors.append(f"Step {name}: {', '.join(too_big)} larger than {MAX_FILE_BYTES // 1000} kB.")
+        elif sum(len(text.encode()) for text in files.values()) > MAX_STEP_BYTES:
+            errors.append(f"Step {name}: its files together are larger than {MAX_STEP_BYTES // 1000} kB.")
         errors.extend(f"Step {name}: {e}" for e in runner.check(files))
         uses = step.get("uses") or []
         if not isinstance(uses, list):
@@ -78,6 +96,10 @@ def validate_steps(steps, *, max_nodes: int, max_walltime_hours: float,
                 errors.append(f"Step {name}: unknown output '{kind}' (use {', '.join(OUTPUT_KINDS)}).")
                 continue
             producer = get_runner(by_key[src].get("program_id"))
+            if kind == "files":                          # result files: from any step that can run
+                if producer is None:
+                    errors.append(f"Step {name}: cannot use the result files of '{src}'.")
+                continue
             if producer is None or kind not in producer.outputs or kind not in runner.consumes:
                 errors.append(f"Step {name}: cannot use the {kind.replace('_', ' ')} of '{src}'.")
             elif kind != "structure" and producer.program_id != runner.program_id:
