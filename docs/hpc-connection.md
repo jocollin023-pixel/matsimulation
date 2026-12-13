@@ -268,6 +268,10 @@ SLURM_BIN_DIR=/usr/bin            # where squeue/sinfo/sacct/sreport live (`whic
   within the partition's limits, because SLURM rejects jobs that exceed them.
 - Also set the production secrets: `DJANGO_SECRET_KEY`, `JWT_SIGNING_KEY`,
   `DJANGO_ALLOWED_HOSTS`, plus the TLS and proxy settings. See `.env.example`.
+- If the frontend calls the backend directly on the same host (`BACKEND_API_URL=http://127.0.0.1:8000/api/v1`),
+  set `SECURE_SSL_REDIRECT=false` and add `127.0.0.1` to `DJANGO_ALLOWED_HOSTS`. Otherwise production redirects
+  every API call to `https://127.0.0.1:8000`, which fails. The complete Ubuntu installation, with nginx, is in
+  [ubuntu-setup.md](ubuntu-setup.md).
 
 Then prepare the database and start the API:
 

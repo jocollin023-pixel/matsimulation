@@ -127,8 +127,9 @@ python3.12 -m venv .venv-frontend
 cp .env.example .env   # then edit it
 ```
 
-Ubuntu (22.04/24.04 LTS) is the main platform; Windows is supported for development
-and for running the backend off-cluster ([docs/windows-backend.md](docs/windows-backend.md)).
+Ubuntu (22.04/24.04 LTS) is the main platform: the step-by-step installation, from system packages to
+systemd and nginx with HTTPS, is in [docs/ubuntu-setup.md](docs/ubuntu-setup.md). Windows is supported for
+development and for running the backend off-cluster ([docs/windows-backend.md](docs/windows-backend.md)).
 On Windows, use `.venv-backend\Scripts\python.exe` instead of `.venv-backend/bin/...`.
 The `.lock` files were generated on Windows. Regenerate them on the Linux head
 node before going to production (`pip freeze > requirements/backend.lock` in a fresh venv).
