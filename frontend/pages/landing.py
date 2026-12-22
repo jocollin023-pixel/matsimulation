@@ -15,6 +15,7 @@ from dash import dcc, html
 from frontend import session as auth_session
 from frontend.components import landing_figures as fig
 from frontend.components.submission import PROPERTY_GROUPS
+from frontend.user_docs import DOCS_URL
 
 STEPS = [
     (
@@ -225,10 +226,15 @@ def _hero(member: bool, start: str) -> html.Section:
         ),
         href="/dashboard" if member else "/login",
     )
+    guide_button = html.A(
+        dbc.Button("Read the user guide", color="link"),
+        href=DOCS_URL,
+    )
     actions = html.Div(
         [
             start_button,
             account_button,
+            guide_button,
             html.Span(
                 "Your materials. Your cluster. One connected workflow.",
                 className="small text-muted",

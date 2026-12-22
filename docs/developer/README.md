@@ -3,6 +3,16 @@
 For people who maintain, deploy or extend the Materials Modeling Platform. User documentation
 (how to use the site, DFT background, input parameters) is in [docs/user/](../user/).
 
+The site serves the user documentation as HTML at `/docs/` (public, linked from the homepage
+header, the landing page and the sidebar). The pages in `frontend/static/docs/` are generated
+from the Markdown, so regenerate them after editing `docs/user/` (a frontend test fails if they
+are out of date):
+
+```bash
+python3 scripts/dev/gen_user_docs_html.py            # rewrite frontend/static/docs/
+python3 scripts/dev/gen_user_docs_html.py --check    # fail if out of date (CI)
+```
+
 Read them in this order:
 
 1. **[Architecture: how the code works](../project%20overview/architecture.md)**

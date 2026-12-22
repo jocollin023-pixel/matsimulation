@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Using the platform · User guide · Materials Modeling Platform</title>
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/05-fonts.css">
+<link rel="stylesheet" href="docs.css">
+<script src="/assets/01-theme.js"></script>
+</head>
+<body>
+<!-- Generated from docs/user/using-the-site.md by scripts/dev/gen_user_docs_html.py. -->
+<header class="topbar">
+<a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="26" height="26">
+<span>Materials Modeling Platform</span></a>
+<span class="topbar-section">User guide</span>
+<nav class="topbar-links">
+<a href="/">Home</a>
+<a href="/dashboard">Workspace</a>
+<button type="button" class="theme-toggle" onclick="window.mspToggleTheme()"
+ aria-label="Switch light or dark theme" title="Switch light / dark theme">◐</button>
+</nav>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<nav aria-label="User guide">
+<ul>
+<li><a class="nav-link" href="index.html">User documentation</a></li>
+<li><a class="nav-link active" href="using-the-site.html" aria-current="page">Using the platform</a></li>
+<li><a class="nav-link" href="dft-theory.html">DFT basics for platform users</a></li>
+<li><a class="nav-link" href="parameters/index.html">Input parameters per program</a></li>
+<li><a class="nav-link nested" href="parameters/qe.html">Quantum ESPRESSO: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/abinit.html">ABINIT: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/cp2k.html">CP2K: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/vasp.html">VASP: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/aims.html">FHI-aims: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/forcefields.html">ML force fields: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/lammps.html">LAMMPS: properties, methods and input parameters</a></li>
+</ul>
+</nav>
+</aside>
+<main class="content">
+<nav class="toc" aria-label="On this page">
+<div class="toc-title">On this page</div>
+<ul>
+<li><a href="#1-accounts-and-roles">1. Accounts and roles</a></li>
+<li><a href="#2-the-workspace">2. The workspace</a></li>
+<li><a href="#3-submitting-a-calculation">3. Submitting a calculation</a></li>
+<li><a href="#4-batches">4. Batches</a></li>
+<li><a href="#5-following-a-calculation">5. Following a calculation</a></li>
+<li><a href="#6-cost-credits-and-resource-estimates">6. Cost, credits and resource estimates</a></li>
+<li><a href="#7-results">7. Results</a></li>
+<li><a href="#8-sharing-and-asking-for-help">8. Sharing and asking for help</a></li>
+<li><a href="#9-good-practice">9. Good practice</a></li>
+</ul>
+</nav>
+<article>
+<h1 id="using-the-platform">Using the platform</h1>
+<p>This guide walks through the web site from first login to downloading results. The platform runs DFT and
+molecular-dynamics calculations on the institute's HPC cluster for you: you choose a structure, a program, the
+properties you want and how accurate they must be. The platform writes the input files, plans the workflow,
+estimates its cost, queues it on the cluster, watches it, and analyzes the output.</p>
+<h2 id="1-accounts-and-roles">1. Accounts and roles</h2>
+<ul>
+<li><strong>Register</strong> on the start page with your name, institution and a password. A new account is a <em>researcher</em>
+account.</li>
+<li><strong>Researchers</strong> can do everything below. Their calculations wait for an administrator's approval before they
+are queued (the calculation shows <em>Awaiting approval</em>).</li>
+<li><strong>Experts</strong> submit without approval. Researchers can share calculations with them and ask them for advice.</li>
+<li><strong>Administrators</strong> manage users, the catalog of programs and properties, policies and the cluster. They can
+also run properties that are not validated yet, as <em>test calculations</em>.</li>
+</ul>
+<p>Your role is shown at the top right. You can change your name, institution and password on the <strong>Account</strong>
+page.</p>
+<h2 id="2-the-workspace">2. The workspace</h2>
+<p>The menu on the left is a narrow icon rail on a desktop; point at it to open it. On a phone or a narrow window
+it sits behind the <strong>Menu</strong> button.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Page</th><th>What it is for</th></tr></thead>
+<tbody>
+<tr><td><strong>Dashboard</strong></td><td>Counts of your calculations by status, recent calculations, notifications and the cluster load.</td></tr>
+<tr><td><strong>Projects</strong></td><td>Folders for calculations. Every calculation goes into a project (<em>Default project</em> unless you choose another one).</td></tr>
+<tr><td><strong>Submit</strong></td><td>Start a calculation (section 3).</td></tr>
+<tr><td><strong>My jobs</strong></td><td>All your calculations with filters by status and project. You can cancel or retry from the list.</td></tr>
+<tr><td><strong>Batches</strong></td><td>The same calculation run on many structures at once (section 4).</td></tr>
+<tr><td><strong>Results</strong></td><td>Search every calculation you can see by formula, elements, program, property, date or owner. Select rows and export them as JSON, CIF or CSV.</td></tr>
+<tr><td><strong>Workflows</strong></td><td>Custom workflows: your own input files for QE or VASP steps, versioned and shareable.</td></tr>
+<tr><td><strong>Python Lab</strong></td><td>Jupyter-style notebooks in the browser, with pymatgen and your results available.</td></tr>
+<tr><td><strong>Tools</strong></td><td>A structure editor (composition, supercells, defects, export) and a plotter for band structures, DOS and phonons from stored results or uploaded JSON.</td></tr>
+<tr><td><strong>Messages</strong></td><td>Conversations with experts and administrators. <em>Ask an expert</em> on a calculation page starts one about that calculation.</td></tr>
+<tr><td><strong>Cluster</strong></td><td>Read-only view of the cluster: nodes, CPUs in use, running and pending jobs.</td></tr>
+</tbody>
+</table></div>
+<h2 id="3-submitting-a-calculation">3. Submitting a calculation</h2>
+<p>The <strong>Submit</strong> page has seven numbered steps. Each step unlocks the next.</p>
+<ol>
+<li><strong>Select a material.</strong> Upload a structure file (CIF, POSCAR or CONTCAR) or pick one you uploaded before. The
+page shows the structure in 3D with its formula, number of atoms and symmetry. If the institute's materials
+database is connected, you can also import structures by their database ID.</li>
+<li><strong>Select a modeling program.</strong> Cards show the programs installed on the cluster, for example Quantum
+ESPRESSO, ABINIT, CP2K, VASP, FHI-aims, ML force fields and LAMMPS. See <a href="dft-theory.html">DFT basics</a> for how to
+choose.</li>
+<li><strong>Select properties.</strong> Tick one or more properties, such as static energy, band structure, DOS, phonons or
+elastic constants. Properties that share a stage share it: band structure and DOS together run the
+relaxation and the SCF calculation only once.</li>
+<li><strong>Select a method.</strong> The exchange-correlation functional and pseudopotential family (for example PBE, PBEsol,
+or a hybrid such as HSE06 where the program supports it). Only methods that support all the selected
+properties are listed.</li>
+<li><strong>Select a profile.</strong> <em>Quick</em> is for screening and testing, <em>Standard</em> is a good default, <em>Accurate</em> and
+<em>High accuracy</em> tighten convergence and are more expensive. Choose <em>Custom</em> to change single parameters.</li>
+<li><strong>Parameters.</strong> With <em>Custom</em>, every parameter of the selected properties is shown with its unit, allowed
+range, default and a short explanation. Advanced parameters are folded away. The
+<a href="parameters/index.html">parameter reference</a> lists them all.</li>
+<li><strong>Preview, review and submit.</strong>
+<ul>
+<li><strong>Preview workflow and estimate</strong> validates the request and draws the workflow: every stage, and which
+stages feed which.</li>
+<li>It also shows the estimate per stage: core-hours, memory per job, walltime, and what the numbers are
+<em>based on</em>. That is either a number of measured jobs or the catalog's defaults (section 6).</li>
+<li>Warnings appear here too. For example, a property that is not validated yet, or a structure too large for
+the chosen settings.</li>
+<li><strong>Submit calculation</strong> queues it. Submitting twice by accident is harmless: the second click returns the
+same calculation.</li>
+</ul></li>
+</ol>
+<p>If a request cannot run (for example it would need more than the cluster's walltime limit), the preview says
+why and what to change: looser settings or a smaller structure.</p>
+<h2 id="4-batches">4. Batches</h2>
+<p>Use a batch to run one configuration on many structures, for example the band gap of 50 candidate compounds.</p>
+<ol>
+<li>In step 1 of the Submit page, open <strong>Batch</strong>. Drop several files or a ZIP archive, or paste database IDs, and
+press <strong>Add to batch</strong>.</li>
+<li>Configure the program, properties, method and profile as for a single calculation. Preview it on one
+structure.</li>
+<li>Press <strong>Submit as a batch</strong>. The <strong>Batches</strong> page shows the progress of every child calculation. You can
+cancel the batch or retry its failed children.</li>
+</ol>
+<h2 id="5-following-a-calculation">5. Following a calculation</h2>
+<p>Click a calculation ID anywhere to open its page. The <strong>Overview</strong> tab shows:</p>
+<ul>
+<li><strong>Status</strong>, which goes from <em>Awaiting approval</em> to <em>Queued</em>, <em>Running</em>, and then <em>Completed</em>, <em>Failed</em> or
+<em>Cancelled</em>. The page refreshes by itself while the calculation runs.</li>
+<li><strong>Calculation</strong> and <strong>Execution</strong>: the request, the parameters actually used, the workflow ID, the Slurm job
+IDs and the times.</li>
+<li><strong>Workflow and Stages</strong>: the graph and the state of every job.</li>
+<li><strong>Resources</strong>: the estimate per stage next to what each job really used (elapsed time, cores, core-hours, CPU
+efficiency and peak memory).</li>
+<li><strong>History</strong> and <strong>Share with experts</strong>.</li>
+</ul>
+<p>When something fails, a readable explanation appears at the top: what went wrong and whether retrying can help.</p>
+<ul>
+<li><strong>Retry</strong> resubmits only the failed jobs. A job that ran out of walltime is given twice its time limit, up to
+the cluster's maximum.</li>
+<li><strong>Cancel</strong> stops a queued or running calculation. Input errors cannot be fixed by retrying: correct the
+parameters and submit a new calculation.</li>
+</ul>
+<h2 id="6-cost-credits-and-resource-estimates">6. Cost, credits and resource estimates</h2>
+<p>The platform estimates the resources every stage needs before you submit. The estimates are <strong>not
+theoretical</strong>. Every job measures the CPU time and peak memory it used inside its Slurm allocation, and the
+platform fits these measurements per program and stage. It uses the number of atoms, k-points, cutoff, spin
+polarization and calculations per stage. So the estimate for your Si band structure comes from the Si (and
+other) band structures that already ran on this cluster.</p>
+<ul>
+<li><strong>Based on: N measured jobs</strong>: fitted to real jobs. The walltime requested from Slurm includes a safety margin
+above the fitted value.</li>
+<li><strong>Based on: default</strong>: nothing comparable has run yet, so the catalog's default numbers are used. These
+become measured estimates automatically as calculations finish.</li>
+</ul>
+<p><em>Credits</em> are the estimated core-hours weighted by the method's relative cost. They let the institute share the
+cluster fairly; administrators can set limits per user.</p>
+<h2 id="7-results">7. Results</h2>
+<p>The <strong>Results</strong> tab of a calculation shows what the platform extracted from the output:</p>
+<ul>
+<li>energies, forces and stress</li>
+<li>band structure plots with the band gap (direct or indirect), and DOS and projected DOS</li>
+<li>phonon dispersion and thermodynamic functions</li>
+<li>elastic tensor and moduli</li>
+<li>equation of state, and so on</li>
+</ul>
+<p>All of these are interactive Plotly charts. The <strong>Files</strong> tab lists the input and output files of every job
+for download, so you can check exactly what was run. <strong>Export</strong> on the calculation, or in the Results browser,
+gives JSON, CIF and CSV.</p>
+<h2 id="8-sharing-and-asking-for-help">8. Sharing and asking for help</h2>
+<ul>
+<li><strong>Share with experts</strong> on a calculation page gives an expert read access to it and its results.</li>
+<li><strong>Ask an expert</strong> opens a conversation about the calculation in <strong>Messages</strong>. The badge in the top bar counts
+unread messages.</li>
+<li>Notifications (for example <em>calculation completed</em> or <em>approval granted</em>) appear on the dashboard.</li>
+</ul>
+<h2 id="9-good-practice">9. Good practice</h2>
+<ul>
+<li>Start with the <strong>Quick</strong> profile on a small cell to check that the workflow does what you expect. Then use
+<strong>Standard</strong> or better for the numbers you report.</li>
+<li>Converge the important parameters for your system (cutoff, k-point spacing, smearing): run the same property
+with <em>Custom</em> at two or three values and compare. See <a href="dft-theory.html#convergence">DFT basics</a>.</li>
+<li>Use the primitive cell unless the property needs a supercell. Cost grows roughly with the cube of the number
+of atoms.</li>
+<li>Magnetic materials need spin polarization. Metals need smearing and denser k-meshes than insulators.</li>
+<li>Keep related calculations in one project, and note the method and profile when you compare numbers: results
+from different functionals or pseudopotentials are not directly comparable.</li>
+</ul>
+</article>
+</main>
+</div>
+</body>
+</html>

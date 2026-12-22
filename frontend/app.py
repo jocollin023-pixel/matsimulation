@@ -49,6 +49,7 @@ from frontend.pages import (
 from frontend.pages import admin as admin_pages
 from frontend.security import init_security
 from frontend.theme import register as register_plot_theme
+from frontend.user_docs import init_user_docs
 
 ASSETS = Path(__file__).resolve().parent / "assets"
 
@@ -82,6 +83,7 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     # an administrator's role change applies within a minute
     services.init_user_refresh(server)
     init_downloads(server)
+    init_user_docs(server)
     init_lab_ws(server)
 
     app = dash.Dash(

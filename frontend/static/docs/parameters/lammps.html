@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LAMMPS: properties, methods and input parameters · User guide · Materials Modeling Platform</title>
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/05-fonts.css">
+<link rel="stylesheet" href="../docs.css">
+<script src="/assets/01-theme.js"></script>
+</head>
+<body>
+<!-- Generated from docs/user/parameters/lammps.md by scripts/dev/gen_user_docs_html.py. -->
+<header class="topbar">
+<a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="26" height="26">
+<span>Materials Modeling Platform</span></a>
+<span class="topbar-section">User guide</span>
+<nav class="topbar-links">
+<a href="/">Home</a>
+<a href="/dashboard">Workspace</a>
+<button type="button" class="theme-toggle" onclick="window.mspToggleTheme()"
+ aria-label="Switch light or dark theme" title="Switch light / dark theme">◐</button>
+</nav>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<nav aria-label="User guide">
+<ul>
+<li><a class="nav-link" href="../index.html">User documentation</a></li>
+<li><a class="nav-link" href="../using-the-site.html">Using the platform</a></li>
+<li><a class="nav-link" href="../dft-theory.html">DFT basics for platform users</a></li>
+<li><a class="nav-link" href="../parameters/index.html">Input parameters per program</a></li>
+<li><a class="nav-link nested" href="../parameters/qe.html">Quantum ESPRESSO: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/abinit.html">ABINIT: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/cp2k.html">CP2K: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/vasp.html">VASP: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/aims.html">FHI-aims: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/forcefields.html">ML force fields: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested active" href="../parameters/lammps.html" aria-current="page">LAMMPS: properties, methods and input parameters</a></li>
+</ul>
+</nav>
+</aside>
+<main class="content">
+<nav class="toc" aria-label="On this page">
+<div class="toc-title">On this page</div>
+<ul>
+<li><a href="#properties">Properties</a></li>
+<li><a href="#methods-exchange-correlation-and-pseudopotentials">Methods (exchange-correlation and pseudopotentials)</a></li>
+<li><a href="#profiles">Profiles</a></li>
+<li><a href="#parameters">Parameters</a></li>
+</ul>
+</nav>
+<article>
+<h1 id="lammps-properties-methods-and-input-parameters">LAMMPS: properties, methods and input parameters</h1>
+<blockquote>
+<p>Generated from <code>backend/engines/workflow/adapters/lammps/catalog.py</code> by <code>scripts/dev/gen_user_parameter_docs.py</code>. Do not edit by hand.</p>
+</blockquote>
+<p>Classical molecular dynamics with interatomic potentials (EAM, Tersoff, Stillinger-Weber): large cells, long dynamics and thermal transport.</p>
+<p>Installed program: Installed on the HPC cluster with its potential files (see the HPC administrator).</p>
+<p>Structures are limited to 5000 atoms for this program.</p>
+<h2 id="properties">Properties</h2>
+<p>Each property is one or more workflow stages. Stages shared by several selected properties (for example the relaxation) run only once. A property in status <code>testing</code> can only be run by administrators, as a test calculation, until it is validated on this cluster.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Property</th><th>What it computes</th><th>Stages</th><th>Relaxation first</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td><strong>Geometry optimization</strong> (<code>relaxation</code>)</td><td>Positions and cell minimized with the interatomic potential (box/relax, then conjugate gradients).</td><td>relax</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Static total energy</strong> (<code>static</code>)</td><td>Energy, forces and stress from the interatomic potential.</td><td>static</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Phonons</strong> (<code>phonons</code>)</td><td>Phonon dispersion, DOS and harmonic thermodynamics (phonopy finite displacements).</td><td>phonons</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Quasi-harmonic thermodynamics</strong> (<code>thermal_expansion</code>)</td><td>Quasi-harmonic G(T), V(T), thermal expansion, bulk modulus B(T) and Cp (phonopy QHA).</td><td>qha</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Lattice thermal conductivity</strong> (<code>thermal_conductivity</code>)</td><td>Lattice thermal conductivity from Green-Kubo equilibrium MD (heat-flux autocorrelation) or from the phonon Boltzmann equation (phono3py).</td><td>thermal_conductivity</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Molecular dynamics</strong> (<code>molecular_dynamics</code>)</td><td>Classical molecular dynamics (NVT, NPT or NVE) in a large supercell: temperature and energy traces, radial distribution functions, coordination, mean-square displacement and diffusion coefficients.</td><td>md</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Elastic tensor</strong> (<code>elastic</code>)</td><td>Elastic tensor from stress-strain with relaxed ions, moduli and Born stability.</td><td>elastic</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Equation of state</strong> (<code>eos</code>)</td><td>E(V) with relaxed positions, four EOS fits, bulk modulus and enthalpy H(P).</td><td>eos</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Formation and cohesive energy</strong> (<code>formation_energy</code>)</td><td>Cohesive energy (free atoms) and formation energy against the elemental crystals, all with the same potential.</td><td>energetics</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Point defects</strong> (<code>point_defects</code>)</td><td>Vacancies, interstitials, substitutions and dopant-vacancy complexes in a supercell: neutral formation, relaxation and binding energies.</td><td>defects</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Migration barriers</strong> (<code>migration_barrier</code>)</td><td>Climbing-image NEB barriers of vacancy hops.</td><td>migration</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Surface energy, work function and adsorption</strong> (<code>surfaces</code>)</td><td>Relaxed and unrelaxed surface energy of a slab.</td><td>surface</td><td>always</td><td>testing</td></tr>
+</tbody>
+</table></div>
+<h2 id="methods-exchange-correlation-and-pseudopotentials">Methods (exchange-correlation and pseudopotentials)</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Method</th><th>Category</th><th>Description</th><th>Relative cost</th></tr></thead>
+<tbody>
+<tr><td><strong>Al (Mishin EAM)</strong> (<code>eam_al_mishin</code>)</td><td>EAM</td><td>Embedded-atom potential for aluminium fitted to ab initio and experimental data (Mishin et al. 1999). Elements: Al. File Al99.eam.alloy.</td><td>×1.0</td></tr>
+<tr><td><strong>Cu (Foiles EAM)</strong> (<code>eam_cu_foiles</code>)</td><td>EAM</td><td>Embedded-atom potential for copper (Foiles, Baskes, Daw 1986). Elements: Cu. File Cu_u3.eam.</td><td>×1.0</td></tr>
+<tr><td><strong>Ni (Foiles EAM)</strong> (<code>eam_ni_foiles</code>)</td><td>EAM</td><td>Embedded-atom potential for nickel (Foiles, Baskes, Daw 1986). Elements: Ni. File Ni_u3.eam.</td><td>×1.0</td></tr>
+<tr><td><strong>Ni-Al-H (Angelo EAM)</strong> (<code>eam_nialh</code>)</td><td>EAM</td><td>Embedded-atom potential for Ni, Al, their alloys and hydrogen (Angelo, Moody, Baskes 1995). Elements: Ni, Al, H. File NiAlH_jea.eam.alloy.</td><td>×1.0</td></tr>
+<tr><td><strong>Fe (Mendelev Finnis-Sinclair)</strong> (<code>fs_fe_mendelev</code>)</td><td>Finnis-Sinclair</td><td>Finnis-Sinclair potential for bcc iron (Mendelev et al. 2003). Elements: Fe. File Fe_mm.eam.fs.</td><td>×1.0</td></tr>
+<tr><td><strong>Si (Stillinger-Weber)</strong> (<code>sw_si</code>)</td><td>Stillinger-Weber</td><td>Stillinger-Weber three-body potential for silicon (1985). Elements: Si. File Si.sw.</td><td>×1.5</td></tr>
+<tr><td><strong>Si (Tersoff)</strong> (<code>tersoff_si</code>)</td><td>Tersoff</td><td>Tersoff bond-order potential for silicon (Tersoff 1988). Elements: Si. File Si.tersoff.</td><td>×2.0</td></tr>
+<tr><td><strong>Si-C (Tersoff)</strong> (<code>tersoff_sic</code>)</td><td>Tersoff</td><td>Tersoff bond-order potential for silicon carbide (Tersoff 1989). Elements: Si, C. File SiC.tersoff.</td><td>×2.0</td></tr>
+<tr><td><strong>Ga-N (Tersoff)</strong> (<code>tersoff_gan</code>)</td><td>Tersoff</td><td>Tersoff bond-order potential for gallium nitride (Nord et al. 2003). Elements: Ga, N. File GaN.tersoff.</td><td>×2.0</td></tr>
+</tbody>
+</table></div>
+<h2 id="profiles">Profiles</h2>
+<p>A profile sets every parameter at once. Only the <strong>Custom</strong> profile lets you change single parameters (it starts from Standard).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Quick</th><th>Standard</th><th>Accurate</th><th>High accuracy</th></tr></thead>
+<tbody>
+<tr><td>Force convergence (<code>relax_fmax</code>)</td><td>0.01</td><td>0.001</td><td>0.0001</td><td>1e-05</td></tr>
+<tr><td>Supercell minimum length (<code>phonon_min_length</code>)</td><td>12</td><td>15</td><td>20</td><td>25</td></tr>
+<tr><td>q-point mesh (<code>kappa_mesh</code>)</td><td>9</td><td>11</td><td>15</td><td>19</td></tr>
+<tr><td>Green-Kubo production steps (<code>gk_steps</code>)</td><td>200000</td><td>500000</td><td>1000000</td><td>2000000</td></tr>
+<tr><td>Steps (<code>md_steps</code>)</td><td>20000</td><td>50000</td><td>200000</td><td>500000</td></tr>
+</tbody>
+</table></div>
+<h2 id="parameters">Parameters</h2>
+<p><em>Keyword</em> is the name in the program's own input file (empty when the platform uses the value itself, for example to build the k-point mesh). <em>Advanced</em> parameters are folded away on the Submit page.</p>
+<h3 id="main-parameters">Main parameters</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Keyword</th><th>Type / unit</th><th>Allowed</th><th>Default</th><th>Recommended</th><th>Used for</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><strong>Force convergence</strong> (<code>relax_fmax</code>)</td><td>minimize</td><td>float (eV/Å)</td><td>1e-05 … 0.1</td><td>0.001</td><td>0.0001</td><td>all properties</td><td>Minimizations stop when every force component is below this value.</td></tr>
+<tr><td><strong>Optimize geometry first</strong> (<code>relax_first</code>)</td><td></td><td>bool</td><td></td><td>yes</td><td>yes</td><td>Static total energy, Formation and cohesive energy, Molecular dynamics</td><td>Relax the structure before the property calculation. Phonons, elastic and equation-of-state calculations always relax first.</td></tr>
+<tr><td><strong>Volumes</strong> (<code>eos_points</code>)</td><td></td><td>int</td><td>5 … 15</td><td>7</td><td>9</td><td>Equation of state</td><td>Number of cell volumes on the energy-volume curve.</td></tr>
+<tr><td><strong>Supercell minimum length</strong> (<code>phonon_min_length</code>)</td><td></td><td>float (Å)</td><td>8 … 40</td><td>15</td><td>20</td><td>Phonons, Quasi-harmonic thermodynamics</td><td>Minimum supercell width for finite displacements (cheap with classical potentials).</td></tr>
+<tr><td><strong>Highest temperature</strong> (<code>thermal_t_max</code>)</td><td></td><td>float (K)</td><td>100 … 3000</td><td>1000</td><td>1000</td><td>Phonons, Quasi-harmonic thermodynamics, Lattice thermal conductivity</td><td>Thermodynamic properties are reported from 0 K up to this temperature.</td></tr>
+<tr><td><strong>Volumes</strong> (<code>qha_points</code>)</td><td></td><td>int</td><td>5 … 11</td><td>5</td><td>7</td><td>Quasi-harmonic thermodynamics</td><td>Cell volumes at which phonons are computed for the quasi-harmonic approximation.</td></tr>
+<tr><td><strong>Thermal conductivity method</strong> (<code>kappa_method</code>)</td><td></td><td>choice</td><td><code>green_kubo</code> (Green-Kubo equilibrium MD), <code>bte</code> (Phonon Boltzmann equation (phono3py))</td><td>green_kubo</td><td>green_kubo</td><td>Lattice thermal conductivity</td><td>Green-Kubo includes all anharmonic orders at one temperature; the Boltzmann equation gives κ(T) over a range from third-order force constants (no quantum statistics in Green-Kubo).</td></tr>
+<tr><td><strong>Supercell minimum length (third order)</strong> (<code>kappa_min_length</code>)</td><td></td><td>float (Å)</td><td>6 … 15</td><td>8</td><td>10</td><td>Lattice thermal conductivity</td><td>Minimum supercell width for third-order force constants; the cost grows very fast.</td></tr>
+<tr><td><strong>Green-Kubo production steps</strong> (<code>gk_steps</code>)</td><td>run</td><td>int</td><td>10000 … 5000000</td><td>500000</td><td>1000000</td><td>Lattice thermal conductivity</td><td>NVE steps over which the heat flux is sampled; longer runs give a cleaner plateau.</td></tr>
+<tr><td><strong>Ensemble</strong> (<code>md_ensemble</code>)</td><td>fix</td><td>choice</td><td><code>NVT</code> (NVT (Nosé-Hoover thermostat)), <code>NPT_I</code> (NPT (Nosé-Hoover, isotropic pressure)), <code>NVE</code> (NVE (no thermostat))</td><td>NVT</td><td>NVT</td><td>Molecular dynamics</td><td>Thermodynamic ensemble of the molecular dynamics run.</td></tr>
+<tr><td><strong>Temperature</strong> (<code>md_temperature</code>)</td><td>velocity</td><td>float (K)</td><td>1 … 5000</td><td>300</td><td>300</td><td>Molecular dynamics, Lattice thermal conductivity</td><td>Target temperature (and of the initial velocities); the Green-Kubo temperature.</td></tr>
+<tr><td><strong>Steps</strong> (<code>md_steps</code>)</td><td>run</td><td>int</td><td>1000 … 10000000</td><td>50000</td><td>100000</td><td>Molecular dynamics</td><td>Number of MD steps.</td></tr>
+<tr><td><strong>Time step</strong> (<code>md_timestep</code>)</td><td>timestep</td><td>float (fs)</td><td>0.1 … 5.0</td><td>1.0</td><td>1.0</td><td>Molecular dynamics, Lattice thermal conductivity</td><td>Integration time step; use 0.5 fs with hydrogen or at high temperature.</td></tr>
+<tr><td><strong>Facet (Miller indices)</strong> (<code>surface_miller</code>)</td><td></td><td>choice</td><td><code>1 0 0</code> ((100)), <code>1 1 0</code> ((110)), <code>1 1 1</code> ((111)), <code>0 0 1</code> ((001)), <code>1 0 1</code> ((101)), <code>2 1 0</code> ((210)), <code>2 1 1</code> ((211))</td><td>1 1 1</td><td>1 1 1</td><td>Surface energy, work function and adsorption</td><td>Surface orientation, relative to the conventional standard cell.</td></tr>
+<tr><td><strong>Slab thickness</strong> (<code>slab_thickness</code>)</td><td></td><td>float (Å)</td><td>6 … 30</td><td>10</td><td>12</td><td>Surface energy, work function and adsorption</td><td>Minimum slab thickness.</td></tr>
+<tr><td><strong>Defect supercell width</strong> (<code>defect_min_length</code>)</td><td></td><td>float (Å)</td><td>8 … 50</td><td>15</td><td>20</td><td>Point defects, Migration barriers</td><td>Defect cells are supercells at least this wide.</td></tr>
+<tr><td><strong>Dopant</strong> (<code>defect_dopant</code>)</td><td></td><td>choice</td><td><code>none</code> (None (intrinsic defects only)), <code>H</code> (H), <code>Li</code> (Li), <code>Be</code> (Be), <code>B</code> (B), <code>C</code> (C), <code>N</code> (N), <code>O</code> (O), <code>F</code> (F), <code>Na</code> (Na), <code>Mg</code> (Mg), <code>Al</code> (Al), <code>Si</code> (Si), <code>P</code> (P), <code>S</code> (S), <code>Cl</code> (Cl), <code>K</code> (K), <code>Ca</code> (Ca), <code>Sc</code> (Sc), <code>Ti</code> (Ti), <code>V</code> (V), <code>Cr</code> (Cr), <code>Mn</code> (Mn), <code>Fe</code> (Fe), <code>Co</code> (Co), <code>Ni</code> (Ni), <code>Cu</code> (Cu), <code>Zn</code> (Zn), <code>Ga</code> (Ga), <code>Ge</code> (Ge), <code>As</code> (As), <code>Se</code> (Se), <code>Br</code> (Br), <code>Rb</code> (Rb), <code>Sr</code> (Sr), <code>Y</code> (Y), <code>Zr</code> (Zr), <code>Nb</code> (Nb), <code>Mo</code> (Mo), <code>Tc</code> (Tc), <code>Ru</code> (Ru), <code>Rh</code> (Rh), <code>Pd</code> (Pd), <code>Ag</code> (Ag), <code>Cd</code> (Cd), <code>In</code> (In), <code>Sn</code> (Sn), <code>Sb</code> (Sb), <code>Te</code> (Te), <code>I</code> (I), <code>Cs</code> (Cs), <code>Ba</code> (Ba), <code>La</code> (La), <code>Ce</code> (Ce), <code>Pr</code> (Pr), <code>Nd</code> (Nd), <code>Sm</code> (Sm), <code>Eu</code> (Eu), <code>Gd</code> (Gd), <code>Tb</code> (Tb), <code>Dy</code> (Dy), <code>Ho</code> (Ho), <code>Er</code> (Er), <code>Tm</code> (Tm), <code>Yb</code> (Yb), <code>Lu</code> (Lu), <code>Hf</code> (Hf), <code>Ta</code> (Ta), <code>W</code> (W), <code>Re</code> (Re), <code>Os</code> (Os), <code>Ir</code> (Ir), <code>Pt</code> (Pt), <code>Au</code> (Au), <code>Hg</code> (Hg), <code>Tl</code> (Tl), <code>Pb</code> (Pb), <code>Bi</code> (Bi)</td><td>none</td><td>none</td><td>Point defects</td><td>Element substituted on every inequivalent site and placed at the interstitial sites.</td></tr>
+<tr><td><strong>NEB images</strong> (<code>neb_images</code>)</td><td></td><td>int</td><td>3 … 11</td><td>5</td><td>7</td><td>Migration barriers</td><td>Intermediate images along each migration path.</td></tr>
+</tbody>
+</table></div>
+<h3 id="advanced-parameters">Advanced parameters</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Keyword</th><th>Type / unit</th><th>Allowed</th><th>Default</th><th>Recommended</th><th>Used for</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><strong>Maximum minimization steps</strong> (<code>relax_steps</code>)</td><td>minimize</td><td>int</td><td>100 … 100000</td><td>10000</td><td>10000</td><td>all properties</td><td>Upper limit on conjugate-gradient iterations per minimization.</td></tr>
+<tr><td><strong>Volume range</strong> (<code>eos_strain</code>)</td><td></td><td>float (±fraction)</td><td>0.02 … 0.15</td><td>0.06</td><td>0.06</td><td>Equation of state</td><td>Volumes span ±this fraction of the relaxed volume.</td></tr>
+<tr><td><strong>Largest normal strain</strong> (<code>elastic_strain</code>)</td><td></td><td>float</td><td>0.003 … 0.02</td><td>0.01</td><td>0.01</td><td>Elastic tensor</td><td>Normal strains of ±this value and half of it (shear strains 6x).</td></tr>
+<tr><td><strong>Displacement amplitude</strong> (<code>phonon_displacement</code>)</td><td></td><td>float (Å)</td><td>0.001 … 0.05</td><td>0.01</td><td>0.01</td><td>Phonons, Quasi-harmonic thermodynamics, Lattice thermal conductivity</td><td>Atomic displacement used to compute force constants.</td></tr>
+<tr><td><strong>Volume range</strong> (<code>qha_strain</code>)</td><td></td><td>float (±fraction)</td><td>0.01 … 0.08</td><td>0.03</td><td>0.03</td><td>Quasi-harmonic thermodynamics</td><td>Volumes span ±this fraction of the relaxed volume.</td></tr>
+<tr><td><strong>q-point mesh</strong> (<code>kappa_mesh</code>)</td><td></td><td>int</td><td>5 … 31</td><td>11</td><td>15</td><td>Lattice thermal conductivity</td><td>Uniform q-point mesh (n x n x n) for the Boltzmann equation.</td></tr>
+<tr><td><strong>Correlation time</strong> (<code>gk_correlation_ps</code>)</td><td></td><td>float (ps)</td><td>1 … 200</td><td>20</td><td>20</td><td>Lattice thermal conductivity</td><td>Length of the heat-flux autocorrelation integrated for κ.</td></tr>
+<tr><td><strong>Heat-flux sampling interval</strong> (<code>gk_sample</code>)</td><td>fix ave/time</td><td>int (steps)</td><td>1 … 50</td><td>5</td><td>5</td><td>Lattice thermal conductivity</td><td>Steps between heat-flux samples.</td></tr>
+<tr><td><strong>Green-Kubo supercell width</strong> (<code>gk_min_length</code>)</td><td></td><td>float (Å)</td><td>15 … 100</td><td>30</td><td>40</td><td>Lattice thermal conductivity</td><td>The heat-flux run uses a supercell at least this wide.</td></tr>
+<tr><td><strong>Pressure</strong> (<code>md_pressure</code>)</td><td>fix npt</td><td>float (GPa)</td><td>-10 … 500</td><td>0</td><td>0</td><td>Molecular dynamics</td><td>Target pressure of NPT runs.</td></tr>
+<tr><td><strong>MD supercell width</strong> (<code>md_min_length</code>)</td><td></td><td>float (Å)</td><td>10 … 100</td><td>25</td><td>30</td><td>Molecular dynamics</td><td>The run uses a supercell at least this wide.</td></tr>
+<tr><td><strong>Equilibration fraction</strong> (<code>md_equilibration</code>)</td><td></td><td>float</td><td>0.0 … 0.8</td><td>0.2</td><td>0.2</td><td>Molecular dynamics</td><td>Leading fraction of the trajectory left out of the averages, g(r) and diffusion.</td></tr>
+<tr><td><strong>Trajectory interval</strong> (<code>md_dump_every</code>)</td><td>dump</td><td>int (steps)</td><td>10 … 10000</td><td>100</td><td>100</td><td>Molecular dynamics</td><td>Steps between saved frames (g(r), MSD and diffusion use these frames).</td></tr>
+<tr><td><strong>Vacuum</strong> (<code>slab_vacuum</code>)</td><td></td><td>float (Å)</td><td>10 … 30</td><td>15</td><td>15</td><td>Surface energy, work function and adsorption</td><td>Vacuum between periodic images of the slab.</td></tr>
+<tr><td><strong>Interstitial sites</strong> (<code>defect_max_interstitials</code>)</td><td></td><td>int</td><td>0 … 4</td><td>1</td><td>2</td><td>Point defects</td><td>Number of largest empty spaces tried as interstitial sites.</td></tr>
+<tr><td><strong>NEB force convergence</strong> (<code>neb_fmax</code>)</td><td></td><td>float (eV/Å)</td><td>0.01 … 0.2</td><td>0.05</td><td>0.03</td><td>Migration barriers</td><td>The band is optimized until all perpendicular forces fall below this value.</td></tr>
+</tbody>
+</table></div>
+</article>
+</main>
+</div>
+</body>
+</html>

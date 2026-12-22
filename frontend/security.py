@@ -27,7 +27,9 @@ SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
 # "/" is the public landing page for visitors (pages/dashboard.py shows it when logged
 # out).
-PUBLIC_PATHS = frozenset({"/", "/login", "/register", "/healthz"})
+PUBLIC_PATHS = frozenset({"/", "/login", "/register", "/healthz", "/docs"})
+# The user guide (user_docs.py): static pages that describe the platform.
+PUBLIC_PREFIXES = ("/docs/",)
 _FRAMEWORK_PREFIXES = ("/_dash", "/_reload", "/_favicon", "/assets/")
 # Request body limits: 5 MB for everyone (MAX_CONTENT_LENGTH); logged-in users may send
 # more, because a Python Lab upload (up to PYLAB_MAX_UPLOAD_MB, 20 MB by default)
@@ -93,7 +95,12 @@ def init_security(server: Flask, settings: FrontendSettings) -> None:
         if request.method != "GET":
             return None
         path = request.path
-        if path in PUBLIC_PATHS or path.startswith(_FRAMEWORK_PREFIXES):
+        is_public = (
+            path in PUBLIC_PATHS
+            or path.startswith(PUBLIC_PREFIXES)
+            or path.startswith(_FRAMEWORK_PREFIXES)
+        )
+        if is_public:
             return None
         if not auth_session.is_logged_in():
             return redirect("/login")

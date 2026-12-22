@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CP2K: properties, methods and input parameters · User guide · Materials Modeling Platform</title>
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/05-fonts.css">
+<link rel="stylesheet" href="../docs.css">
+<script src="/assets/01-theme.js"></script>
+</head>
+<body>
+<!-- Generated from docs/user/parameters/cp2k.md by scripts/dev/gen_user_docs_html.py. -->
+<header class="topbar">
+<a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="26" height="26">
+<span>Materials Modeling Platform</span></a>
+<span class="topbar-section">User guide</span>
+<nav class="topbar-links">
+<a href="/">Home</a>
+<a href="/dashboard">Workspace</a>
+<button type="button" class="theme-toggle" onclick="window.mspToggleTheme()"
+ aria-label="Switch light or dark theme" title="Switch light / dark theme">◐</button>
+</nav>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<nav aria-label="User guide">
+<ul>
+<li><a class="nav-link" href="../index.html">User documentation</a></li>
+<li><a class="nav-link" href="../using-the-site.html">Using the platform</a></li>
+<li><a class="nav-link" href="../dft-theory.html">DFT basics for platform users</a></li>
+<li><a class="nav-link" href="../parameters/index.html">Input parameters per program</a></li>
+<li><a class="nav-link nested" href="../parameters/qe.html">Quantum ESPRESSO: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/abinit.html">ABINIT: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested active" href="../parameters/cp2k.html" aria-current="page">CP2K: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/vasp.html">VASP: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/aims.html">FHI-aims: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/forcefields.html">ML force fields: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/lammps.html">LAMMPS: properties, methods and input parameters</a></li>
+</ul>
+</nav>
+</aside>
+<main class="content">
+<nav class="toc" aria-label="On this page">
+<div class="toc-title">On this page</div>
+<ul>
+<li><a href="#properties">Properties</a></li>
+<li><a href="#methods-exchange-correlation-and-pseudopotentials">Methods (exchange-correlation and pseudopotentials)</a></li>
+<li><a href="#profiles">Profiles</a></li>
+<li><a href="#parameters">Parameters</a></li>
+</ul>
+</nav>
+<article>
+<h1 id="cp2k-properties-methods-and-input-parameters">CP2K: properties, methods and input parameters</h1>
+<blockquote>
+<p>Generated from <code>backend/engines/workflow/adapters/cp2k/catalog.py</code> by <code>scripts/dev/gen_user_parameter_docs.py</code>. Do not edit by hand.</p>
+</blockquote>
+<p>Gaussian and plane-wave DFT (GPW) for periodic systems; efficient for large cells.</p>
+<p>Installed program: Installed on the HPC cluster with its basis-set and pseudopotential data (see the HPC administrator).</p>
+<p>Structures are limited to 500 atoms for this program.</p>
+<h2 id="properties">Properties</h2>
+<p>Each property is one or more workflow stages. Stages shared by several selected properties (for example the relaxation) run only once. A property in status <code>testing</code> can only be run by administrators, as a test calculation, until it is validated on this cluster.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Property</th><th>What it computes</th><th>Stages</th><th>Relaxation first</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td><strong>Geometry optimization</strong> (<code>relaxation</code>)</td><td>Optimize atomic positions and cell parameters (CP2K CELL_OPT).</td><td>relax</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Static total energy</strong> (<code>static</code>)</td><td>Single-point self-consistent energy, forces and stress.</td><td>static</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Band structure</strong> (<code>band_structure</code>)</td><td>Electronic bands along the high-symmetry k-path.</td><td>static, nscf_line</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Density of states</strong> (<code>dos</code>)</td><td>Total and projected DOS from a dense uniform k-point mesh.</td><td>static, nscf_uniform</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Projected DOS and charges</strong> (<code>pdos</code>)</td><td>Density of states projected on elements and angular momenta (s, p, d, f) from the Γ-point orbitals of a supercell, with Hirshfeld and Mulliken charges.</td><td>pdos</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Charge density and potential</strong> (<code>charge_density</code>)</td><td>Electron and spin density, Hartree potential and electron localization function (cube files and planar averages), Hirshfeld charges and charge transfer.</td><td>charge</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Phonons</strong> (<code>phonons</code>)</td><td>Phonon dispersion and DOS from finite displacements (phonopy) with CP2K forces, Γ frequencies, dynamical stability and the harmonic F, S, Cv and U.</td><td>phonons</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Quasi-harmonic thermodynamics</strong> (<code>thermal_expansion</code>)</td><td>Quasi-harmonic G(T), V(T), thermal expansion, bulk modulus B(T) and Cp from phonons at several volumes (phonopy QHA).</td><td>qha</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Molecular dynamics</strong> (<code>molecular_dynamics</code>)</td><td>Ab initio molecular dynamics at a set temperature (NVT, NPT or NVE): temperature and energy traces, radial distribution functions, coordination numbers, mean-square displacements and self-diffusion coefficients.</td><td>md</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Elastic tensor</strong> (<code>elastic</code>)</td><td>Elastic constants Cij from stress-strain with CP2K's analytical stress (relaxed ions); bulk, shear and Young's moduli, Poisson's ratio, anisotropy index and the Born mechanical-stability test.</td><td>elastic</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Equation of state</strong> (<code>eos</code>)</td><td>Energy-volume curve with positions relaxed at each volume; equilibrium volume, lattice parameters and structure, bulk modulus B₀ and B₀′, pressure and enthalpy H = E + PV at every volume.</td><td>eos</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Formation and cohesive energy</strong> (<code>formation_energy</code>)</td><td>Total, cohesive and formation energy per atom with isolated atoms and elemental reference phases computed at the same settings; stability against the elements.</td><td>energetics</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Magnetic ordering</strong> (<code>magnetism</code>)</td><td>Non-magnetic, ferromagnetic and antiferromagnetic configurations (unrestricted Kohn-Sham): energies, moments, magnetic ground state, J₁ estimate and spin density.</td><td>magnetic</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Optical properties</strong> (<code>optics</code>)</td><td>Excitation energies and oscillator strengths from linear-response TDDFT (TDDFPT, Γ-point supercell; hybrids with ADMM), optical gap and the absorption spectrum, refractive index, reflectivity and optical conductivity built from the excitations.</td><td>optics</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Dielectric, Born charges and piezoelectricity</strong> (<code>dielectric</code>)</td><td>ε∞ and Born effective charges from finite periodic electric fields (Berry phase), Γ phonons and infrared intensities, ionic and static dielectric tensors ε0 and the relaxed-ion piezoelectric tensor (finite differences in a Γ-point supercell).</td><td>dielectric</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Electronic transport</strong> (<code>transport</code>)</td><td>Electrical conductivity, Seebeck coefficient, electronic thermal conductivity, power factor and mobility in the constant relaxation-time approximation (BoltzTraP2).</td><td>transport</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Electric polarization</strong> (<code>polarization</code>)</td><td>Berry-phase electric polarization of an insulator (Γ-point supercell) and the polarization quantum.</td><td>polarization</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Point defects</strong> (<code>point_defects</code>)</td><td>Vacancies, interstitials, substitutions and dopant-vacancy complexes in a Γ-point supercell: formation energies of every charge state with image and alignment corrections, transition and optical levels, Kohn-Sham levels, moments and density differences.</td><td>defects</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Migration barriers</strong> (<code>migration_barrier</code>)</td><td>Vacancy-mediated migration barriers from climbing-image nudged elastic band calculations.</td><td>migration</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Surface energy, work function and adsorption</strong> (<code>surfaces</code>)</td><td>Surface energy of a facet, its work function and, optionally, adsorption energies of an adsorbate at the top, bridge and hollow sites.</td><td>surface</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>DFT+U (Hubbard correction)</strong> (<code>dft_u</code>)</td><td>DFT+U (Dudarev, Mulliken projectors) on the d or f shell against U = 0: band gap and magnetic moments (Γ-point supercell).</td><td>hubbard</td><td>optional</td><td>testing</td></tr>
+</tbody>
+</table></div>
+<h2 id="methods-exchange-correlation-and-pseudopotentials">Methods (exchange-correlation and pseudopotentials)</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Method</th><th>Category</th><th>Description</th><th>Relative cost</th></tr></thead>
+<tbody>
+<tr><td><strong>PBE</strong> (<code>pbe</code>)</td><td>GGA</td><td>Standard GGA functional with GTH-PBE pseudopotentials and DZVP-MOLOPT basis sets.</td><td>×1.0</td></tr>
+<tr><td><strong>PBE-D3(BJ)</strong> (<code>pbe_d3</code>)</td><td>GGA + dispersion</td><td>PBE with Grimme's D3 dispersion correction (Becke-Johnson damping) for layered, molecular and adsorption systems.</td><td>×1.0</td></tr>
+<tr><td><strong>PBE0</strong> (<code>pbe0</code>)</td><td>Hybrid</td><td>PBE0 hybrid (25 % exact exchange, truncated Coulomb operator) with the auxiliary density matrix method (ADMM); Γ point only, so use supercells at least ~12 Å wide.</td><td>×8.0</td></tr>
+<tr><td><strong>HSE06</strong> (<code>hse06</code>)</td><td>Hybrid</td><td>HSE06 screened hybrid with ADMM; better band gaps than PBE. Γ point only, so use supercells at least ~12 Å wide.</td><td>×8.0</td></tr>
+</tbody>
+</table></div>
+<h2 id="profiles">Profiles</h2>
+<p>A profile sets every parameter at once. Only the <strong>Custom</strong> profile lets you change single parameters (it starts from Standard).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Quick</th><th>Standard</th><th>Accurate</th><th>High accuracy</th></tr></thead>
+<tbody>
+<tr><td>Density cutoff (<code>cutoff</code>)</td><td>350</td><td>500</td><td>700</td><td>900</td></tr>
+<tr><td>Relative cutoff (<code>rel_cutoff</code>)</td><td>40</td><td>50</td><td>60</td><td>70</td></tr>
+<tr><td>SCF convergence (<code>eps_scf</code>)</td><td>1e-05</td><td>1e-06</td><td>1e-07</td><td>1e-08</td></tr>
+<tr><td>k-point density (<code>kpoint_density</code>)</td><td>30</td><td>64</td><td>150</td><td>300</td></tr>
+<tr><td>Band path density (<code>band_line_density</code>)</td><td>15</td><td>20</td><td>30</td><td>40</td></tr>
+<tr><td>DOS k-point density (<code>dos_kpoint_density</code>)</td><td>150</td><td>300</td><td>600</td><td>1000</td></tr>
+</tbody>
+</table></div>
+<h2 id="parameters">Parameters</h2>
+<p><em>Keyword</em> is the name in the program's own input file (empty when the platform uses the value itself, for example to build the k-point mesh). <em>Advanced</em> parameters are folded away on the Submit page.</p>
+<h3 id="main-parameters">Main parameters</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Keyword</th><th>Type / unit</th><th>Allowed</th><th>Default</th><th>Recommended</th><th>Used for</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><strong>Density cutoff</strong> (<code>cutoff</code>)</td><td>CUTOFF</td><td>float (Ry)</td><td>200 … 1500</td><td>500</td><td>600</td><td>all properties</td><td>Plane-wave cutoff of the finest multigrid for the electron density.</td></tr>
+<tr><td><strong>k-point density</strong> (<code>kpoint_density</code>)</td><td>KPOINTS</td><td>int (k-points/Å⁻³)</td><td>10 … 1000</td><td>64</td><td>100</td><td>all properties</td><td>Reciprocal-space density of the SCF k-point mesh. Large cells need few k-points.</td></tr>
+<tr><td><strong>Fermi-Dirac smearing</strong> (<code>smearing</code>)</td><td>SMEAR</td><td>bool</td><td></td><td>no</td><td>no</td><td>all properties</td><td>Use electronic smearing (needed for metals; disables orbital transformation).</td></tr>
+<tr><td><strong>Optimize geometry first</strong> (<code>relax_first</code>)</td><td></td><td>bool</td><td></td><td>yes</td><td>yes</td><td>Static total energy, Band structure, Density of states, Formation and cohesive energy, Projected DOS and charges, Charge density and potential, Electric polarization, Molecular dynamics, Magnetic ordering, DFT+U (Hubbard correction), Optical properties, Electronic transport</td><td>Relax the structure before the property calculation. Phonons, elastic and equation-of-state calculations always relax first.</td></tr>
+<tr><td><strong>Volumes</strong> (<code>eos_points</code>)</td><td></td><td>int</td><td>5 … 15</td><td>7</td><td>9</td><td>Equation of state</td><td>Number of cell volumes on the energy-volume curve.</td></tr>
+<tr><td><strong>Facet (Miller indices)</strong> (<code>surface_miller</code>)</td><td></td><td>choice</td><td><code>1 0 0</code> ((100)), <code>1 1 0</code> ((110)), <code>1 1 1</code> ((111)), <code>0 0 1</code> ((001)), <code>1 0 1</code> ((101)), <code>2 1 0</code> ((210)), <code>2 1 1</code> ((211))</td><td>1 1 1</td><td>1 1 1</td><td>Surface energy, work function and adsorption</td><td>Surface orientation, relative to the conventional standard cell.</td></tr>
+<tr><td><strong>Slab thickness</strong> (<code>slab_thickness</code>)</td><td></td><td>float (Å)</td><td>6 … 30</td><td>10</td><td>12</td><td>Surface energy, work function and adsorption</td><td>Minimum slab thickness.</td></tr>
+<tr><td><strong>Adsorbate</strong> (<code>adsorbate</code>)</td><td></td><td>choice</td><td><code>none</code> (None), <code>H</code> (H atom), <code>O</code> (O atom), <code>N</code> (N atom), <code>OH</code> (OH), <code>CO</code> (CO), <code>H2O</code> (H₂O)</td><td>none</td><td>none</td><td>Surface energy, work function and adsorption</td><td>Adsorbate placed at the top, bridge and hollow sites (none: surface only).</td></tr>
+<tr><td><strong>Supercell minimum length</strong> (<code>phonon_min_length</code>)</td><td></td><td>float (Å)</td><td>8 … 25</td><td>10</td><td>15</td><td>Phonons, Quasi-harmonic thermodynamics</td><td>Minimum supercell edge length for finite displacements. Larger is more accurate and costly.</td></tr>
+<tr><td><strong>Highest temperature</strong> (<code>thermal_t_max</code>)</td><td></td><td>float (K)</td><td>100 … 3000</td><td>1000</td><td>1000</td><td>Phonons, Quasi-harmonic thermodynamics</td><td>Thermodynamic properties are reported from 0 K up to this temperature.</td></tr>
+<tr><td><strong>Volumes</strong> (<code>qha_points</code>)</td><td></td><td>int</td><td>5 … 11</td><td>5</td><td>7</td><td>Quasi-harmonic thermodynamics</td><td>Cell volumes at which phonons are computed for the quasi-harmonic approximation.</td></tr>
+<tr><td><strong>Ensemble</strong> (<code>md_ensemble</code>)</td><td>ENSEMBLE</td><td>choice</td><td><code>NVT</code> (NVT (CSVR thermostat)), <code>NPT_I</code> (NPT, isotropic cell), <code>NVE</code> (NVE (no thermostat))</td><td>NVT</td><td>NVT</td><td>Molecular dynamics</td><td>Thermodynamic ensemble of the molecular dynamics run.</td></tr>
+<tr><td><strong>Temperature</strong> (<code>md_temperature</code>)</td><td>TEMPERATURE</td><td>float (K)</td><td>10 … 5000</td><td>300</td><td>300</td><td>Molecular dynamics</td><td>Target temperature (and of the initial velocities).</td></tr>
+<tr><td><strong>Steps</strong> (<code>md_steps</code>)</td><td>STEPS</td><td>int</td><td>100 … 100000</td><td>2000</td><td>5000</td><td>Molecular dynamics</td><td>Number of MD steps; each costs about one SCF.</td></tr>
+<tr><td><strong>Time step</strong> (<code>md_timestep</code>)</td><td>TIMESTEP</td><td>float (fs)</td><td>0.1 … 5.0</td><td>1.0</td><td>1.0</td><td>Molecular dynamics</td><td>Integration time step; use 0.5 fs with hydrogen.</td></tr>
+<tr><td><strong>Supercell minimum length</strong> (<code>defect_min_length</code>)</td><td></td><td>float (Å)</td><td>6 … 20</td><td>8</td><td>10</td><td>Point defects, Migration barriers</td><td>Minimum width of the defect supercell; larger reduces defect-defect interaction.</td></tr>
+<tr><td><strong>Dopant</strong> (<code>defect_dopant</code>)</td><td></td><td>choice</td><td><code>none</code> (None (intrinsic defects only)), <code>H</code> (H), <code>Li</code> (Li), <code>Be</code> (Be), <code>B</code> (B), <code>C</code> (C), <code>N</code> (N), <code>O</code> (O), <code>F</code> (F), <code>Na</code> (Na), <code>Mg</code> (Mg), <code>Al</code> (Al), <code>Si</code> (Si), <code>P</code> (P), <code>S</code> (S), <code>Cl</code> (Cl), <code>K</code> (K), <code>Ca</code> (Ca), <code>Sc</code> (Sc), <code>Ti</code> (Ti), <code>V</code> (V), <code>Cr</code> (Cr), <code>Mn</code> (Mn), <code>Fe</code> (Fe), <code>Co</code> (Co), <code>Ni</code> (Ni), <code>Cu</code> (Cu), <code>Zn</code> (Zn), <code>Ga</code> (Ga), <code>Ge</code> (Ge), <code>As</code> (As), <code>Se</code> (Se), <code>Br</code> (Br), <code>Rb</code> (Rb), <code>Sr</code> (Sr), <code>Y</code> (Y), <code>Zr</code> (Zr), <code>Nb</code> (Nb), <code>Mo</code> (Mo), <code>Tc</code> (Tc), <code>Ru</code> (Ru), <code>Rh</code> (Rh), <code>Pd</code> (Pd), <code>Ag</code> (Ag), <code>Cd</code> (Cd), <code>In</code> (In), <code>Sn</code> (Sn), <code>Sb</code> (Sb), <code>Te</code> (Te), <code>I</code> (I), <code>Cs</code> (Cs), <code>Ba</code> (Ba), <code>La</code> (La), <code>Ce</code> (Ce), <code>Pr</code> (Pr), <code>Nd</code> (Nd), <code>Sm</code> (Sm), <code>Eu</code> (Eu), <code>Gd</code> (Gd), <code>Tb</code> (Tb), <code>Dy</code> (Dy), <code>Ho</code> (Ho), <code>Er</code> (Er), <code>Tm</code> (Tm), <code>Yb</code> (Yb), <code>Lu</code> (Lu), <code>Hf</code> (Hf), <code>Ta</code> (Ta), <code>W</code> (W), <code>Re</code> (Re), <code>Os</code> (Os), <code>Ir</code> (Ir), <code>Pt</code> (Pt), <code>Au</code> (Au), <code>Hg</code> (Hg), <code>Tl</code> (Tl), <code>Pb</code> (Pb), <code>Bi</code> (Bi)</td><td>none</td><td>none</td><td>Point defects</td><td>Element substituted on every inequivalent site and placed at the interstitial sites.</td></tr>
+<tr><td><strong>Defect charge states</strong> (<code>defect_charges</code>)</td><td></td><td>int (±q)</td><td>0 … 3</td><td>2</td><td>2</td><td>Point defects</td><td>Charge states −q … +q of every defect in an insulating host (metals: neutral only). Each charge state is one more relaxation per defect.</td></tr>
+<tr><td><strong>NEB images</strong> (<code>neb_images</code>)</td><td></td><td>int</td><td>3 … 11</td><td>5</td><td>7</td><td>Migration barriers</td><td>Intermediate images along each migration path.</td></tr>
+<tr><td><strong>Hubbard U</strong> (<code>hubbard_u</code>)</td><td></td><td>float (eV)</td><td>0 … 12</td><td>4</td><td>4</td><td>DFT+U (Hubbard correction)</td><td>On-site Coulomb U on the d shell of transition metals and the f shell of lanthanides and actinides.</td></tr>
+<tr><td><strong>Relaxation time τ</strong> (<code>transport_tau_fs</code>)</td><td></td><td>float (fs)</td><td>0.1 … 1000</td><td>10</td><td>10</td><td>Electronic transport</td><td>Constant carrier relaxation time; σ, κₑ and the mobility scale with it.</td></tr>
+<tr><td><strong>Excited states</strong> (<code>tddfpt_states</code>)</td><td>NSTATES</td><td>int</td><td>1 … 200</td><td>10</td><td>20</td><td>Optical properties</td><td>Number of TDDFT excitations computed; the spectrum covers energies up to the highest one.</td></tr>
+</tbody>
+</table></div>
+<h3 id="advanced-parameters">Advanced parameters</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Keyword</th><th>Type / unit</th><th>Allowed</th><th>Default</th><th>Recommended</th><th>Used for</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><strong>Relative cutoff</strong> (<code>rel_cutoff</code>)</td><td>REL_CUTOFF</td><td>float (Ry)</td><td>30 … 100</td><td>50</td><td>60</td><td>all properties</td><td>Cutoff that decides which multigrid level each Gaussian is mapped onto.</td></tr>
+<tr><td><strong>SCF convergence</strong> (<code>eps_scf</code>)</td><td>EPS_SCF</td><td>float</td><td>1e-09 … 0.0001</td><td>1e-06</td><td>1e-07</td><td>all properties</td><td>Target accuracy of the self-consistent field loop.</td></tr>
+<tr><td><strong>Force convergence</strong> (<code>max_force</code>)</td><td>MAX_FORCE</td><td>float (Ha/Bohr)</td><td>1e-05 … 0.003</td><td>0.00045</td><td>0.0003</td><td>all properties</td><td>Geometry optimizations inside the property engines stop when every force is below this value.</td></tr>
+<tr><td><strong>Maximum relaxation steps</strong> (<code>relax_steps</code>)</td><td>MAX_ITER</td><td>int</td><td>10 … 1000</td><td>200</td><td>200</td><td>all properties</td><td>Upper limit on optimizer steps of the relaxations inside property engines.</td></tr>
+<tr><td><strong>Band path density</strong> (<code>band_line_density</code>)</td><td></td><td>int (k-points/Å⁻¹)</td><td>10 … 100</td><td>20</td><td>20</td><td>Band structure</td><td>Number of k-points per reciprocal ångström along the high-symmetry path.</td></tr>
+<tr><td><strong>DOS k-point density</strong> (<code>dos_kpoint_density</code>)</td><td>KPOINTS</td><td>int (k-points/Å⁻³)</td><td>50 … 3000</td><td>300</td><td>500</td><td>Density of states, Electronic transport</td><td>Denser uniform mesh used for the DOS calculation and the transport band energies.</td></tr>
+<tr><td><strong>Volume range</strong> (<code>eos_strain</code>)</td><td></td><td>float (±fraction)</td><td>0.02 … 0.15</td><td>0.06</td><td>0.06</td><td>Equation of state</td><td>Volumes span ±this fraction of the relaxed volume.</td></tr>
+<tr><td><strong>Largest normal strain</strong> (<code>elastic_strain</code>)</td><td></td><td>float</td><td>0.003 … 0.02</td><td>0.01</td><td>0.01</td><td>Elastic tensor</td><td>Normal strains of ±this value and half of it (shear strains 6x).</td></tr>
+<tr><td><strong>Box for atoms and molecules</strong> (<code>reference_box</code>)</td><td></td><td>float (Å)</td><td>8 … 20</td><td>12</td><td>14</td><td>Formation and cohesive energy, Surface energy, work function and adsorption, Point defects</td><td>Edge of the vacuum box of isolated atoms and reference molecules.</td></tr>
+<tr><td><strong>Γ-point supercell width</strong> (<code>gamma_min_length</code>)</td><td></td><td>float (Å)</td><td>8 … 30</td><td>12</td><td>15</td><td>Projected DOS and charges, Dielectric, Born charges and piezoelectricity, Electric polarization, DFT+U (Hubbard correction), Optical properties</td><td>CP2K's orbital projections, Berry phase and periodic electric field work at the Γ point only: these properties run in a supercell at least this wide.</td></tr>
+<tr><td><strong>Empty states per cell</strong> (<code>pdos_nlumo</code>)</td><td>NLUMO</td><td>int</td><td>0 … 200</td><td>20</td><td>20</td><td>Projected DOS and charges</td><td>Unoccupied orbitals (per cell of the structure) in the projected DOS.</td></tr>
+<tr><td><strong>Vacuum</strong> (<code>slab_vacuum</code>)</td><td></td><td>float (Å)</td><td>10 … 30</td><td>15</td><td>15</td><td>Surface energy, work function and adsorption</td><td>Vacuum between periodic images of the slab.</td></tr>
+<tr><td><strong>Displacement amplitude</strong> (<code>phonon_displacement</code>)</td><td></td><td>float (Å)</td><td>0.005 … 0.05</td><td>0.01</td><td>0.01</td><td>Phonons, Quasi-harmonic thermodynamics, Dielectric, Born charges and piezoelectricity</td><td>Atomic displacement used to compute force constants.</td></tr>
+<tr><td><strong>Volume range</strong> (<code>qha_strain</code>)</td><td></td><td>float (±fraction)</td><td>0.01 … 0.08</td><td>0.03</td><td>0.03</td><td>Quasi-harmonic thermodynamics</td><td>Volumes span ±this fraction of the relaxed volume.</td></tr>
+<tr><td><strong>Pressure (NPT)</strong> (<code>md_pressure</code>)</td><td>PRESSURE</td><td>float (GPa)</td><td>-10 … 500</td><td>0.0</td><td>0.0</td><td>Molecular dynamics</td><td>Target pressure of the NPT ensemble.</td></tr>
+<tr><td><strong>MD supercell width</strong> (<code>md_min_length</code>)</td><td></td><td>float (Å)</td><td>6 … 30</td><td>10</td><td>12</td><td>Molecular dynamics</td><td>The run uses a Γ-point supercell at least this wide.</td></tr>
+<tr><td><strong>Equilibration fraction</strong> (<code>md_equilibration</code>)</td><td></td><td>float</td><td>0.0 … 0.8</td><td>0.2</td><td>0.2</td><td>Molecular dynamics</td><td>Leading fraction of the trajectory left out of the averages, g(r) and diffusion.</td></tr>
+<tr><td><strong>Interstitial sites</strong> (<code>defect_max_interstitials</code>)</td><td></td><td>int</td><td>0 … 4</td><td>1</td><td>2</td><td>Point defects</td><td>Number of largest empty spaces tried as interstitial sites.</td></tr>
+<tr><td><strong>Dielectric constant (corrections)</strong> (<code>defect_dielectric</code>)</td><td></td><td>float</td><td>1 … 100</td><td>10</td><td>10</td><td>Point defects</td><td>Static dielectric constant ε0 of the host for the point-charge image correction of charged defects (take it from the dielectric property).</td></tr>
+<tr><td><strong>NEB force convergence</strong> (<code>neb_fmax</code>)</td><td></td><td>float (eV/Å)</td><td>0.01 … 0.2</td><td>0.05</td><td>0.03</td><td>Migration barriers</td><td>The band is optimized until all perpendicular forces fall below this value.</td></tr>
+<tr><td><strong>Hund's J</strong> (<code>hubbard_j</code>)</td><td></td><td>float (eV)</td><td>0 … 3</td><td>0</td><td>0</td><td>DFT+U (Hubbard correction)</td><td>On-site exchange J (U_eff = U − J).</td></tr>
+<tr><td><strong>Broadening</strong> (<code>optics_broadening</code>)</td><td></td><td>float (eV)</td><td>0.01 … 0.5</td><td>0.1</td><td>0.1</td><td>Optical properties</td><td>Gaussian broadening of the interband (and Drude) transitions.</td></tr>
+<tr><td><strong>Highest temperature</strong> (<code>transport_t_max</code>)</td><td></td><td>float (K)</td><td>200 … 1500</td><td>800</td><td>800</td><td>Electronic transport</td><td>Transport coefficients from 100 K up to this temperature.</td></tr>
+</tbody>
+</table></div>
+</article>
+</main>
+</div>
+</body>
+</html>

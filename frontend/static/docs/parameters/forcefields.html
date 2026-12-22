@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML force fields: properties, methods and input parameters · User guide · Materials Modeling Platform</title>
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/05-fonts.css">
+<link rel="stylesheet" href="../docs.css">
+<script src="/assets/01-theme.js"></script>
+</head>
+<body>
+<!-- Generated from docs/user/parameters/forcefields.md by scripts/dev/gen_user_docs_html.py. -->
+<header class="topbar">
+<a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="26" height="26">
+<span>Materials Modeling Platform</span></a>
+<span class="topbar-section">User guide</span>
+<nav class="topbar-links">
+<a href="/">Home</a>
+<a href="/dashboard">Workspace</a>
+<button type="button" class="theme-toggle" onclick="window.mspToggleTheme()"
+ aria-label="Switch light or dark theme" title="Switch light / dark theme">◐</button>
+</nav>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<nav aria-label="User guide">
+<ul>
+<li><a class="nav-link" href="../index.html">User documentation</a></li>
+<li><a class="nav-link" href="../using-the-site.html">Using the platform</a></li>
+<li><a class="nav-link" href="../dft-theory.html">DFT basics for platform users</a></li>
+<li><a class="nav-link" href="../parameters/index.html">Input parameters per program</a></li>
+<li><a class="nav-link nested" href="../parameters/qe.html">Quantum ESPRESSO: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/abinit.html">ABINIT: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/cp2k.html">CP2K: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/vasp.html">VASP: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/aims.html">FHI-aims: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested active" href="../parameters/forcefields.html" aria-current="page">ML force fields: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="../parameters/lammps.html">LAMMPS: properties, methods and input parameters</a></li>
+</ul>
+</nav>
+</aside>
+<main class="content">
+<nav class="toc" aria-label="On this page">
+<div class="toc-title">On this page</div>
+<ul>
+<li><a href="#properties">Properties</a></li>
+<li><a href="#methods-exchange-correlation-and-pseudopotentials">Methods (exchange-correlation and pseudopotentials)</a></li>
+<li><a href="#profiles">Profiles</a></li>
+<li><a href="#parameters">Parameters</a></li>
+</ul>
+</nav>
+<article>
+<h1 id="ml-force-fields-properties-methods-and-input-parameters">ML force fields: properties, methods and input parameters</h1>
+<blockquote>
+<p>Generated from <code>backend/engines/workflow/adapters/forcefields/catalog.py</code> by <code>scripts/dev/gen_user_parameter_docs.py</code>. Do not edit by hand.</p>
+</blockquote>
+<p>Universal machine-learning interatomic potentials (MACE, CHGNet, M3GNet) for fast screening.</p>
+<p>Installed program: Model packages installed in the HPC workflow environment (see the HPC administrator).</p>
+<p>Structures are limited to 2000 atoms for this program.</p>
+<h2 id="properties">Properties</h2>
+<p>Each property is one or more workflow stages. Stages shared by several selected properties (for example the relaxation) run only once. A property in status <code>testing</code> can only be run by administrators, as a test calculation, until it is validated on this cluster.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Property</th><th>What it computes</th><th>Stages</th><th>Relaxation first</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td><strong>Geometry optimization</strong> (<code>relaxation</code>)</td><td>Relax atomic positions and lattice to the minimum-energy structure.</td><td>relax</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Static total energy</strong> (<code>static</code>)</td><td>Single-point energy, forces and stress from the ML model.</td><td>static</td><td>optional</td><td>testing</td></tr>
+<tr><td><strong>Phonons</strong> (<code>phonons</code>)</td><td>Phonon dispersion, phonon DOS and harmonic thermodynamics (finite displacements, phonopy).</td><td>phonon_displacement, phonon_analysis</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Elastic tensor</strong> (<code>elastic</code>)</td><td>Elastic constants, bulk and shear moduli from strained, relaxed structures (stress-strain fit).</td><td>elastic_deformation, elastic_analysis</td><td>always</td><td>testing</td></tr>
+<tr><td><strong>Equation of state</strong> (<code>eos</code>)</td><td>Energy-volume curve from six fixed-volume calculations; equilibrium volume and bulk modulus.</td><td>eos_deformation, eos_analysis</td><td>always</td><td>testing</td></tr>
+</tbody>
+</table></div>
+<h2 id="methods-exchange-correlation-and-pseudopotentials">Methods (exchange-correlation and pseudopotentials)</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Method</th><th>Category</th><th>Description</th><th>Relative cost</th></tr></thead>
+<tbody>
+<tr><td><strong>MACE-MP-0</strong> (<code>mace_mp_0</code>)</td><td>MLIP</td><td>MACE foundation model trained on Materials Project relaxations (PBE/PBE+U).</td><td>×1.0</td></tr>
+<tr><td><strong>CHGNet</strong> (<code>chgnet</code>)</td><td>MLIP</td><td>Charge-informed graph network trained on Materials Project data.</td><td>×1.0</td></tr>
+<tr><td><strong>M3GNet</strong> (<code>m3gnet</code>)</td><td>MLIP</td><td>Materials 3-body graph network universal potential (matgl).</td><td>×1.0</td></tr>
+</tbody>
+</table></div>
+<h2 id="profiles">Profiles</h2>
+<p>A profile sets every parameter at once. Only the <strong>Custom</strong> profile lets you change single parameters (it starts from Standard).</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Quick</th><th>Standard</th><th>Accurate</th><th>High accuracy</th></tr></thead>
+<tbody>
+<tr><td>Force convergence (<code>relax_fmax</code>)</td><td>0.1</td><td>0.05</td><td>0.02</td><td>0.005</td></tr>
+<tr><td>Maximum optimization steps (<code>relax_steps</code>)</td><td>300</td><td>500</td><td>1000</td><td>3000</td></tr>
+<tr><td>Supercell minimum length (<code>phonon_min_length</code>)</td><td>12</td><td>15</td><td>18</td><td>20</td></tr>
+</tbody>
+</table></div>
+<h2 id="parameters">Parameters</h2>
+<p><em>Keyword</em> is the name in the program's own input file (empty when the platform uses the value itself, for example to build the k-point mesh). <em>Advanced</em> parameters are folded away on the Submit page.</p>
+<h3 id="main-parameters">Main parameters</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Keyword</th><th>Type / unit</th><th>Allowed</th><th>Default</th><th>Recommended</th><th>Used for</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><strong>Force convergence</strong> (<code>relax_fmax</code>)</td><td>fmax</td><td>float (eV/Å)</td><td>0.001 … 0.2</td><td>0.05</td><td>0.02</td><td>all properties</td><td>Relaxations stop when all forces are below this value.</td></tr>
+<tr><td><strong>Optimize geometry first</strong> (<code>relax_first</code>)</td><td></td><td>bool</td><td></td><td>yes</td><td>yes</td><td>Static total energy</td><td>Relax the structure before the property calculation. Phonons, elastic and equation-of-state calculations always relax first.</td></tr>
+<tr><td><strong>Supercell minimum length</strong> (<code>phonon_min_length</code>)</td><td></td><td>float (Å)</td><td>8 … 25</td><td>15</td><td>15</td><td>Phonons</td><td>Minimum supercell edge length for finite displacements. Larger is more accurate and costly.</td></tr>
+</tbody>
+</table></div>
+<h3 id="advanced-parameters">Advanced parameters</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Parameter</th><th>Keyword</th><th>Type / unit</th><th>Allowed</th><th>Default</th><th>Recommended</th><th>Used for</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td><strong>Maximum optimization steps</strong> (<code>relax_steps</code>)</td><td>steps</td><td>int</td><td>50 … 5000</td><td>500</td><td>1000</td><td>all properties</td><td>Upper limit on optimizer steps per relaxation.</td></tr>
+<tr><td><strong>Displacement amplitude</strong> (<code>phonon_displacement</code>)</td><td></td><td>float (Å)</td><td>0.005 … 0.05</td><td>0.01</td><td>0.01</td><td>Phonons</td><td>Atomic displacement used to compute force constants.</td></tr>
+<tr><td><strong>Maximum volume strain</strong> (<code>eos_max_strain</code>)</td><td></td><td>float</td><td>0.02 … 0.15</td><td>0.05</td><td>0.05</td><td>Equation of state</td><td>Linear strain range ±x applied to the lattice for the six equation-of-state volumes.</td></tr>
+</tbody>
+</table></div>
+</article>
+</main>
+</div>
+</body>
+</html>

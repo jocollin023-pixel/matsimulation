@@ -5814,6 +5814,7 @@ Package marker.
 - `theme_toggle()`
 - `admin_nav()`: Sidebar menu of the administration area (administrators only).
 - `home_header()`: Header of the landing page for a logged-in user (shown on ``/`` only, see
+- `user_guide_link()`: Link to the HTML user guide (user_docs.py). A plain anchor, not dcc.Link: /docs/
 - `navbar()`: The sidebar for a logged-in user, or the public header otherwise.
 - `topbar()`
 - `footer()`
@@ -6087,6 +6088,17 @@ Package marker.
 >   quieter tones.
 
 - `register()`: Install the "msp" template and make it the default for every figure.
+
+#### `frontend/user_docs.py`
+
+> The HTML user guide, served at /docs/ without login.
+>
+> The pages are static files in ``frontend/static/docs``, generated from the Markdown in
+> ``docs/user`` by ``scripts/dev/gen_user_docs_html.py``. They are public (see
+> ``PUBLIC_PREFIXES`` in ``security.py``) because they only describe the platform: no
+> user data, no API access. ``send_from_directory`` refuses paths outside the folder.
+
+- `init_user_docs()`
 
 #### `frontend/wsgi.py`
 
@@ -6566,6 +6578,38 @@ Local development servers and helper tools.
 > standard library and runs anywhere.
 
 - `render()`
+- `main()`
+
+#### `scripts/dev/gen_user_docs_html.py`
+
+> Generate the HTML user guide served at /docs/ from the Markdown in docs/user/.
+>
+>     python3 scripts/dev/gen_user_docs_html.py            # rewrite frontend/static/docs/
+>     python3 scripts/dev/gen_user_docs_html.py --check    # exit 1 if it is out of date (CI)
+>
+> docs/user/**/*.md stays the single source: re-run after editing a page (or after
+> scripts/dev/gen_user_parameter_docs.py regenerated the parameter pages). Each Markdown
+> file becomes one HTML file at the same relative path (README.md becomes index.html),
+> with a sidebar listing every page. The converter covers the Markdown the user docs use:
+> headings, paragraphs, nested bullet and numbered lists, tables, block quotes, indented
+> and fenced code blocks, horizontal rules, raw HTML anchor lines, and inline code, bold,
+> italic and links. Links between the pages are rewritten from .md to .html; links that
+> leave docs/user (developer and setup guides, which are not public) become plain text.
+> Only the standard library is used, so the script runs anywhere.
+
+- `slugify()`: GitHub-style anchor of a heading: lower case, punctuation removed, spaces to
+- `rewrite_link()`: HTML target of a Markdown link on ``page``; None for links that leave the user
+- `render_inline()`
+- class `Heading`
+- class `BlockRenderer`: Renders the block structure of one page and records its headings.
+- class `Page`
+- `html_name()`: README.md -> index.html, anything.md -> anything.html (same directory).
+- `load_pages()`
+- `relative_href()`: Link from the page ``current`` to the page ``target`` (both relative to the docs
+- `render_nav()`
+- `render_toc()`
+- `render_page()`
+- `build()`: Every generated file (path relative to frontend/static/docs) and its content.
 - `main()`
 
 #### `scripts/dev/gen_user_parameter_docs.py`

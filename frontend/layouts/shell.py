@@ -24,6 +24,7 @@ from dash import Input, Output, callback, clientside_callback, dcc, html
 from frontend import services
 from frontend import session as auth_session
 from frontend.components import structure_viewer
+from frontend.user_docs import DOCS_URL
 
 BRAND = "Materials Simulation Platform"
 ROLE_LABELS = {"user": "Researcher", "expert": "Expert", "admin": "Administrator"}
@@ -156,6 +157,7 @@ def home_header(user: dict) -> html.Header:
         dbc.Button("Workspace ↗", color="primary", size="sm"),
         href="/dashboard",
     )
+    guide_link = user_guide_link()
     admin_link = None
     if user.get("role") == "admin":
         admin_link = dcc.Link(
@@ -168,6 +170,7 @@ def home_header(user: dict) -> html.Header:
     )
     actions = html.Div(
         [
+            guide_link,
             workspace_link,
             admin_link,
             user_name,
@@ -182,10 +185,17 @@ def home_header(user: dict) -> html.Header:
     )
 
 
+def user_guide_link(label: str = "User guide") -> html.A:
+    """Link to the HTML user guide (user_docs.py). A plain anchor, not dcc.Link: /docs/
+    is served by Flask, not by a Dash page, so it needs a full page load."""
+    return html.A(label, href=DOCS_URL, className="text-reset")
+
+
 def _public_header() -> html.Header:
     # the theme switch sits at the right end of the header
     actions = html.Div(
         [
+            user_guide_link(),
             dcc.Link("Log in", href="/login", className="text-reset"),
             dcc.Link(
                 dbc.Button("Get started", color="primary", size="sm"),
@@ -208,7 +218,12 @@ def navbar(user: dict | None, nav: list[dict] | None = None):
 
     entries = nav if nav is not None else services.nav_entries()
     links = [_nav_link(entry["label"], entry["path"]) for entry in entries]
-    personal = [_nav_link("Account", "/account")]
+    guide_link = dbc.NavLink(
+        [icon("folder"), html.Span("User guide")],
+        href=DOCS_URL,
+        external_link=True,  # served by Flask, not a Dash page
+    )
+    personal = [_nav_link("Account", "/account"), guide_link]
     workspace = html.Div(
         [
             html.Div("Workspace", className="msp-nav-label"),

@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DFT basics for platform users · User guide · Materials Modeling Platform</title>
+<link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/assets/05-fonts.css">
+<link rel="stylesheet" href="docs.css">
+<script src="/assets/01-theme.js"></script>
+</head>
+<body>
+<!-- Generated from docs/user/dft-theory.md by scripts/dev/gen_user_docs_html.py. -->
+<header class="topbar">
+<a class="brand" href="/"><img src="/assets/logo.svg" alt="" width="26" height="26">
+<span>Materials Modeling Platform</span></a>
+<span class="topbar-section">User guide</span>
+<nav class="topbar-links">
+<a href="/">Home</a>
+<a href="/dashboard">Workspace</a>
+<button type="button" class="theme-toggle" onclick="window.mspToggleTheme()"
+ aria-label="Switch light or dark theme" title="Switch light / dark theme">◐</button>
+</nav>
+</header>
+<div class="layout">
+<aside class="sidebar">
+<nav aria-label="User guide">
+<ul>
+<li><a class="nav-link" href="index.html">User documentation</a></li>
+<li><a class="nav-link" href="using-the-site.html">Using the platform</a></li>
+<li><a class="nav-link active" href="dft-theory.html" aria-current="page">DFT basics for platform users</a></li>
+<li><a class="nav-link" href="parameters/index.html">Input parameters per program</a></li>
+<li><a class="nav-link nested" href="parameters/qe.html">Quantum ESPRESSO: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/abinit.html">ABINIT: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/cp2k.html">CP2K: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/vasp.html">VASP: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/aims.html">FHI-aims: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/forcefields.html">ML force fields: properties, methods and input parameters</a></li>
+<li><a class="nav-link nested" href="parameters/lammps.html">LAMMPS: properties, methods and input parameters</a></li>
+</ul>
+</nav>
+</aside>
+<main class="content">
+<nav class="toc" aria-label="On this page">
+<div class="toc-title">On this page</div>
+<ul>
+<li><a href="#1-what-dft-computes">1. What DFT computes</a></li>
+<li><a href="#2-exchange-correlation-functionals-the-method">2. Exchange-correlation functionals (the <em>method</em>)</a></li>
+<li><a href="#3-basis-sets-and-pseudopotentials">3. Basis sets and pseudopotentials</a></li>
+<li><a href="#4-k-points-sampling-the-brillouin-zone">4. k-points: sampling the Brillouin zone</a></li>
+<li><a href="#5-occupations-and-smearing">5. Occupations and smearing</a></li>
+<li><a href="#6-spin">6. Spin</a></li>
+<li><a href="#7-geometry-optimization">7. Geometry optimization</a></li>
+<li><a href="#8-from-ground-state-to-properties">8. From ground state to properties</a></li>
+<li><a href="#9-convergence-how-to-trust-a-number">9. Convergence: how to trust a number</a></li>
+<li><a href="#10-which-program">10. Which program?</a></li>
+<li><a href="#11-units-used-on-the-platform">11. Units used on the platform</a></li>
+<li><a href="#12-further-reading">12. Further reading</a></li>
+</ul>
+</nav>
+<article>
+<h1 id="dft-basics-for-platform-users">DFT basics for platform users</h1>
+<p>This page explains the physics behind the choices on the Submit page: what density functional theory (DFT)
+computes, what the main input parameters control, how to converge them, and how the programs differ. It is a
+practical summary, not a textbook. The references at the end go deeper.</p>
+<h2 id="1-what-dft-computes">1. What DFT computes</h2>
+<p>A solid is a many-body quantum system of nuclei and electrons. In the Born–Oppenheimer approximation the nuclei
+are fixed, and the task is the electronic ground state for given atomic positions.</p>
+<p><strong>Hohenberg–Kohn theorems.</strong> The ground-state energy is a functional of the electron density n(<strong>r</strong>) alone,
+and the true density minimizes it.</p>
+<p><strong>Kohn–Sham equations.</strong> The interacting electrons are replaced by non-interacting ones moving in an effective
+potential that gives the same density:</p>
+<pre><code>[ −½∇² + v_ext(r) + v_H[n](r) + v_xc[n](r) ] ψ_i(r) = ε_i ψ_i(r),      n(r) = Σ_i f_i |ψ_i(r)|²</code></pre>
+<ul>
+<li>v_ext is the potential of the nuclei (or pseudopotentials).</li>
+<li>v_H is the classical electrostatic (Hartree) potential of the density.</li>
+<li>v_xc is the exchange-correlation potential, the only approximated part.</li>
+</ul>
+<p>Because the potential depends on the density, the equations are solved iteratively until the density stops
+changing. This is the <strong>self-consistent field (SCF)</strong> loop. Its convergence threshold is <code>conv_thr</code>
+(QE), <code>toldfe</code> (ABINIT), <code>EPS_SCF</code> (CP2K) or <code>EDIFF</code> (VASP).</p>
+<p>What comes out:</p>
+<ul>
+<li>the total energy</li>
+<li>the forces on the atoms and the stress on the cell (derivatives of the energy)</li>
+<li>the Kohn–Sham eigenvalues ε_i, used for band structures and DOS</li>
+<li>the density itself</li>
+</ul>
+<p>Almost every property on the platform is built from these quantities, evaluated for one or many structures.</p>
+<h2 id="2-exchange-correlation-functionals-the-method">2. Exchange-correlation functionals (the <em>method</em>)</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Family</th><th>Examples</th><th>Good for</th><th>Known limits</th></tr></thead>
+<tbody>
+<tr><td>LDA</td><td>PZ, PW92</td><td>Simple metals, as a reference</td><td>Overbinds: lattice constants about 1–2 % too small</td></tr>
+<tr><td>GGA</td><td><strong>PBE</strong>, PBEsol</td><td>The default for solids. PBEsol gives better lattice constants and phonons.</td><td>Band gaps too small (about 30–50 %). Weak van der Waals binding is missing.</td></tr>
+<tr><td>GGA + dispersion</td><td>PBE-D3</td><td>Layered materials, molecules on surfaces, molecular crystals</td><td>An empirical correction</td></tr>
+<tr><td>meta-GGA</td><td>SCAN, r²SCAN</td><td>Better energetics than GGA at moderate extra cost</td><td>Numerically harder</td></tr>
+<tr><td>Hybrid</td><td>PBE0, <strong>HSE06</strong></td><td>Band gaps, defect levels</td><td>10–100× the cost of GGA</td></tr>
+<tr><td>DFT+U</td><td>PBE+U</td><td>Localized d/f electrons (transition-metal oxides)</td><td>U is a parameter; results depend on it</td></tr>
+<tr><td>GW / BSE</td><td>(ABINIT)</td><td>Quasiparticle gaps, optical spectra with excitons</td><td>Very expensive; small cells only</td></tr>
+</tbody>
+</table></div>
+<p>Rule of thumb: relax and screen with PBE or PBEsol. Use HSE06 or GW for band gaps that must be quantitative.
+Use DFT+U or hybrids for strongly correlated d/f systems, and add dispersion when layers or molecules are bound
+by van der Waals forces.</p>
+<h2 id="3-basis-sets-and-pseudopotentials">3. Basis sets and pseudopotentials</h2>
+<p>The Kohn–Sham orbitals are expanded in a basis, and the core electrons are usually replaced by a
+pseudopotential.</p>
+<p><strong>Plane waves</strong> (Quantum ESPRESSO, ABINIT, VASP):</p>
+<ul>
+<li>The basis is all plane waves with kinetic energy below the <strong>cutoff</strong>: <code>ecutwfc</code> in QE (Ry), <code>ecut</code> in ABINIT
+(Ha), <code>ENCUT</code> in VASP (eV).</li>
+<li>It is systematic: a higher cutoff always means more accuracy, and costs roughly cutoff^1.5.</li>
+<li>Ultrasoft and PAW pseudopotentials also need a density cutoff: <code>ecutrho</code>, typically 8–12 × <code>ecutwfc</code> in QE.</li>
+<li>The recommended cutoff depends on the pseudopotential. The SSSP library used for QE publishes tested values
+per element.</li>
+</ul>
+<p><strong>Gaussians plus plane waves</strong> (CP2K, GPW):</p>
+<ul>
+<li>Orbitals are atom-centred Gaussians (basis sets such as DZVP-MOLOPT); the density lives on plane-wave grids.</li>
+<li><code>CUTOFF</code> and <code>REL_CUTOFF</code> set those grids.</li>
+<li>It is efficient for large cells and molecules. Basis-set quality (DZVP, TZV2P) matters as well as the cutoff.</li>
+</ul>
+<p><strong>Numeric atom-centred orbitals</strong> (FHI-aims):</p>
+<ul>
+<li>All-electron, with <em>light</em>, <em>intermediate</em> and <em>tight</em> species defaults.</li>
+<li>Accurate for heavy elements and core properties.</li>
+</ul>
+<p><strong>Pseudopotential families.</strong></p>
+<ul>
+<li>Pseudopotentials must match the functional: PBE pseudopotentials with PBE.</li>
+<li>Norm-conserving pseudopotentials (PseudoDojo, used by ABINIT) need higher cutoffs but are required by some
+response methods (Raman, some optics).</li>
+<li>Ultrasoft and PAW (SSSP, VASP PAW) are softer.</li>
+<li>The platform picks the family through the method you select.</li>
+</ul>
+<h2 id="4-k-points-sampling-the-brillouin-zone">4. k-points: sampling the Brillouin zone</h2>
+<p>In a periodic crystal, integrals over the Brillouin zone are replaced by sums over a mesh of k-points
+(Monkhorst–Pack). The platform sets the mesh from a <strong>k-point spacing</strong> Δk (Å⁻¹, 2π included) or a density, so
+that cells of different sizes get comparable sampling:</p>
+<pre><code>N_i = max(1, ceil(|b_i| / Δk))         (b_i: reciprocal lattice vectors)</code></pre>
+<ul>
+<li>Smaller spacing means a denser mesh, more accuracy and a higher cost. Cost is roughly linear in the number of
+irreducible k-points.</li>
+<li><strong>Insulators and semiconductors</strong> converge quickly: 0.25–0.3 Å⁻¹ is often enough.</li>
+<li><strong>Metals</strong> need denser meshes (0.15–0.2 Å⁻¹) and smearing, because the Fermi surface cuts through bands.</li>
+<li>Large supercells need few k-points. A cell more than 20 Å across can often use the Γ point alone.</li>
+<li>A <strong>DOS</strong> needs a denser uniform mesh than the SCF (<code>dos_kspacing</code>).</li>
+<li><strong>Band structures</strong> use a path through the high-symmetry points instead of a mesh (<code>band_line_density</code>
+points per Å⁻¹).</li>
+</ul>
+<h2 id="5-occupations-and-smearing">5. Occupations and smearing</h2>
+<p>Metals have partially filled bands. A small fictitious electronic temperature (<strong>smearing</strong>) makes the SCF
+converge and the k-sums smooth.</p>
+<ul>
+<li>Methods: Gaussian, Marzari–Vanderbilt ("cold", <code>mv</code>), Methfessel–Paxton for metals, Fermi–Dirac.</li>
+<li>Width: <code>degauss</code> (Ry, QE), <code>tsmear</code> (Ha, ABINIT), <code>SIGMA</code> (eV, VASP). Typical values are 0.005–0.02 Ry.</li>
+<li>Too large a width distorts energies and forces; too small a width needs more k-points.</li>
+<li>For insulators use fixed occupations or a very small width.</li>
+</ul>
+<h2 id="6-spin">6. Spin</h2>
+<ul>
+<li><strong>Spin polarization</strong> (collinear) is needed for magnetic materials: Fe, Co, Ni, many oxides, radicals and
+defects with unpaired electrons. It roughly doubles the cost.</li>
+<li>The initial moments decide which magnetic state the SCF finds. The <em>Magnetic ordering</em> property compares the
+non-magnetic, ferromagnetic and antiferromagnetic states.</li>
+<li><strong>Spin–orbit coupling</strong> (non-collinear) is needed for heavy elements, for band splittings in topological and
+Rashba materials, and for magnetic anisotropy. It needs fully relativistic pseudopotentials and costs about
+4–8× a collinear run.</li>
+</ul>
+<h2 id="7-geometry-optimization">7. Geometry optimization</h2>
+<p>Forces and stress drive the atoms and the cell towards equilibrium.</p>
+<ul>
+<li>Thresholds: <code>relax_fmax</code> (eV/Å, the platform's QE relaxations use ASE's BFGS optimizer on pw.x), <code>EDIFFG</code> in
+VASP, <code>tolmxf</code> in ABINIT.</li>
+<li>0.01–0.02 eV/Å is fine for most properties. Phonons and elastic constants need tighter forces and well
+converged stress, so a higher cutoff.</li>
+<li>Cell relaxations need a higher cutoff than fixed-cell ones (Pulay stress). The profiles take care of this.</li>
+<li>Most properties start from the relaxed structure. <em>Relax first</em> can be switched off in the Custom profile if
+your structure is already relaxed with the same settings.</li>
+</ul>
+<h2 id="8-from-ground-state-to-properties">8. From ground state to properties</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Property</th><th>How it is obtained</th></tr></thead>
+<tbody>
+<tr><td>Band structure</td><td>Non-self-consistent run on a k-path using the SCF density. The band gap and effective masses come from the eigenvalues.</td></tr>
+<tr><td>DOS / projected DOS</td><td>Non-self-consistent run on a dense mesh. Projections on atomic orbitals give the PDOS and Löwdin charges.</td></tr>
+<tr><td>Equation of state</td><td>Energies at several volumes fitted to Birch–Murnaghan: V₀, B₀, B₀′.</td></tr>
+<tr><td>Elastic constants</td><td>Stress–strain fits for small strains: Cij, then bulk, shear and Young's moduli, Poisson ratio and the Born stability test.</td></tr>
+<tr><td>Phonons</td><td>Finite displacements in a supercell (phonopy). Forces give the force constants, then dispersion, DOS, heat capacity and free energy. Imaginary frequencies signal an unstable structure.</td></tr>
+<tr><td>Thermal expansion</td><td>Phonons at several volumes (quasi-harmonic approximation): Gibbs energy, α(T), C_p.</td></tr>
+<tr><td>Thermal conductivity</td><td>Third-order force constants (phono3py). Expensive: large supercells, many displacements.</td></tr>
+<tr><td>Formation energy</td><td>Total energy minus the elemental references computed with the same settings.</td></tr>
+<tr><td>Defects</td><td>Supercell with a vacancy, substitution or interstitial, relaxed. Formation energies need chemical potentials; charged defects need corrections.</td></tr>
+<tr><td>Surfaces</td><td>A slab with vacuum: surface energy, work function, adsorption energies. Needs enough vacuum and slab thickness.</td></tr>
+<tr><td>Optics / dielectric</td><td>Response to an electric field: dielectric tensor, absorption. GW/BSE add many-body effects.</td></tr>
+<tr><td>Molecular dynamics</td><td>Atoms moved with DFT or force-field forces at a temperature: diffusion, RDF, melting. Long runs and big cells.</td></tr>
+<tr><td>Transport</td><td>Boltzmann transport on interpolated bands (BoltzTraP2): Seebeck coefficient, conductivity over τ.</td></tr>
+</tbody>
+</table></div>
+<a id="convergence"></a>
+<h2 id="9-convergence-how-to-trust-a-number">9. Convergence: how to trust a number</h2>
+<p>DFT numbers are converged with respect to the numerical parameters, not exact. Before you report a value:</p>
+<ol>
+<li><strong>Cutoff.</strong> Run the property at 3–4 cutoffs, for example 40, 50, 60 and 70 Ry in QE. Stop when the quantity
+you care about changes less than your tolerance. Typical tolerances:
+<ul>
+<li>1 meV/atom for energy differences</li>
+<li>0.01 eV for band gaps</li>
+<li>1 GPa for elastic constants</li>
+</ul></li>
+<li><strong>k-points.</strong> Do the same with the k-spacing (for example 0.3, 0.25, 0.2 and 0.15 Å⁻¹). Metals need more
+points than insulators.</li>
+<li><strong>Smearing</strong> (metals): check that the result does not depend on the width, or extrapolate to zero.</li>
+<li><strong>Supercell size</strong> (phonons, defects, surfaces): increase the supercell or slab until the property stops
+changing.</li>
+<li><strong>SCF threshold and force threshold</strong>: tighten them for phonons and elastic constants.</li>
+</ol>
+<p>Energy <em>differences</em> (formation energies, reaction energies, phase stability) converge faster than absolute
+energies, provided all structures use the same cutoff, pseudopotentials and comparable k-spacing. Never mix
+methods or profiles in one comparison.</p>
+<p>The <em>Quick</em> profile is meant for checking a workflow, not for reporting numbers. <em>Standard</em> is converged for
+typical semiconductors and simple metals. Use <em>Accurate</em> or a converged <em>Custom</em> set for publication.</p>
+<h2 id="10-which-program">10. Which program?</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Program</th><th>Choose it for</th><th>Notes</th></tr></thead>
+<tbody>
+<tr><td><strong>Quantum ESPRESSO</strong></td><td>General plane-wave DFT, phonons, magnetism, spectroscopy-related properties</td><td>Open source; SSSP pseudopotentials</td></tr>
+<tr><td><strong>ABINIT</strong></td><td>Response properties (phonons by DFPT, dielectric, piezo, polarization), GW and BSE</td><td>Open source; PseudoDojo norm-conserving pseudopotentials</td></tr>
+<tr><td><strong>CP2K</strong></td><td>Large cells, liquids, interfaces, molecular dynamics, hybrid functionals on big systems</td><td>Gaussian/plane-wave; efficient at the Γ point</td></tr>
+<tr><td><strong>VASP</strong></td><td>Widely used PAW code with mature workflows (atomate2)</td><td>Licensed; only for licensed groups</td></tr>
+<tr><td><strong>FHI-aims</strong></td><td>All-electron accuracy, heavy elements, hybrids</td><td>Numeric orbitals</td></tr>
+<tr><td><strong>ML force fields</strong></td><td>Fast screening, pre-relaxation, long MD on large cells</td><td>MACE, CHGNet, M3GNet; about DFT-PBE accuracy where trained</td></tr>
+<tr><td><strong>LAMMPS</strong></td><td>Classical MD with EAM, Tersoff and similar potentials</td><td>Millions of atoms, long times; no electrons</td></tr>
+</tbody>
+</table></div>
+<p>The <a href="parameters/index.html">parameter reference</a> lists every property, method, profile and input parameter of
+each program, with the program's own keyword, the units and the allowed range.</p>
+<h2 id="11-units-used-on-the-platform">11. Units used on the platform</h2>
+<div class="table-wrap"><table>
+<thead><tr><th>Quantity</th><th>Unit on the Submit page</th><th>Conversions</th></tr></thead>
+<tbody>
+<tr><td>Energy cutoff</td><td>as the program expects (QE: Ry, ABINIT: Ha, VASP/CP2K: eV/Ry, as labelled)</td><td>1 Ha = 2 Ry = 27.211 eV</td></tr>
+<tr><td>k-point spacing</td><td>Å⁻¹, 2π included (VASP KSPACING convention)</td><td>—</td></tr>
+<tr><td>Smearing width</td><td>as labelled (Ry, Ha or eV)</td><td>1 Ry = 13.606 eV</td></tr>
+<tr><td>Force threshold</td><td>eV/Å</td><td>1 Ry/bohr = 25.71 eV/Å</td></tr>
+<tr><td>Stress / pressure</td><td>GPa (results)</td><td>1 GPa = 10 kbar</td></tr>
+</tbody>
+</table></div>
+<h2 id="12-further-reading">12. Further reading</h2>
+<ul>
+<li>R. M. Martin, <em>Electronic Structure: Basic Theory and Practical Methods</em>, Cambridge University Press.</li>
+<li>D. Sholl and J. A. Steckel, <em>Density Functional Theory: A Practical Introduction</em>, Wiley.</li>
+<li>J. Hafner, "Ab-initio simulations of materials using VASP", <em>J. Comput. Chem.</em> 29, 2044 (2008).</li>
+<li>G. Prandini et al., "Precision and efficiency in solid-state pseudopotential calculations" (SSSP),
+<em>npj Comput. Mater.</em> 4, 72 (2018).</li>
+<li>K. Lejaeghere et al., "Reproducibility in density functional theory calculations of solids", <em>Science</em> 351,
+aad3000 (2016).</li>
+<li>The manuals: <a href="https://www.quantum-espresso.org/documentation/" rel="noopener" target="_blank">Quantum ESPRESSO</a>,
+<a href="https://docs.abinit.org/" rel="noopener" target="_blank">ABINIT</a>, <a href="https://manual.cp2k.org/" rel="noopener" target="_blank">CP2K</a>, <a href="https://www.vasp.at/wiki/" rel="noopener" target="_blank">VASP wiki</a>,
+<a href="https://phonopy.github.io/phonopy/" rel="noopener" target="_blank">phonopy</a>.</li>
+</ul>
+</article>
+</main>
+</div>
+</body>
+</html>
