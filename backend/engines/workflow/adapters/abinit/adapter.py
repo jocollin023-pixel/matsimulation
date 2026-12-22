@@ -2,8 +2,7 @@
 
 Core-hours per stage::
 
-    base(stage) x (atoms/ref)^size_exponent x (ecut/ref)^basis_exponent x (k-points/ref)
-    x spin x method factor
+    base(stage) x (atoms/ref)^size_exponent x (ecut/ref)^basis_exponent x (k-points/ref) x spin x method factor
                 x number of ABINIT calculations in the stage
 
 where k-points = kppa / atoms (k-points per reciprocal atom). The atomate2 stages

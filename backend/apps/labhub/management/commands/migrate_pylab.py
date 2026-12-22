@@ -1,10 +1,8 @@
 """Export the old Python Lab's notebooks for JupyterLab on the cluster (read-only on the
 sources).
 
-    python backend/manage.py migrate_pylab                       # dry run: what would
-    be exported
-    python backend/manage.py migrate_pylab --user alice          # only some users
-    (repeatable)
+    python backend/manage.py migrate_pylab                       # dry run: what would be exported
+    python backend/manage.py migrate_pylab --user alice          # only some users (repeatable)
     python backend/manage.py migrate_pylab --export /srv/mpp/pylab-export-2026-12-06
 
 Each user's bundle is then imported by that user (as their Unix account) with

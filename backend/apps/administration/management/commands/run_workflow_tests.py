@@ -1,12 +1,9 @@
 """Run real workflow tests on the cluster: submit the easiest calculation of each
 program, wait, save the files.
 
-    python backend/manage.py run_workflow_tests --user admin                      # qe,
-    abinit, cp2k: static on Si
-    python backend/manage.py run_workflow_tests --user admin --programs qe --properties
-    static,band_structure
-    python backend/manage.py run_workflow_tests --user admin --programs vasp
-    --properties all --timeout-hours 12
+    python backend/manage.py run_workflow_tests --user admin                      # qe, abinit, cp2k: static on Si
+    python backend/manage.py run_workflow_tests --user admin --programs qe --properties static,band_structure
+    python backend/manage.py run_workflow_tests --user admin --programs vasp --properties all --timeout-hours 12
 
 The user must be an administrator to run properties that are still ``testing`` in the
 catalog (test runs). Everything goes through the normal submission path, so the measured

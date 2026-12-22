@@ -2,8 +2,7 @@
 itself.
 
     python3 scripts/dev/gen_code_reference.py            # rewrite the reference
-    python3 scripts/dev/gen_code_reference.py --check    # exit 1 if it is out of date
-                                                         (CI)
+    python3 scripts/dev/gen_code_reference.py --check    # exit 1 if it is out of date (CI)
 
 Each Python module is described by its module docstring and the first line of the
 docstring of every public class and function (methods of public classes included). Shell

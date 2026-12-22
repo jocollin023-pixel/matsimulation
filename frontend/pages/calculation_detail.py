@@ -1,9 +1,9 @@
-"""/calculations/<calculation_id> (webapp.md 4.4).
+"""/calculations/<calculation_id> (webapp.md 4.4). Polls while the calculation is active
+(webapp.md 2.3).
 
-Polls while the calculation is active (webapp.md 2.3). Three tabs: Overview (status,
-stages, diagnostics, history), Results (normalized results, calculated structure, plots)
-and Files (job files with downloads). Results and files are loaded when their tab is
-opened.
+Three tabs: Overview (status, stages, diagnostics, history), Results (normalized
+results, calculated structure, plots) and Files (job files with downloads). Results and
+files are loaded when their tab is opened.
 
 Inactive tab panes are moved off-screen instead of being hidden with ``display: none``:
 the Results tab holds a Crystal Toolkit 3D scene whose camera controls must start with a

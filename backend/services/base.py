@@ -3,8 +3,7 @@
 A *service* is one user-facing feature (calculations today; database exploration, a
 Python runner and others later). The request path is always
 
-frontend page -> REST API (the service's urlconf) -> service module -> engine ->
-response
+    frontend page -> REST API (the service's urlconf) -> service module -> engine -> response
 
 A service declares, in one :class:`ServiceDescriptor`:
 

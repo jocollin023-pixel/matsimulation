@@ -74,7 +74,11 @@ def aims_settings(parameters: dict, method_settings: dict) -> dict:
     """The stage-independent settings every FHI-aims engine job receives
     (JSON-serializable)."""
     p = parameters
-    none_if = lambda v: None if v in (None, "", "none") else v  # noqa: E731
+
+    def none_if(value):
+        """None for an unset choice ("" or "none")."""
+        return None if value in (None, "", "none") else value
+
     method = {
         k: v for k, v in (method_settings or {}).items() if k in ALLOWED_METHOD_KEYS
     }

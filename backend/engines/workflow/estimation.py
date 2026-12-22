@@ -5,8 +5,7 @@ actually used (``usage_probe`` → ``resource_usage`` collection, see
 backend/apps/calculations/resource_usage.py). For a new request each stage's
 core-hours and peak memory are predicted from those records:
 
-log(y) = b0 + b1·log(atoms) + b2·log(k-points) + b3·log(cutoff) + b4·spin +
-b5·log(calculations)
+    log(y) = b0 + b1·log(atoms) + b2·log(k-points) + b3·log(cutoff) + b4·spin + b5·log(calculations)
 
 ``y`` is core-hours per job (wall time × allocated cores) or peak memory per job (MB).
 One model is fitted per (program, stage). The method, if it has enough records, gets a

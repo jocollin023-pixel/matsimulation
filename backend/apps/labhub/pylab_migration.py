@@ -6,18 +6,14 @@ Read-only on the sources: notebooks are read from
 from their cells in MongoDB) and written to a **new** directory. Nothing in PYLAB_ROOT
 or MongoDB is changed. The old Python Lab keeps working until its removal is approved.
 
-Bundle layout (one folder per user, imported by that user with
-hpc/admin/import_pylab_bundle.py)::
+Bundle layout (one folder per user, imported by that user with hpc/admin/import_pylab_bundle.py)::
 
     <out>/<platform username>/
-        manifest.json                     # files with sha256 and sizes, sources,
-                                          notebook ids, problems
+        manifest.json                     # files with sha256 and sizes, sources, notebook ids, problems
         projects/<project slug>/
-            project.json                  # JupyterLab project (mpp-jupyterlab format),
-                                          template "migrated"
+            project.json                  # JupyterLab project (mpp-jupyterlab format), template "migrated"
             README-migrated.md
-            <notebook>.ipynb              # at the project root, so relative paths such
-                                          as data/x.csv still work
+            <notebook>.ipynb              # at the project root, so relative paths such as data/x.csv still work
             data/...                      # the project's data files
             notebooks/ results/ envs/     # empty, as in new projects
 

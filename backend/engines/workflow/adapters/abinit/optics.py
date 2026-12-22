@@ -3,29 +3,22 @@ abipy (compute nodes).
 
 ``abinit_optics``
     One multi-dataset ABINIT run on the dense mesh (``dos_kppa``): SCF, non-SCF with
-    ``optics_nband_factor`` x
-    the occupied bands (``kptopt 2``), and the three d/dk responses (DDK). ``optic``
-    then computes the
-    independent-particle (RPA without local fields) dielectric tensor ε_ii(ω), i = x, y,
-    z, with broadening
+    ``optics_nband_factor`` x the occupied bands (``kptopt 2``), and the three d/dk
+    responses (DDK). ``optic`` then computes the independent-particle (RPA without local
+    fields) dielectric tensor ε_ii(ω), i = x, y, z, with broadening
     ``optics_broadening`` up to ``optics_max_energy``; OPTIC.nc is read with abipy
-    (``OpticNcFile``). Derived:
-    ε1, ε2, refractive index n, extinction k, reflectivity R, absorption α, optical
-    conductivity σ₁, the
-    electron energy-loss function −Im(1/ε) (EELS), the static ε∞, the absorption onset
-    and the main
-    interband transitions. Interband only (no Drude term for metals), no excitonic
-    effects (see the BSE
+    (``OpticNcFile``). Derived: ε1, ε2, refractive index n, extinction k, reflectivity
+    R, absorption α, optical conductivity σ₁, the electron energy-loss function −Im(1/ε)
+    (EELS), the static ε∞, the absorption onset and the main interband transitions.
+    Interband only (no Drude term for metals), no excitonic effects (see the BSE
     engine).
 
 ``abinit_transport``
     The eigenvalues of a dense-mesh SCF (GSR.nc, read with abipy) interpolated with
-    BoltzTraP2 in the constant
-    relaxation-time approximation (:func:`analysis.transport.boltzmann`): σ, Seebeck S,
-    κₑ, power factor,
-    carrier concentration and mobility versus T and chemical potential. Effective masses
-    come with the band
-    structure (band analysis of the nscf_line stage).
+    BoltzTraP2 in the constant relaxation-time approximation
+    (:func:`analysis.transport.boltzmann`): σ, Seebeck S, κₑ, power factor, carrier
+    concentration and mobility versus T and chemical potential. Effective masses come
+    with the band structure (band analysis of the nscf_line stage).
 """
 
 from __future__ import annotations

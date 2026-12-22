@@ -3,28 +3,21 @@ nodes).
 
 ``qe_magnetic``
     Total energies of the non-magnetic state, the ferromagnetic state and
-    antiferromagnetic orderings at fixed
-    geometry. The orderings alternate the moments of the magnetic atoms (transition
-    metals, lanthanides,
-    actinides) plane by plane along a, b and c (doubling the cell along that axis when
-    it holds a single
-    magnetic plane), plus the checkerboard pattern of all three when the cell allows it.
-    Reported per
-    configuration: energy per magnetic atom relative to the ferromagnetic state, total
-    and absolute
-    magnetization, and site moments; the ground state among those tried. Orderings with
-    longer periods or
-    non-collinear spins are not searched.
+    antiferromagnetic orderings at fixed geometry. The orderings alternate the moments
+    of the magnetic atoms (transition metals, lanthanides, actinides) plane by plane
+    along a, b and c (doubling the cell along that axis when it holds a single magnetic
+    plane), plus the checkerboard pattern of all three when the cell allows it. Reported
+    per configuration: energy per magnetic atom relative to the ferromagnetic state,
+    total and absolute magnetization, and site moments; the ground state among those
+    tried. Orderings with longer periods or non-collinear spins are not searched.
 
 ``qe_magnetic_anisotropy``
     Non-collinear, spin-orbit-coupled SCF runs with the moments constrained along [001],
-    [100], [110] and
-    [111] (``constrained_magnetization = 'atomic direction'``). Needs fully relativistic
-    pseudopotentials,
-    configured by an administrator as ``fr_pseudo_family`` in the method's program
-    settings. The magnetic
-    anisotropy energy is a small difference of large numbers: use tight convergence and
-    dense k-points.
+    [100], [110] and [111] (``constrained_magnetization = 'atomic direction'``). Needs
+    fully relativistic pseudopotentials, configured by an administrator as
+    ``fr_pseudo_family`` in the method's program settings. The magnetic anisotropy
+    energy is a small difference of large numbers: use tight convergence and dense
+    k-points.
 """
 
 from __future__ import annotations

@@ -2,15 +2,12 @@
 
 ``lammps_md``
     A supercell at least ``md_min_length`` wide, Gaussian velocities at
-    ``md_temperature`` (zero total momentum and
-    angular momentum), ``md_steps`` steps of ``md_timestep`` fs: NVT (Nosé-Hoover chain,
-    damping 100 steps), NPT
-    (Nosé-Hoover, isotropic, ``md_pressure``, damping 1000 steps) or NVE. Thermo output
-    every 10 steps (time,
-    temperature, potential, kinetic and conserved energy, volume) and unwrapped
-    positions every ``md_dump_every``
-    steps; the analysis (averages, drift, g(r), coordination, MSD and diffusion) is
-    :func:`analysis.dynamics.md_document`.
+    ``md_temperature`` (zero total momentum and angular momentum), ``md_steps`` steps of
+    ``md_timestep`` fs: NVT (Nosé-Hoover chain, damping 100 steps), NPT (Nosé-Hoover,
+    isotropic, ``md_pressure``, damping 1000 steps) or NVE. Thermo output every 10 steps
+    (time, temperature, potential, kinetic and conserved energy, volume) and unwrapped
+    positions every ``md_dump_every`` steps; the analysis (averages, drift, g(r),
+    coordination, MSD and diffusion) is :func:`analysis.dynamics.md_document`.
 
 ``lammps_thermal_conductivity`` (``kappa_method``):
 

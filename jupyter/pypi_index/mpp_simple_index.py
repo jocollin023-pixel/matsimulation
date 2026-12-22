@@ -10,12 +10,9 @@ writes static pages under ``<root>/simple/`` whose links point back to the exist
 files. Package files are only ever read (never copied, moved, renamed or modified), and
 the existing directory listings keep working for anyone using ``--find-links``.
 
-    python3 mpp_simple_index.py --root /srv/pypi --dry-run     # show what would change,
-    write nothing
-    python3 mpp_simple_index.py --root /srv/pypi               # build or update
-    <root>/simple/
-    python3 mpp_simple_index.py --root /srv/pypi --check       # exit 0 up to date, 1
-    stale, 2 error
+    python3 mpp_simple_index.py --root /srv/pypi --dry-run     # show what would change, write nothing
+    python3 mpp_simple_index.py --root /srv/pypi               # build or update <root>/simple/
+    python3 mpp_simple_index.py --root /srv/pypi --check       # exit 0 up to date, 1 stale, 2 error
     pip install --index-url http://<host>:<port>/simple/ --trusted-host <host> <package>
 
 Written into the document root: ``simple/`` (the index; with ``--mode symlink-swap`` a

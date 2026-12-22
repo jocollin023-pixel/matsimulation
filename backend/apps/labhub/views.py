@@ -2,10 +2,8 @@
 
 Users (platform session):    GET status/, POST launch/
 JupyterLab (MppToken):       POST audit/
-Administrators:              GET/POST admin/users/<id>/hpc-account/, POST
-                             admin/users/<id>/hpc-account/lock/
-Hub (HMAC, no session):      POST hub/redeem/, GET hub/users/<unix name>/, POST
-                             hub/tokens/renew/,
+Administrators:              GET/POST admin/users/<id>/hpc-account/, POST admin/users/<id>/hpc-account/lock/
+Hub (HMAC, no session):      POST hub/redeem/, GET hub/users/<unix name>/, POST hub/tokens/renew/,
                              POST hub/tokens/revoke/, GET hub/policy/
 """
 

@@ -3,28 +3,21 @@
 
 ``abinit_pdos``
     SCF on the dense DOS mesh (``dos_kppa``) with ``prtdos 3``: ABINIT writes the
-    projections of every state on
-    the atomic spheres (FATBANDS.nc). abipy's ``FatBandsFile.get_dos_integrator`` gives
-    the total DOS (pymatgen
-    ``Dos``) and the DOS projected on each element and angular momentum (s, p, d, f),
-    stored as
+    projections of every state on the atomic spheres (FATBANDS.nc). abipy's
+    ``FatBandsFile.get_dos_integrator`` gives the total DOS (pymatgen ``Dos``) and the
+    DOS projected on each element and angular momentum (s, p, d, f), stored as
     ``dos_projections`` next to the DOS object. Also: Fermi level, gap, and the
-    electrons inside each atomic
-    sphere (``Density.integrate_in_spheres``).
+    electrons inside each atomic sphere (``Density.integrate_in_spheres``).
 
 ``abinit_charge``
     SCF writing the real-space fields as netCDF: valence density (DEN), Hartree
-    potential (VHA), local
-    pseudopotential (VPSP), Kohn-Sham potential (POT) and the electron localization
-    function (ELF).
-    abipy reads density and potentials (e/Å³ and eV); the electrostatic potential is V_H
-    + V_loc. For each field:
-    range, planar averages along a, b and c, and a Gaussian cube file in the job
-    directory (VESTA, Files tab).
-    Spin-polarized runs add the spin density ρ↑ − ρ↓ and the moments. Charges per atom
-    are the electrons
-    inside the abipy default spheres (not a partition of space: they do not add up to
-    the electron count).
+    potential (VHA), local pseudopotential (VPSP), Kohn-Sham potential (POT) and the
+    electron localization function (ELF). abipy reads density and potentials (e/Å³ and
+    eV); the electrostatic potential is V_H + V_loc. For each field: range, planar
+    averages along a, b and c, and a Gaussian cube file in the job directory (VESTA,
+    Files tab). Spin-polarized runs add the spin density ρ↑ − ρ↓ and the moments.
+    Charges per atom are the electrons inside the abipy default spheres (not a partition
+    of space: they do not add up to the electron count).
 """
 
 from __future__ import annotations

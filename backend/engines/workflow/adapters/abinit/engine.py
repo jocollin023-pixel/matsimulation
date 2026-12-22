@@ -76,7 +76,11 @@ def abinit_settings(parameters: dict, method_settings: dict) -> dict:
     """The stage-independent settings every ABINIT engine job receives
     (JSON-serializable)."""
     p = parameters
-    none_if = lambda v: None if v in (None, "", "none") else v  # noqa: E731
+
+    def none_if(value):
+        """None for an unset choice ("" or "none")."""
+        return None if value in (None, "", "none") else value
+
     return {
         "pseudos": method_settings.get("pseudos", DEFAULT_PSEUDOS),
         # optional tables an administrator configures per method (never guessed): fully

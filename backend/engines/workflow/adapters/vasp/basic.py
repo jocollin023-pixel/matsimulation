@@ -13,15 +13,11 @@ calculation (:func:`vasp_ops`):
   vacuum level of the planar-averaged electrostatic potential (``LVHAR``: ionic +
   Hartree, LOCPOT) minus the Fermi level, on both sides of the slab.
 
-``vasp_energetics``            total, cohesive and formation energies against elemental
-                               reference phases.
-``vasp_surface``               surface energy (relaxed and unrelaxed), work function and
-                               adsorption energies.
-``vasp_qha``                   phonons (phonopy) at ``qha_points`` volumes and phonopy's
-                               quasi-harmonic G(T), V(T),
+``vasp_energetics``            total, cohesive and formation energies against elemental reference phases.
+``vasp_surface``               surface energy (relaxed and unrelaxed), work function and adsorption energies.
+``vasp_qha``                   phonons (phonopy) at ``qha_points`` volumes and phonopy's quasi-harmonic G(T), V(T),
                                α, B(T), Cp.
-``vasp_thermal_conductivity``  κ(T) from the phonon Boltzmann equation (phono3py) with
-                               VASP forces.
+``vasp_thermal_conductivity``  κ(T) from the phonon Boltzmann equation (phono3py) with VASP forces.
 """
 
 from __future__ import annotations

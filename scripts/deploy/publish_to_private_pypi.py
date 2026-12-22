@@ -2,10 +2,8 @@
 """Add distribution files to the private PyPI's document root (one directory per
 package), then re-index.
 
-    python3 scripts/deploy/publish_to_private_pypi.py --root /srv/pypi dist/*.whl
-    # dry run (default)
-    python3 scripts/deploy/publish_to_private_pypi.py --root /srv/pypi dist/*.whl
-    --apply    # copy + re-index
+    python3 scripts/deploy/publish_to_private_pypi.py --root /srv/pypi dist/*.whl            # dry run (default)
+    python3 scripts/deploy/publish_to_private_pypi.py --root /srv/pypi dist/*.whl --apply    # copy + re-index
 
 Rules, so the existing repository is never damaged:
 * copy only: source files are never moved; nothing in the repository is deleted or

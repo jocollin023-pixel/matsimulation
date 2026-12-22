@@ -2,8 +2,7 @@
 outputs, analyzed results and measured resource usage) under
 ``examples/workflow-tests/<program>/<properties>-<calculation id>/``.
 
-.venv-backend/bin/python scripts/dev/save_workflow_test.py calc-1234abcd [calc-...]
-[--out DIR]
+    .venv-backend/bin/python scripts/dev/save_workflow_test.py calc-1234abcd [calc-...] [--out DIR]
 
 To submit new tests and save them when they finish, use ``manage.py run_workflow_tests``
 instead.

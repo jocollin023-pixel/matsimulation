@@ -5,8 +5,7 @@
 Copy this file together with ``mpp_simple_index.py`` (jupyter/pypi_index/) to the PyPI
 host and run it as the account that runs the server:
 
-    python3 assess_pypi_host.py                       # finds the running http.server
-                                                      and its document root
+    python3 assess_pypi_host.py                       # finds the running http.server and its document root
     python3 assess_pypi_host.py --root /srv/pypi --json pypi.json
 
 It reports how the server is started (command line, document root, port, systemd unit or

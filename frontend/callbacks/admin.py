@@ -1431,6 +1431,98 @@ def _mem(mb):
     return f"{mb / 1024:.1f} GB" if mb >= 1024 else f"{mb:.0f} MB"
 
 
+MODEL_COLUMNS = [
+    "Program",
+    "Stage",
+    "Jobs (completed)",
+    "Core-hours used",
+    "Max memory",
+    "Core-hours model",
+    "Memory model",
+    "Last job",
+]
+RECORD_COLUMNS = [
+    "Finished",
+    "Calculation",
+    "Program / stage",
+    "State",
+    "Atoms",
+    "k-points",
+    "Cores",
+    "Wall time",
+    "Core-hours",
+    "CPU eff.",
+    "Peak memory",
+    "Source",
+    "Run",
+]
+
+
+def _model_row(model: dict) -> html.Tr:
+    core_hours_model = _model_text(
+        model.get("core_hours_model"),
+        model.get("core_hours_error"),
+    )
+    memory_model = _model_text(model.get("memory_model"), model.get("memory_error"))
+    return html.Tr(
+        [
+            html.Td(model["program_id"]),
+            html.Td(model["stage"] or "—"),
+            html.Td(f"{model['jobs']} ({model['completed']})"),
+            html.Td(_num(model["core_hours"], 3)),
+            html.Td(_mem(model.get("max_memory_mb"))),
+            html.Td(core_hours_model),
+            html.Td(memory_model),
+            html.Td(fmt_time(model.get("last"))),
+        ],
+        **ROW,
+    )
+
+
+def _usage_record_row(record: dict) -> html.Tr:
+    calculation_id = record["calculation_id"]
+    features = record.get("features") or {}
+    measured = record.get("measured") or {}
+
+    wall_time = "—"
+    if record.get("measured"):
+        wall_time = f"{(measured.get('elapsed_s') or 0) / 60:.1f} min"
+    efficiency = "—"
+    if record.get("cpu_efficiency"):
+        efficiency = f"{100 * record['cpu_efficiency']:.0f}%"
+
+    run_badges = [
+        (
+            dbc.Badge("test", color="warning", className="me-1")
+            if record.get("test")
+            else None
+        ),
+        (
+            dbc.Badge("helper", color="light", text_color="dark")
+            if record.get("role") == "helper"
+            else None
+        ),
+    ]
+    return html.Tr(
+        [
+            html.Td(fmt_time(record.get("finished_at"))),
+            html.Td(html.A(calculation_id, href=f"/calculations/{calculation_id}")),
+            html.Td(f"{record.get('program_id')} / {record.get('stage') or '—'}"),
+            html.Td(record.get("state")),
+            html.Td(features.get("sites", "—")),
+            html.Td(features.get("kpoints", "—")),
+            html.Td(measured.get("cores", "—")),
+            html.Td(wall_time),
+            html.Td(_num(record.get("core_hours"), 4)),
+            html.Td(efficiency),
+            html.Td(_mem(measured.get("peak_memory_mb"))),
+            html.Td(measured.get("source")),
+            html.Td(run_badges),
+        ],
+        **ROW,
+    )
+
+
 @callback(
     Output("admin-resources-body", "children"),
     Output("admin-resources-alert", "children"),
@@ -1449,134 +1541,79 @@ def resources(_refresh, collect):
     data, err = _call(lambda c: c.admin_resources())
     if err:
         return err, message
-    models = _table(
-        [
-            "Program",
-            "Stage",
-            "Jobs (completed)",
-            "Core-hours used",
-            "Max memory",
-            "Core-hours model",
-            "Memory model",
-            "Last job",
-        ],
-        [
-            html.Tr(
-                [
-                    html.Td(m["program_id"]),
-                    html.Td(m["stage"] or "—"),
-                    html.Td(f"{m['jobs']} ({m['completed']})"),
-                    html.Td(_num(m["core_hours"], 3)),
-                    html.Td(_mem(m.get("max_memory_mb"))),
-                    html.Td(
-                        _model_text(
-                            m.get("core_hours_model"), m.get("core_hours_error")
-                        )
-                    ),
-                    html.Td(_model_text(m.get("memory_model"), m.get("memory_error"))),
-                    html.Td(fmt_time(m.get("last"))),
-                ],
-                **ROW,
-            )
-            for m in data["models"]
-        ],
+
+    if data["models"]:
+        models = _table(MODEL_COLUMNS, [_model_row(m) for m in data["models"]])
+    else:
+        models = html.Div(
+            "No finished compute job recorded yet.",
+            className="text-muted mb-3",
+        )
+    if data["records"]:
+        records = _table(
+            RECORD_COLUMNS,
+            [_usage_record_row(record) for record in data["records"]],
+        )
+    else:
+        records = html.Div("Nothing recorded yet.", className="text-muted")
+
+    explanation = html.Div(
+        "Core-hours and peak memory per job are fitted as power laws of atoms,"
+        " k-points, cutoff, spin and the number of calculations in the stage. ± is the"
+        " spread of the measurements around the fit; LOO is the leave-one-out median"
+        " error (3 or more jobs).",
+        className="small text-muted mb-2",
     )
-    records = _table(
+    body = html.Div(
         [
-            "Finished",
-            "Calculation",
-            "Program / stage",
-            "State",
-            "Atoms",
-            "k-points",
-            "Cores",
-            "Wall time",
-            "Core-hours",
-            "CPU eff.",
-            "Peak memory",
-            "Source",
-            "Run",
-        ],
-        [
-            html.Tr(
-                [
-                    html.Td(fmt_time(r.get("finished_at"))),
-                    html.Td(
-                        html.A(
-                            r["calculation_id"],
-                            href=f"/calculations/{r['calculation_id']}",
-                        )
-                    ),
-                    html.Td(f"{r.get('program_id')} / {r.get('stage') or '—'}"),
-                    html.Td(r.get("state")),
-                    html.Td((r.get("features") or {}).get("sites", "—")),
-                    html.Td((r.get("features") or {}).get("kpoints", "—")),
-                    html.Td((r.get("measured") or {}).get("cores", "—")),
-                    html.Td(
-                        f"{(r['measured'].get('elapsed_s') or 0) / 60:.1f} min"
-                        if r.get("measured")
-                        else "—"
-                    ),
-                    html.Td(_num(r.get("core_hours"), 4)),
-                    html.Td(
-                        f"{100 * r['cpu_efficiency']:.0f}%"
-                        if r.get("cpu_efficiency")
-                        else "—"
-                    ),
-                    html.Td(_mem((r.get("measured") or {}).get("peak_memory_mb"))),
-                    html.Td((r.get("measured") or {}).get("source")),
-                    html.Td(
-                        [
-                            (
-                                dbc.Badge("test", color="warning", className="me-1")
-                                if r.get("test")
-                                else None
-                            ),
-                            (
-                                dbc.Badge("helper", color="light", text_color="dark")
-                                if r.get("role") == "helper"
-                                else None
-                            ),
-                        ]
-                    ),
-                ],
-                **ROW,
-            )
-            for r in data["records"]
-        ],
+            html.H6("Estimation models (one per program stage)", className="mt-1"),
+            explanation,
+            models,
+            html.H6(f"Recorded jobs ({data['total']})", className="mt-3"),
+            records,
+        ]
     )
-    return (
-        html.Div(
-            [
-                html.H6("Estimation models (one per program stage)", className="mt-1"),
-                html.Div(
-                    "Core-hours and peak memory per job are fitted as power laws of atoms,"
-                    " k-points, cutoff, spin and the number of calculations in the stage. ±"
-                    " is the spread of the measurements around the fit; LOO is the"
-                    " leave-one-out median error (3 or more jobs).",
-                    className="small text-muted mb-2",
-                ),
-                (
-                    models
-                    if data["models"]
-                    else html.Div(
-                        "No finished compute job recorded yet.",
-                        className="text-muted mb-3",
-                    )
-                ),
-                html.H6(f"Recorded jobs ({data['total']})", className="mt-3"),
-                (
-                    records
-                    if data["records"]
-                    else html.Div("Nothing recorded yet.", className="text-muted")
-                ),
-            ]
-        ),
-        message,
-    )
+    return body, message
 
 
 # --- policies -------------------------------------------------------------------------
+
+
+def _policy_row(field: dict, data: dict) -> dbc.Row:
+    key = field["key"]
+    description = dbc.Col(
+        [
+            html.Div(field["label"], className="fw-semibold small"),
+            html.Div(field["description"], className="small text-muted"),
+        ],
+        md=7,
+    )
+    value_input = dbc.InputGroup(
+        [
+            dbc.Input(
+                id={"type": "policy", "key": key},
+                type="number",
+                min=field["min"],
+                max=field["max"],
+                step=1 if field["type"] == "int" else "any",
+                value=data["values"].get(key),
+            ),
+            dbc.InputGroupText(field["unit"] or "#"),
+        ],
+        size="sm",
+    )
+    default = html.Small(
+        f"default {data['defaults'].get(key)}",
+        className="text-muted",
+    )
+    return dbc.Row(
+        [
+            description,
+            dbc.Col(value_input, md=3),
+            dbc.Col(default, md=2),
+        ],
+        className="mb-2 align-items-center",
+    )
 
 
 @callback(
@@ -1597,45 +1634,7 @@ def policies(n, values, ids):
     data, err = _call(lambda c: c.admin_policies())
     if err:
         return err, message
-    rows = [
-        dbc.Row(
-            [
-                dbc.Col(
-                    [
-                        html.Div(f["label"], className="fw-semibold small"),
-                        html.Div(f["description"], className="small text-muted"),
-                    ],
-                    md=7,
-                ),
-                dbc.Col(
-                    dbc.InputGroup(
-                        [
-                            dbc.Input(
-                                id={"type": "policy", "key": f["key"]},
-                                type="number",
-                                min=f["min"],
-                                max=f["max"],
-                                step=1 if f["type"] == "int" else "any",
-                                value=data["values"].get(f["key"]),
-                            ),
-                            dbc.InputGroupText(f["unit"] or "#"),
-                        ],
-                        size="sm",
-                    ),
-                    md=3,
-                ),
-                dbc.Col(
-                    html.Small(
-                        f"default {data['defaults'].get(f['key'])}",
-                        className="text-muted",
-                    ),
-                    md=2,
-                ),
-            ],
-            className="mb-2 align-items-center",
-        )
-        for f in data["fields"]
-    ]
+    rows = [_policy_row(field, data) for field in data["fields"]]
     footer = html.Div(
         (
             f"Last changed {fmt_time(data.get('updated_at'))}"
@@ -1857,103 +1856,106 @@ def utilization_view(data: dict):
     )
 
 
-def usage_view(data: dict):
-    totals = data.get("totals") or {}
+USAGE_GROUP_COLUMNS = [
+    "",
+    "Jobs",
+    "CPU-hours",
+    "Node-hours",
+    "Used CPU-hours",
+    "CPU efficiency",
+    "Memory (GB·h)",
+]
+LOW_EFFICIENCY_COLUMNS = [
+    "Job",
+    "Calculation",
+    "User",
+    "Program",
+    "CPUs",
+    "CPU-hours",
+    "Efficiency",
+    "Max. memory",
+]
 
-    def group_table(title, groups):
-        return html.Div(
+
+def _usage_group_table(title: str, groups: list[dict]) -> html.Div:
+    rows = []
+    for group in groups:
+        efficiency = "—"
+        if group.get("cpu_efficiency") is not None:
+            efficiency = f"{group['cpu_efficiency'] * 100:.0f} %"
+        row = html.Tr(
             [
-                html.H6(title, className="mt-3"),
-                _table(
-                    [
-                        "",
-                        "Jobs",
-                        "CPU-hours",
-                        "Node-hours",
-                        "Used CPU-hours",
-                        "CPU efficiency",
-                        "Memory (GB·h)",
-                    ],
-                    [
-                        html.Tr(
-                            [
-                                html.Td(g["key"]),
-                                html.Td(_num(g.get("jobs"), 0)),
-                                html.Td(_num(g.get("cpu_hours"))),
-                                html.Td(_num(g.get("node_hours"))),
-                                html.Td(_num(g.get("used_cpu_hours"))),
-                                html.Td(
-                                    f"{g['cpu_efficiency'] * 100:.0f} %"
-                                    if g.get("cpu_efficiency") is not None
-                                    else "—"
-                                ),
-                                html.Td(_num(g.get("memory_gb_hours"))),
-                            ]
-                        )
-                        for g in groups
-                    ],
-                ),
+                html.Td(group["key"]),
+                html.Td(_num(group.get("jobs"), 0)),
+                html.Td(_num(group.get("cpu_hours"))),
+                html.Td(_num(group.get("node_hours"))),
+                html.Td(_num(group.get("used_cpu_hours"))),
+                html.Td(efficiency),
+                html.Td(_num(group.get("memory_gb_hours"))),
             ]
         )
+        rows.append(row)
+    return html.Div(
+        [
+            html.H6(title, className="mt-3"),
+            _table(USAGE_GROUP_COLUMNS, rows),
+        ]
+    )
 
-    low = _table(
+
+def _low_efficiency_row(job: dict) -> html.Tr:
+    calculation_link = dcc.Link(
+        html.Code(job["calculation_id"]),
+        href=f"/calculations/{job['calculation_id']}",
+    )
+    return html.Tr(
         [
-            "Job",
-            "Calculation",
-            "User",
-            "Program",
-            "CPUs",
-            "CPU-hours",
-            "Efficiency",
-            "Max. memory",
-        ],
-        [
-            html.Tr(
-                [
-                    html.Td(j["job_id"]),
-                    html.Td(
-                        dcc.Link(
-                            html.Code(j["calculation_id"]),
-                            href=f"/calculations/{j['calculation_id']}",
-                        )
-                    ),
-                    html.Td(j.get("user")),
-                    html.Td(j.get("program")),
-                    html.Td(j.get("allocated_cpus")),
-                    html.Td(_num(j.get("cpu_hours"))),
-                    html.Td(f"{j['cpu_efficiency'] * 100:.0f} %"),
-                    html.Td(human_size(j.get("max_rss_bytes"))),
-                ]
-            )
-            for j in data.get("low_efficiency_jobs") or []
-        ],
+            html.Td(job["job_id"]),
+            html.Td(calculation_link),
+            html.Td(job.get("user")),
+            html.Td(job.get("program")),
+            html.Td(job.get("allocated_cpus")),
+            html.Td(_num(job.get("cpu_hours"))),
+            html.Td(f"{job['cpu_efficiency'] * 100:.0f} %"),
+            html.Td(human_size(job.get("max_rss_bytes"))),
+        ]
+    )
+
+
+def usage_view(data: dict):
+    totals = data.get("totals") or {}
+    low_efficiency = _table(
+        LOW_EFFICIENCY_COLUMNS,
+        [_low_efficiency_row(job) for job in data.get("low_efficiency_jobs") or []],
     )
     problems = [
-        dbc.Alert(p, color="warning", className="py-2")
-        for p in data.get("problems") or []
+        dbc.Alert(problem, color="warning", className="py-2")
+        for problem in data.get("problems") or []
     ]
+    summary = html.Div(
+        f"{data.get('from')} – {data.get('to')}: {data.get('calculations', 0)}"
+        f" calculations, {data.get('jobs_found', 0)} of"
+        f" {data.get('jobs_expected', 0)} jobs found in accounting."
+        f" {_num(totals.get('cpu_hours'))} CPU-hours,"
+        f" {_num(totals.get('node_hours'))} node-hours.",
+        className="mb-2",
+    )
     return html.Div(
         [
             *problems,
-            html.Div(
-                f"{data.get('from')} – {data.get('to')}: {data.get('calculations', 0)}"
-                f" calculations, {data.get('jobs_found', 0)} of"
-                f" {data.get('jobs_expected', 0)} jobs found in accounting."
-                f" {_num(totals.get('cpu_hours'))} CPU-hours,"
-                f" {_num(totals.get('node_hours'))} node-hours.",
-                className="mb-2",
-            ),
-            group_table("By user", data.get("by_user") or []),
-            group_table("By program", data.get("by_program") or []),
-            group_table(
-                "By property (shared stages split)", data.get("by_property") or []
+            summary,
+            _usage_group_table("By user", data.get("by_user") or []),
+            _usage_group_table("By program", data.get("by_program") or []),
+            _usage_group_table(
+                "By property (shared stages split)",
+                data.get("by_property") or [],
             ),
             html.H6("Least efficient jobs (≥ 1 CPU-hour)", className="mt-3"),
             html.Div(
                 "Requested versus used CPU time; use it to tune resource estimates.",
                 className="small text-muted",
             ),
-            low,
+            low_efficiency,
         ]
     )
 

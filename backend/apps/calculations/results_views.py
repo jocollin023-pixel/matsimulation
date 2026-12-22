@@ -1,13 +1,10 @@
 """Results and files API (webapp.md 8: Results and Files).
 
-    GET results/                      headline results and the list of available result
-                                      kinds
-    GET results/<kind>/               one normalized result kind (summary, convergence,
-                                      band_structure,
+    GET results/                      headline results and the list of available result kinds
+    GET results/<kind>/               one normalized result kind (summary, convergence, band_structure,
                                       dos, phonons, elastic, eos, dielectric, optics)
     GET structures/                   initial and calculated structures (pymatgen dicts)
-    GET bands/, dos/                  shortcuts for results/band_structure/ and
-                                      results/dos/
+    GET bands/, dos/                  shortcuts for results/band_structure/ and results/dos/
     GET files/                        job files (run directories), grouped by stage
     GET files/<file_id>/download/     stream one listed file
 

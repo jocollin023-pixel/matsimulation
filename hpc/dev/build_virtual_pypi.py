@@ -8,10 +8,8 @@ each) and is served with ``python -m http.server``. This builds the same shape i
 (jupyter/pypi_index/mpp_simple_index.py) and pip can be tested end to end without the
 cluster.
 
-    python hpc/dev/build_virtual_pypi.py                 # build (hard links: no extra
-                                                         disk space)
-    python hpc/dev/build_virtual_pypi.py --no-extra      # only the bundles (no download
-                                                         of sdists/old versions)
+    python hpc/dev/build_virtual_pypi.py                 # build (hard links: no extra disk space)
+    python hpc/dev/build_virtual_pypi.py --no-extra      # only the bundles (no download of sdists/old versions)
     python jupyter/pypi_index/mpp_simple_index.py --root requirements/virtual-pypi
     python -m http.server 8765 --bind 127.0.0.1 --directory requirements/virtual-pypi
     pip install --index-url http://127.0.0.1:8765/simple/ <package>

@@ -2,23 +2,16 @@
 
 ``qe_optics``
     Independent-particle (RPA without local fields) dielectric function from epsilon.x:
-    an SCF run, a non-SCF
-    run on the full uniform mesh (``nosym``/``noinv``, ``optics_nbnd_factor`` x the
-    occupied bands) and
-    epsilon.x with Gaussian broadening ``optics_broadening`` up to
-    ``optics_max_energy``. Derived from ε(ω):
-    refractive index n, extinction coefficient k, normal-incidence reflectivity R,
-    absorption coefficient α,
-    optical conductivity σ₁, the static (electronic) ε∞, the absorption onset and the
-    main interband
-    transitions (peaks of ε₂).
+    an SCF run, a non-SCF run on the full uniform mesh (``nosym``/``noinv``,
+    ``optics_nbnd_factor`` x the occupied bands) and epsilon.x with Gaussian broadening
+    ``optics_broadening`` up to ``optics_max_energy``. Derived from ε(ω): refractive
+    index n, extinction coefficient k, normal-incidence reflectivity R, absorption
+    coefficient α, optical conductivity σ₁, the static (electronic) ε∞, the absorption
+    onset and the main interband transitions (peaks of ε₂).
 
-    epsilon.x works with norm-conserving pseudopotentials only and without spin
-    polarization: an
-    administrator configures a norm-conserving library as ``nc_pseudo_family`` in the
-    method's program
-    settings. Excitonic and local-field effects are not included (they need BSE/TDDFT
-    codes).
+    epsilon.x works with norm-conserving pseudopotentials only and without spin polarization: an
+    administrator configures a norm-conserving library as ``nc_pseudo_family`` in the method's program
+    settings. Excitonic and local-field effects are not included (they need BSE/TDDFT codes).
 """
 
 from __future__ import annotations

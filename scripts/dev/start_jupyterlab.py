@@ -3,8 +3,7 @@ in .env.
 
     .venv-lab\\Scripts\\python scripts\\dev\\start_jupyterlab.py            # Windows
     .venv-lab/bin/python scripts/dev/start_jupyterlab.py                 # Linux
-    ... start_jupyterlab.py --port 8889 --projects D:/mpp/projects       # other port /
-    projects folder
+    ... start_jupyterlab.py --port 8889 --projects D:/mpp/projects       # other port / projects folder
 
 MPP_INDEX_URL comes from the environment or, if not set there, from .env (for example
 the local test server http://127.0.0.1:8765/simple/, served with ``python -m http.server

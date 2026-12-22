@@ -1,32 +1,19 @@
 """Build LAMMPS flows from planned stages: one property engine job per stage.
 
-| stage                | engine
-                       |
+| stage                | engine                                                                |
 |----------------------|-----------------------------------------------------------------------|
-| relax                | ``lammps_relax``: box/relax cycles and conjugate gradients
-                       (basic)    |
-| static               | ``lammps_static``: energy, forces, stress (basic)
-                       |
-| eos                  | ``lammps_eos``: relaxed volumes, EOS fits, enthalpy (basic)
-                       |
-| elastic              | ``lammps_elastic``: stress-strain Cij, moduli, stability
-                       (basic)      |
-| phonons              | ``lammps_phonons``: phonopy finite displacements (basic)
-                       |
-| energetics           | ``lammps_energetics``: free atoms, elemental references (basic)
-                       |
-| surface              | ``lammps_surface``: slab surface energy (basic)
-                       |
-| qha                  | ``lammps_qha``: phonons at several volumes, phonopy QHA (basic)
-                       |
-| thermal_conductivity | ``lammps_thermal_conductivity``: Green-Kubo or phono3py
-(dynamics)    |
-| md                   | ``lammps_md``: NVT/NPT/NVE, g(r), MSD, diffusion (dynamics)
-                       |
-| defects              | ``lammps_defects``: neutral point defects and complexes
-                       (defects)     |
-| migration            | ``lammps_migration``: CI-NEB vacancy hops (defects)
-                       |
+| relax                | ``lammps_relax``: box/relax cycles and conjugate gradients (basic)    |
+| static               | ``lammps_static``: energy, forces, stress (basic)                     |
+| eos                  | ``lammps_eos``: relaxed volumes, EOS fits, enthalpy (basic)           |
+| elastic              | ``lammps_elastic``: stress-strain Cij, moduli, stability (basic)      |
+| phonons              | ``lammps_phonons``: phonopy finite displacements (basic)              |
+| energetics           | ``lammps_energetics``: free atoms, elemental references (basic)       |
+| surface              | ``lammps_surface``: slab surface energy (basic)                       |
+| qha                  | ``lammps_qha``: phonons at several volumes, phonopy QHA (basic)       |
+| thermal_conductivity | ``lammps_thermal_conductivity``: Green-Kubo or phono3py (dynamics)    |
+| md                   | ``lammps_md``: NVT/NPT/NVE, g(r), MSD, diffusion (dynamics)           |
+| defects              | ``lammps_defects``: neutral point defects and complexes (defects)     |
+| migration            | ``lammps_migration``: CI-NEB vacancy hops (defects)                   |
 
 The method's potential (pair style, file, elements) is the only method setting that
 reaches the input (``lammps_settings``); every later stage starts from the relaxed

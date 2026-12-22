@@ -1,58 +1,32 @@
 """Build atomate2 FHI-aims flows from planned stages (verified against atomate2 0.1.7).
 
-| stage               | atomate2
-                      |
+| stage               | atomate2                                                          |
 |---------------------|-------------------------------------------------------------------|
-| relax               | ``RelaxMaker.full_relaxation`` (positions and lattice)
-                      |
-| static              | ``StaticMaker`` on the relaxed structure
-                      |
-| bands               | ``BandStructureMaker`` (SCF with band output along the k-path)
-                      |
-| phonon_displacement | ``PhononMaker`` displaced supercells (runtime jobs)
-|
-| phonon_analysis     | ``PhononMaker``'s ``generate_frequencies_eigenvectors`` job
-                      |
-| elastic_deformation | ``ElasticMaker`` strained fixed-cell relaxations (runtime jobs)
-|
-| elastic_analysis    | ``ElasticMaker``'s ``fit_elastic_tensor`` job
-                      |
-| eos_deformation     | ``AimsEosMaker`` fixed-cell relaxations at six volumes
-                      |
-| eos_analysis        | ``AimsEosMaker``'s post-processing
-                      |
-| dos                 | ``aims_dos``: total and projected DOS, charges (electronic)
-                      |
-| charge              | ``aims_charge``: density, Hartree potential, ELF cubes
-                      (electronic)|
-| energetics          | ``aims_energetics``: atoms, references, formation energy (basic)
-                      |
-| surface             | ``aims_surface``: surface energy, work function, adsorption
-                      (basic)|
-| qha                 | ``aims_qha``: phonons at several volumes, phonopy QHA (basic)
-                      |
-| dielectric          | ``aims_dielectric``: DFPT ε∞, Born charges, IR, ε0, piezo
-                      |
-| polarization        | ``aims_polarization``: Berry-phase polarization (response)
-                      |
-| md                  | ``aims_md``: molecular dynamics, g(r), MSD, diffusion (dynamics)
-                      |
-| magnetic            | ``aims_magnetic``: NM/FM/AFM orderings, J₁ (correlated)
-                      |
-| hubbard             | ``aims_hubbard``: DFT+U against U = 0 (correlated)
-                      |
-| defects             | ``aims_defects``: charged point defects and levels (defects)
-                      |
-| migration           | ``aims_migration``: CI-NEB vacancy hops (defects)
-                      |
-| optics              | ``aims_optics``: independent-particle ε(ω) (response)
-                      |
-| transport           | ``aims_transport``: dense-mesh eigenvalues, BoltzTraP2
-                      |
-| soc_bands           | ``aims_soc_bands``: spin-orbit bands, second variation
-                      |
-| gw                  | ``aims_gw``: periodic G₀W₀ quasiparticle bands (correlated)
-                      |
+| relax               | ``RelaxMaker.full_relaxation`` (positions and lattice)            |
+| static              | ``StaticMaker`` on the relaxed structure                          |
+| bands               | ``BandStructureMaker`` (SCF with band output along the k-path)    |
+| phonon_displacement | ``PhononMaker`` displaced supercells (runtime jobs)               |
+| phonon_analysis     | ``PhononMaker``'s ``generate_frequencies_eigenvectors`` job       |
+| elastic_deformation | ``ElasticMaker`` strained fixed-cell relaxations (runtime jobs)   |
+| elastic_analysis    | ``ElasticMaker``'s ``fit_elastic_tensor`` job                     |
+| eos_deformation     | ``AimsEosMaker`` fixed-cell relaxations at six volumes            |
+| eos_analysis        | ``AimsEosMaker``'s post-processing                                |
+| dos                 | ``aims_dos``: total and projected DOS, charges (electronic)       |
+| charge              | ``aims_charge``: density, Hartree potential, ELF cubes (electronic)|
+| energetics          | ``aims_energetics``: atoms, references, formation energy (basic)  |
+| surface             | ``aims_surface``: surface energy, work function, adsorption (basic)|
+| qha                 | ``aims_qha``: phonons at several volumes, phonopy QHA (basic)     |
+| dielectric          | ``aims_dielectric``: DFPT ε∞, Born charges, IR, ε0, piezo         |
+| polarization        | ``aims_polarization``: Berry-phase polarization (response)        |
+| md                  | ``aims_md``: molecular dynamics, g(r), MSD, diffusion (dynamics)  |
+| magnetic            | ``aims_magnetic``: NM/FM/AFM orderings, J₁ (correlated)           |
+| hubbard             | ``aims_hubbard``: DFT+U against U = 0 (correlated)                |
+| defects             | ``aims_defects``: charged point defects and levels (defects)      |
+| migration           | ``aims_migration``: CI-NEB vacancy hops (defects)                 |
+| optics              | ``aims_optics``: independent-particle ε(ω) (response)             |
+| transport           | ``aims_transport``: dense-mesh eigenvalues, BoltzTraP2            |
+| soc_bands           | ``aims_soc_bands``: spin-orbit bands, second variation            |
+| gw                  | ``aims_gw``: periodic G₀W₀ quasiparticle bands (correlated)       |
 
 The species defaults level (light/intermediate/tight) is passed as the relative
 ``species_dir``; the root comes from ``AIMS_SPECIES_DIR`` on the HPC. atomate2's

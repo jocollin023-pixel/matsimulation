@@ -5,21 +5,15 @@ Every analysis is shared with the DFT engines (:mod:`property_kit`, the same fit
 phonopy calls and documents); LAMMPS only supplies energies, forces and stresses of the
 method's interatomic potential (:func:`lammps_ops`).
 
-``lammps_relax``     cell and positions minimized (``fix box/relax tri`` cycles, then
-                     conjugate gradients).
+``lammps_relax``     cell and positions minimized (``fix box/relax tri`` cycles, then conjugate gradients).
 ``lammps_static``    energy, forces and stress of the (relaxed) structure.
-``lammps_eos``       E(V) with positions relaxed at ``eos_points`` volumes, four EOS
-                     fits, H = E + PV.
+``lammps_eos``       E(V) with positions relaxed at ``eos_points`` volumes, four EOS fits, H = E + PV.
 ``lammps_elastic``   Cij from stress-strain (relaxed ions), moduli, Born stability.
-``lammps_phonons``   finite displacements (phonopy) in a supercell at least
-                     ``phonon_min_length`` wide.
-``lammps_qha``       phonons at ``qha_points`` volumes, phonopy's quasi-harmonic G(T),
-                     V(T), α, B(T), Cp.
-``lammps_energetics`` cohesive energy (free atoms in a box) and formation energy against
-the elemental crystals
+``lammps_phonons``   finite displacements (phonopy) in a supercell at least ``phonon_min_length`` wide.
+``lammps_qha``       phonons at ``qha_points`` volumes, phonopy's quasi-harmonic G(T), V(T), α, B(T), Cp.
+``lammps_energetics`` cohesive energy (free atoms in a box) and formation energy against the elemental crystals
                      relaxed with the same potential.
-``lammps_surface``   surface energy (relaxed and unrelaxed) of a slab; no work function
-                     (no electrons).
+``lammps_surface``   surface energy (relaxed and unrelaxed) of a slab; no work function (no electrons).
 """
 
 from __future__ import annotations

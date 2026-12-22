@@ -2,30 +2,23 @@
 
 ``cp2k_pdos``
     CP2K projects the molecular orbitals on the atomic kinds and angular momenta only at
-    the Γ point, so the
-    calculation runs in a diagonal supercell at least ``gamma_min_length`` wide (the
-    CP2K way of sampling the
-    Brillouin zone), with ``pdos_nlumo`` empty states. The ``.pdos`` files (one per kind
-    and spin) are broadened
-    with Gaussians into the total DOS (pymatgen ``Dos``) and the DOS per element and per
-    s, p, d, f, per cell
-    of the original structure, stored as ``dos_projections``. Hirshfeld and Mulliken
-    charges and spin moments
-    come from the same run.
+    the Γ point, so the calculation runs in a diagonal supercell at least
+    ``gamma_min_length`` wide (the CP2K way of sampling the Brillouin zone), with
+    ``pdos_nlumo`` empty states. The ``.pdos`` files (one per kind and spin) are
+    broadened with Gaussians into the total DOS (pymatgen ``Dos``) and the DOS per
+    element and per s, p, d, f, per cell of the original structure, stored as
+    ``dos_projections``. Hirshfeld and Mulliken charges and spin moments come from the
+    same run.
 
 ``cp2k_charge``
     SCF printing cube files: valence electron density (and spin density for unrestricted
-    runs), the Hartree
-    potential of the total (electron + core) charge and the electron localization
-    function. Read with ASE;
-    densities in e/Å³, potentials in eV. CP2K's Hartree potential has the sign of an
-    electron's potential
-    energy (the opposite of the physical electrostatic potential), which is the
-    convention of the work
-    function. For each field: range, planar averages along a, b and c, and a cube file
-    (VESTA, Files tab).
-    Hirshfeld charges (charge transfer relative to the GTH valence) and Mulliken
-    populations.
+    runs), the Hartree potential of the total (electron + core) charge and the electron
+    localization function. Read with ASE; densities in e/Å³, potentials in eV. CP2K's
+    Hartree potential has the sign of an electron's potential energy (the opposite of
+    the physical electrostatic potential), which is the convention of the work function.
+    For each field: range, planar averages along a, b and c, and a cube file (VESTA,
+    Files tab). Hirshfeld charges (charge transfer relative to the GTH valence) and
+    Mulliken populations.
 """
 
 from __future__ import annotations

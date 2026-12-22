@@ -17,10 +17,8 @@ sync, cancel, retry, results, approval) applies to each child unchanged.
 
 Document::
 
-    {batch_id, owner_id, name, idempotency_key, request_hash, config: {program_id,
-    properties,
-     method_id, profile_id, parameters}, material_ids: [...], children: [calculation_id,
-     ...],
+    {batch_id, owner_id, name, idempotency_key, request_hash, config: {program_id, properties,
+     method_id, profile_id, parameters}, material_ids: [...], children: [calculation_id, ...],
      created_at}
 """
 

@@ -3,10 +3,8 @@
 The database is a separate project; this platform only talks to it over HTTP. The
 contract (docs/project overview/integration-contracts.md, "Materials database") is:
 
-    GET  {base}/api/v1/structures/{id}           -> 200 {id, formula, structure, source,
-         updated_at} | 404
-    POST {base}/api/v1/structures/batch {ids}    -> 200 {results: [<same as above>],
-                                                 missing: [id, ...]}
+    GET  {base}/api/v1/structures/{id}           -> 200 {id, formula, structure, source, updated_at} | 404
+    POST {base}/api/v1/structures/batch {ids}    -> 200 {results: [<same as above>], missing: [id, ...]}
 
 ``structure`` is a pymatgen ``Structure.as_dict()``. Authentication is an ``X-API-Key``
 header.

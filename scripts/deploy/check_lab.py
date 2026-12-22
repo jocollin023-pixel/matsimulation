@@ -1,13 +1,9 @@
 """Check JupyterLab on the cluster from the platform host (read-only).
 
-    python scripts/deploy/check_lab.py                      # settings, MongoDB indexes,
-    tokens
-    python scripts/deploy/check_lab.py --ldap               # + bind to LDAP and look up
-    the lab group (read-only)
-    python scripts/deploy/check_lab.py --hub                # + the hub's API and login
-    redirect over HTTPS
-    python scripts/deploy/check_lab.py --index-url http://pypi-host:8080/simple/   # +
-    the private index
+    python scripts/deploy/check_lab.py                      # settings, MongoDB indexes, tokens
+    python scripts/deploy/check_lab.py --ldap               # + bind to LDAP and look up the lab group (read-only)
+    python scripts/deploy/check_lab.py --hub                # + the hub's API and login redirect over HTTPS
+    python scripts/deploy/check_lab.py --index-url http://pypi-host:8080/simple/   # + the private index
 
 Run it with the backend's environment (.env), as the service account. It writes nothing
 anywhere and never prints secrets (only their length). Exit code: 0 when nothing failed

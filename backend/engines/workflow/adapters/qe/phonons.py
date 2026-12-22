@@ -8,30 +8,24 @@ per-cell thermodynamics refer to one cell.
 
 ``qe_phonons``
     Supercell with every edge at least ``phonon_min_length`` (diagonal multiple of the
-    primitive cell),
-    displacements of ``phonon_displacement``; phonon dispersion along the high-symmetry
-    path, phonon DOS,
-    frequencies and modes at Γ, dynamical stability (imaginary frequencies), and the
-    harmonic heat capacity,
-    vibrational entropy and Helmholtz free energy up to ``thermal_t_max``. The document
-    has the shape of
+    primitive cell), displacements of ``phonon_displacement``; phonon dispersion along
+    the high-symmetry path, phonon DOS, frequencies and modes at Γ, dynamical stability
+    (imaginary frequencies), and the harmonic heat capacity, vibrational entropy and
+    Helmholtz free energy up to ``thermal_t_max``. The document has the shape of
     atomate2's PhononBSDOSDoc, so the platform's phonon normalizer reads it unchanged.
 
 ``qe_qha``
     Quasi-harmonic approximation at zero pressure: ``qha_points`` volumes spanning
-    ±``qha_strain`` of the
-    relaxed volume, positions relaxed and phonons computed at each, combined by
-    phonopy's QHA: Gibbs free
-    energy G(T), equilibrium volume V(T), volumetric thermal expansion α(T), isothermal
-    bulk modulus B(T) and
-    the constant-pressure heat capacity Cp(T).
+    ±``qha_strain`` of the relaxed volume, positions relaxed and phonons computed at
+    each, combined by phonopy's QHA: Gibbs free energy G(T), equilibrium volume V(T),
+    volumetric thermal expansion α(T), isothermal bulk modulus B(T) and the
+    constant-pressure heat capacity Cp(T).
 
 ``qe_thermal_conductivity``
     Lattice thermal conductivity κ(T) from third-order force constants in the
-    relaxation-time approximation
-    (phono3py, an optional package that must be installed in the worker environment).
-    Costly: hundreds of
-    supercell calculations even for small cells.
+    relaxation-time approximation (phono3py, an optional package that must be installed
+    in the worker environment). Costly: hundreds of supercell calculations even for
+    small cells.
 """
 
 from __future__ import annotations

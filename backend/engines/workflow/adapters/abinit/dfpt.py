@@ -17,25 +17,20 @@ abipy's ``AnaddbInput`` factories); the netCDF results are read with abipy
 
 ``abinit_phonons``
     Phonon dispersion along the high-symmetry path and phonon DOS (Fourier-interpolated
-    force constants, dipole-
-    dipole and LO-TO splitting for polar insulators), frequencies and eigenvectors at Γ,
-    dynamical stability,
-    zero-point energy and the harmonic F, S, Cv and U up to ``thermal_t_max`` (abipy
-    ``PhononDos``).
+    force constants, dipole- dipole and LO-TO splitting for polar insulators),
+    frequencies and eigenvectors at Γ, dynamical stability, zero-point energy and the
+    harmonic F, S, Cv and U up to ``thermal_t_max`` (abipy ``PhononDos``).
 ``abinit_dielectric``
     Insulators: electronic (ε∞) and static (ε0) dielectric tensors, Born effective
-    charges, relaxed-ion
-    piezoelectric (e) and elastic tensors, infrared intensities of the Γ modes (mode
-    effective charges).
+    charges, relaxed-ion piezoelectric (e) and elastic tensors, infrared intensities of
+    the Γ modes (mode effective charges).
 ``abinit_polarization``
     Berry-phase polarization (``berryopt -1``); defined modulo the polarization quantum,
     which is reported.
 ``abinit_qha``
     Quasi-harmonic approximation: ``qha_points`` volumes within ±``qha_strain``,
-    positions relaxed and DFPT
-    phonon DOS at each, combined with abipy's ``QHA``: G(T) = F(T) at P = 0, V(T), α(T),
-    B(T), S(T), H(T), Cv
-    and Cp(T).
+    positions relaxed and DFPT phonon DOS at each, combined with abipy's ``QHA``: G(T) =
+    F(T) at P = 0, V(T), α(T), B(T), S(T), H(T), Cv and Cp(T).
 """
 
 from __future__ import annotations

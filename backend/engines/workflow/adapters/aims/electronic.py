@@ -2,29 +2,24 @@
 
 ``aims_dos``
     One SCF on the denser ``dos_k_density`` mesh with ``output dos`` and ``output
-    species_proj_dos``: total DOS,
-    element- and l-projected DOS (s, p, d, f) from FHI-aims' Mulliken-type projections,
-    Mulliken and Hirshfeld
-    charges. Both the dos and the pdos properties use this stage.
+    species_proj_dos``: total DOS, element- and l-projected DOS (s, p, d, f) from
+    FHI-aims' Mulliken-type projections, Mulliken and Hirshfeld charges. Both the dos
+    and the pdos properties use this stage.
 ``aims_charge``
     Real-space fields as cube files on a 0.1 Å grid along the lattice vectors (``output
-    cube``): electron density,
-    spin density (spin-polarized runs), Hartree potential and the electron localization
-    function, with planar
-    averages; Hirshfeld and Mulliken charges and the moments.
+    cube``): electron density, spin density (spin-polarized runs), Hartree potential and
+    the electron localization function, with planar averages; Hirshfeld and Mulliken
+    charges and the moments.
 ``aims_transport``
     One closed-shell SCF on the dense mesh printing every k-point's eigenvalues
-    (``output k_eigenvalue``);
-    BoltzTraP2 interpolation and the constant relaxation-time Boltzmann equation
-    (:func:`analysis.transport.boltzmann`): σ, S, κₑ, power factor, carriers and
-    mobility versus T and μ.
+    (``output k_eigenvalue``); BoltzTraP2 interpolation and the constant relaxation-time
+    Boltzmann equation (:func:`analysis.transport.boltzmann`): σ, S, κₑ, power factor,
+    carriers and mobility versus T and μ.
 ``aims_soc_bands``
     Band structure along the high-symmetry path (``output band``) with spin-orbit
-    coupling in second variation
-    (``include_spin_orbit non_self_consistent``); FHI-aims writes the spin-orbit bands
-    (``band1xxx.out``) and the
-    scalar-relativistic bands of the same run (``band1xxx.out.no_soc``), so one run
-    gives both gaps.
+    coupling in second variation (``include_spin_orbit non_self_consistent``); FHI-aims
+    writes the spin-orbit bands (``band1xxx.out``) and the scalar-relativistic bands of
+    the same run (``band1xxx.out.no_soc``), so one run gives both gaps.
 """
 
 from __future__ import annotations

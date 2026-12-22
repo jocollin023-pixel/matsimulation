@@ -2,8 +2,8 @@
 
 ``vasp_md``
     A supercell at least ``md_min_length`` wide, ``md_steps`` steps of ``md_timestep``
-    fs (``IBRION = 0``) with
-    Maxwell-Boltzmann velocities at ``md_temperature`` (``TEBEG``), no symmetry:
+    fs (``IBRION = 0``) with Maxwell-Boltzmann velocities at ``md_temperature``
+    (``TEBEG``), no symmetry:
 
 * NVT: Nosé-Hoover thermostat (``MDALGO = 2``, ``SMASS = 0``: a period of about 40
   steps);
@@ -13,10 +13,8 @@
   Pulay stress;
 * NVE: no thermostat (``MDALGO = 1`` with ``ANDERSEN_PROB = 0``).
 
-    Every step's free energy, kinetic energy, conserved quantity, positions and cell are
-    read from vasprun.xml;
-    the analysis (averages, drift, g(r), coordination, MSD and diffusion coefficients)
-    is
+    Every step's free energy, kinetic energy, conserved quantity, positions and cell are read from vasprun.xml;
+    the analysis (averages, drift, g(r), coordination, MSD and diffusion coefficients) is
     :func:`analysis.dynamics.md_document`.
 """
 

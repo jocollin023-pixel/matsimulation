@@ -5,8 +5,7 @@ user's JupyterLab projects.
 Run it **as the user** (their own Unix account), for example from a JupyterLab terminal,
 or by an administrator with ``sudo -u <user>``. It never runs as root:
 
-    python3 import_pylab_bundle.py /srv/mpp/pylab-export/alice                 # dry
-    run: what would be copied
+    python3 import_pylab_bundle.py /srv/mpp/pylab-export/alice                 # dry run: what would be copied
     python3 import_pylab_bundle.py /srv/mpp/pylab-export/alice --apply         # copy
     python3 import_pylab_bundle.py <bundle> --dest ~/mpp/projects --apply
 

@@ -2,33 +2,26 @@
 
 ``aims_magnetic``
     Collinear configurations at fixed geometry (orderings shared with the Quantum
-    ESPRESSO, ABINIT and CP2K
-    engines): non-magnetic, ferromagnetic and antiferromagnetic (alternating planes
-    along a, b, c; checkerboard),
-    started from ``initial_moment`` on the magnetic sites. Moments from the Mulliken
-    spin analysis; energies per
-    magnetic atom relative to FM, the ground state and the nearest-neighbour exchange J₁
-    by energy mapping (the
-    analysis of :mod:`analysis.magnetism`).
+    ESPRESSO, ABINIT and CP2K engines): non-magnetic, ferromagnetic and
+    antiferromagnetic (alternating planes along a, b, c; checkerboard), started from
+    ``initial_moment`` on the magnetic sites. Moments from the Mulliken spin analysis;
+    energies per magnetic atom relative to FM, the ground state and the
+    nearest-neighbour exchange J₁ by energy mapping (the analysis of
+    :mod:`analysis.magnetism`).
 
 ``aims_hubbard``
     Two spin-polarized ground states with the same settings: plain DFT (U = 0) and DFT+U
-    (``plus_u n l U_eff`` in
-    the species of every d or f element, U_eff = U − J, FHI-aims' on-site projectors and
-    fully localized
-    double counting): energies, band gaps and moments, with the change of the gap and
-    moments with U.
+    (``plus_u n l U_eff`` in the species of every d or f element, U_eff = U − J,
+    FHI-aims' on-site projectors and fully localized double counting): energies, band
+    gaps and moments, with the change of the gap and moments with U.
 
 ``aims_gw``
     Periodic one-shot G₀W₀ on top of the request's functional (``qpe_calc gw_expt``,
-    analytic continuation
-    with two poles, ``gw_frequency_points`` imaginary frequencies), with band output
-    along the high-symmetry path:
-    FHI-aims writes the Kohn-Sham (``band1xxx.out``) and quasiparticle
-    (``GW_band1xxx.out``) energies on the path.
-    Reported: Kohn-Sham and quasiparticle gaps, the shifts of the band edges and the
-    quasiparticle bands near the
-    gap.
+    analytic continuation with two poles, ``gw_frequency_points`` imaginary
+    frequencies), with band output along the high-symmetry path: FHI-aims writes the
+    Kohn-Sham (``band1xxx.out``) and quasiparticle (``GW_band1xxx.out``) energies on the
+    path. Reported: Kohn-Sham and quasiparticle gaps, the shifts of the band edges and
+    the quasiparticle bands near the gap.
 """
 
 from __future__ import annotations

@@ -1,64 +1,38 @@
 """Build atomate2 ABINIT flows from planned stages (verified against atomate2 0.1.7 +
 abipy 1.0).
 
-| stage        | atomate2
-               |
+| stage        | atomate2                                                                  |
 |--------------|---------------------------------------------------------------------------|
-| relax        | ``RelaxMaker`` with ``RelaxSetGenerator(relax_cell=True)`` (ions +
-               cell)   |
-| static       | ``StaticMaker`` (SCF) on the relaxed structure
-               |
-| nscf_line    | ``LineNonSCFMaker`` from the SCF density (``prev_outputs``)
-               |
-| nscf_uniform | ``UniformNonSCFMaker`` from the SCF density
-|
+| relax        | ``RelaxMaker`` with ``RelaxSetGenerator(relax_cell=True)`` (ions + cell)   |
+| static       | ``StaticMaker`` (SCF) on the relaxed structure                            |
+| nscf_line    | ``LineNonSCFMaker`` from the SCF density (``prev_outputs``)               |
+| nscf_uniform | ``UniformNonSCFMaker`` from the SCF density                               |
 
 Property engines (jobflow jobs in this package that run ABINIT directly and read the
 results with abipy):
 
-| stage        | job
-               |
+| stage        | job                                                                       |
 |--------------|---------------------------------------------------------------------------|
-| eos          | ``abinit_eos``: fixed-volume relaxations, EOS fits, enthalpy
-               (mechanics)   |
-| elastic      | ``abinit_elastic``: strained cells, stress-strain fit (mechanics)
-               |
-| energetics   | ``abinit_energetics``: material, isolated atoms, references
-               (energetics)   |
-| pdos         | ``abinit_pdos``: prtdos 3 on the dense mesh, FATBANDS.nc (electronic)
-               |
-| charge       | ``abinit_charge``: DEN/VHA/VPSP/POT/ELF fields (electronic)
-               |
-| surface      | ``abinit_surface``: surface energy, work function, adsorption
-               (surfaces)   |
-| phonons      | ``abinit_phonons``: DFPT q-mesh, mrgddb, anaddb bands/DOS/thermo (dfpt)
-               |
-| dielectric   | ``abinit_dielectric``: ε∞, ε0, Born charges, piezo, IR (dfpt)
-               |
-| polarization | ``abinit_polarization``: Berry phase (dfpt)
-|
-| qha          | ``abinit_qha``: DFPT phonon DOS at several volumes, abipy QHA (dfpt)
-               |
-| optics       | ``abinit_optics``: DDK + optic dielectric function, EELS (optics)
-               |
-| transport    | ``abinit_transport``: BoltzTraP2 on dense-mesh GSR bands (optics)
-               |
-| magnetic     | ``abinit_magnetic``: orderings, J₁ by energy mapping (magnetism)
-               |
-| magnetic_anisotropy | ``abinit_magnetic_anisotropy``: SOC along four directions
-(magnetism) |
-| soc_bands    | ``abinit_soc_bands``: spinor band structure vs scalar-relativistic
-               |
-| defects      | ``abinit_defects``: charged defects, corrections, levels, binding
-               (defects) |
-| migration    | ``abinit_migration``: climbing-image NEB with ABINIT forces (defects)
-               |
-| gw           | ``abinit_gw``: G₀W₀ plasmon-pole, SIGRES quasiparticles (excited)
-               |
-| bse          | ``abinit_bse``: Bethe-Salpeter, model dielectric function, MDF
-               (excited)   |
-| hubbard      | ``abinit_hubbard``: PAW DFT+U versus U = 0 (hubbard)
-               |
+| eos          | ``abinit_eos``: fixed-volume relaxations, EOS fits, enthalpy (mechanics)   |
+| elastic      | ``abinit_elastic``: strained cells, stress-strain fit (mechanics)          |
+| energetics   | ``abinit_energetics``: material, isolated atoms, references (energetics)   |
+| pdos         | ``abinit_pdos``: prtdos 3 on the dense mesh, FATBANDS.nc (electronic)      |
+| charge       | ``abinit_charge``: DEN/VHA/VPSP/POT/ELF fields (electronic)                |
+| surface      | ``abinit_surface``: surface energy, work function, adsorption (surfaces)   |
+| phonons      | ``abinit_phonons``: DFPT q-mesh, mrgddb, anaddb bands/DOS/thermo (dfpt)    |
+| dielectric   | ``abinit_dielectric``: ε∞, ε0, Born charges, piezo, IR (dfpt)              |
+| polarization | ``abinit_polarization``: Berry phase (dfpt)                                |
+| qha          | ``abinit_qha``: DFPT phonon DOS at several volumes, abipy QHA (dfpt)       |
+| optics       | ``abinit_optics``: DDK + optic dielectric function, EELS (optics)          |
+| transport    | ``abinit_transport``: BoltzTraP2 on dense-mesh GSR bands (optics)          |
+| magnetic     | ``abinit_magnetic``: orderings, J₁ by energy mapping (magnetism)           |
+| magnetic_anisotropy | ``abinit_magnetic_anisotropy``: SOC along four directions (magnetism) |
+| soc_bands    | ``abinit_soc_bands``: spinor band structure vs scalar-relativistic         |
+| defects      | ``abinit_defects``: charged defects, corrections, levels, binding (defects) |
+| migration    | ``abinit_migration``: climbing-image NEB with ABINIT forces (defects)      |
+| gw           | ``abinit_gw``: G₀W₀ plasmon-pole, SIGRES quasiparticles (excited)          |
+| bse          | ``abinit_bse``: Bethe-Salpeter, model dielectric function, MDF (excited)   |
+| hubbard      | ``abinit_hubbard``: PAW DFT+U versus U = 0 (hubbard)                       |
 
 Every engine starts from the relaxed structure (atomate2's relax output) when the relax
 stage is planned.

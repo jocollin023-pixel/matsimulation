@@ -2,8 +2,7 @@
 
 Document shape::
 
-{project_id, owner_id, name, name_normalized, description, is_default, created_at,
-updated_at}
+    {project_id, owner_id, name, name_normalized, description, is_default, created_at, updated_at}
 
 A calculation belongs to a project through its ``project_id``. Calculations submitted
 before projects existed have no ``project_id``; they belong to the owner's default

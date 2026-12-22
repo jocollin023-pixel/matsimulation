@@ -2,26 +2,20 @@
 
 ``qe_surface``
     One facet (``surface_miller``): a slab of at least ``slab_thickness`` with
-    ``slab_vacuum`` of vacuum
-    (pymatgen SlabGenerator; a symmetric, non-polar termination is preferred), positions
-    relaxed. ::
+    ``slab_vacuum`` of vacuum (pymatgen SlabGenerator; a symmetric, non-polar
+    termination is preferred), positions relaxed. ::
 
         γ = (E_slab − N·ε_bulk) / 2A
 
-    with ε_bulk the energy per atom of the oriented bulk cell at the same settings. Work
-    function
-    Φ = V_vacuum − E_F from the planar-averaged electrostatic potential (pp.x) of the
-    relaxed slab. With an
-    ``adsorbate``, adsorption energies at the top, bridge and hollow sites (pymatgen
-    AdsorbateSiteFinder),
+    with ε_bulk the energy per atom of the oriented bulk cell at the same settings. Work function
+    Φ = V_vacuum − E_F from the planar-averaged electrostatic potential (pp.x) of the relaxed slab. With an
+    ``adsorbate``, adsorption energies at the top, bridge and hollow sites (pymatgen AdsorbateSiteFinder),
     the lower half of the slab fixed::
 
         E_ads = E(slab + adsorbate) − E(slab) − E(adsorbate reference)
 
-    references: half the diatomic molecule for H, N, O (and the halogens), the free
-    molecule for molecular
-    adsorbates (OH, CO, H2O), computed in a box. Negative E_ads means binding. A
-    one-sided adsorbate creates a
+    references: half the diatomic molecule for H, N, O (and the halogens), the free molecule for molecular
+    adsorbates (OH, CO, H2O), computed in a box. Negative E_ads means binding. A one-sided adsorbate creates a
     dipole; no dipole correction is applied, so use thick vacuum for polar adsorbates.
 """
 

@@ -256,9 +256,10 @@ def test_parallel_refresh_within_grace_joins_current_chain(api, make_user):
     # concurrent duplicate
     b = api.post(REFRESH, {"refresh": first["refresh"]}, format="json")
     assert a.status_code == 200 and b.status_code == 200
-    jti = lambda t: jwt.decode(t, options={"verify_signature": False})[  # noqa: E731
-        "jti"
-    ]
+
+    def jti(token):
+        return jwt.decode(token, options={"verify_signature": False})["jti"]
+
     assert jti(a.json()["refresh"]) == jti(b.json()["refresh"])
     assert _bearer(a.json()["access"]).get(ME).status_code == 200
     assert _bearer(b.json()["access"]).get(ME).status_code == 200

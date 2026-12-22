@@ -2,8 +2,7 @@
 
 Core-hours per stage::
 
-    base(stage) x (atoms/ref)^size_exponent x basis_factor(level) x (k-points/ref) x
-    spin x method factor
+    base(stage) x (atoms/ref)^size_exponent x basis_factor(level) x (k-points/ref) x spin x method factor
               x number of FHI-aims calculations in the stage (property engines)
 
 The atomate2 stages (relax, static, bands, phonons, elastic, EOS) are one calculation

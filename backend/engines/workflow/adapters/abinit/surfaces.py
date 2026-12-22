@@ -2,26 +2,20 @@
 
 ``abinit_surface``
     One facet (``surface_miller``): a slab of at least ``slab_thickness`` with
-    ``slab_vacuum`` of vacuum
-    (pymatgen SlabGenerator, symmetric non-polar terminations preferred; the helpers are
-    shared with the QE
-    engine), positions relaxed with ABINIT. ::
+    ``slab_vacuum`` of vacuum (pymatgen SlabGenerator, symmetric non-polar terminations
+    preferred; the helpers are shared with the QE engine), positions relaxed with
+    ABINIT. ::
 
         γ = (E_slab − N·ε_bulk) / 2A
 
-    with ε_bulk the energy per atom of the oriented bulk cell at the same settings. Work
-    function
-    Φ = V_vacuum − E_F from the planar average of the electrostatic potential V_H +
-    V_loc (ABINIT VHA and VPSP
-    files, read with abipy) of the relaxed slab; the Kohn-Sham potential is used when
-    VPSP is missing. With an
-    ``adsorbate``: adsorption energies at the top, bridge and hollow sites, lower half
-    of the slab fixed::
+    with ε_bulk the energy per atom of the oriented bulk cell at the same settings. Work function
+    Φ = V_vacuum − E_F from the planar average of the electrostatic potential V_H + V_loc (ABINIT VHA and VPSP
+    files, read with abipy) of the relaxed slab; the Kohn-Sham potential is used when VPSP is missing. With an
+    ``adsorbate``: adsorption energies at the top, bridge and hollow sites, lower half of the slab fixed::
 
         E_ads = E(slab + adsorbate) − E(slab) − E(adsorbate reference)
 
-    references: half the diatomic molecule for H, N, O, the free molecule for OH, CO,
-    H2O. No dipole
+    references: half the diatomic molecule for H, N, O, the free molecule for OH, CO, H2O. No dipole
     correction is applied, so use thick vacuum for polar adsorbates.
 """
 

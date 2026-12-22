@@ -2,26 +2,20 @@
 
 ``qe_eos``
     E(V) at ``eos_points`` volumes spanning ±``eos_strain`` of the relaxed volume
-    (atomic positions relaxed
-    at each fixed cell), fitted with four EOS forms (pymatgen). Reports the
-    energy-volume curve, the pressure
-    at every volume (from the pw.x stress), V0, E0, B0, B0' and the equilibrium
-    structure (positions relaxed
-    at the fitted V0). The document has the shape of atomate2's EOS output, so the
-    platform's EOS
-    normalizer and plot read it unchanged.
+    (atomic positions relaxed at each fixed cell), fitted with four EOS forms
+    (pymatgen). Reports the energy-volume curve, the pressure at every volume (from the
+    pw.x stress), V0, E0, B0, B0' and the equilibrium structure (positions relaxed at
+    the fitted V0). The document has the shape of atomate2's EOS output, so the
+    platform's EOS normalizer and plot read it unchanged.
 
 ``qe_elastic``
     Second-order elastic constants from stress-strain: the six independent strains at
-    four magnitudes
-    (pymatgen ``DeformedStructureSet``), positions relaxed in every strained cell,
-    stresses from pw.x, fit with
+    four magnitudes (pymatgen ``DeformedStructureSet``), positions relaxed in every
+    strained cell, stresses from pw.x, fit with
     ``ElasticTensor.from_independent_strains`` (residual stress of the unstrained cell
-    subtracted). Derived:
-    Voigt/Reuss/Hill bulk and shear moduli, Young's modulus, Poisson's ratio, universal
-    anisotropy, and the
-    mechanical (Born) stability test: all eigenvalues of the 6x6 stiffness matrix
-    positive.
+    subtracted). Derived: Voigt/Reuss/Hill bulk and shear moduli, Young's modulus,
+    Poisson's ratio, universal anisotropy, and the mechanical (Born) stability test: all
+    eigenvalues of the 6x6 stiffness matrix positive.
 """
 
 from __future__ import annotations

@@ -1,20 +1,16 @@
 """Projected DOS, Löwdin charges and real-space charge properties (compute nodes;
 projwfc.x and pp.x).
 
-``qe_pdos``      projwfc.x on the dense-mesh non-SCF run: DOS projected on atoms and
-                 orbitals (s, p, d, f and
+``qe_pdos``      projwfc.x on the dense-mesh non-SCF run: DOS projected on atoms and orbitals (s, p, d, f and
                  their m components) as a pymatgen ``CompleteDos``, Löwdin charges and
                  the spilling parameter.
-``qe_charge``    pp.x on the SCF run: valence electron density, electrostatic potential
-                 (bare + Hartree), electron
+``qe_charge``    pp.x on the SCF run: valence electron density, electrostatic potential (bare + Hartree), electron
                  localization function and, for spin-polarized runs, the spin density;
-                 the charge-density
-                 difference ρ(crystal) − Σ ρ(free atoms) (atomic densities from the
-                 pseudopotential files); Löwdin
-                 charges and charge transfer (projwfc.x on the SCF wavefunctions). Every
-                 field is also written as a
-                 Gaussian cube file in the job directory (Files tab) for 3D viewers such
-                 as VESTA.
+                 the charge-density difference ρ(crystal) − Σ ρ(free atoms) (atomic
+                 densities from the pseudopotential files); Löwdin charges and charge
+                 transfer (projwfc.x on the SCF wavefunctions). Every field is also
+                 written as a Gaussian cube file in the job directory (Files tab) for 3D
+                 viewers such as VESTA.
 
 Charge transfer here is Löwdin's (projection on atomic orbitals): qualitative, basis
 dependent, and it does not sum exactly to the electron count (spilling). Bader analysis

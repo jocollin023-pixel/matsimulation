@@ -2,20 +2,15 @@
 
 ``abinit_hubbard``
     Two spin-polarized PAW ground states of the same structure with the same settings:
-    plain GGA (U = 0) and
-    GGA+U (``usepawu 1``, fully localized limit double counting) with U = ``hubbard_u``
-    and J = ``hubbard_j``
-    (eV) on the d shell of transition metals and the f shell of lanthanides and
-    actinides (``lpawu``, other
-    species −1). PAW datasets are required (method setting ``paw_pseudos``, configured
-    by the administrator);
-    the fine grid ``pawecutdg`` is twice the plane-wave cutoff. Reported for both: total
-    energy, band gap and band
-    edges, total/absolute magnetization and the per-site moments (abipy), plus the
-    change of the gap and of the
-    moments with U. Energies with different U are not comparable with each other (or
-    with other U values in
-    formation energies).
+    plain GGA (U = 0) and GGA+U (``usepawu 1``, fully localized limit double counting)
+    with U = ``hubbard_u`` and J = ``hubbard_j`` (eV) on the d shell of transition
+    metals and the f shell of lanthanides and actinides (``lpawu``, other species −1).
+    PAW datasets are required (method setting ``paw_pseudos``, configured by the
+    administrator); the fine grid ``pawecutdg`` is twice the plane-wave cutoff. Reported
+    for both: total energy, band gap and band edges, total/absolute magnetization and
+    the per-site moments (abipy), plus the change of the gap and of the moments with U.
+    Energies with different U are not comparable with each other (or with other U values
+    in formation energies).
 """
 
 from __future__ import annotations

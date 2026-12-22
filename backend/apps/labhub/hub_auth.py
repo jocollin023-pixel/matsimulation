@@ -4,8 +4,7 @@ Headers::
 
     X-MPP-Hub-Timestamp: <unix seconds>
     X-MPP-Hub-Nonce:     <16-64 url-safe characters, never reused>
-    X-MPP-Hub-Signature: v1=<hex HMAC-SHA256(secret,
-    "<ts>\\n<nonce>\\n<METHOD>\\n<path>\\n" + body)>
+    X-MPP-Hub-Signature: v1=<hex HMAC-SHA256(secret, "<ts>\\n<nonce>\\n<METHOD>\\n<path>\\n" + body)>
 
 The timestamp must be within ``LAB_SIGNATURE_MAX_SKEW_SECONDS``, and a nonce is accepted
 once (stored with a TTL), so captured requests cannot be replayed. Both the current and

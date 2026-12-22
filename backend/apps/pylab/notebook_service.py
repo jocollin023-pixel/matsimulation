@@ -4,8 +4,7 @@ results, export.
 Notebook document (``<prefix>pylab_notebooks``)::
 
     {notebook_id, owner_id, name, project, path,
-     connected: {calculation_id, title, material, program, status, band_gap_ev, files} |
-     None,
+     connected: {calculation_id, title, material, program, status, band_gap_ev, files} | None,
      created_at, updated_at}
 
 The notebook itself is a Jupyter ``.ipynb`` file at ``path`` (relative to

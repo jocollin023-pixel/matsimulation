@@ -1,48 +1,27 @@
 """Build the Quantum ESPRESSO flow from planned stages (next.md C5).
 
-| stage         | job
-                |
+| stage         | job                                                                         |
 |---------------|-----------------------------------------------------------------------------|
-| relax         | ``qe_relax`` (positions and cell)
-                |
-| static        | ``qe_scf`` on the relaxed (or input) structure
-                |
-| nscf_line     | ``qe_nscf_bands`` from the static stage's saved charge density
-                |
-| nscf_uniform  | ``qe_nscf_dos`` from the static stage's saved charge density
-                |
-| eos           | ``qe_eos``: fixed-volume relaxations and EOS fits (mechanics.py)
-                |
-| elastic       | ``qe_elastic``: strained cells, stress-strain fit (mechanics.py)
-                |
-| energetics    | ``qe_energetics``: isolated atoms and elemental references
-                (energetics.py)  |
-| pdos          | ``qe_pdos``: projwfc.x on the dense-mesh non-SCF run (electronic.py)
-                |
-| charge        | ``qe_charge``: pp.x fields, density difference, Löwdin charges
-                |
-| magnetic      | ``qe_magnetic``: non-magnetic, ferromagnetic and AFM orderings
-                |
-| magnetic_anisotropy | ``qe_magnetic_anisotropy``: spin-orbit runs along four
-directions     |
-| phonons       | ``qe_phonons``: finite displacements, phonopy (phonons.py)
-                |
-| qha           | ``qe_qha``: phonons at several volumes, quasi-harmonic approximation
-                |
-| thermal_conductivity | ``qe_thermal_conductivity``: phono3py, relaxation-time
-approximation |
-| optics        | ``qe_optics``: SCF, dense non-SCF and epsilon.x (optics.py)
-                |
-| dfpt          | ``qe_dfpt``: ph.x and dynmat.x at Γ, infrared and Raman (dfpt.py)
-                |
-| defects       | ``qe_defects``: vacancies, interstitials, substitutions (defects.py)
-                |
-| migration     | ``qe_migration``: vacancy hops by climbing-image NEB (defects.py)
-                |
-| surface       | ``qe_surface``: surface energy, work function, adsorption
-                (surfaces.py)     |
-| transport     | ``qe_transport``: BoltzTraP2 on the dense-mesh bands (transport.py)
-                |
+| relax         | ``qe_relax`` (positions and cell)                                           |
+| static        | ``qe_scf`` on the relaxed (or input) structure                              |
+| nscf_line     | ``qe_nscf_bands`` from the static stage's saved charge density              |
+| nscf_uniform  | ``qe_nscf_dos`` from the static stage's saved charge density                |
+| eos           | ``qe_eos``: fixed-volume relaxations and EOS fits (mechanics.py)            |
+| elastic       | ``qe_elastic``: strained cells, stress-strain fit (mechanics.py)            |
+| energetics    | ``qe_energetics``: isolated atoms and elemental references (energetics.py)  |
+| pdos          | ``qe_pdos``: projwfc.x on the dense-mesh non-SCF run (electronic.py)        |
+| charge        | ``qe_charge``: pp.x fields, density difference, Löwdin charges              |
+| magnetic      | ``qe_magnetic``: non-magnetic, ferromagnetic and AFM orderings              |
+| magnetic_anisotropy | ``qe_magnetic_anisotropy``: spin-orbit runs along four directions     |
+| phonons       | ``qe_phonons``: finite displacements, phonopy (phonons.py)                  |
+| qha           | ``qe_qha``: phonons at several volumes, quasi-harmonic approximation        |
+| thermal_conductivity | ``qe_thermal_conductivity``: phono3py, relaxation-time approximation |
+| optics        | ``qe_optics``: SCF, dense non-SCF and epsilon.x (optics.py)                 |
+| dfpt          | ``qe_dfpt``: ph.x and dynmat.x at Γ, infrared and Raman (dfpt.py)           |
+| defects       | ``qe_defects``: vacancies, interstitials, substitutions (defects.py)         |
+| migration     | ``qe_migration``: vacancy hops by climbing-image NEB (defects.py)           |
+| surface       | ``qe_surface``: surface energy, work function, adsorption (surfaces.py)     |
+| transport     | ``qe_transport``: BoltzTraP2 on the dense-mesh bands (transport.py)         |
 
 The non-SCF jobs take the SCF job's directory (``dir_name``) and Fermi level as inputs,
 so jobflow orders them after it and passes the values at run time. Property engines

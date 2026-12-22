@@ -2,35 +2,28 @@
 
 ``vasp_magnetic``
     Collinear configurations at fixed geometry (orderings shared with the other
-    engines): non-magnetic,
-    ferromagnetic and antiferromagnetic (alternating planes along a, b, c;
-    checkerboard), started from
-    ``MAGMOM``; site moments from OUTCAR (LORBIT = 11 spheres); energies per magnetic
-    atom relative to FM, the
-    ground state and J₁ by energy mapping (:mod:`analysis.magnetism`).
+    engines): non-magnetic, ferromagnetic and antiferromagnetic (alternating planes
+    along a, b, c; checkerboard), started from ``MAGMOM``; site moments from OUTCAR
+    (LORBIT = 11 spheres); energies per magnetic atom relative to FM, the ground state
+    and J₁ by energy mapping (:mod:`analysis.magnetism`).
 ``vasp_magnetic_anisotropy``
     Magnetic force theorem: a collinear ferromagnetic SCF, then non-self-consistent
-    spin-orbit runs from its
-    density (``ICHARG = 11``, ``LSORBIT``, ``vasp_ncl``) with the moments along [001],
-    [100], [110] and [111]
-    (``SAXIS``); the MAE is the spread of their energies.
+    spin-orbit runs from its density (``ICHARG = 11``, ``LSORBIT``, ``vasp_ncl``) with
+    the moments along [001], [100], [110] and [111] (``SAXIS``); the MAE is the spread
+    of their energies.
 ``vasp_hubbard``
     Two spin-polarized ground states: plain DFT and Dudarev's DFT+U (``LDAUTYPE = 2``,
-    U_eff = U − J on the d or
-    f shell, ``LMAXMIX``); band gaps and moments.
+    U_eff = U − J on the d or f shell, ``LMAXMIX``); band gaps and moments.
 ``vasp_gw``
     One-shot G₀W₀ in three steps sharing WAVECAR: SCF, exact diagonalization with many
-    empty bands and the
-    long-wavelength derivatives (``ALGO = Exact``, ``LOPTICS``), then ``ALGO = EVGW0``
-    with one iteration
-    (``NELMGW = 1``). Quasiparticle energies on the SCF mesh from OUTCAR's QP table.
+    empty bands and the long-wavelength derivatives (``ALGO = Exact``, ``LOPTICS``),
+    then ``ALGO = EVGW0`` with one iteration (``NELMGW = 1``). Quasiparticle energies on
+    the SCF mesh from OUTCAR's QP table.
 ``vasp_bse``
     The same three steps (keeping W), then the Bethe-Salpeter equation (``ALGO = BSE``,
-    Tamm-Dancoff) with
-    ``bse_nbands_occupied`` valence and ``bse_nbands_empty`` conduction bands: excitonic
-    ε(ω), first peak and the
-    exciton binding against the independent-particle spectrum shifted by the GW gap
-    correction.
+    Tamm-Dancoff) with ``bse_nbands_occupied`` valence and ``bse_nbands_empty``
+    conduction bands: excitonic ε(ω), first peak and the exciton binding against the
+    independent-particle spectrum shifted by the GW gap correction.
 """
 
 from __future__ import annotations
@@ -345,9 +338,14 @@ def _qp_columns(header: str) -> dict[str, int]:
     energy columns, whatever the VASP version calls them exactly."""
     names = header.split()[2:]
     columns = {name: i + 1 for i, name in enumerate(names)}
-    pick = lambda prefix: next(  # noqa: E731
-        (columns[n] for n in names if n == prefix), None
-    ) or next((columns[n] for n in names if n.startswith(prefix)), None)
+
+    def pick(prefix: str) -> int | None:
+        """The column named ``prefix``, else the first one that starts with it."""
+        exact = next((columns[n] for n in names if n == prefix), None)
+        if exact:
+            return exact
+        return next((columns[n] for n in names if n.startswith(prefix)), None)
+
     out = {"KS": pick("KS-energies"), "QP": pick("QP-energies")}
     for key in ("Z", "occupation"):
         if key in columns:

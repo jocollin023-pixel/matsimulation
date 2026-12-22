@@ -2,19 +2,14 @@
 
 ``qe_transport``
     Reads the eigenvalues of the uniform non-SCF run (the DOS stage), interpolates the
-    bands with BoltzTraP2
-    and solves the Boltzmann equation in the constant relaxation-time approximation (τ =
-    ``transport_tau``):
-    electrical conductivity σ, Seebeck coefficient S, electronic thermal conductivity
-    κₑ, power factor S²σ,
-    carrier concentration and mobility μ = σ/(n e), as functions of temperature at the
-    intrinsic Fermi level
-    and of the chemical potential (doping) at 300 K.
+    bands with BoltzTraP2 and solves the Boltzmann equation in the constant
+    relaxation-time approximation (τ = ``transport_tau``): electrical conductivity σ,
+    Seebeck coefficient S, electronic thermal conductivity κₑ, power factor S²σ, carrier
+    concentration and mobility μ = σ/(n e), as functions of temperature at the intrinsic
+    Fermi level and of the chemical potential (doping) at 300 K.
 
-    BoltzTraP2 is an optional package installed in the worker environment by an
-    administrator. Scattering by
-    phonons (electron-phonon coupling, EPW) is not computed: τ is a single constant
-    chosen by the user, so σ,
+    BoltzTraP2 is an optional package installed in the worker environment by an administrator. Scattering by
+    phonons (electron-phonon coupling, EPW) is not computed: τ is a single constant chosen by the user, so σ,
     κₑ and μ scale with it while S does not.
 """
 

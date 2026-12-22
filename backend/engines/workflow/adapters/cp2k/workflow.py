@@ -1,50 +1,28 @@
 """Build CP2K flows from planned stages (verified against atomate2 0.1.7).
 
-| stage        | job
-               |
+| stage        | job                                                                       |
 |--------------|---------------------------------------------------------------------------|
-| relax        | atomate2 ``CellOptMaker`` (CELL_OPT: positions and lattice)
-               |
-| static       | atomate2 ``StaticMaker`` on the relaxed structure (``prev_dir`` =
-               relax)  |
-| nscf_line    | atomate2 ``NonSCFMaker(mode="line")`` from the static run
-               |
-| nscf_uniform | atomate2 ``NonSCFMaker(mode="uniform")`` from the static run
-|
-| eos          | ``cp2k_eos``: fixed-volume relaxations, EOS fits, enthalpy (mechanics)
-               |
-| elastic      | ``cp2k_elastic``: strained cells, stress-strain fit (mechanics)
-               |
-| energetics   | ``cp2k_energetics``: material, isolated atoms, references (energetics)
-               |
-| pdos         | ``cp2k_pdos``: Γ-point supercell PDOS, charges (electronic)
-               |
-| charge       | ``cp2k_charge``: density, Hartree potential, ELF cubes (electronic)
-               |
-| surface      | ``cp2k_surface``: surface energy, work function, adsorption (surfaces)
-               |
-| phonons      | ``cp2k_phonons``: finite displacements, phonopy (vibrations)
-               |
-| qha          | ``cp2k_qha``: phonons at several volumes, phonopy QHA (vibrations)
-               |
-| dielectric   | ``cp2k_dielectric``: ε∞, Born charges, IR, ε0, piezo (response)
-               |
-| polarization | ``cp2k_polarization``: Berry-phase polarization (response)
-|
-| md           | ``cp2k_md``: molecular dynamics, g(r), MSD, diffusion (dynamics)
-               |
-| magnetic     | ``cp2k_magnetic``: NM/FM/AFM orderings, J₁, spin density (magnetism)
-               |
-| hubbard      | ``cp2k_hubbard``: DFT+U against U = 0 (magnetism)
-               |
-| defects      | ``cp2k_defects``: charged point defects and levels (defects)
-               |
-| migration    | ``cp2k_migration``: CI-NEB vacancy hops (defects)
-               |
-| optics       | ``cp2k_tddfpt``: TDDFT excitations and spectrum (excited)
-               |
-| transport    | ``cp2k_transport``: dense-mesh bands, BoltzTraP2 (transport)
-               |
+| relax        | atomate2 ``CellOptMaker`` (CELL_OPT: positions and lattice)               |
+| static       | atomate2 ``StaticMaker`` on the relaxed structure (``prev_dir`` = relax)  |
+| nscf_line    | atomate2 ``NonSCFMaker(mode="line")`` from the static run                 |
+| nscf_uniform | atomate2 ``NonSCFMaker(mode="uniform")`` from the static run              |
+| eos          | ``cp2k_eos``: fixed-volume relaxations, EOS fits, enthalpy (mechanics)     |
+| elastic      | ``cp2k_elastic``: strained cells, stress-strain fit (mechanics)            |
+| energetics   | ``cp2k_energetics``: material, isolated atoms, references (energetics)     |
+| pdos         | ``cp2k_pdos``: Γ-point supercell PDOS, charges (electronic)                |
+| charge       | ``cp2k_charge``: density, Hartree potential, ELF cubes (electronic)        |
+| surface      | ``cp2k_surface``: surface energy, work function, adsorption (surfaces)     |
+| phonons      | ``cp2k_phonons``: finite displacements, phonopy (vibrations)               |
+| qha          | ``cp2k_qha``: phonons at several volumes, phonopy QHA (vibrations)         |
+| dielectric   | ``cp2k_dielectric``: ε∞, Born charges, IR, ε0, piezo (response)            |
+| polarization | ``cp2k_polarization``: Berry-phase polarization (response)                 |
+| md           | ``cp2k_md``: molecular dynamics, g(r), MSD, diffusion (dynamics)           |
+| magnetic     | ``cp2k_magnetic``: NM/FM/AFM orderings, J₁, spin density (magnetism)       |
+| hubbard      | ``cp2k_hubbard``: DFT+U against U = 0 (magnetism)                          |
+| defects      | ``cp2k_defects``: charged point defects and levels (defects)               |
+| migration    | ``cp2k_migration``: CI-NEB vacancy hops (defects)                          |
+| optics       | ``cp2k_tddfpt``: TDDFT excitations and spectrum (excited)                  |
+| transport    | ``cp2k_transport``: dense-mesh bands, BoltzTraP2 (transport)               |
 
 Every engine starts from the relaxed structure when the relax stage is planned. The
 method's functional, dispersion correction and hybrid settings reach both the atomate2

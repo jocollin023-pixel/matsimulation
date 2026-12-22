@@ -2,13 +2,10 @@
 
 ``cp2k_transport``
     One closed-shell SCF with the request's k-point mesh whose ``BAND_STRUCTURE`` print
-    evaluates the Kohn-Sham
-    energies at the irreducible k-points of a dense Γ-centred mesh
-    (``dos_kpoint_density``; one
-    ``KPOINT_SET`` of special points, no points in between). The energies (CP2K ``.bs``
-    file) are interpolated
-    with BoltzTraP2 and the Boltzmann equation is solved in the constant relaxation-time
-    approximation
+    evaluates the Kohn-Sham energies at the irreducible k-points of a dense Γ-centred
+    mesh (``dos_kpoint_density``; one ``KPOINT_SET`` of special points, no points in
+    between). The energies (CP2K ``.bs`` file) are interpolated with BoltzTraP2 and the
+    Boltzmann equation is solved in the constant relaxation-time approximation
     (:func:`analysis.transport.boltzmann`): σ, S, κₑ, power factor, carriers and
     mobility versus T and μ.
 """

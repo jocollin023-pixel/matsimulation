@@ -5,19 +5,13 @@
 
 It writes ``mpp_usage.json`` next to the job's files:
 
-| key              | meaning
-                   |
+| key              | meaning                                                                       |
 |------------------|-------------------------------------------------------------------------------|
-| elapsed_s        | wall time since the job's ``pre_run`` (``MPP_JOB_START``)
-                   |
-| cpu_s            | CPU time of every process of the job on this node (cgroup
-                   ``cpu.stat``)        |
-| peak_memory_mb   | peak memory of the job on this node (cgroup ``memory.peak``, incl.
-                   page cache) |
-| nodes, ntasks, cpus_per_node, slurm_job_id, hostname
-|
-| source           | ``cgroup2`` / ``cgroup1`` / ``none`` (wall time only)
-                   |
+| elapsed_s        | wall time since the job's ``pre_run`` (``MPP_JOB_START``)                      |
+| cpu_s            | CPU time of every process of the job on this node (cgroup ``cpu.stat``)        |
+| peak_memory_mb   | peak memory of the job on this node (cgroup ``memory.peak``, incl. page cache) |
+| nodes, ntasks, cpus_per_node, slurm_job_id, hostname                                              |
+| source           | ``cgroup2`` / ``cgroup1`` / ``none`` (wall time only)                           |
 
 Slurm's cgroup plugins put every process of a job, including ``srun`` steps, under one
 ``job_<id>`` directory per node. That directory is found from ``/proc/self/cgroup``. A

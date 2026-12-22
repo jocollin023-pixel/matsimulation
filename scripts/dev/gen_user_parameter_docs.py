@@ -1,8 +1,7 @@
 """Generate the user documentation of every program's input parameters from the catalog
 code.
 
-.venv-backend/bin/python scripts/dev/gen_user_parameter_docs.py      # writes
-docs/user/parameters/*.md
+    .venv-backend/bin/python scripts/dev/gen_user_parameter_docs.py      # writes docs/user/parameters/*.md
 
 The catalog modules (backend/engines/workflow/adapters/<program>/catalog.py) are the
 single source of the parameters, profiles, methods and properties a user sees on the

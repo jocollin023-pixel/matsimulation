@@ -2,31 +2,24 @@
 
 ``cp2k_eos``
     E(V) at ``eos_points`` volumes spanning ±``eos_strain`` of the relaxed volume,
-    atomic positions relaxed at
-    every fixed cell (CP2K GEO_OPT); energies and analytical stresses from the CP2K
-    output.
-    Fitted with four EOS forms (pymatgen, the same helper as Quantum ESPRESSO and
-    ABINIT): V0, E0, bulk modulus B0 and
-    B0'. The equilibrium structure (positions relaxed at the fitted V0) gives the
-    lattice parameters. The
+    atomic positions relaxed at every fixed cell (CP2K GEO_OPT); energies and analytical
+    stresses from the CP2K output. Fitted with four EOS forms (pymatgen, the same helper
+    as Quantum ESPRESSO and ABINIT): V0, E0, bulk modulus B0 and B0'. The equilibrium
+    structure (positions relaxed at the fitted V0) gives the lattice parameters. The
     enthalpy H = E + PV at the pressure of every sampled cell (P from the CP2K stress)
-    is reported as well,
-    so phases can be compared at a given pressure. The document has atomate2's EOS shape
-    (``relax`` → volume,
-    energy, EOS), read by the platform's EOS normalizer and plot.
+    is reported as well, so phases can be compared at a given pressure. The document has
+    atomate2's EOS shape (``relax`` → volume, energy, EOS), read by the platform's EOS
+    normalizer and plot.
 
 ``cp2k_elastic``
     Second-order elastic constants from stress-strain: the six independent strains at
-    four magnitudes
-    (pymatgen ``DeformedStructureSet``), positions relaxed in every strained cell,
-    analytical stresses from CP2K,
+    four magnitudes (pymatgen ``DeformedStructureSet``), positions relaxed in every
+    strained cell, analytical stresses from CP2K,
     ``ElasticTensor.from_independent_strains`` with the residual stress of the
-    unstrained cell subtracted.
-    Derived: Voigt/Reuss/Hill K and G, Young's modulus E, Poisson's ratio ν, the
-    universal anisotropy index and
-    the Born stability test (all eigenvalues of the 6x6 stiffness matrix positive). The
-    stress-strain points
-    are part of the document.
+    unstrained cell subtracted. Derived: Voigt/Reuss/Hill K and G, Young's modulus E,
+    Poisson's ratio ν, the universal anisotropy index and the Born stability test (all
+    eigenvalues of the 6x6 stiffness matrix positive). The stress-strain points are part
+    of the document.
 """
 
 from __future__ import annotations

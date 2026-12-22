@@ -514,101 +514,93 @@ def basis_badge(stage: dict):
     )
 
 
+ESTIMATE_COLUMNS = (
+    "Stage",
+    "For",
+    "Jobs",
+    "Nodes × cores",
+    "Walltime / job",
+    "Core-hours",
+    "Memory / job",
+    "Based on",
+    "After",
+)
+
+
+def _estimate_row(stage: dict) -> html.Tr:
+    if stage["cores"] > 1:
+        cores_per_node = stage["cores"] // max(1, stage["nodes"])
+        layout = f"{stage['nodes']} × {cores_per_node}"
+    else:
+        layout = "1 core"
+    properties = ", ".join(name.replace("_", " ") for name in stage["properties"])
+    return html.Tr(
+        [
+            html.Td(stage["label"]),
+            html.Td(properties),
+            html.Td(stage["jobs"]),
+            html.Td(layout),
+            html.Td(f"{stage['walltime_hours_per_job']:g} h"),
+            html.Td(f"{stage['core_hours']:g}"),
+            html.Td(memory_text(stage.get("memory_mb_per_job"))),
+            html.Td(basis_badge(stage)),
+            html.Td(", ".join(stage["depends_on"]) or "—"),
+        ]
+    )
+
+
+def _estimate_total(label: str, value: str) -> dbc.Col:
+    return dbc.Col(
+        html.Div(
+            [
+                html.Div(label, className="small text-muted"),
+                html.H4(value),
+            ]
+        ),
+        md=4,
+    )
+
+
 def estimate_view(body: dict) -> html.Div:
-    est = body.get("estimate")
-    parts = [
+    estimate = body.get("estimate")
+    issues = [
         issues_list(body.get("errors", []), "danger"),
         issues_list(body.get("warnings", []), "warning"),
     ]
-    if not est:
-        return html.Div([p for p in parts if p])
-    rows = [
-        html.Tr(
-            [
-                html.Td(s["label"]),
-                html.Td(", ".join(p.replace("_", " ") for p in s["properties"])),
-                html.Td(s["jobs"]),
-                html.Td(
-                    f"{s['nodes']} × {s['cores'] // max(1, s['nodes'])}"
-                    if s["cores"] > 1
-                    else "1 core"
-                ),
-                html.Td(f"{s['walltime_hours_per_job']:g} h"),
-                html.Td(f"{s['core_hours']:g}"),
-                html.Td(memory_text(s.get("memory_mb_per_job"))),
-                html.Td(basis_badge(s)),
-                html.Td(", ".join(s["depends_on"]) or "—"),
-            ]
-        )
-        for s in est["stages"]
-    ]
+    issues = [issue for issue in issues if issue]
+    if not estimate:
+        return html.Div(issues)
+
+    credits = f"{estimate['credits']:g}"
+    if not estimate.get("credits_enabled"):
+        credits += " (credits not enabled yet)"
+    totals = dbc.Row(
+        [
+            _estimate_total("Total core-hours", f"{estimate['total_core_hours']:g}"),
+            _estimate_total(
+                "Estimated runtime",
+                f"{estimate['estimated_runtime_hours']:.1f} h",
+            ),
+            _estimate_total("Estimated credits", credits),
+        ],
+        className="mb-2",
+    )
     table = dbc.Table(
         [
-            html.Thead(
-                html.Tr(
-                    [
-                        html.Th(h)
-                        for h in (
-                            "Stage",
-                            "For",
-                            "Jobs",
-                            "Nodes × cores",
-                            "Walltime / job",
-                            "Core-hours",
-                            "Memory / job",
-                            "Based on",
-                            "After",
-                        )
-                    ]
-                )
-            ),
-            html.Tbody(rows),
+            html.Thead(html.Tr([html.Th(column) for column in ESTIMATE_COLUMNS])),
+            html.Tbody([_estimate_row(stage) for stage in estimate["stages"]]),
         ],
         size="sm",
         responsive=True,
         className="align-middle",
     )
-    credits = f"{est['credits']:g}" + (
-        "" if est.get("credits_enabled") else " (credits not enabled yet)"
-    )
-    totals = dbc.Row(
-        [
-            dbc.Col(
-                html.Div(
-                    [
-                        html.Div("Total core-hours", className="small text-muted"),
-                        html.H4(f"{est['total_core_hours']:g}"),
-                    ]
-                ),
-                md=4,
-            ),
-            dbc.Col(
-                html.Div(
-                    [
-                        html.Div("Estimated runtime", className="small text-muted"),
-                        html.H4(f"{est['estimated_runtime_hours']:.1f} h"),
-                    ]
-                ),
-                md=4,
-            ),
-            dbc.Col(
-                html.Div(
-                    [
-                        html.Div("Estimated credits", className="small text-muted"),
-                        html.H4(credits),
-                    ]
-                ),
-                md=4,
-            ),
-        ],
-        className="mb-2",
-    )
     notes = html.Ul(
-        [html.Li(n) for n in est.get("notes", [])], className="small text-muted mb-0"
+        [html.Li(note) for note in estimate.get("notes", [])],
+        className="small text-muted mb-0",
     )
     return html.Div(
-        [p for p in parts if p]
-        + [
+        [
+            *issues,
             dbc.Alert("The request is valid.", color="success", className="py-2"),
             totals,
             table,

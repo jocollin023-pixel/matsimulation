@@ -1,14 +1,10 @@
 """Load the version-controlled default catalog into MongoDB (idempotent).
 
     python backend/manage.py seed_catalog            # insert missing entries only
-    python backend/manage.py seed_catalog --update   # also overwrite existing entries
-                                                     with code defaults
-    python backend/manage.py seed_catalog --program qe --fields
-    parameter_schema,estimation_model
-        # refresh only these fields of the existing QE documents (new parameters and
-        cost model); everything
-        # else an administrator edited (enabled, exec_config, pricing, validation
-        status) is kept
+    python backend/manage.py seed_catalog --update   # also overwrite existing entries with code defaults
+    python backend/manage.py seed_catalog --program qe --fields parameter_schema,estimation_model
+        # refresh only these fields of the existing QE documents (new parameters and cost model); everything
+        # else an administrator edited (enabled, exec_config, pricing, validation status) is kept
 
 By default, existing documents are never modified, so administrator edits
 (pricing, enabling, validation status) are kept.

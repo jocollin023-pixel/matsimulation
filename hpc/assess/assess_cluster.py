@@ -6,10 +6,8 @@ Run it on the head (or login) node as a normal user and send back the report:
 
     python3 assess_cluster.py --json cluster.json
     python3 assess_cluster.py --path /home --path /scratch --group mpp-lab \\
-        --pypi-url http://pypi-host:8080 --platform-url https://platform.example.org
-        --json cluster.json
-    python3 assess_cluster.py --with-srun ...       # also runs assess_node.sh in a
-                                                    2-minute Slurm job (approval)
+        --pypi-url http://pypi-host:8080 --platform-url https://platform.example.org --json cluster.json
+    python3 assess_cluster.py --with-srun ...       # also runs assess_node.sh in a 2-minute Slurm job (approval)
 
 It changes nothing on the system:
 * it only runs reporting commands (sinfo, scontrol show, sacctmgr show, getent, findmnt,

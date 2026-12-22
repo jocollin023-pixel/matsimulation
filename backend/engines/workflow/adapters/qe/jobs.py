@@ -1,19 +1,13 @@
 """jobflow jobs for Quantum ESPRESSO (pw.x as a subprocess, see pw_runner). They run on
 the compute nodes.
 
-| job            | does
-                 |
+| job            | does                                                                    |
 |----------------|-------------------------------------------------------------------------|
-| qe_relax       | positions + cell relaxation: ASE BFGS on a FrechetCellFilter, pw.x
-                 SCF |
-|                | (pw_runner.PwCalculator) for every force/stress evaluation
-                 |
-| qe_scf         | self-consistent run; keeps ``out/mp.save`` for the non-SCF stages
-                 |
-| qe_nscf_bands  | non-SCF along the high-symmetry path -> BandStructureSymmLine
-                 |
-| qe_nscf_dos    | non-SCF on a dense uniform mesh -> total DOS
-                 |
+| qe_relax       | positions + cell relaxation: ASE BFGS on a FrechetCellFilter, pw.x SCF |
+|                | (pw_runner.PwCalculator) for every force/stress evaluation             |
+| qe_scf         | self-consistent run; keeps ``out/mp.save`` for the non-SCF stages      |
+| qe_nscf_bands  | non-SCF along the high-symmetry path -> BandStructureSymmLine           |
+| qe_nscf_dos    | non-SCF on a dense uniform mesh -> total DOS                            |
 
 Each job returns a task document (outputs.task_document) that the platform's result
 normalizers read like any atomate2 task. The worker environment must be able to import

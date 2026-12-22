@@ -3,8 +3,7 @@ list.
 
 Document (``<prefix>custom_workflows``)::
 
-    {workflow_id, owner_id, name, description, version, steps, versions: [{version,
-    steps, saved_at}],
+    {workflow_id, owner_id, name, description, version, steps, versions: [{version, steps, saved_at}],
      shared_with: [user_id], created_at, updated_at}
 
 Every save creates a new, immutable version (runs record which version they used); the

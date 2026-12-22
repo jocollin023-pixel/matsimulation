@@ -7,16 +7,15 @@ structure.
 
 ``cp2k_phonons``
     Supercell with every width at least ``phonon_min_length``, displacements of
-    ``phonon_displacement``: phonon
-    dispersion along the high-symmetry path, phonon DOS, Γ frequencies, dynamical
-    stability and the harmonic
-    F, S, Cv and U up to ``thermal_t_max`` (atomate2 PhononBSDOSDoc shape). No
-    non-analytical (LO-TO) correction:
-    the dielectric property gives the Born charges and ε∞ of polar insulators.
+    ``phonon_displacement``: phonon dispersion along the high-symmetry path, phonon DOS,
+    Γ frequencies, dynamical stability and the harmonic F, S, Cv and U up to
+    ``thermal_t_max`` (atomate2 PhononBSDOSDoc shape). No non-analytical (LO-TO)
+    correction: the dielectric property gives the Born charges and ε∞ of polar
+    insulators.
 ``cp2k_qha``
     ``qha_points`` volumes within ±``qha_strain`` of the relaxed volume, positions
-    relaxed (GEO_OPT) and phonons
-    at each, combined by phonopy's QHA at P = 0: G(T), V(T), α(T), B(T) and Cp(T).
+    relaxed (GEO_OPT) and phonons at each, combined by phonopy's QHA at P = 0: G(T),
+    V(T), α(T), B(T) and Cp(T).
 """
 
 from __future__ import annotations

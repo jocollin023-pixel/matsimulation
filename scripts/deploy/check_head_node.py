@@ -4,10 +4,8 @@ Run it from the project root as the platform's service account, with the backend
 environment:
 
     .venv-backend/bin/python scripts/deploy/check_head_node.py
-    .venv-backend/bin/python scripts/deploy/check_head_node.py --partition materials
-    --account mpplatform
-    .venv-backend/bin/python scripts/deploy/check_head_node.py --worker-python
-    /opt/mpplatform/worker-env/bin/python
+    .venv-backend/bin/python scripts/deploy/check_head_node.py --partition materials --account mpplatform
+    .venv-backend/bin/python scripts/deploy/check_head_node.py --worker-python /opt/mpplatform/worker-env/bin/python
 
 It reads `.env`, the jobflow-remote project file, MongoDB and SLURM and reports PASS /
 WARN / FAIL / SKIP for each item, with a hint on how to fix it. The guide is
@@ -27,8 +25,7 @@ the tunnel, the backend's copy of the project file, the SSH connection used for
 cancelling, and the Runner's heartbeat in the queue database. Check the head node itself
 with scripts/deploy/check_cluster_side.py.
 
-.venv-backend\\Scripts\\python.exe scripts\\deploy\\check_head_node.py
---remote-cluster
+    .venv-backend\\Scripts\\python.exe scripts\\deploy\\check_head_node.py --remote-cluster
 
 Exit code: 0 when nothing failed (warnings allowed), 1 otherwise.
 """

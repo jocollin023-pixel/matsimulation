@@ -1,25 +1,16 @@
 """Build atomate2 ML force field flows from planned stages (verified against atomate2
 0.1.7).
 
-| stage               | atomate2
-                      |
+| stage               | atomate2                                                           |
 |---------------------|--------------------------------------------------------------------|
-| relax               | ``ForceFieldRelaxMaker`` (positions and cell)
-                      |
-| static              | ``ForceFieldStaticMaker``
-                      |
-| phonon_displacement | ``PhononMaker`` with ``ForceFieldStaticMaker`` displacements
-|
-| phonon_analysis     | ``PhononMaker``'s ``generate_frequencies_eigenvectors`` job
-                      |
-| elastic_deformation | ``ElasticMaker`` with fixed-cell ``ForceFieldRelaxMaker`` jobs
-|
-| elastic_analysis    | ``ElasticMaker``'s ``fit_elastic_tensor`` job
-                      |
-| eos_deformation     | ``ForceFieldEosMaker`` fixed-cell relaxations at six volumes
-                      |
-| eos_analysis        | ``ForceFieldEosMaker``'s post-processing
-                      |
+| relax               | ``ForceFieldRelaxMaker`` (positions and cell)                      |
+| static              | ``ForceFieldStaticMaker``                                          |
+| phonon_displacement | ``PhononMaker`` with ``ForceFieldStaticMaker`` displacements       |
+| phonon_analysis     | ``PhononMaker``'s ``generate_frequencies_eigenvectors`` job        |
+| elastic_deformation | ``ElasticMaker`` with fixed-cell ``ForceFieldRelaxMaker`` jobs     |
+| elastic_analysis    | ``ElasticMaker``'s ``fit_elastic_tensor`` job                      |
+| eos_deformation     | ``ForceFieldEosMaker`` fixed-cell relaxations at six volumes       |
+| eos_analysis        | ``ForceFieldEosMaker``'s post-processing                           |
 
 The model comes from the method's ``force_field_name`` (an atomate2 ``MLFF`` name).
 """

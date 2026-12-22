@@ -2,16 +2,13 @@
 
 ``aims_md``
     A supercell at least ``md_min_length`` wide, Maxwell-Boltzmann velocities at
-    ``md_temperature``
-    (``MD_MB_init``), ``md_steps`` steps of ``md_timestep`` fs: NVT with the
-    Bussi-Donadio-Parrinello stochastic
-    velocity-rescaling thermostat (``NVT_parrinello``, relaxation time 100 fs) or NVE.
-    FHI-aims has no barostat
-    of its own, so NPT is not offered. Every step's free energy, temperature, kinetic
-    energy, conserved
-    quantity and positions are read from ``aims.out``; the analysis (averages, drift,
-    g(r), coordination, MSD and
-    diffusion coefficients) is :func:`analysis.dynamics.md_document`.
+    ``md_temperature`` (``MD_MB_init``), ``md_steps`` steps of ``md_timestep`` fs: NVT
+    with the Bussi-Donadio-Parrinello stochastic velocity-rescaling thermostat
+    (``NVT_parrinello``, relaxation time 100 fs) or NVE. FHI-aims has no barostat of its
+    own, so NPT is not offered. Every step's free energy, temperature, kinetic energy,
+    conserved quantity and positions are read from ``aims.out``; the analysis (averages,
+    drift, g(r), coordination, MSD and diffusion coefficients) is
+    :func:`analysis.dynamics.md_document`.
 """
 
 from __future__ import annotations

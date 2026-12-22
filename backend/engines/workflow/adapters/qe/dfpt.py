@@ -3,17 +3,13 @@ nodes).
 
 ``qe_dfpt``
     SCF with fixed occupations, then ph.x at Γ (``epsil``, ``trans``; ``lraman`` when
-    norm-conserving
-    pseudopotentials are configured) and dynmat.x with the crystal acoustic sum rule.
-    Reports the Γ phonon
-    frequencies with their infrared intensities and, with ``nc_pseudo_family`` set,
-    Raman activities and
-    depolarization ratios; the electronic dielectric tensor ε∞ and the Born effective
-    charges (with the
+    norm-conserving pseudopotentials are configured) and dynmat.x with the crystal
+    acoustic sum rule. Reports the Γ phonon frequencies with their infrared intensities
+    and, with ``nc_pseudo_family`` set, Raman activities and depolarization ratios; the
+    electronic dielectric tensor ε∞ and the Born effective charges (with the
     charge-neutrality sum rule applied).
 
-    Restrictions of ph.x: insulators and semiconductors only (``epsil`` needs a gap),
-    Raman tensors only with
+    Restrictions of ph.x: insulators and semiconductors only (``epsil`` needs a gap), Raman tensors only with
     norm-conserving pseudopotentials and LDA/GGA functionals without spin polarization.
 """
 

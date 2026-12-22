@@ -3,10 +3,8 @@
 step::
 
     {"key": "scf", "label": "SCF", "program_id": "qe", "method_id": "pbe" | None,
-     "files": {"pw.in": "...", "<any name>": "..."},   # the program's files plus
-                                                       further input files
-     "uses": [{"step": "relax", "output": "structure" | "charge_density" |
-     "wavefunction" | "files"}],
+     "files": {"pw.in": "...", "<any name>": "..."},   # the program's files plus further input files
+     "uses": [{"step": "relax", "output": "structure" | "charge_density" | "wavefunction" | "files"}],
      "resources": {"nodes": 1, "walltime_hours": 2.0}}
 
 A step has the program's own files (``runner.files``, required) and up to ``MAX_FILES``

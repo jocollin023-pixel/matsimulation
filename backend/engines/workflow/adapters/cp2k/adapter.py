@@ -2,8 +2,7 @@
 
 Core-hours per stage::
 
-    base(stage) x (atoms/ref)^size_exponent x (CUTOFF/ref)^basis_exponent x
-    (k-points/ref) x method factor
+    base(stage) x (atoms/ref)^size_exponent x (CUTOFF/ref)^basis_exponent x (k-points/ref) x method factor
                 x number of CP2K calculations in the stage
 
 The atomate2 stages (relax, static, nscf_line, nscf_uniform) are one calculation each;

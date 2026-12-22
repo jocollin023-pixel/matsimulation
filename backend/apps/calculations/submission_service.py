@@ -7,8 +7,7 @@ workers: everything below runs inside an API request.
 Submission states (``submission.state``):
 
     pending -> submitting -> submitted
-                      \\-> uncertain   (the submit call failed; the queue could not be
-                                       checked)
+                      \\-> uncertain   (the submit call failed; the queue could not be checked)
                       \\-> failed      (the queue was checked: the flow is not there)
 
 * Before the queue is touched, the flow uuid and the job -> stage map are saved

@@ -2,8 +2,7 @@
 
 Every stage is one property engine job (lammps/*.py). Core-hours per stage::
 
-stage_core_hours(stage) + atom_step_seconds x cost_factor(potential) x Σ (atoms x
-force evaluations) / 3600
+    stage_core_hours(stage) + atom_step_seconds x cost_factor(potential) x Σ (atoms x force evaluations) / 3600
 
 where the force evaluations of a stage are counted from its LAMMPS runs:
 ``minimize_steps`` per minimization, one per finite displacement, the requested steps

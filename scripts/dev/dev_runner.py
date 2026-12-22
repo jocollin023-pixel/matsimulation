@@ -15,10 +15,8 @@ cheap calculations (for example atomate2 force-field jobs with ASE's EMT
 potential). VASP, CP2K, ABINIT and FHI-aims jobs will fail here: the programs are
 not installed.
 
-    .venv-backend\\Scripts\\python.exe scripts\\dev\\dev_runner.py            # run
-    until idle
-    .venv-backend\\Scripts\\python.exe scripts\\dev\\dev_runner.py --forever  # keep
-    polling
+    .venv-backend\\Scripts\\python.exe scripts\\dev\\dev_runner.py            # run until idle
+    .venv-backend\\Scripts\\python.exe scripts\\dev\\dev_runner.py --forever  # keep polling
 
 It only accepts the development project (queue database name ending in ``_dev``).
 """

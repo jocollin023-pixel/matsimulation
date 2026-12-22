@@ -3,22 +3,16 @@ nodes).
 
 ``cp2k_tddfpt``
     CP2K's TDDFPT (``PROPERTIES/TDDFPT``, Tamm-Dancoff linear-response TDDFT with the
-    method's kernel; hybrids
-    with ADMM) for the lowest ``tddfpt_states`` singlet excitations of a Γ-point
-    supercell at least
-    ``gamma_min_length`` wide, closed shell. Transition dipoles in the Berry-phase form
-    (periodic cells).
+    method's kernel; hybrids with ADMM) for the lowest ``tddfpt_states`` singlet
+    excitations of a Γ-point supercell at least ``gamma_min_length`` wide, closed shell.
+    Transition dipoles in the Berry-phase form (periodic cells).
 
-    Reported: excitation energies and oscillator strengths, the optical gap (first
-    bright excitation), and a
-    dielectric function built from the excitations as Lorentz oscillators of width
-    ``optics_broadening``::
+    Reported: excitation energies and oscillator strengths, the optical gap (first bright excitation), and a
+    dielectric function built from the excitations as Lorentz oscillators of width ``optics_broadening``::
 
-ε(ω) = 1 + (4π/Ω) Σₙ fₙ / (ωₙ² − ω² − iγω)        (atomic units, f-sum rule
-consistent)
+        ε(ω) = 1 + (4π/Ω) Σₙ fₙ / (ωₙ² − ω² − iγω)        (atomic units, f-sum rule consistent)
 
-    with n, k, R, α and σ₁ derived from it. Only the computed states contribute: the
-    spectrum is meaningful up to
+    with n, k, R, α and σ₁ derived from it. Only the computed states contribute: the spectrum is meaningful up to
     the highest excitation, and ε₁ lacks the contribution of higher excitations.
 """
 

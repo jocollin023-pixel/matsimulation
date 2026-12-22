@@ -3,32 +3,24 @@ nodes).
 
 ``abinit_gw``
     One-shot G₀W₀ with the Godby-Needs plasmon-pole model (abipy
-    ``g0w0_with_ppmodel_inputs``): SCF, non-SCF
-    with ``gw_nband_factor`` x the occupied bands, the RPA screening (cutoff
-    ``gw_ecuteps``) and the self-energy
-    (exchange cutoff ``gw_ecutsigx``, default the wavefunction cutoff) for the bands
-    around the gap at every
-    k-point of the irreducible zone. SIGRES.nc is read with abipy (``SigresFile``):
-    quasiparticle energies,
-    corrections and renormalization factors Z, the Kohn-Sham and quasiparticle
-    fundamental and direct gaps, the
-    scissor shifts of the band edges and the quasiparticle band structure on the
-    high-symmetry path (abipy
+    ``g0w0_with_ppmodel_inputs``): SCF, non-SCF with ``gw_nband_factor`` x the occupied
+    bands, the RPA screening (cutoff ``gw_ecuteps``) and the self-energy (exchange
+    cutoff ``gw_ecutsigx``, default the wavefunction cutoff) for the bands around the
+    gap at every k-point of the irreducible zone. SIGRES.nc is read with abipy
+    (``SigresFile``): quasiparticle energies, corrections and renormalization factors Z,
+    the Kohn-Sham and quasiparticle fundamental and direct gaps, the scissor shifts of
+    the band edges and the quasiparticle band structure on the high-symmetry path (abipy
     star-function interpolation of the corrections).
 
 ``abinit_bse``
     Bethe-Salpeter equation (abipy ``bse_with_mdf_inputs``): SCF, non-SCF on a shifted
-    mesh and the BSE in the
-    Tamm-Dancoff approximation with the model dielectric function (ε∞ = ``bse_epsinf``),
-    the quasiparticle gap
-    opened with a scissor (``bse_scissor``, e.g. the G₀W₀ correction), electron-hole
-    basis from
+    mesh and the BSE in the Tamm-Dancoff approximation with the model dielectric
+    function (ε∞ = ``bse_epsinf``), the quasiparticle gap opened with a scissor
+    (``bse_scissor``, e.g. the G₀W₀ correction), electron-hole basis from
     ``bse_nband_below`` occupied to ``bse_nband_above`` empty bands; Haydock solver.
-    MDF.nc is read with abipy
-    (``MdfFile``): the macroscopic dielectric function with excitonic effects, without
-    them (quasiparticle RPA,
-    no local fields) and the Kohn-Sham RPA, absorption, the first excitonic peak and an
-    exciton binding estimate
+    MDF.nc is read with abipy (``MdfFile``): the macroscopic dielectric function with
+    excitonic effects, without them (quasiparticle RPA, no local fields) and the
+    Kohn-Sham RPA, absorption, the first excitonic peak and an exciton binding estimate
     (red shift of the first absorption peak by the electron-hole interaction).
 """
 

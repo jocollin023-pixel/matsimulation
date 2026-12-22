@@ -2,8 +2,7 @@
 
 Core-hours per stage::
 
-    base(stage) x (atoms/ref)^size_exponent x (ecutwfc/ref)^basis_exponent x
-    (k-points/ref) x spin x method
+    base(stage) x (atoms/ref)^size_exponent x (ecutwfc/ref)^basis_exponent x (k-points/ref) x spin x method
                 x number of pw.x calculations in the stage
 
 Property engines run all their pw.x calculations in one job (one stage = one job), so a

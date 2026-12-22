@@ -2,29 +2,22 @@
 
 ``cp2k_surface``
     One facet (``surface_miller``): a slab of at least ``slab_thickness`` with
-    ``slab_vacuum`` of vacuum
-    (pymatgen SlabGenerator, symmetric non-polar terminations preferred; the helpers are
-    shared with the QE
-    and ABINIT engines), positions relaxed with CP2K (GEO_OPT; the request's k-point
-    density gives a single
-    k-point along the normal). ::
+    ``slab_vacuum`` of vacuum (pymatgen SlabGenerator, symmetric non-polar terminations
+    preferred; the helpers are shared with the QE and ABINIT engines), positions relaxed
+    with CP2K (GEO_OPT; the request's k-point density gives a single k-point along the
+    normal). ::
 
         γ = (E_slab − N·ε_bulk) / 2A
 
-    with ε_bulk the energy per atom of the oriented bulk cell at the same settings. Work
-    function
-    Φ = V_vacuum − E_F from the planar average along the normal of CP2K's Hartree
-    potential cube (the potential
-    energy of an electron in the field of all charges) of the relaxed slab. Asymmetric
-    slabs and adsorbate
-    calculations use CP2K's surface dipole correction along c. With an ``adsorbate``:
-    adsorption energies at
+    with ε_bulk the energy per atom of the oriented bulk cell at the same settings. Work function
+    Φ = V_vacuum − E_F from the planar average along the normal of CP2K's Hartree potential cube (the potential
+    energy of an electron in the field of all charges) of the relaxed slab. Asymmetric slabs and adsorbate
+    calculations use CP2K's surface dipole correction along c. With an ``adsorbate``: adsorption energies at
     the top, bridge and hollow sites, lower half of the slab fixed::
 
         E_ads = E(slab + adsorbate) − E(slab) − E(adsorbate reference)
 
-references: half the diatomic molecule for H, N, O, the free molecule for OH, CO,
-H2O.
+    references: half the diatomic molecule for H, N, O, the free molecule for OH, CO, H2O.
 """
 
 from __future__ import annotations

@@ -5,8 +5,7 @@ Skipped unless ``MPP_REAL_WORKFLOW_USER`` names an administrator of a deployed p
 Run from the checkout of that deployment, with its backend environment and .env:
 
     MPP_REAL_WORKFLOW_USER=admin .venv-backend/bin/python -m pytest tests/real -v
-    MPP_REAL_WORKFLOW_USER=admin MPP_REAL_WORKFLOW_PROGRAMS=qe,cp2k
-    MPP_REAL_WORKFLOW_PROPERTIES=static,dos \\
+    MPP_REAL_WORKFLOW_USER=admin MPP_REAL_WORKFLOW_PROGRAMS=qe,cp2k MPP_REAL_WORKFLOW_PROPERTIES=static,dos \\
         .venv-backend/bin/python -m pytest tests/real -v
 
 Each test submits the calculation, waits (``MPP_REAL_WORKFLOW_TIMEOUT_HOURS``, default

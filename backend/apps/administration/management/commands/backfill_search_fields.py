@@ -1,10 +1,8 @@
 """Fill the results-browser search fields on calculations created before they existed
 (next.md C1).
 
-    python backend/manage.py backfill_search_fields            # material.elements /
-    reduced_formula
-    python backend/manage.py backfill_search_fields --results  # also result_summary of
-    finished calculations
+    python backend/manage.py backfill_search_fields            # material.elements / reduced_formula
+    python backend/manage.py backfill_search_fields --results  # also result_summary of finished calculations
 
 Idempotent. ``--results`` reads job outputs through jobflow-remote (like opening the
 Results tab), so it needs the queue database and can take a while.

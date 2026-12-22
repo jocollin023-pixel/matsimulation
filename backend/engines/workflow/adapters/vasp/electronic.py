@@ -2,26 +2,22 @@
 
 ``vasp_pdos``
     One SCF on the denser ``dos_kspacing`` mesh with site- and lm-projections (``LORBIT
-    = 11``, ``NEDOS = 3001``):
-    pymatgen's CompleteDos (total, element- and orbital-projected DOS) and, when the
-    ``bader`` program is
-    installed, Bader charges from the all-electron density (``LAECHG``).
+    = 11``, ``NEDOS = 3001``): pymatgen's CompleteDos (total, element- and
+    orbital-projected DOS) and, when the ``bader`` program is installed, Bader charges
+    from the all-electron density (``LAECHG``).
 ``vasp_charge``
     Real-space fields on VASP's FFT grid: electron density and spin density (CHGCAR),
-    electrostatic potential
-    (``LVHAR``: ionic + Hartree, LOCPOT) and the electron localization function
-    (``LELF``, ELFCAR), with planar
-    averages and cube files; Bader charges (if installed) and the site moments.
+    electrostatic potential (``LVHAR``: ionic + Hartree, LOCPOT) and the electron
+    localization function (``LELF``, ELFCAR), with planar averages and cube files; Bader
+    charges (if installed) and the site moments.
 ``vasp_transport``
     One non-spin-polarized SCF on the dense mesh; the eigenvalues on the irreducible
-    k-points go through
-    BoltzTraP2 and the constant relaxation-time Boltzmann equation
+    k-points go through BoltzTraP2 and the constant relaxation-time Boltzmann equation
     (:func:`analysis.transport.boltzmann`).
 ``vasp_soc_bands``
     A scalar-relativistic SCF, then two non-self-consistent band paths from its density
-    (``ICHARG = 11``): without
-    and with spin-orbit coupling (``LSORBIT``, ``vasp_ncl``, twice the bands), so both
-    gaps share the density.
+    (``ICHARG = 11``): without and with spin-orbit coupling (``LSORBIT``, ``vasp_ncl``,
+    twice the bands), so both gaps share the density.
 """
 
 from __future__ import annotations

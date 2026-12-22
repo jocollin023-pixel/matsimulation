@@ -11,18 +11,14 @@ The consumer opens the notebook's Jupyter session (its kernel keeps running betw
 connections until idle-culled) and a WebSocket to the kernel's channels on the Jupyter
 Server, and translates:
 
-browser -> server  ``{"type": "execute", "cell_id", "code"}``, ``{"type":
-                   "interrupt"}``,
+browser -> server  ``{"type": "execute", "cell_id", "code"}``, ``{"type": "interrupt"}``,
                    ``{"type": "restart"}``, ``{"type": "save", "notebook"}``, ``{"type":
                    "ping"}``
-server -> browser  ``notebook`` (the saved .ipynb, on connect), ``kernel`` (state:
-                   starting, idle, busy,
+server -> browser  ``notebook`` (the saved .ipynb, on connect), ``kernel`` (state: starting, idle, busy,
                    restarting, dead), ``execute_input`` (cell_id, execution_count),
-                   ``output`` (cell_id, an
-                   nbformat output), ``clear`` (cell_id, wait), ``done`` (cell_id,
-                   status,
-                   execution_count), ``saved`` (last_modified), ``error`` (message),
-                   ``pong``
+                   ``output`` (cell_id, an nbformat output), ``clear`` (cell_id, wait),
+                   ``done`` (cell_id, status, execution_count), ``saved``
+                   (last_modified), ``error`` (message), ``pong``
 
 Outputs are nbformat outputs (stream, execute_result, display_data, error), so the
 browser keeps the notebook in .ipynb form and saving sends it back unchanged.

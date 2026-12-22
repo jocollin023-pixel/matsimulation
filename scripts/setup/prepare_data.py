@@ -2,35 +2,24 @@
 """Download and prepare the programs' data in ONE folder of the project: <MPP_DATA>
 (default <checkout>/data).
 
-    python3 scripts/setup/prepare_data.py --all                       # QE, ABINIT, CP2K
-    (downloads)
+    python3 scripts/setup/prepare_data.py --all                       # QE, ABINIT, CP2K (downloads)
     python3 scripts/setup/prepare_data.py --qe --abinit
     python3 scripts/setup/prepare_data.py --cp2k --cp2k-source ~/cp2k-2024.1/data
-    python3 scripts/setup/prepare_data.py --vasp-potcars /path/to/potpaw_PBE.54     #
-    licensed, never downloaded
+    python3 scripts/setup/prepare_data.py --vasp-potcars /path/to/potpaw_PBE.54     # licensed, never downloaded
     python3 scripts/setup/prepare_data.py --status
 
 Layout (the generated mpp-env.sh / pmgrc.yaml point the jobs here;
 docs/programs-and-data.md):
 
-    data/qe/SSSP_efficiency/            SSSP 1.3.0 PBE efficiency   (QE methods pbe,
-                                        pbesol)
-    data/qe/SSSP_precision/             SSSP 1.3.0 PBE precision    (QE method
-                                        pbe_precision)
-    data/qe/PseudoDojo_NC_SR_PBE/       --qe-extra: norm-conserving (optics, Raman:
-                                        nc_pseudo_family)
-    data/qe/PseudoDojo_NC_FR_PBE/       --qe-extra: fully relativistic (anisotropy:
-                                        fr_pseudo_family)
-    data/abinit/pseudos/                PseudoDojo ONCVPSP PBE and PBEsol tables (abipy,
-                                        ABIPY_PSREPOS_ROOT)
-    data/cp2k/raw/                      CP2K basis sets and GTH potentials (from the
-                                        CP2K source or GitHub)
-    data/cp2k/pmg/                      the same converted for pymatgen
-                                        (PMG_CP2K_DATA_DIR)
-    data/vasp/potcars/POT_GGA_PAW_PBE_54/   POTCARs in pymatgen's layout
-                                            (PMG_VASP_PSP_DIR)
-    data/downloads/                     the downloaded archives (cache;
-                                        --clean-downloads removes it)
+    data/qe/SSSP_efficiency/            SSSP 1.3.0 PBE efficiency   (QE methods pbe, pbesol)
+    data/qe/SSSP_precision/             SSSP 1.3.0 PBE precision    (QE method pbe_precision)
+    data/qe/PseudoDojo_NC_SR_PBE/       --qe-extra: norm-conserving (optics, Raman: nc_pseudo_family)
+    data/qe/PseudoDojo_NC_FR_PBE/       --qe-extra: fully relativistic (anisotropy: fr_pseudo_family)
+    data/abinit/pseudos/                PseudoDojo ONCVPSP PBE and PBEsol tables (abipy, ABIPY_PSREPOS_ROOT)
+    data/cp2k/raw/                      CP2K basis sets and GTH potentials (from the CP2K source or GitHub)
+    data/cp2k/pmg/                      the same converted for pymatgen (PMG_CP2K_DATA_DIR)
+    data/vasp/potcars/POT_GGA_PAW_PBE_54/   POTCARs in pymatgen's layout (PMG_VASP_PSP_DIR)
+    data/downloads/                     the downloaded archives (cache; --clean-downloads removes it)
     data/MANIFEST.json                  what was installed, from where, with checksums
 
 Needs internet access for the downloads (only on the machine that runs it; on a cluster

@@ -4,8 +4,7 @@ docs/windows-backend.md).
 Run it on the head node as the service account, with the WORKER environment's python:
 
     /opt/mpplatform/worker-env/bin/python scripts/deploy/check_cluster_side.py
-    /opt/mpplatform/worker-env/bin/python scripts/deploy/check_cluster_side.py --project
-    mp_prod --partition materials
+    /opt/mpplatform/worker-env/bin/python scripts/deploy/check_cluster_side.py --project mp_prod --partition materials
 
 Only the jobflow-remote/atomate2 packages are needed (no Django, no .env). It checks:
 - the worker environment, with package versions compared to requirements/worker.txt

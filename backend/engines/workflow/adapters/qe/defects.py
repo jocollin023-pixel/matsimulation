@@ -2,28 +2,21 @@
 
 ``qe_defects``
     Neutral vacancies (every symmetry-inequivalent site), self-interstitials (host
-    elements at the largest
-    empty spaces of the cell) and, when a dopant is chosen, substitutions and dopant
-    interstitials, in a
-    supercell whose widths are at least ``defect_min_length``. Positions are relaxed at
-    fixed cell. Formation
-    energies::
+    elements at the largest empty spaces of the cell) and, when a dopant is chosen,
+    substitutions and dopant interstitials, in a supercell whose widths are at least
+    ``defect_min_length``. Positions are relaxed at fixed cell. Formation energies::
 
         E_f = E(defect) − E(host) − Σᵢ nᵢ μᵢ        (nᵢ > 0 added, nᵢ < 0 removed)
 
-    with each μᵢ the energy per atom of the element's reference phase (element-rich
-    limit; the same
-    references as the formation-energy property). Charged defects (and their finite-size
-    corrections) are
+    with each μᵢ the energy per atom of the element's reference phase (element-rich limit; the same
+    references as the formation-energy property). Charged defects (and their finite-size corrections) are
     not computed.
 
 ``qe_migration``
     Vacancy migration barriers by the climbing-image nudged elastic band: for up to
-    ``MAX_HOPS``
-    inequivalent sites, a neighbour of the same element hops into the vacancy. End
-    points are relaxed,
-    ``neb_images`` intermediate images are optimized until the NEB forces fall below
-    ``neb_fmax``.
+    ``MAX_HOPS`` inequivalent sites, a neighbour of the same element hops into the
+    vacancy. End points are relaxed, ``neb_images`` intermediate images are optimized
+    until the NEB forces fall below ``neb_fmax``.
 """
 
 from __future__ import annotations

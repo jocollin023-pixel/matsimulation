@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Render every configuration file of the platform from ONE site file (site/site.conf).
 
-    python3 scripts/setup/configure.py                  # render site/generated/, update
-                                                        .env
+    python3 scripts/setup/configure.py                  # render site/generated/, update .env
     python3 scripts/setup/configure.py --check          # only show what would change
     python3 scripts/setup/configure.py --site other.conf
 
@@ -10,23 +9,17 @@ Standard library only, so it runs before any virtual environment exists. Re-run 
 every change to site.conf; it is idempotent. docs/programs-and-data.md describes the
 files.
 
-Reads:   site/site.conf (template: deploy/site.conf.example), .env (secrets, MongoDB
-         password)
+Reads:   site/site.conf (template: deploy/site.conf.example), .env (secrets, MongoDB password)
 Writes:  <MPP_ETC> (default site/generated/):
            mpp-env.sh            sourced by every job (worker pre_run) and the Runner
-           programs/<id>.sh      sourced by the jobs of each program (the standard
-                                 exec_config)
-           jfremote/mp_prod.yaml the jobflow-remote project (from
-           deploy/jfremote/mp_prod.yaml), mode 600
-           runner.env            the Runner's environment (project, SBATCH_*, worker
-                                 environment)
+           programs/<id>.sh      sourced by the jobs of each program (the standard exec_config)
+           jfremote/mp_prod.yaml the jobflow-remote project (from deploy/jfremote/mp_prod.yaml), mode 600
+           runner.env            the Runner's environment (project, SBATCH_*, worker environment)
            atomate2.yaml         copy of deploy/atomate2.yaml
            pmgrc.yaml            pymatgen data directories (PMG_CONFIG_FILE)
            systemd/*.service     the four user units (from deploy/systemd/)
-           nginx-mpplatform.conf the nginx site (HTTPS proxy), installed by the setup
-           scripts
-         .env: only the keys listed in ENV_KEYS (backup .env.bak-<time> first); secrets
-         are kept,
+           nginx-mpplatform.conf the nginx site (HTTPS proxy), installed by the setup scripts
+         .env: only the keys listed in ENV_KEYS (backup .env.bak-<time> first); secrets are kept,
                and created when missing.
 """
 

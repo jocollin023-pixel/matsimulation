@@ -2,25 +2,20 @@
 
 ``cp2k_magnetic``
     Collinear configurations at fixed geometry (orderings shared with the Quantum
-    ESPRESSO and ABINIT engines):
-    non-magnetic (restricted Kohn-Sham), ferromagnetic and antiferromagnetic
-    (alternating planes along a, b, c;
-    checkerboard), unrestricted Kohn-Sham with starting moments as separate atomic kinds
-    (``MAGNETIZATION``) and
+    ESPRESSO and ABINIT engines): non-magnetic (restricted Kohn-Sham), ferromagnetic and
+    antiferromagnetic (alternating planes along a, b, c; checkerboard), unrestricted
+    Kohn-Sham with starting moments as separate atomic kinds (``MAGNETIZATION``) and
     Fermi-Dirac smearing so that the moments can relax. Moments from the Mulliken spin
-    populations. Energies per
-    magnetic atom relative to FM, the ground state, its spin density (cube file) and the
-    nearest-neighbour
-    exchange J₁ by energy mapping (:mod:`analysis.magnetism`).
+    populations. Energies per magnetic atom relative to FM, the ground state, its spin
+    density (cube file) and the nearest-neighbour exchange J₁ by energy mapping
+    (:mod:`analysis.magnetism`).
 
 ``cp2k_hubbard``
     Two spin-polarized ground states with the same settings: plain DFT (U = 0) and DFT+U
-    (Dudarev, U_eff = U − J
-    on the d shell of transition metals and the f shell of lanthanides and actinides,
-    Mulliken projection,
-    ``PLUS_U_METHOD MULLIKEN``), in a Γ-point supercell at least ``gamma_min_length``
-    wide: energies, band gaps
-    and the magnetic moments, with the change of the gap and moments with U.
+    (Dudarev, U_eff = U − J on the d shell of transition metals and the f shell of
+    lanthanides and actinides, Mulliken projection, ``PLUS_U_METHOD MULLIKEN``), in a
+    Γ-point supercell at least ``gamma_min_length`` wide: energies, band gaps and the
+    magnetic moments, with the change of the gap and moments with U.
 """
 
 from __future__ import annotations

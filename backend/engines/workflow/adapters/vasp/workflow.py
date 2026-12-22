@@ -2,67 +2,38 @@
 
 Stage to atomate2 maker:
 
-| stage               | atomate2
-                      |
+| stage               | atomate2                                                        |
 |---------------------|-----------------------------------------------------------------|
-| relax               | ``RelaxMaker`` (ISIF=3 full relaxation)
-                      |
-| static              | ``StaticMaker`` on the relaxed structure (``prev_dir`` = relax)
-                      |
-| nscf_line           | ``NonSCFMaker(mode="line")`` from the static run
-                      |
-| nscf_uniform        | ``NonSCFMaker(mode="uniform")`` from the static run
-                      |
-| phonon_displacement | ``PhononMaker`` displacements (relax supplied by our stage)
-|
-| phonon_analysis     | ``PhononMaker``'s ``generate_frequencies_eigenvectors`` job
-                      |
-| nscf_optics         | ``NonSCFMaker`` with ``optics=True`` (LOPTICS) from the static
-                      |
-| dielectric          | ``DielectricMaker`` (DFPT, LEPSILON) on the relaxed structure
-                      |
-| elastic_deformation | ``ElasticMaker`` strained fixed-cell relaxations (runtime jobs)
-|
-| elastic_analysis    | ``ElasticMaker``'s ``fit_elastic_tensor`` job
-                      |
+| relax               | ``RelaxMaker`` (ISIF=3 full relaxation)                         |
+| static              | ``StaticMaker`` on the relaxed structure (``prev_dir`` = relax) |
+| nscf_line           | ``NonSCFMaker(mode="line")`` from the static run                |
+| nscf_uniform        | ``NonSCFMaker(mode="uniform")`` from the static run             |
+| phonon_displacement | ``PhononMaker`` displacements (relax supplied by our stage)     |
+| phonon_analysis     | ``PhononMaker``'s ``generate_frequencies_eigenvectors`` job     |
+| nscf_optics         | ``NonSCFMaker`` with ``optics=True`` (LOPTICS) from the static  |
+| dielectric          | ``DielectricMaker`` (DFPT, LEPSILON) on the relaxed structure   |
+| elastic_deformation | ``ElasticMaker`` strained fixed-cell relaxations (runtime jobs) |
+| elastic_analysis    | ``ElasticMaker``'s ``fit_elastic_tensor`` job                   |
 | eos_deformation     | ``EosMaker`` fixed-cell relaxations at six volumes             |
 | eos_analysis        | ``EosMaker``'s post-processing (Birch-Murnaghan fits)          |
-| pdos                | ``vasp_pdos``: LORBIT = 11 projected DOS, Bader (electronic)
-                      |
-| charge              | ``vasp_charge``: CHGCAR, LOCPOT, ELFCAR fields (electronic)
-                      |
-| energetics          | ``vasp_energetics``: atoms, references, formation (basic)
-                      |
-| surface             | ``vasp_surface``: surface energy, work function (basic)
-                      |
-| qha                 | ``vasp_qha``: phonons at several volumes, phonopy QHA (basic)
-                      |
-| thermal_conductivity| ``vasp_thermal_conductivity``: phono3py BTE (basic)
-|
-| dfpt                | ``vasp_dfpt``: IBRION = 8 modes, IR, Raman (response)
-                      |
-| md                  | ``vasp_md``: NVT/NPT/NVE MD, g(r), MSD, diffusion (dynamics)
-                      |
-| magnetic            | ``vasp_magnetic``: NM/FM/AFM orderings, J₁ (correlated)
-                      |
-| magnetic_anisotropy | ``vasp_magnetic_anisotropy``: force-theorem MAE (correlated)
-|
-| hubbard             | ``vasp_hubbard``: DFT+U against U = 0 (correlated)
-                      |
-| defects             | ``vasp_defects``: charged point defects and levels (defects)
-                      |
-| migration           | ``vasp_migration``: CI-NEB vacancy hops (defects)
-                      |
-| transport           | ``vasp_transport``: dense-mesh eigenvalues, BoltzTraP2
-                      |
-| soc_bands           | ``vasp_soc_bands``: bands with and without SOC (electronic)
-                      |
-| polarization        | ``vasp_polarization``: LCALCPOL Berry phase (response)
-                      |
-| gw                  | ``vasp_gw``: SCF, exact diagonalization, EVGW0 (correlated)
-                      |
-| bse                 | ``vasp_bse``: G₀W₀ then ALGO = BSE (correlated)
-                      |
+| pdos                | ``vasp_pdos``: LORBIT = 11 projected DOS, Bader (electronic)    |
+| charge              | ``vasp_charge``: CHGCAR, LOCPOT, ELFCAR fields (electronic)     |
+| energetics          | ``vasp_energetics``: atoms, references, formation (basic)       |
+| surface             | ``vasp_surface``: surface energy, work function (basic)         |
+| qha                 | ``vasp_qha``: phonons at several volumes, phonopy QHA (basic)   |
+| thermal_conductivity| ``vasp_thermal_conductivity``: phono3py BTE (basic)             |
+| dfpt                | ``vasp_dfpt``: IBRION = 8 modes, IR, Raman (response)           |
+| md                  | ``vasp_md``: NVT/NPT/NVE MD, g(r), MSD, diffusion (dynamics)    |
+| magnetic            | ``vasp_magnetic``: NM/FM/AFM orderings, J₁ (correlated)         |
+| magnetic_anisotropy | ``vasp_magnetic_anisotropy``: force-theorem MAE (correlated)    |
+| hubbard             | ``vasp_hubbard``: DFT+U against U = 0 (correlated)              |
+| defects             | ``vasp_defects``: charged point defects and levels (defects)    |
+| migration           | ``vasp_migration``: CI-NEB vacancy hops (defects)               |
+| transport           | ``vasp_transport``: dense-mesh eigenvalues, BoltzTraP2          |
+| soc_bands           | ``vasp_soc_bands``: bands with and without SOC (electronic)     |
+| polarization        | ``vasp_polarization``: LCALCPOL Berry phase (response)          |
+| gw                  | ``vasp_gw``: SCF, exact diagonalization, EVGW0 (correlated)     |
+| bse                 | ``vasp_bse``: G₀W₀ then ALGO = BSE (correlated)                 |
 
 Shared stages are built once: band structure, DOS and optics start from the same
 static job; phonons, elastic, EOS and dielectric start from the same relaxation

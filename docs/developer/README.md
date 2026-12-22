@@ -43,6 +43,30 @@ Read them in this order:
 | Property engines per program | [docs/modeling program/](../modeling%20program/) |
 | Python Lab (JupyterLab) operations | [lab-operations.md](../project%20overview/lab-operations.md) |
 
+## Code style
+
+Formatting is Black at 88 columns (`pyproject.toml`); ruff checks the rest (`ruff.toml`, same
+line length). Run both before committing:
+
+```bash
+black . && ruff check .
+# the host scripts that must run on Python 3.8 are excluded above; format them with
+black --target-version py38 hpc/ jupyter/pypi_index/ scripts/deploy/publish_to_private_pypi.py
+```
+
+Dash pages and views follow a few conventions, so a component tree reads top to bottom:
+
+- **Data first, then UI.** Options, labels, rows and figures are computed into named variables;
+  the component tree is built from them, with no logic inside it.
+- **Named parts.** A card, toolbar, filter row or table row that has more than a few children
+  is its own small function (`_filters_card()`, `_package_row(package, ...)`), and the page
+  function assembles them.
+- **One component per line**, with trailing commas; no deeply nested inline comprehensions.
+- **IDs never change** in a refactor: callbacks and tests depend on them.
+
+To check that a layout refactor changed nothing visible, render the component before and after
+(`json.dumps(component, cls=plotly.utils.PlotlyJSONEncoder)`) and compare the output.
+
 ## Tests
 
 ```bash

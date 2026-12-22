@@ -3,35 +3,28 @@
 
 ``abinit_magnetic``
     Collinear configurations at fixed geometry (orderings shared with the Quantum
-    ESPRESSO engine): non-magnetic,
-    ferromagnetic and antiferromagnetic (alternating planes along a, b, c;
-    checkerboard), starting moments
-    through ``spinat``; moments read from DEN.nc with abipy (sphere integration).
-    Energies per magnetic atom
+    ESPRESSO engine): non-magnetic, ferromagnetic and antiferromagnetic (alternating
+    planes along a, b, c; checkerboard), starting moments through ``spinat``; moments
+    read from DEN.nc with abipy (sphere integration). Energies per magnetic atom
     relative to FM, the ground state, the spin density of the ground state (cube file)
-    and the nearest-neighbour
-    exchange constant J₁ by energy mapping onto a Heisenberg model H = −Σ_<ij> J Sᵢ·Sⱼ
-    (each pair once)::
+    and the nearest-neighbour exchange constant J₁ by energy mapping onto a Heisenberg
+    model H = −Σ_<ij> J Sᵢ·Sⱼ (each pair once)::
 
         E_AFM − E_FM = N_mag · z_opp · J · S²
 
-    with z_opp the nearest magnetic neighbours of opposite spin per magnetic atom in the
-    AFM cell and S = m/2
-    from the FM moment; one estimate per ordering (they differ when longer-range
-    couplings matter).
+    with z_opp the nearest magnetic neighbours of opposite spin per magnetic atom in the AFM cell and S = m/2
+    from the FM moment; one estimate per ordering (they differ when longer-range couplings matter).
 
 ``abinit_magnetic_anisotropy``
     Non-collinear runs with spin-orbit coupling (``nspinor 2``, ``nspden 4``, fully
-    relativistic
-    pseudopotentials ``fr_pseudos``), moments started along [001], [100], [110] and
-    [111] (crystal directions):
-    energies, easy and hard axes and the magnetic anisotropy energy (MAE).
+    relativistic pseudopotentials ``fr_pseudos``), moments started along [001], [100],
+    [110] and [111] (crystal directions): energies, easy and hard axes and the magnetic
+    anisotropy energy (MAE).
 
 ``abinit_soc_bands``
     Spin-orbit-coupled band structure along the high-symmetry path (SCF + non-SCF with
-    ``nspinor 2``) next to
-    the scalar-relativistic one at the same settings: SOC-split bands, gaps with and
-    without SOC.
+    ``nspinor 2``) next to the scalar-relativistic one at the same settings: SOC-split
+    bands, gaps with and without SOC.
 """
 
 from __future__ import annotations

@@ -136,10 +136,11 @@ def test_user_search_and_detail(admin, make_user):
         "bob", full_name="Bob Builder", company="Quantum Corp", position="Engineer"
     )
     make_user("carol", full_name="Carol", company="Acme", position="Physicist")
-    names = lambda q: {  # noqa: E731
-        u["username"]
-        for u in client.get(f"{ADMIN}/users/", {"search": q}).json()["results"]
-    }
+
+    def names(query):
+        results = client.get(f"{ADMIN}/users/", {"search": query}).json()["results"]
+        return {user["username"] for user in results}
+
     assert (
         names("quantum") == {"bob"}
         and names("physic") == {"carol"}

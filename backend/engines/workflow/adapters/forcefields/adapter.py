@@ -2,8 +2,7 @@
 
 Every stage runs as one process. Core-hours per job::
 
-base(stage) x (atoms/ref)^size_exponent        (phonon supercells use the supercell
-size)
+    base(stage) x (atoms/ref)^size_exponent        (phonon supercells use the supercell size)
 """
 
 from __future__ import annotations

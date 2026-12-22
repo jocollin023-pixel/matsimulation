@@ -9,17 +9,12 @@ HPC Monitor, Simulation Center and Results Explorer. The server extension
 Configuration (``jupyter_server_config.py``, or the environment variables in brackets)::
 
     c.MppLab.projects_root = "~/mpp/projects"           # [MPP_PROJECTS_ROOT]
-    c.MppLab.index_url = "http://pypi-host:8080/simple/"  # [MPP_INDEX_URL] private PyPI
-                                                          (PEP 503 index)
-    c.MppLab.shared_envs_root = "/shared/sw/envs"         # [MPP_SHARED_ENVS]
-                                                          admin-managed shared
-                                                          environments
-    c.MppLab.base_python = "/usr/bin/python3.12"          # [MPP_BASE_PYTHON] same path
-                                                          on every node
+    c.MppLab.index_url = "http://pypi-host:8080/simple/"  # [MPP_INDEX_URL] private PyPI (PEP 503 index)
+    c.MppLab.shared_envs_root = "/shared/sw/envs"         # [MPP_SHARED_ENVS] admin-managed shared environments
+    c.MppLab.base_python = "/usr/bin/python3.12"          # [MPP_BASE_PYTHON] same path on every node
     c.MppLab.max_env_mb = 4096
     c.MppLab.slurm_bin = "/usr/bin"
-    # platform: MPP_PLATFORM_API_URL + MPP_PLATFORM_TOKEN (set by the hub; the token is
-    removed from the env)
+    # platform: MPP_PLATFORM_API_URL + MPP_PLATFORM_TOKEN (set by the hub; the token is removed from the env)
 """
 
 from __future__ import annotations
