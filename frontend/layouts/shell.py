@@ -126,6 +126,21 @@ def admin_nav() -> html.Div:
     )
 
 
+def _logout_button(button_id: str) -> html.Button:
+    return html.Button(
+        icon("logout"),
+        id=button_id,
+        n_clicks=0,
+        title="Log out",
+        className="msp-icon-btn",
+        **{"aria-label": "Log out"},
+    )
+
+
+def _role_label(user: dict) -> str:
+    return ROLE_LABELS.get(user.get("role"), user.get("role"))
+
+
 def home_header(user: dict) -> html.Header:
     """Header of the landing page for a logged-in user (shown on ``/`` only, see
     home_mode)."""
@@ -137,69 +152,62 @@ def home_header(user: dict) -> html.Header:
         className="msp-icon-btn msp-theme-toggle",
         **{"aria-label": "Switch light or dark theme"},
     )
-    return html.Header(
+    workspace_link = dcc.Link(
+        dbc.Button("Workspace ↗", color="primary", size="sm"),
+        href="/dashboard",
+    )
+    admin_link = None
+    if user.get("role") == "admin":
+        admin_link = dcc.Link(
+            dbc.Button("Administration", color="outline-secondary", size="sm"),
+            href="/admin",
+        )
+    user_name = html.Span(
+        user.get("full_name") or user.get("username"),
+        className="small text-muted",
+    )
+    actions = html.Div(
         [
-            brand(),
-            html.Div(
-                [
-                    dcc.Link(
-                        dbc.Button("Workspace ↗", color="primary", size="sm"),
-                        href="/dashboard",
-                    ),
-                    (
-                        dcc.Link(
-                            dbc.Button(
-                                "Administration", color="outline-secondary", size="sm"
-                            ),
-                            href="/admin",
-                        )
-                        if user.get("role") == "admin"
-                        else None
-                    ),
-                    html.Span(
-                        user.get("full_name") or user.get("username"),
-                        className="small text-muted",
-                    ),
-                    toggle,
-                    html.Button(
-                        icon("logout"),
-                        id="logout-button-home",
-                        n_clicks=0,
-                        title="Log out",
-                        className="msp-icon-btn",
-                        **{"aria-label": "Log out"},
-                    ),
-                ],
-                className="d-flex align-items-center gap-3",
-            ),
+            workspace_link,
+            admin_link,
+            user_name,
+            toggle,
+            _logout_button("logout-button-home"),
         ],
+        className="d-flex align-items-center gap-3",
+    )
+    return html.Header(
+        [brand(), actions],
         className="msp-landing-nav msp-landing msp-home-header",
+    )
+
+
+def _public_header() -> html.Header:
+    # the theme switch sits at the right end of the header
+    actions = html.Div(
+        [
+            dcc.Link("Log in", href="/login", className="text-reset"),
+            dcc.Link(
+                dbc.Button("Get started", color="primary", size="sm"),
+                href="/register",
+            ),
+            theme_toggle(),
+        ],
+        className="d-flex align-items-center gap-3",
+    )
+    return html.Header(
+        [brand(), actions],
+        className="msp-landing-nav msp-landing",
     )
 
 
 def navbar(user: dict | None, nav: list[dict] | None = None):
     """The sidebar for a logged-in user, or the public header otherwise."""
     if not user:
-        return html.Header(
-            [
-                brand(),
-                html.Div(
-                    # the theme switch sits at the right end of the header
-                    [
-                        dcc.Link("Log in", href="/login", className="text-reset"),
-                        dcc.Link(
-                            dbc.Button("Get started", color="primary", size="sm"),
-                            href="/register",
-                        ),
-                        theme_toggle(),
-                    ],
-                    className="d-flex align-items-center gap-3",
-                ),
-            ],
-            className="msp-landing-nav msp-landing",
-        )
+        return _public_header()
+
     entries = nav if nav is not None else services.nav_entries()
-    links = [_nav_link(e["label"], e["path"]) for e in entries]
+    links = [_nav_link(entry["label"], entry["path"]) for entry in entries]
     personal = [_nav_link("Account", "/account")]
     workspace = html.Div(
         [
@@ -213,109 +221,95 @@ def navbar(user: dict | None, nav: list[dict] | None = None):
     # Below 992 px the menu folds behind a "Menu" button (assets/40-nav.js toggles
     # .is-open and closes it again when a link is followed). On desktop the button is
     # hidden and the icon rail is used.
-    toggle = [
-        html.Button(
-            [icon("layers"), html.Span("Menu")],
-            type="button",
-            className="msp-nav-button",
-            title="Show or hide the menu",
-            **{"aria-label": "Show or hide the menu"},
-        )
-    ]
+    menu_button = html.Button(
+        [icon("layers"), html.Span("Menu")],
+        type="button",
+        className="msp-nav-button",
+        title="Show or hide the menu",
+        **{"aria-label": "Show or hide the menu"},
+    )
+    administration = admin_nav() if user.get("role") == "admin" else None
+    signed_in_as = html.Div(
+        f"{user.get('username')} · {_role_label(user)}",
+        className="msp-sidebar-foot",
+    )
     return html.Aside(
         [
-            html.Div([brand(), *toggle], className="msp-sidebar-head"),
+            html.Div([brand(), menu_button], className="msp-sidebar-head"),
             workspace,
-            admin_nav() if user.get("role") == "admin" else None,
-            html.Div(
-                f"{user.get('username')} ·"
-                f" {ROLE_LABELS.get(user.get('role'), user.get('role'))}",
-                className="msp-sidebar-foot",
-            ),
+            administration,
+            signed_in_as,
         ],
         className="msp-sidebar",
     )
 
 
+def _area_switch_links(user: dict) -> list:
+    """Admins switch areas from the header: "Administration" in the workspace,
+    "Workspace" in admin pages (CSS shows the one that applies)."""
+    if user.get("role") != "admin":
+        return []
+    administration = dcc.Link(
+        dbc.Button(
+            [icon("shield"), "Administration"],
+            color="outline-secondary",
+            size="sm",
+        ),
+        href="/admin",
+        className="msp-admin-link",
+    )
+    workspace = dcc.Link(
+        dbc.Button(
+            [icon("overview"), "Workspace"],
+            color="outline-primary",
+            size="sm",
+        ),
+        href="/dashboard",
+        className="msp-workspace-link",
+    )
+    return [administration, workspace]
+
+
 def topbar(user: dict) -> html.Header:
     name = user.get("full_name") or user.get("username")
-    return html.Header(
+    breadcrumbs = html.Div(
         [
-            html.Div(
-                [
-                    html.Span("Workspace", className="crumb-workspace"),
-                    html.Span("Administration", className="crumb-admin"),
-                    html.Span("/", className="sep"),
-                    html.Span(id="msp-crumb", className="here"),
-                ],
-                className="msp-crumbs",
-            ),
-            html.Div(
-                [
-                    # Unread-messages badge (next.md B3), polled by
-                    # callbacks/messages.unread_badge.
-                    dcc.Interval(id="nav-unread-poll", interval=30_000, n_intervals=0),
-                    dcc.Link(
-                        dbc.Badge(
-                            id="nav-unread-messages",
-                            color="danger",
-                            pill=True,
-                            title="Unread messages",
-                        ),
-                        href="/messages",
-                        className="text-decoration-none",
-                    ),
-                    # admins switch areas from the header: "Administration" in the
-                    # workspace, "Workspace" in admin pages
-                    *(
-                        [
-                            dcc.Link(
-                                dbc.Button(
-                                    [icon("shield"), "Administration"],
-                                    color="outline-secondary",
-                                    size="sm",
-                                ),
-                                href="/admin",
-                                className="msp-admin-link",
-                            ),
-                            dcc.Link(
-                                dbc.Button(
-                                    [icon("overview"), "Workspace"],
-                                    color="outline-primary",
-                                    size="sm",
-                                ),
-                                href="/dashboard",
-                                className="msp-workspace-link",
-                            ),
-                        ]
-                        if user.get("role") == "admin"
-                        else []
-                    ),
-                    html.Div(
-                        [
-                            name,
-                            html.Small(
-                                ROLE_LABELS.get(user.get("role"), user.get("role"))
-                            ),
-                        ],
-                        className="msp-user-name",
-                    ),
-                    # every header: the theme switch just before "Log out"
-                    theme_toggle(),
-                    html.Button(
-                        icon("logout"),
-                        id="logout-button",
-                        n_clicks=0,
-                        title="Log out",
-                        className="msp-icon-btn",
-                        **{"aria-label": "Log out"},
-                    ),
-                ],
-                className="msp-user",
-            ),
+            html.Span("Workspace", className="crumb-workspace"),
+            html.Span("Administration", className="crumb-admin"),
+            html.Span("/", className="sep"),
+            html.Span(id="msp-crumb", className="here"),
         ],
-        className="msp-topbar",
+        className="msp-crumbs",
     )
+    # Unread-messages badge (next.md B3), polled by callbacks/messages.unread_badge.
+    unread_poll = dcc.Interval(id="nav-unread-poll", interval=30_000, n_intervals=0)
+    unread_badge = dcc.Link(
+        dbc.Badge(
+            id="nav-unread-messages",
+            color="danger",
+            pill=True,
+            title="Unread messages",
+        ),
+        href="/messages",
+        className="text-decoration-none",
+    )
+    user_name = html.Div(
+        [name, html.Small(_role_label(user))],
+        className="msp-user-name",
+    )
+    user_area = html.Div(
+        [
+            unread_poll,
+            unread_badge,
+            *_area_switch_links(user),
+            user_name,
+            # every header: the theme switch just before "Log out"
+            theme_toggle(),
+            _logout_button("logout-button"),
+        ],
+        className="msp-user",
+    )
+    return html.Header([breadcrumbs, user_area], className="msp-topbar")
 
 
 def footer() -> html.Footer:

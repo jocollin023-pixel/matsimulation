@@ -1,5 +1,5 @@
 """Cluster status page (webapp.md 4.8): aggregated, read-only; refreshes only while
-open."""
+the page is open."""
 
 from __future__ import annotations
 
@@ -22,20 +22,30 @@ STATE_COLORS = {
 }
 
 
+GRAPH_CONFIG = {"displayModeBar": False}
+GRAPH_MARGIN = {"l": 10, "r": 10, "t": 10, "b": 10}
+PARTITION_COLUMNS = (
+    "Partition",
+    "Nodes",
+    "CPUs used",
+    "Free / total memory",
+    "Jobs",
+)
+
+
 def layout(**_):
     if not auth_session.is_logged_in():
         return login_required_notice()
+
+    header = page_header(
+        "Cluster",
+        icon="server",
+        eyebrow="Connected compute",
+        lead="Nodes, cores and the queue of your HPC cluster (read-only, aggregated).",
+    )
     return html.Div(
         [
-            page_header(
-                "Cluster",
-                icon="server",
-                eyebrow="Connected compute",
-                lead=(
-                    "Nodes, cores and the queue of your HPC cluster (read-only,"
-                    " aggregated)."
-                ),
-            ),
+            header,
             dcc.Interval(id="cluster-refresh", interval=REFRESH_MS, n_intervals=0),
             dcc.Loading(html.Div(id="cluster-body"), delay_show=600),
         ]
@@ -45,41 +55,43 @@ def layout(**_):
 def _card(label, value, note=None, tone=""):
     """The design system's stat card (same look as the dashboard): label, large
     number, optional note."""
+    note_line = None
+    if note:
+        note_line = html.Div(note, className=f"msp-stat-note {tone}")
+    body = dbc.CardBody(
+        [
+            html.Div(label, className="msp-stat-label"),
+            html.Div(value, className="msp-stat-value"),
+            note_line,
+        ]
+    )
     return dbc.Col(
-        dbc.Card(
-            dbc.CardBody(
-                [
-                    html.Div(label, className="msp-stat-label"),
-                    html.Div(value, className="msp-stat-value"),
-                    html.Div(note, className=f"msp-stat-note {tone}") if note else None,
-                ]
-            ),
-            className="h-100 msp-stat",
-        ),
+        dbc.Card(body, className="h-100 msp-stat"),
         xs=6,
         md=3,
         className="mb-3",
     )
 
 
-def cluster_view(data: dict) -> html.Div:
-    if not data.get("available"):
-        return dbc.Alert(
-            [
-                "Cluster information is unavailable: ",
-                data.get("reason", "unknown reason"),
-            ],
-            color="secondary",
-        )
-    cpus, queue, states = data["cpus"], data["queue"], data["node_states"]
-    used = round(100 * cpus["allocated"] / cpus["total"]) if cpus["total"] else 0
-    cards = dbc.Row(
+# --- data preparation -------------------------------------------------------------
+
+
+def _stat_cards(data: dict) -> dbc.Row:
+    cpus = data["cpus"]
+    queue = data["queue"]
+    states = data["node_states"]
+
+    used = 0
+    if cpus["total"]:
+        used = round(100 * cpus["allocated"] / cpus["total"])
+    state_summary = ", ".join(
+        f"{count} {state}" for state, count in states.items() if count
+    )
+    pending_note = "waiting for resources" if queue["pending"] else "nothing waiting"
+
+    return dbc.Row(
         [
-            _card(
-                "Nodes",
-                data["nodes_total"],
-                ", ".join(f"{n} {s}" for s, n in states.items() if n),
-            ),
+            _card("Nodes", data["nodes_total"], state_summary),
             _card(
                 "CPUs in use",
                 f"{cpus['allocated']} / {cpus['total']}",
@@ -92,155 +104,142 @@ def cluster_view(data: dict) -> html.Div:
                 "on the cluster",
                 "tone-green" if queue["running"] else "",
             ),
-            _card(
-                "Pending jobs",
-                queue["pending"],
-                "waiting for resources" if queue["pending"] else "nothing waiting",
-            ),
+            _card("Pending jobs", queue["pending"], pending_note),
         ]
     )
-    node_fig = go.Figure(
+
+
+def _node_state_figure(states: dict) -> go.Figure:
+    colors = [STATE_COLORS.get(state, "#adb5bd") for state in states]
+    figure = go.Figure(
         go.Bar(
             x=list(states.values()),
             y=list(states),
             orientation="h",
-            marker_color=[STATE_COLORS.get(s, "#adb5bd") for s in states],
+            marker_color=colors,
         )
     )
-    node_fig.update_layout(
-        height=220, margin={"l": 10, "r": 10, "t": 10, "b": 10}, xaxis_title="nodes"
-    )
-    parts = data["partitions"]
-    cpu_fig = go.Figure(
+    figure.update_layout(height=220, margin=GRAPH_MARGIN, xaxis_title="nodes")
+    return figure
+
+
+def _partition_cpu_figure(partitions: list[dict]) -> go.Figure:
+    names = [partition["partition"] for partition in partitions]
+    allocated = [partition["cpus_allocated"] for partition in partitions]
+    idle = [partition["cpus_idle"] for partition in partitions]
+    figure = go.Figure(
         [
-            go.Bar(
-                name="allocated",
-                x=[p["partition"] for p in parts],
-                y=[p["cpus_allocated"] for p in parts],
-                marker_color="#0a63d1",
-            ),
-            go.Bar(
-                name="idle",
-                x=[p["partition"] for p in parts],
-                y=[p["cpus_idle"] for p in parts],
-                marker_color="#5fb3a6",
-            ),
+            go.Bar(name="allocated", x=names, y=allocated, marker_color="#0a63d1"),
+            go.Bar(name="idle", x=names, y=idle, marker_color="#5fb3a6"),
         ]
     )
-    cpu_fig.update_layout(
+    figure.update_layout(
         barmode="stack",
         height=220,
-        margin={"l": 10, "r": 10, "t": 10, "b": 10},
+        margin=GRAPH_MARGIN,
         yaxis_title="CPUs",
         legend={"orientation": "h"},
     )
-    rows = [
-        html.Tr(
+    return figure
+
+
+def _partition_row(partition: dict, jobs_by_partition: dict) -> html.Tr:
+    name = partition["partition"]
+    if partition.get("default"):
+        name += " (default)"
+    free_gb = (partition["free_memory_mb"] or 0) / 1024
+    total_gb = (partition["memory_mb"] or 0) / 1024
+    job_counts = jobs_by_partition.get(partition["partition"], {})
+    jobs = ", ".join(f"{state}: {count}" for state, count in job_counts.items())
+    return html.Tr(
+        [
+            html.Td(name),
+            html.Td(partition["nodes"]),
+            html.Td(f"{partition['cpus_allocated']} / {partition['cpus_total']}"),
+            html.Td(f"{free_gb:.0f} / {total_gb:.0f} GB"),
+            html.Td(jobs or "—"),
+        ]
+    )
+
+
+def _pending_reasons(queue: dict):
+    reasons = queue.get("pending_reasons")
+    if not reasons:
+        return html.Div("None", className="small text-muted")
+    items = [html.Li(f"{reason}: {count}") for reason, count in reasons]
+    return html.Ul(items, className="small mb-0")
+
+
+def _freshness_note(data: dict) -> str:
+    as_of = fmt_time(data.get("as_of")) if data.get("as_of") else "?"
+    cached = " (cached)" if data.get("cached") else ""
+    return f"Data as of {as_of}{cached}. Refreshes every {REFRESH_MS // 1000} s."
+
+
+# --- UI ---------------------------------------------------------------------------
+
+
+def _graph_card(title: str, figure: go.Figure) -> dbc.Col:
+    card = dbc.Card(
+        [
+            dbc.CardHeader(title),
+            dbc.CardBody(dcc.Graph(figure=figure, config=GRAPH_CONFIG)),
+        ],
+        className="shadow-sm",
+    )
+    return dbc.Col(card, md=6, className="mb-3")
+
+
+def cluster_view(data: dict) -> html.Div:
+    if not data.get("available"):
+        return dbc.Alert(
             [
-                html.Td(p["partition"] + (" (default)" if p.get("default") else "")),
-                html.Td(p["nodes"]),
-                html.Td(f"{p['cpus_allocated']} / {p['cpus_total']}"),
-                html.Td(
-                    f"{(p['free_memory_mb'] or 0) / 1024:.0f} /"
-                    f" {(p['memory_mb'] or 0) / 1024:.0f} GB"
-                ),
-                html.Td(
-                    ", ".join(
-                        f"{k}: {v}"
-                        for k, v in queue["by_partition"]
-                        .get(p["partition"], {})
-                        .items()
-                    )
-                    or "—"
-                ),
-            ]
+                "Cluster information is unavailable: ",
+                data.get("reason", "unknown reason"),
+            ],
+            color="secondary",
         )
-        for p in parts
+
+    queue = data["queue"]
+    partitions = data["partitions"]
+    partition_rows = [
+        _partition_row(partition, queue["by_partition"]) for partition in partitions
     ]
-    reasons = (
-        html.Ul(
-            [html.Li(f"{r}: {n}") for r, n in queue.get("pending_reasons", [])],
-            className="small mb-0",
-        )
-        if queue.get("pending_reasons")
-        else html.Div("None", className="small text-muted")
+
+    graphs = dbc.Row(
+        [
+            _graph_card("Node states", _node_state_figure(data["node_states"])),
+            _graph_card("CPUs per partition", _partition_cpu_figure(partitions)),
+        ]
+    )
+    partition_table = dbc.Table(
+        [
+            html.Thead(html.Tr([html.Th(column) for column in PARTITION_COLUMNS])),
+            html.Tbody(partition_rows),
+        ],
+        size="sm",
+        responsive=True,
+    )
+    partitions_card = dbc.Card(
+        [
+            dbc.CardHeader("Partitions"),
+            dbc.CardBody(partition_table),
+        ],
+        className="shadow-sm mb-3",
+    )
+    reasons_card = dbc.Card(
+        [
+            dbc.CardHeader("Most common pending reasons"),
+            dbc.CardBody(_pending_reasons(queue)),
+        ],
+        className="shadow-sm mb-3",
     )
     return html.Div(
         [
-            cards,
-            dbc.Row(
-                [
-                    dbc.Col(
-                        dbc.Card(
-                            [
-                                dbc.CardHeader("Node states"),
-                                dbc.CardBody(
-                                    dcc.Graph(
-                                        figure=node_fig,
-                                        config={"displayModeBar": False},
-                                    )
-                                ),
-                            ],
-                            className="shadow-sm",
-                        ),
-                        md=6,
-                        className="mb-3",
-                    ),
-                    dbc.Col(
-                        dbc.Card(
-                            [
-                                dbc.CardHeader("CPUs per partition"),
-                                dbc.CardBody(
-                                    dcc.Graph(
-                                        figure=cpu_fig, config={"displayModeBar": False}
-                                    )
-                                ),
-                            ],
-                            className="shadow-sm",
-                        ),
-                        md=6,
-                        className="mb-3",
-                    ),
-                ]
-            ),
-            dbc.Card(
-                [
-                    dbc.CardHeader("Partitions"),
-                    dbc.CardBody(
-                        dbc.Table(
-                            [
-                                html.Thead(
-                                    html.Tr(
-                                        [
-                                            html.Th(h)
-                                            for h in (
-                                                "Partition",
-                                                "Nodes",
-                                                "CPUs used",
-                                                "Free / total memory",
-                                                "Jobs",
-                                            )
-                                        ]
-                                    )
-                                ),
-                                html.Tbody(rows),
-                            ],
-                            size="sm",
-                            responsive=True,
-                        )
-                    ),
-                ],
-                className="shadow-sm mb-3",
-            ),
-            dbc.Card(
-                [dbc.CardHeader("Most common pending reasons"), dbc.CardBody(reasons)],
-                className="shadow-sm mb-3",
-            ),
-            html.Div(
-                "Data as of"
-                f" {fmt_time(data.get('as_of')) if data.get('as_of') else '?'}{' (cached)' if data.get('cached') else ''}."
-                f" Refreshes every {REFRESH_MS // 1000} s.",
-                className="small text-muted",
-            ),
+            _stat_cards(data),
+            graphs,
+            partitions_card,
+            reasons_card,
+            html.Div(_freshness_note(data), className="small text-muted"),
         ]
     )
