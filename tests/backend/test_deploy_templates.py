@@ -68,11 +68,8 @@ def test_jobflow_remote_project_template_is_valid():
         "qe",
         "lammps",
     }
-    for (
-        pid,
-        ec,
-        # standard and site-independent: only the program file
-    ) in project.exec_config.items():
+    # standard and site-independent: only the program file
+    for pid, ec in project.exec_config.items():
         assert ec.pre_run.strip() == f'source "$MPP_ETC/programs/{pid}.sh" || exit 3'
         assert not ec.export and not ec.modules
     for worker in project.workers.values():

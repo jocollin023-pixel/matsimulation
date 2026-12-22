@@ -96,44 +96,38 @@ def calculation_table(rows: list[dict], *, actions: bool = False) -> html.Div:
     )
 
 
+def _activity_item(row: dict) -> dbc.ListGroupItem:
+    calculation_id = row.get("calculation_id")
+    changed_at = fmt_time(row.get("updated_at") or row.get("completed_at"))
+    calculation = html.Div(
+        [
+            dcc.Link(
+                html.Code(calculation_id),
+                href=f"/calculations/{calculation_id}",
+            ),
+            " ",
+            html.Span(row.get("material") or ""),
+        ]
+    )
+    status = html.Div(
+        [
+            status_badge(row.get("status")),
+            html.Small(" " + changed_at, className="text-muted"),
+        ]
+    )
+    return dbc.ListGroupItem(
+        html.Div(
+            [calculation, status],
+            className="d-flex justify-content-between flex-wrap gap-2",
+        )
+    )
+
+
 def activity_list(rows: list[dict], empty: str) -> html.Div:
     if not rows:
         return html.Div(empty, className="text-muted small")
-    return dbc.ListGroup(
-        [
-            dbc.ListGroupItem(
-                html.Div(
-                    [
-                        html.Div(
-                            [
-                                dcc.Link(
-                                    html.Code(r.get("calculation_id")),
-                                    href=f"/calculations/{r.get('calculation_id')}",
-                                ),
-                                " ",
-                                html.Span(r.get("material") or ""),
-                            ]
-                        ),
-                        html.Div(
-                            [
-                                status_badge(r.get("status")),
-                                html.Small(
-                                    " "
-                                    + fmt_time(
-                                        r.get("updated_at") or r.get("completed_at")
-                                    ),
-                                    className="text-muted",
-                                ),
-                            ]
-                        ),
-                    ],
-                    className="d-flex justify-content-between flex-wrap gap-2",
-                )
-            )
-            for r in rows
-        ],
-        flush=True,
-    )
+    items = [_activity_item(row) for row in rows]
+    return dbc.ListGroup(items, flush=True)
 
 
 def notification_list(rows: list[dict]) -> html.Div:

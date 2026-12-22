@@ -20,48 +20,46 @@ def _person(card: dict | None) -> str:
     return f"{name} ({ROLE_LABEL.get(card.get('role'), card.get('role'))})"
 
 
+def _conversation_item(row: dict) -> dbc.ListGroupItem:
+    unread = row.get("unread")
+    unread_badge = None
+    if unread:
+        unread_badge = dbc.Badge(unread, color="danger", className="ms-2")
+    first_line = html.Div(
+        [
+            html.Span(
+                _person(row.get("with")),
+                className="fw-semibold" if unread else "",
+            ),
+            unread_badge,
+            html.Small(
+                fmt_time(row.get("last_message_at")),
+                className="text-muted float-end",
+            ),
+        ]
+    )
+
+    calculation = None
+    if row.get("calculation_id"):
+        calculation = html.Code(row["calculation_id"], className="me-2")
+    second_line = html.Div(
+        [
+            calculation,
+            html.Small(row.get("preview") or "", className="text-muted"),
+        ]
+    )
+    return dbc.ListGroupItem(
+        [first_line, second_line],
+        href=f"/messages/{row['conversation_id']}",
+        action=True,
+    )
+
+
 def conversation_list(rows: list[dict]):
     if not rows:
         return html.Div("No conversations yet.", className="text-muted small")
-    return dbc.ListGroup(
-        [
-            dbc.ListGroupItem(
-                [
-                    html.Div(
-                        [
-                            html.Span(
-                                _person(r.get("with")),
-                                className="fw-semibold" if r.get("unread") else "",
-                            ),
-                            (
-                                dbc.Badge(r["unread"], color="danger", className="ms-2")
-                                if r.get("unread")
-                                else None
-                            ),
-                            html.Small(
-                                fmt_time(r.get("last_message_at")),
-                                className="text-muted float-end",
-                            ),
-                        ]
-                    ),
-                    html.Div(
-                        [
-                            (
-                                html.Code(r["calculation_id"], className="me-2")
-                                if r.get("calculation_id")
-                                else None
-                            ),
-                            html.Small(r.get("preview") or "", className="text-muted"),
-                        ]
-                    ),
-                ],
-                href=f"/messages/{r['conversation_id']}",
-                action=True,
-            )
-            for r in rows
-        ],
-        flush=True,
-    )
+    items = [_conversation_item(row) for row in rows]
+    return dbc.ListGroup(items, flush=True)
 
 
 def message_list(rows: list[dict]):

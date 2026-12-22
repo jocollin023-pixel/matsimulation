@@ -171,6 +171,33 @@ def grouped_properties(properties: list[dict]) -> list[tuple[str, str, list[dict
     ]
 
 
+def _property_card(key: str, title: str, props: list[dict], selected: set) -> dbc.Col:
+    """One group, one row: the group's image on the left, its checklist on the
+    right."""
+    checked = [prop["property_id"] for prop in props if prop["property_id"] in selected]
+    checklist = dbc.Checklist(
+        id={"type": "property-group", "group": key},
+        options=[property_option(prop) for prop in props],
+        value=checked,
+        className="msp-property-select",
+    )
+    image = dbc.CardImg(
+        src=f"/assets/figures/categories/{key}.jpg",
+        alt=title,
+        className="msp-prop-card-img",
+    )
+    body = dbc.CardBody(
+        [
+            html.Div(title, className="msp-prop-card-title"),
+            checklist,
+        ]
+    )
+    return dbc.Col(
+        dbc.Card([image, body], className=f"msp-prop-card cat-{key}"),
+        width=12,
+    )
+
+
 def property_cards(
     properties: list[dict], selected: list[str] | None = None
 ) -> list[dbc.Col]:
@@ -180,40 +207,10 @@ def property_cards(
     checklists' ids are {"type": "property-group", "group": <key>}; their values are
     merged into the ``property-select`` store by a callback."""
     selected = set(selected or [])
-    cards = []
-    for key, title, props in grouped_properties(properties):
-        # one card per row: image left, list right
-        cards.append(
-            dbc.Col(
-                dbc.Card(
-                    [
-                        dbc.CardImg(
-                            src=f"/assets/figures/categories/{key}.jpg",
-                            alt=title,
-                            className="msp-prop-card-img",
-                        ),
-                        dbc.CardBody(
-                            [
-                                html.Div(title, className="msp-prop-card-title"),
-                                dbc.Checklist(
-                                    id={"type": "property-group", "group": key},
-                                    options=[property_option(p) for p in props],
-                                    value=[
-                                        p["property_id"]
-                                        for p in props
-                                        if p["property_id"] in selected
-                                    ],
-                                    className="msp-property-select",
-                                ),
-                            ]
-                        ),
-                    ],
-                    className=f"msp-prop-card cat-{key}",
-                ),
-                width=12,
-            )
-        )
-    return cards
+    return [
+        _property_card(key, title, props, selected)
+        for key, title, props in grouped_properties(properties)
+    ]
 
 
 def merge_property_values(

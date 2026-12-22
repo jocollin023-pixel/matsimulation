@@ -371,57 +371,62 @@ def connect(calculation_id, meta):
     return {**meta, "connected": nb.get("connected")}, note
 
 
-def files_view(listing: dict, notebook_id: str) -> html.Div:
-    notebooks = [
-        dcc.Link(
-            [html.Span(">_", className="msp-lab-tab-ico"), n["name"]],
-            href=f"/lab/{n['notebook_id']}",
-            className="msp-lab-file nb"
-            + (" active" if n["notebook_id"] == notebook_id else ""),
-        )
-        for n in listing.get("notebooks") or []
-    ]
-    groups: dict[str, list] = {}
-    for f in listing.get("files") or []:
-        folder, _, name = f["path"].rpartition("/")
-        groups.setdefault(folder, []).append((name, f))
-    tree = []
-    for folder in sorted(groups):
-        if folder:
-            tree.append(html.Div(f"⌄ {folder}", className="msp-lab-folder"))
-        for name, f in groups[folder]:
-            detail = (
-                f"{f['rows']} rows · {f['columns']} columns"
-                if f.get("rows") is not None
-                else _fmt_bytes(f["size"])
-            )
-            tree.append(
-                html.Div(
-                    [
-                        html.Div(
-                            [
-                                html.Div(name, className="font-monospace small"),
-                                html.Div(detail, className="small text-muted"),
-                            ]
-                        ),
-                        html.Button(
-                            "×",
-                            id={"type": "lab-file-del", "path": f["path"]},
-                            n_clicks=0,
-                            title=f"Delete {name}",
-                            className="msp-lab-file-del",
-                        ),
-                    ],
-                    className="msp-lab-file" + (" nested" if folder else ""),
-                )
-            )
-    return html.Div(
+def _notebook_link(notebook: dict, active_id: str) -> dcc.Link:
+    active = " active" if notebook["notebook_id"] == active_id else ""
+    return dcc.Link(
+        [html.Span(">_", className="msp-lab-tab-ico"), notebook["name"]],
+        href=f"/lab/{notebook['notebook_id']}",
+        className="msp-lab-file nb" + active,
+    )
+
+
+def _data_file(name: str, file: dict, nested: bool) -> html.Div:
+    if file.get("rows") is not None:
+        detail = f"{file['rows']} rows · {file['columns']} columns"
+    else:
+        detail = _fmt_bytes(file["size"])
+    description = html.Div(
         [
-            html.Div(f"⌄ {listing.get('project')}", className="msp-lab-folder top"),
-            *notebooks,
-            *tree,
+            html.Div(name, className="font-monospace small"),
+            html.Div(detail, className="small text-muted"),
         ]
     )
+    delete_button = html.Button(
+        "×",
+        id={"type": "lab-file-del", "path": file["path"]},
+        n_clicks=0,
+        title=f"Delete {name}",
+        className="msp-lab-file-del",
+    )
+    return html.Div(
+        [description, delete_button],
+        className="msp-lab-file" + (" nested" if nested else ""),
+    )
+
+
+def files_view(listing: dict, notebook_id: str) -> html.Div:
+    notebooks = [
+        _notebook_link(notebook, notebook_id)
+        for notebook in listing.get("notebooks") or []
+    ]
+
+    # data files grouped by folder; the project's top folder first
+    files_by_folder: dict[str, list] = {}
+    for file in listing.get("files") or []:
+        folder, _, name = file["path"].rpartition("/")
+        files_by_folder.setdefault(folder, []).append((name, file))
+    tree = []
+    for folder in sorted(files_by_folder):
+        if folder:
+            tree.append(html.Div(f"⌄ {folder}", className="msp-lab-folder"))
+        for name, file in files_by_folder[folder]:
+            tree.append(_data_file(name, file, nested=bool(folder)))
+
+    project_folder = html.Div(
+        f"⌄ {listing.get('project')}",
+        className="msp-lab-folder top",
+    )
+    return html.Div([project_folder, *notebooks, *tree])
 
 
 @callback(

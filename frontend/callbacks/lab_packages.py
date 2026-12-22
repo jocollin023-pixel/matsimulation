@@ -349,6 +349,73 @@ def page(_prev, _next, _query, offset, total):
     return no_update
 
 
+def _package_row(package: dict, installed_version: str | None, reason: str):
+    """One package of the index: name, latest version, installed badge and the
+    Versions / Install / Update buttons."""
+    name = package["name"]
+    latest = package.get("latest")
+    summary = package.get("summary") or ""
+    outdated = bool(installed_version and latest and installed_version != latest)
+
+    badge = None
+    if installed_version:
+        badge = html.Span(
+            f"installed {installed_version}" if outdated else "installed",
+            className="msp-pkg-badge " + ("warn" if outdated else "ok"),
+        )
+    install_button = None
+    if not installed_version or outdated:
+        default_title = (
+            f"Install the newest version of {name} that suits this environment"
+        )
+        install_button = dbc.Button(
+            "Update" if outdated else "Install",
+            id={"type": "lab-pkg-install", "name": name},
+            color="primary",
+            size="sm",
+            n_clicks=0,
+            disabled=bool(reason),
+            title=reason or default_title,
+        )
+    versions_button = dbc.Button(
+        f"Versions ({package.get('versions', 0)})",
+        id={"type": "lab-pkg-versions", "name": name},
+        color="link",
+        size="sm",
+        n_clicks=0,
+        className="p-0",
+    )
+
+    title = html.Div(
+        [
+            html.Strong(name),
+            html.Span(latest or "", className="font-monospace small text-muted ms-2"),
+            badge,
+        ],
+        className="text-truncate",
+    )
+    buttons = html.Div(
+        [versions_button, install_button],
+        className="d-flex align-items-center gap-2 flex-shrink-0",
+    )
+    top_line = html.Div(
+        [title, buttons],
+        className="d-flex justify-content-between align-items-center gap-2",
+    )
+    summary_line = html.Div(
+        summary,
+        className="small text-muted text-truncate",
+        title=summary,
+    )
+    return html.Div([top_line, summary_line], className="msp-pkg-row")
+
+
+def _result_count(offset: int, last: int, total: int, query: str) -> str:
+    shown = f"{offset + 1}–{last} of {total}" if total else "No packages"
+    where = f" matching “{query}”" if query else " on the private index"
+    return shown + where
+
+
 @callback(
     Output("lab-pkg-results", "children"),
     Output("lab-pkg-count", "children"),
@@ -365,115 +432,33 @@ def page(_prev, _next, _query, offset, total):
 )
 def catalog(is_open, query, offset, data, busy):
     if not is_open:
-        return (
-            no_update,
-            no_update,
-            no_update,
-            no_update,
-            no_update,
-            no_update,
-            no_update,
-        )
-    query, offset = (query or "").strip(), offset or 0
+        return (no_update,) * 7
+    query = (query or "").strip()
+    offset = offset or 0
     try:
         page_ = session_client().lab_package_index(query, offset, PAGE_SIZE)
     except AuthExpired:
-        return (
-            None,
-            None,
-            None,
-            True,
-            True,
-            0,
-            alert("Your session has expired; sign in again."),
-        )
+        expired = alert("Your session has expired; sign in again.")
+        return None, None, None, True, True, 0, expired
     except ApiError as exc:
         return None, None, None, True, True, 0, alert(error_message(exc))
+
     reason = blocked_reason(data, bool(busy))
-    have = _installed_map(data)
-    rows = []
-    for p in page_["results"]:
-        current = have.get(p["normalized"])
-        outdated = bool(current and p.get("latest") and current != p["latest"])
-        badge = None
-        if current:
-            badge = html.Span(
-                f"installed {current}" if outdated else "installed",
-                className="msp-pkg-badge " + ("warn" if outdated else "ok"),
-            )
-        action = None
-        if not current or outdated:
-            action = dbc.Button(
-                "Update" if outdated else "Install",
-                id={"type": "lab-pkg-install", "name": p["name"]},
-                color="primary",
-                size="sm",
-                n_clicks=0,
-                disabled=bool(reason),
-                title=reason
-                or f"Install the newest version of {p['name']} that suits this environment",
-            )
-        rows.append(
-            html.Div(
-                [
-                    html.Div(
-                        [
-                            html.Div(
-                                [
-                                    html.Strong(p["name"]),
-                                    html.Span(
-                                        p.get("latest") or "",
-                                        className=(
-                                            "font-monospace small text-muted ms-2"
-                                        ),
-                                    ),
-                                    badge,
-                                ],
-                                className="text-truncate",
-                            ),
-                            html.Div(
-                                [
-                                    dbc.Button(
-                                        f"Versions ({p.get('versions', 0)})",
-                                        id={
-                                            "type": "lab-pkg-versions",
-                                            "name": p["name"],
-                                        },
-                                        color="link",
-                                        size="sm",
-                                        n_clicks=0,
-                                        className="p-0",
-                                    ),
-                                    action,
-                                ],
-                                className=(
-                                    "d-flex align-items-center gap-2 flex-shrink-0"
-                                ),
-                            ),
-                        ],
-                        className=(
-                            "d-flex justify-content-between align-items-center gap-2"
-                        ),
-                    ),
-                    html.Div(
-                        p.get("summary") or "",
-                        className="small text-muted text-truncate",
-                        title=p.get("summary") or "",
-                    ),
-                ],
-                className="msp-pkg-row",
-            )
-        )
+    installed = _installed_map(data)
+    rows = [
+        _package_row(package, installed.get(package["normalized"]), reason)
+        for package in page_["results"]
+    ]
+
     total = page_["total"]
     last = min(offset + PAGE_SIZE, total)
-    count = (f"{offset + 1}–{last} of {total}" if total else "No packages") + (
-        f" matching “{query}”" if query else " on the private index"
-    )
-    pages = f"Page {offset // PAGE_SIZE + 1} of {max(1, -(-total // PAGE_SIZE))}"
+    page_count = max(1, -(-total // PAGE_SIZE))
+    pages = f"Page {offset // PAGE_SIZE + 1} of {page_count}"
     hint = html.Div(reason, className="msp-pkg-hint") if reason else None
+    no_matches = html.Div("No package matches.", className="small text-muted")
     return (
-        rows or html.Div("No package matches.", className="small text-muted"),
-        count,
+        rows or no_matches,
+        _result_count(offset, last, total, query),
         pages,
         offset == 0,
         last >= total,

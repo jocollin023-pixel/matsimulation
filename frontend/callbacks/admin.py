@@ -128,6 +128,154 @@ def load_users(search, role, status, _n, _version):
     )
 
 
+def _user_controls(user: dict, own_account: bool) -> html.Div:
+    role_buttons = [
+        dbc.Button(
+            role,
+            id={"type": "admin-user-action", "action": f"role-{role}"},
+            size="sm",
+            n_clicks=0,
+            color="dark" if user["role"] == role else "outline-dark",
+            disabled=own_account or user["role"] == role,
+        )
+        for role in ROLES
+    ]
+    role_picker = html.Div(
+        [
+            html.Span("Role: ", className="small text-muted me-1"),
+            dbc.ButtonGroup(role_buttons, size="sm"),
+        ],
+        className="mb-2",
+    )
+
+    active = user["status"] == "active"
+    status_button = dbc.Button(
+        "Disable account" if active else "Enable account",
+        id={"type": "admin-user-action", "action": "status"},
+        size="sm",
+        color="outline-danger" if active else "outline-success",
+        n_clicks=0,
+        disabled=own_account,
+    )
+    if own_account:
+        note = "You cannot change your own role or status."
+    else:
+        note = "Disabling signs the user out everywhere."
+    return html.Div(
+        [
+            role_picker,
+            status_button,
+            html.Div(note, className="small text-muted mt-1"),
+        ]
+    )
+
+
+def _user_info_card(data: dict, controls: html.Div) -> dbc.Card:
+    user = data["user"]
+    header = [
+        html.Span(user["username"], className="fw-semibold me-2"),
+        dbc.Badge(user["role"], color=ROLE_COLORS.get(user["role"], "secondary")),
+        dbc.Badge(
+            user["status"],
+            className="ms-1",
+            color="success" if user["status"] == "active" else "danger",
+        ),
+    ]
+    details = [
+        ("Full name", user["full_name"]),
+        ("Company", user.get("company") or "—"),
+        ("Position", user.get("position") or "—"),
+        ("Registered", fmt_time(user.get("created_at"))),
+        ("Last login", fmt_time(user.get("last_login_at"))),
+        ("Materials", data.get("materials", 0)),
+        ("Credits", data["credits"].get("reason")),
+    ]
+    detail_rows = [
+        html.Tr(
+            [
+                html.Th(label, className="text-muted fw-normal"),
+                html.Td(value),
+            ]
+        )
+        for label, value in details
+    ]
+    detail_table = dbc.Table(
+        html.Tbody(detail_rows),
+        size="sm",
+        borderless=True,
+    )
+    body = dbc.Row(
+        [
+            dbc.Col(detail_table, md=7),
+            dbc.Col(controls, md=5),
+        ]
+    )
+    return dbc.Card(
+        [dbc.CardHeader(header), dbc.CardBody(body)],
+        className="shadow-sm mb-3",
+    )
+
+
+def _user_calculations_card(calculations: dict) -> dbc.Card:
+    status_counts = ", ".join(
+        f"{status.replace('_', ' ')} {count}"
+        for status, count in sorted(calculations["by_status"].items())
+    )
+    title = f"Calculations ({calculations['total']}: {status_counts})"
+    recent = calculations["recent"]
+    body = calculation_table(recent) if recent else "None."
+    return dbc.Card(
+        [dbc.CardHeader(title), dbc.CardBody(body)],
+        className="shadow-sm mb-3",
+    )
+
+
+def _user_sessions_card(sessions: list[dict]) -> dbc.Card:
+    body = "None."
+    if sessions:
+        rows = [
+            html.Tr(
+                [
+                    html.Td(fmt_time(session["created_at"]), **ROW),
+                    html.Td(fmt_time(session["last_refreshed_at"]), **ROW),
+                    html.Td(fmt_time(session["expires_at"]), **ROW),
+                    html.Td(session.get("ip") or "—", **ROW),
+                    html.Td(html.Small((session.get("user_agent") or "")[:80])),
+                ]
+            )
+            for session in sessions
+        ]
+        body = _table(["Signed in", "Last refresh", "Expires", "IP", "Browser"], rows)
+    return dbc.Card(
+        [
+            dbc.CardHeader(f"Active sessions ({len(sessions)})"),
+            dbc.CardBody(body),
+        ],
+        className="shadow-sm mb-3",
+    )
+
+
+def _user_activity_card(activity: list[dict]) -> dbc.Card:
+    body = "None."
+    if activity:
+        rows = []
+        for event in activity:
+            details = json.dumps(event.get("details") or {})[:160]
+            row = html.Tr(
+                [
+                    html.Td(fmt_time(event["at"]), **ROW),
+                    html.Td(html.Code(event["action"])),
+                    html.Td(html.Small(details)),
+                ]
+            )
+            rows.append(row)
+        body = _table(["Time", "Action", "Details"], rows)
+    return dbc.Card(
+        [dbc.CardHeader("Account activity"), dbc.CardBody(body)],
+        className="shadow-sm mb-3",
+    )
+
+
 @callback(
     Output("admin-user-body", "children"),
     Input("admin-user-id", "data"),
@@ -137,184 +285,16 @@ def load_user(user_id, _version):
     data, err = _call(lambda c: c.admin_user(user_id))
     if err:
         return err
-    u = data["user"]
-    me = (auth_session.current_user() or {}).get("id")
-    controls = html.Div(
-        [
-            html.Div(
-                [
-                    html.Span("Role: ", className="small text-muted me-1"),
-                    dbc.ButtonGroup(
-                        [
-                            dbc.Button(
-                                role,
-                                id={
-                                    "type": "admin-user-action",
-                                    "action": f"role-{role}",
-                                },
-                                size="sm",
-                                n_clicks=0,
-                                color="dark" if u["role"] == role else "outline-dark",
-                                disabled=u["id"] == me or u["role"] == role,
-                            )
-                            for role in ROLES
-                        ],
-                        size="sm",
-                    ),
-                ],
-                className="mb-2",
-            ),
-            dbc.Button(
-                "Disable account" if u["status"] == "active" else "Enable account",
-                id={"type": "admin-user-action", "action": "status"},
-                size="sm",
-                color=(
-                    "outline-danger" if u["status"] == "active" else "outline-success"
-                ),
-                n_clicks=0,
-                disabled=u["id"] == me,
-            ),
-            html.Div(
-                (
-                    "You cannot change your own role or status."
-                    if u["id"] == me
-                    else "Disabling signs the user out everywhere."
-                ),
-                className="small text-muted mt-1",
-            ),
-        ]
-    )
-    info = dbc.Card(
-        [
-            dbc.CardHeader(
-                [
-                    html.Span(u["username"], className="fw-semibold me-2"),
-                    dbc.Badge(u["role"], color=ROLE_COLORS.get(u["role"], "secondary")),
-                    dbc.Badge(
-                        u["status"],
-                        className="ms-1",
-                        color="success" if u["status"] == "active" else "danger",
-                    ),
-                ]
-            ),
-            dbc.CardBody(
-                dbc.Row(
-                    [
-                        dbc.Col(
-                            dbc.Table(
-                                html.Tbody(
-                                    [
-                                        html.Tr(
-                                            [
-                                                html.Th(
-                                                    k, className="text-muted fw-normal"
-                                                ),
-                                                html.Td(v),
-                                            ]
-                                        )
-                                        for k, v in [
-                                            ("Full name", u["full_name"]),
-                                            ("Company", u.get("company") or "—"),
-                                            ("Position", u.get("position") or "—"),
-                                            (
-                                                "Registered",
-                                                fmt_time(u.get("created_at")),
-                                            ),
-                                            (
-                                                "Last login",
-                                                fmt_time(u.get("last_login_at")),
-                                            ),
-                                            ("Materials", data.get("materials", 0)),
-                                            ("Credits", data["credits"].get("reason")),
-                                        ]
-                                    ]
-                                ),
-                                size="sm",
-                                borderless=True,
-                            ),
-                            md=7,
-                        ),
-                        dbc.Col(controls, md=5),
-                    ]
-                )
-            ),
-        ],
-        className="shadow-sm mb-3",
-    )
-    calcs = data["calculations"]
-    calc_card = dbc.Card(
-        [
-            dbc.CardHeader(
-                f"Calculations ({calcs['total']}: "
-                + ", ".join(
-                    f"{k.replace('_', ' ')} {v}"
-                    for k, v in sorted(calcs["by_status"].items())
-                )
-                + ")"
-            ),
-            dbc.CardBody(
-                calculation_table(calcs["recent"]) if calcs["recent"] else "None."
-            ),
-        ],
-        className="shadow-sm mb-3",
-    )
-    sessions = dbc.Card(
-        [
-            dbc.CardHeader(f"Active sessions ({len(data['sessions'])})"),
-            dbc.CardBody(
-                _table(
-                    ["Signed in", "Last refresh", "Expires", "IP", "Browser"],
-                    [
-                        html.Tr(
-                            [
-                                html.Td(fmt_time(s["created_at"]), **ROW),
-                                html.Td(fmt_time(s["last_refreshed_at"]), **ROW),
-                                html.Td(fmt_time(s["expires_at"]), **ROW),
-                                html.Td(s.get("ip") or "—", **ROW),
-                                html.Td(html.Small((s.get("user_agent") or "")[:80])),
-                            ]
-                        )
-                        for s in data["sessions"]
-                    ],
-                )
-                if data["sessions"]
-                else "None."
-            ),
-        ],
-        className="shadow-sm mb-3",
-    )
-    activity = dbc.Card(
-        [
-            dbc.CardHeader("Account activity"),
-            dbc.CardBody(
-                _table(
-                    ["Time", "Action", "Details"],
-                    [
-                        html.Tr(
-                            [
-                                html.Td(fmt_time(a["at"]), **ROW),
-                                html.Td(html.Code(a["action"])),
-                                html.Td(
-                                    html.Small(json.dumps(a.get("details") or {})[:160])
-                                ),
-                            ]
-                        )
-                        for a in data["activity"]
-                    ],
-                )
-                if data["activity"]
-                else "None."
-            ),
-        ],
-        className="shadow-sm mb-3",
-    )
+    user = data["user"]
+    my_id = (auth_session.current_user() or {}).get("id")
+    controls = _user_controls(user, own_account=user["id"] == my_id)
     return html.Div(
         [
-            dcc.Store(id="admin-user-current", data=u),
-            info,
-            calc_card,
-            sessions,
-            activity,
+            dcc.Store(id="admin-user-current", data=user),
+            _user_info_card(data, controls),
+            _user_calculations_card(data["calculations"]),
+            _user_sessions_card(data["sessions"]),
+            _user_activity_card(data["activity"]),
         ]
     )
 
@@ -637,6 +617,389 @@ def _schema_cell(key: str, attr: str, value, numeric: bool, enabled: bool):
     )
 
 
+# --- catalog editor: one card per part of a program ------------------------------
+
+
+def _program_field(name: str) -> dict:
+    return {"type": "prog-field", "field": name}
+
+
+def _catalog_card(title, body) -> dbc.Card:
+    return dbc.Card(
+        [
+            dbc.CardHeader(title),
+            dbc.CardBody(body),
+        ],
+        className="shadow-sm mb-3",
+    )
+
+
+def _save_button(label: str, button_id) -> dbc.Button:
+    return dbc.Button(label, id=button_id, size="sm", color="primary", n_clicks=0)
+
+
+def _row_save_button(button_id: dict) -> html.Td:
+    return html.Td(dbc.Button("Save", id=button_id, size="sm", n_clicks=0))
+
+
+def _program_card(program: dict, options: dict) -> dbc.Card:
+    registered = "" if program.get("adapter_registered") else " (NOT REGISTERED)"
+    implementation = (
+        f" · workflow implementation {program.get('workflow_implementation')}"
+        f"{registered}"
+    )
+    header = [
+        html.Span(f"{program['name']} ", className="fw-semibold"),
+        html.Code(program["program_id"]),
+        html.Small(implementation, className="text-muted"),
+    ]
+
+    max_sites = (program.get("resource_constraints") or {}).get("max_sites")
+    credits_per_core_hour = (program.get("pricing") or {}).get("credits_per_core_hour")
+    exec_config = (program.get("execution") or {}).get("exec_config") or ""
+    fields = [
+        _field(
+            "Name",
+            dbc.Input(id=_program_field("name"), value=program.get("name")),
+        ),
+        _field(
+            "Enabled",
+            dbc.Switch(
+                id=_program_field("enabled"),
+                value=program.get("enabled", True),
+            ),
+            2,
+        ),
+        _field(
+            "Validation status",
+            _status_dropdown(
+                _program_field("validation_status"),
+                program.get("validation_status"),
+                options["validation_status"],
+            ),
+            3,
+        ),
+        _field(
+            "Max. atoms",
+            dbc.Input(
+                id=_program_field("max_sites"),
+                type="number",
+                min=1,
+                value=max_sites,
+            ),
+            3,
+        ),
+        _field(
+            "Description",
+            dbc.Textarea(
+                id=_program_field("description"),
+                value=program.get("description"),
+                rows=2,
+            ),
+            6,
+        ),
+        _field(
+            "Installed version information",
+            dbc.Textarea(
+                id=_program_field("version_info"),
+                value=program.get("version_info"),
+                rows=2,
+            ),
+            6,
+        ),
+        _field(
+            "Credits per core-hour",
+            dbc.Input(
+                id=_program_field("credits_per_core_hour"),
+                type="number",
+                min=0,
+                step="any",
+                value=credits_per_core_hour,
+            ),
+            3,
+        ),
+        _field(
+            "jobflow-remote exec_config",
+            dbc.Input(
+                id=_program_field("exec_config"),
+                placeholder="none",
+                value=exec_config,
+            ),
+            3,
+        ),
+    ]
+    body = [
+        dbc.Row(fields),
+        _save_button("Save program", "prog-save"),
+    ]
+    return _catalog_card(header, body)
+
+
+def _estimation_card(program: dict) -> dbc.Card:
+    model = program.get("estimation_model") or {}
+    stage_labels = program.get("adapter_stages", {})
+    stage_costs = model.get("stage_core_hours") or {}
+    coefficient_keys = [
+        key
+        for key, value in model.items()
+        if isinstance(value, (int, float)) and not isinstance(value, bool)
+    ]
+
+    stage_fields = []
+    for stage, hours in stage_costs.items():
+        hours_input = dbc.Input(
+            id={"type": "stage-cost", "stage": stage},
+            type="number",
+            min=0,
+            step="any",
+            value=hours,
+        )
+        stage_fields.append(_field(stage_labels.get(stage, stage), hours_input, 3))
+
+    coefficient_fields = []
+    for key in coefficient_keys:
+        coefficient_input = dbc.Input(
+            id={"type": "model-coef", "key": key},
+            type="number",
+            step="any",
+            value=model[key],
+        )
+        coefficient_fields.append(_field(key.replace("_", " "), coefficient_input, 3))
+
+    body = [
+        dbc.Row(stage_fields),
+        dbc.Row(coefficient_fields),
+        _save_button("Save estimation model", "cost-save"),
+    ]
+    return _catalog_card(
+        "Estimation model (core-hours and scaling coefficients)",
+        body,
+    )
+
+
+SCHEMA_COLUMNS = [
+    "Key",
+    "Type",
+    "Label",
+    "Default",
+    "Recommended",
+    "Min",
+    "Max",
+    "Unit",
+]
+
+
+def _schema_row(parameter: dict) -> html.Tr:
+    key = parameter["key"]
+    numeric = parameter.get("type") in ("float", "int")
+    # the label is always editable; the numbers only for numeric parameters
+    cells = [_schema_cell(key, "label", parameter.get("label"), numeric, True)]
+    for attr in ("default", "recommended", "min", "max"):
+        cells.append(_schema_cell(key, attr, parameter.get(attr), numeric, numeric))
+    return html.Tr(
+        [
+            html.Td(html.Code(key)),
+            html.Td(parameter.get("type"), **ROW),
+            *cells,
+            html.Td(parameter.get("unit") or "", **ROW),
+        ]
+    )
+
+
+def _schema_card(program: dict) -> dbc.Card:
+    rows = [
+        _schema_row(parameter) for parameter in program.get("parameter_schema") or []
+    ]
+    body = [
+        _table(SCHEMA_COLUMNS, rows),
+        html.Div(
+            "Defaults of non-numeric parameters are changed in the profiles below.",
+            className="small text-muted",
+        ),
+        _save_button("Save parameter schema", "schema-save"),
+    ]
+    return _catalog_card(
+        "Parameter schema (keys and types are defined in code)",
+        body,
+    )
+
+
+PROPERTY_COLUMNS = [
+    "Property",
+    "Enabled",
+    "Validation",
+    "Relax first",
+    "Stages",
+    "Base credits",
+    "",
+]
+
+
+def _property_row(prop: dict, stage_options: list[dict], options: dict) -> html.Tr:
+    property_id = prop["property_id"]
+
+    def field_id(name: str) -> dict:
+        return {"type": "prop-field", "id": property_id, "field": name}
+
+    name = html.Td(
+        [
+            html.Div(prop["name"]),
+            html.Code(property_id, className="small"),
+        ]
+    )
+    enabled = html.Td(
+        dbc.Switch(id=field_id("enabled"), value=prop.get("enabled", True))
+    )
+    validation = html.Td(
+        _status_dropdown(
+            field_id("validation_status"),
+            prop.get("validation_status"),
+            options["validation_status"],
+        ),
+        style={"minWidth": "9rem"},
+    )
+    relaxation = html.Td(
+        _status_dropdown(
+            field_id("relaxation"),
+            prop.get("relaxation"),
+            options["relaxation"],
+        ),
+        style={"minWidth": "8rem"},
+    )
+    stages = html.Td(
+        dcc.Dropdown(
+            id=field_id("stages"),
+            multi=True,
+            value=prop.get("stages"),
+            options=stage_options,
+        ),
+        style={"minWidth": "16rem"},
+    )
+    base_credits = html.Td(
+        dbc.Input(
+            id=field_id("base_credits"),
+            type="number",
+            min=0,
+            step="any",
+            size="sm",
+            value=(prop.get("pricing") or {}).get("base_credits"),
+        ),
+        style={"maxWidth": "6rem"},
+    )
+    save = _row_save_button({"type": "prop-save", "id": property_id})
+    return html.Tr([name, enabled, validation, relaxation, stages, base_credits, save])
+
+
+def _properties_card(program: dict, options: dict) -> dbc.Card:
+    stage_options = [
+        {"label": label, "value": key}
+        for key, label in program.get("adapter_stages", {}).items()
+    ]
+    rows = [
+        _property_row(prop, stage_options, options) for prop in program["properties"]
+    ]
+    return _catalog_card("Properties", _table(PROPERTY_COLUMNS, rows))
+
+
+METHOD_COLUMNS = [
+    "Method",
+    "Enabled",
+    "Cost factor",
+    "Supported properties",
+    "Program settings (code)",
+    "",
+]
+
+
+def _method_row(method: dict, property_options: list[dict]) -> html.Tr:
+    method_id = method["method_id"]
+
+    def field_id(name: str) -> dict:
+        return {"type": "method-field", "id": method_id, "field": name}
+
+    name = html.Td(
+        [
+            html.Div(method["name"]),
+            html.Small(method.get("category") or "", className="text-muted"),
+        ]
+    )
+    enabled = html.Td(
+        dbc.Switch(id=field_id("enabled"), value=method.get("enabled", True))
+    )
+    cost_factor = html.Td(
+        dbc.Input(
+            id=field_id("cost_factor"),
+            type="number",
+            min=0,
+            step="any",
+            size="sm",
+            value=method.get("cost_factor"),
+        ),
+        style={"maxWidth": "6rem"},
+    )
+    supported_properties = html.Td(
+        dcc.Dropdown(
+            id=field_id("supported_properties"),
+            multi=True,
+            value=method.get("supported_properties"),
+            options=property_options,
+            placeholder="All properties",
+        ),
+        style={"minWidth": "16rem"},
+    )
+    settings_json = json.dumps(method.get("program_settings") or {})
+    program_settings = html.Td(html.Code(settings_json, className="small"))
+    save = _row_save_button({"type": "method-save", "id": method_id})
+    return html.Tr(
+        [name, enabled, cost_factor, supported_properties, program_settings, save]
+    )
+
+
+def _methods_card(program: dict) -> dbc.Card:
+    property_options = [
+        {"label": prop["name"], "value": prop["property_id"]}
+        for prop in program["properties"]
+    ]
+    rows = [_method_row(method, property_options) for method in program["methods"]]
+    return _catalog_card("Methods", _table(METHOD_COLUMNS, rows))
+
+
+def _profile_row(profile: dict) -> html.Tr:
+    profile_id = profile["profile_id"]
+    editable_note = "editable by users" if profile.get("editable") else ""
+    name = html.Td(
+        [
+            html.Div(profile["name"]),
+            html.Small(editable_note, **ROW),
+        ]
+    )
+    enabled = html.Td(
+        dbc.Switch(
+            id={"type": "profile-field", "id": profile_id, "field": "enabled"},
+            value=profile.get("enabled", True),
+        )
+    )
+    defaults = html.Td(
+        dbc.Textarea(
+            id={"type": "profile-defaults", "id": profile_id},
+            value=json.dumps(profile.get("defaults") or {}, indent=1),
+            rows=3,
+            className="font-monospace small",
+        ),
+        style={"minWidth": "24rem"},
+    )
+    save = _row_save_button({"type": "profile-save", "id": profile_id})
+    return html.Tr([name, enabled, defaults, save])
+
+
+def _profiles_card(program: dict) -> dbc.Card:
+    rows = [_profile_row(profile) for profile in program["profiles"]]
+    return _catalog_card(
+        "Profiles (defaults as JSON; validated against the schema)",
+        _table(["Profile", "Enabled", "Defaults", ""], rows),
+    )
+
+
 @callback(
     Output("admin-catalog-body", "children"),
     Input("admin-catalog-data", "data"),
@@ -645,480 +1008,26 @@ def _schema_cell(key: str, attr: str, value, numeric: bool, enabled: bool):
 def render_catalog(data, program_id):
     if not data or data.get("error"):
         return alert("The catalog could not be loaded.") if data else None
-    program = next((p for p in data["programs"] if p["program_id"] == program_id), None)
+    program = next(
+        (
+            candidate
+            for candidate in data["programs"]
+            if candidate["program_id"] == program_id
+        ),
+        None,
+    )
     if program is None:
         return html.Div("Select a program.", className="text-muted")
-    opts = data["options"]
-    f = lambda name: {"type": "prog-field", "field": name}  # noqa: E731
-    model = program.get("estimation_model") or {}
-    implementation = (
-        f" · workflow implementation {program.get('workflow_implementation')}"
-        f"{'' if program.get('adapter_registered') else ' (NOT REGISTERED)'}"
-    )
-    program_card = dbc.Card(
-        [
-            dbc.CardHeader(
-                [
-                    html.Span(f"{program['name']} ", className="fw-semibold"),
-                    html.Code(program["program_id"]),
-                    html.Small(implementation, className="text-muted"),
-                ]
-            ),
-            dbc.CardBody(
-                [
-                    dbc.Row(
-                        [
-                            _field(
-                                "Name",
-                                dbc.Input(id=f("name"), value=program.get("name")),
-                            ),
-                            _field(
-                                "Enabled",
-                                dbc.Switch(
-                                    id=f("enabled"), value=program.get("enabled", True)
-                                ),
-                                2,
-                            ),
-                            _field(
-                                "Validation status",
-                                _status_dropdown(
-                                    f("validation_status"),
-                                    program.get("validation_status"),
-                                    opts["validation_status"],
-                                ),
-                                3,
-                            ),
-                            _field(
-                                "Max. atoms",
-                                dbc.Input(
-                                    id=f("max_sites"),
-                                    type="number",
-                                    min=1,
-                                    value=(
-                                        program.get("resource_constraints") or {}
-                                    ).get("max_sites"),
-                                ),
-                                3,
-                            ),
-                            _field(
-                                "Description",
-                                dbc.Textarea(
-                                    id=f("description"),
-                                    value=program.get("description"),
-                                    rows=2,
-                                ),
-                                6,
-                            ),
-                            _field(
-                                "Installed version information",
-                                dbc.Textarea(
-                                    id=f("version_info"),
-                                    value=program.get("version_info"),
-                                    rows=2,
-                                ),
-                                6,
-                            ),
-                            _field(
-                                "Credits per core-hour",
-                                dbc.Input(
-                                    id=f("credits_per_core_hour"),
-                                    type="number",
-                                    min=0,
-                                    step="any",
-                                    value=(program.get("pricing") or {}).get(
-                                        "credits_per_core_hour"
-                                    ),
-                                ),
-                                3,
-                            ),
-                            _field(
-                                "jobflow-remote exec_config",
-                                dbc.Input(
-                                    id=f("exec_config"),
-                                    placeholder="none",
-                                    value=(program.get("execution") or {}).get(
-                                        "exec_config"
-                                    )
-                                    or "",
-                                ),
-                                3,
-                            ),
-                        ]
-                    ),
-                    dbc.Button(
-                        "Save program",
-                        id="prog-save",
-                        size="sm",
-                        color="primary",
-                        n_clicks=0,
-                    ),
-                ]
-            ),
-        ],
-        className="shadow-sm mb-3",
-    )
 
-    stage_costs = model.get("stage_core_hours") or {}
-    coef_keys = [
-        k
-        for k, v in model.items()
-        if isinstance(v, (int, float)) and not isinstance(v, bool)
-    ]
-    estimation_card = dbc.Card(
-        [
-            dbc.CardHeader("Estimation model (core-hours and scaling coefficients)"),
-            dbc.CardBody(
-                [
-                    dbc.Row(
-                        [
-                            _field(
-                                program.get("adapter_stages", {}).get(stage, stage),
-                                dbc.Input(
-                                    id={"type": "stage-cost", "stage": stage},
-                                    type="number",
-                                    min=0,
-                                    step="any",
-                                    value=hours,
-                                ),
-                                3,
-                            )
-                            for stage, hours in stage_costs.items()
-                        ]
-                    ),
-                    dbc.Row(
-                        [
-                            _field(
-                                key.replace("_", " "),
-                                dbc.Input(
-                                    id={"type": "model-coef", "key": key},
-                                    type="number",
-                                    step="any",
-                                    value=model[key],
-                                ),
-                                3,
-                            )
-                            for key in coef_keys
-                        ]
-                    ),
-                    dbc.Button(
-                        "Save estimation model",
-                        id="cost-save",
-                        size="sm",
-                        color="primary",
-                        n_clicks=0,
-                    ),
-                ]
-            ),
-        ],
-        className="shadow-sm mb-3",
-    )
-
-    schema_rows = []
-    for s in program.get("parameter_schema") or []:
-        numeric = s.get("type") in ("float", "int")
-        cells = [_schema_cell(s["key"], "label", s.get("label"), numeric, True)]
-        cells += [
-            _schema_cell(s["key"], attr, s.get(attr), numeric, numeric)
-            for attr in ("default", "recommended", "min", "max")
-        ]
-        schema_rows.append(
-            html.Tr(
-                [
-                    html.Td(html.Code(s["key"])),
-                    html.Td(s.get("type"), **ROW),
-                    *cells,
-                    html.Td(s.get("unit") or "", **ROW),
-                ]
-            )
-        )
-    schema_card = dbc.Card(
-        [
-            dbc.CardHeader("Parameter schema (keys and types are defined in code)"),
-            dbc.CardBody(
-                [
-                    _table(
-                        [
-                            "Key",
-                            "Type",
-                            "Label",
-                            "Default",
-                            "Recommended",
-                            "Min",
-                            "Max",
-                            "Unit",
-                        ],
-                        schema_rows,
-                    ),
-                    html.Div(
-                        "Defaults of non-numeric parameters are changed in the profiles"
-                        " below.",
-                        className="small text-muted",
-                    ),
-                    dbc.Button(
-                        "Save parameter schema",
-                        id="schema-save",
-                        size="sm",
-                        color="primary",
-                        n_clicks=0,
-                    ),
-                ]
-            ),
-        ],
-        className="shadow-sm mb-3",
-    )
-
-    prop_rows = [
-        html.Tr(
-            [
-                html.Td(
-                    [
-                        html.Div(p["name"]),
-                        html.Code(p["property_id"], className="small"),
-                    ]
-                ),
-                html.Td(
-                    dbc.Switch(
-                        id={
-                            "type": "prop-field",
-                            "id": p["property_id"],
-                            "field": "enabled",
-                        },
-                        value=p.get("enabled", True),
-                    )
-                ),
-                html.Td(
-                    _status_dropdown(
-                        {
-                            "type": "prop-field",
-                            "id": p["property_id"],
-                            "field": "validation_status",
-                        },
-                        p.get("validation_status"),
-                        opts["validation_status"],
-                    ),
-                    style={"minWidth": "9rem"},
-                ),
-                html.Td(
-                    _status_dropdown(
-                        {
-                            "type": "prop-field",
-                            "id": p["property_id"],
-                            "field": "relaxation",
-                        },
-                        p.get("relaxation"),
-                        opts["relaxation"],
-                    ),
-                    style={"minWidth": "8rem"},
-                ),
-                html.Td(
-                    dcc.Dropdown(
-                        id={
-                            "type": "prop-field",
-                            "id": p["property_id"],
-                            "field": "stages",
-                        },
-                        multi=True,
-                        value=p.get("stages"),
-                        options=[
-                            {"label": label, "value": key}
-                            for key, label in program.get("adapter_stages", {}).items()
-                        ],
-                    ),
-                    style={"minWidth": "16rem"},
-                ),
-                html.Td(
-                    dbc.Input(
-                        id={
-                            "type": "prop-field",
-                            "id": p["property_id"],
-                            "field": "base_credits",
-                        },
-                        type="number",
-                        min=0,
-                        step="any",
-                        size="sm",
-                        value=(p.get("pricing") or {}).get("base_credits"),
-                    ),
-                    style={"maxWidth": "6rem"},
-                ),
-                html.Td(
-                    dbc.Button(
-                        "Save",
-                        id={"type": "prop-save", "id": p["property_id"]},
-                        size="sm",
-                        n_clicks=0,
-                    )
-                ),
-            ]
-        )
-        for p in program["properties"]
-    ]
-    props_card = dbc.Card(
-        [
-            dbc.CardHeader("Properties"),
-            dbc.CardBody(
-                _table(
-                    [
-                        "Property",
-                        "Enabled",
-                        "Validation",
-                        "Relax first",
-                        "Stages",
-                        "Base credits",
-                        "",
-                    ],
-                    prop_rows,
-                )
-            ),
-        ],
-        className="shadow-sm mb-3",
-    )
-
-    prop_options = [
-        {"label": p["name"], "value": p["property_id"]} for p in program["properties"]
-    ]
-    method_rows = [
-        html.Tr(
-            [
-                html.Td(
-                    [
-                        html.Div(m["name"]),
-                        html.Small(m.get("category") or "", className="text-muted"),
-                    ]
-                ),
-                html.Td(
-                    dbc.Switch(
-                        id={
-                            "type": "method-field",
-                            "id": m["method_id"],
-                            "field": "enabled",
-                        },
-                        value=m.get("enabled", True),
-                    )
-                ),
-                html.Td(
-                    dbc.Input(
-                        id={
-                            "type": "method-field",
-                            "id": m["method_id"],
-                            "field": "cost_factor",
-                        },
-                        type="number",
-                        min=0,
-                        step="any",
-                        size="sm",
-                        value=m.get("cost_factor"),
-                    ),
-                    style={"maxWidth": "6rem"},
-                ),
-                html.Td(
-                    dcc.Dropdown(
-                        id={
-                            "type": "method-field",
-                            "id": m["method_id"],
-                            "field": "supported_properties",
-                        },
-                        multi=True,
-                        value=m.get("supported_properties"),
-                        options=prop_options,
-                        placeholder="All properties",
-                    ),
-                    style={"minWidth": "16rem"},
-                ),
-                html.Td(
-                    html.Code(
-                        json.dumps(m.get("program_settings") or {}), className="small"
-                    )
-                ),
-                html.Td(
-                    dbc.Button(
-                        "Save",
-                        id={"type": "method-save", "id": m["method_id"]},
-                        size="sm",
-                        n_clicks=0,
-                    )
-                ),
-            ]
-        )
-        for m in program["methods"]
-    ]
-    methods_card = dbc.Card(
-        [
-            dbc.CardHeader("Methods"),
-            dbc.CardBody(
-                _table(
-                    [
-                        "Method",
-                        "Enabled",
-                        "Cost factor",
-                        "Supported properties",
-                        "Program settings (code)",
-                        "",
-                    ],
-                    method_rows,
-                )
-            ),
-        ],
-        className="shadow-sm mb-3",
-    )
-
-    profile_rows = [
-        html.Tr(
-            [
-                html.Td(
-                    [
-                        html.Div(pf["name"]),
-                        html.Small(
-                            "editable by users" if pf.get("editable") else "", **ROW
-                        ),
-                    ]
-                ),
-                html.Td(
-                    dbc.Switch(
-                        id={
-                            "type": "profile-field",
-                            "id": pf["profile_id"],
-                            "field": "enabled",
-                        },
-                        value=pf.get("enabled", True),
-                    )
-                ),
-                html.Td(
-                    dbc.Textarea(
-                        id={"type": "profile-defaults", "id": pf["profile_id"]},
-                        value=json.dumps(pf.get("defaults") or {}, indent=1),
-                        rows=3,
-                        className="font-monospace small",
-                    ),
-                    style={"minWidth": "24rem"},
-                ),
-                html.Td(
-                    dbc.Button(
-                        "Save",
-                        id={"type": "profile-save", "id": pf["profile_id"]},
-                        size="sm",
-                        n_clicks=0,
-                    )
-                ),
-            ]
-        )
-        for pf in program["profiles"]
-    ]
-    profiles_card = dbc.Card(
-        [
-            dbc.CardHeader("Profiles (defaults as JSON; validated against the schema)"),
-            dbc.CardBody(_table(["Profile", "Enabled", "Defaults", ""], profile_rows)),
-        ],
-        className="shadow-sm mb-3",
-    )
+    options = data["options"]
     return html.Div(
         [
-            program_card,
-            props_card,
-            methods_card,
-            profiles_card,
-            schema_card,
-            estimation_card,
+            _program_card(program, options),
+            _properties_card(program, options),
+            _methods_card(program),
+            _profiles_card(program),
+            _schema_card(program),
+            _estimation_card(program),
         ]
     )
 
@@ -1283,6 +1192,108 @@ def save_profile(clicks, defaults, default_ids, values, ids, program_id):
 # --- workflows ------------------------------------------------------------------------
 
 
+def _validation_badge(status: str | None) -> dbc.Badge:
+    return dbc.Badge(
+        status or "—",
+        color="success" if status == "validated" else "warning",
+    )
+
+
+def _counts(counts: dict, separator: str = ": ") -> str:
+    return ", ".join(
+        f"{key.replace('_', ' ')}{separator}{value}" for key, value in counts.items()
+    )
+
+
+def _execution_summary(program_id: str, stats: dict) -> html.Div:
+    by_status = _counts(dict(sorted(stats["by_status"].items())))
+    failures = None
+    if stats["outcomes"]:
+        failures = html.Div(
+            "Failures: " + _counts(stats["outcomes"], " "),
+            className="small text-danger",
+        )
+    failed_stages = None
+    if stats["failed_stages"]:
+        stage_counts = ", ".join(
+            f"{stage} {count}" for stage, count in stats["failed_stages"].items()
+        )
+        failed_stages = html.Div(
+            "Failed stages: " + stage_counts,
+            className="small text-muted",
+        )
+    versions = None
+    if stats["versions_used"]:
+        versions = html.Div(
+            "Workflow versions used: " + ", ".join(stats["versions_used"]),
+            className="small text-muted",
+        )
+    return html.Div(
+        [
+            html.Strong(program_id),
+            " · ",
+            by_status or "no runs yet",
+            failures,
+            failed_stages,
+            versions,
+        ],
+        className="mb-1",
+    )
+
+
+def _workflow_card(workflow: dict) -> dbc.Card:
+    stage_rows = [
+        html.Tr(
+            [
+                html.Td(html.Code(stage["key"])),
+                html.Td(stage["label"]),
+                html.Td(", ".join(stage["depends_on"]) or "—", **ROW),
+                html.Td(", ".join(stage["results"]) or "—", **ROW),
+            ]
+        )
+        for stage in workflow["stages"]
+    ]
+    stages = _table(["Stage", "Label", "Depends on", "Results"], stage_rows)
+
+    property_rows = [
+        html.Tr(
+            [
+                html.Td(prop["program_id"]),
+                html.Td(prop["name"]),
+                html.Td(" → ".join(prop["stages"]), **ROW),
+                html.Td(prop.get("relaxation")),
+                html.Td(_validation_badge(prop.get("validation_status"))),
+            ]
+        )
+        for prop in workflow["properties"]
+    ]
+    properties = _table(
+        ["Program", "Property", "Stages", "Relax first", "Status"],
+        property_rows,
+    )
+
+    execution = [
+        _execution_summary(program_id, stats)
+        for program_id, stats in workflow["execution"].items()
+    ]
+    header = [
+        html.Span(workflow["implementation"], className="fw-semibold"),
+        html.Small(
+            f" · version {workflow['workflow_version']} · {workflow['code_module']}",
+            className="text-muted",
+        ),
+    ]
+    body = [
+        dbc.Row([dbc.Col(stages, lg=6), dbc.Col(properties, lg=6)]),
+        html.H6("Execution history", className="mt-2"),
+        *execution,
+    ]
+    return dbc.Card(
+        [dbc.CardHeader(header), dbc.CardBody(body)],
+        className="shadow-sm mb-3",
+    )
+
+
 @callback(
     Output("admin-workflows-body", "children"),
     Input("admin-workflows-refresh", "n_clicks"),
@@ -1291,122 +1302,12 @@ def load_workflows(_n):
     data, err = _call(lambda c: c.admin_workflows())
     if err:
         return err
-    cards = []
-    for w in data["workflows"]:
-        stages = _table(
-            ["Stage", "Label", "Depends on", "Results"],
-            [
-                html.Tr(
-                    [
-                        html.Td(html.Code(s["key"])),
-                        html.Td(s["label"]),
-                        html.Td(", ".join(s["depends_on"]) or "—", **ROW),
-                        html.Td(", ".join(s["results"]) or "—", **ROW),
-                    ]
-                )
-                for s in w["stages"]
-            ],
-        )
-        props = _table(
-            ["Program", "Property", "Stages", "Relax first", "Status"],
-            [
-                html.Tr(
-                    [
-                        html.Td(p["program_id"]),
-                        html.Td(p["name"]),
-                        html.Td(" → ".join(p["stages"]), **ROW),
-                        html.Td(p.get("relaxation")),
-                        html.Td(
-                            dbc.Badge(
-                                p.get("validation_status") or "—",
-                                color=(
-                                    "success"
-                                    if p.get("validation_status") == "validated"
-                                    else "warning"
-                                ),
-                            )
-                        ),
-                    ]
-                )
-                for p in w["properties"]
-            ],
-        )
-        execution = []
-        for program_id, st in w["execution"].items():
-            execution.append(
-                html.Div(
-                    [
-                        html.Strong(program_id),
-                        " · ",
-                        ", ".join(
-                            f"{k.replace('_', ' ')}: {v}"
-                            for k, v in sorted(st["by_status"].items())
-                        )
-                        or "no runs yet",
-                        (
-                            html.Div(
-                                "Failures: "
-                                + ", ".join(
-                                    f"{k.replace('_', ' ')} {v}"
-                                    for k, v in st["outcomes"].items()
-                                ),
-                                className="small text-danger",
-                            )
-                            if st["outcomes"]
-                            else None
-                        ),
-                        (
-                            html.Div(
-                                "Failed stages: "
-                                + ", ".join(
-                                    f"{k} {v}" for k, v in st["failed_stages"].items()
-                                ),
-                                className="small text-muted",
-                            )
-                            if st["failed_stages"]
-                            else None
-                        ),
-                        (
-                            html.Div(
-                                "Workflow versions used: "
-                                + ", ".join(st["versions_used"]),
-                                className="small text-muted",
-                            )
-                            if st["versions_used"]
-                            else None
-                        ),
-                    ],
-                    className="mb-1",
-                )
-            )
-        cards.append(
-            dbc.Card(
-                [
-                    dbc.CardHeader(
-                        [
-                            html.Span(w["implementation"], className="fw-semibold"),
-                            html.Small(
-                                f" · version {w['workflow_version']} · {w['code_module']}",
-                                className="text-muted",
-                            ),
-                        ]
-                    ),
-                    dbc.CardBody(
-                        [
-                            dbc.Row([dbc.Col(stages, lg=6), dbc.Col(props, lg=6)]),
-                            html.H6("Execution history", className="mt-2"),
-                            *execution,
-                        ]
-                    ),
-                ],
-                className="shadow-sm mb-3",
-            )
-        )
+    cards = [_workflow_card(workflow) for workflow in data["workflows"]]
     return html.Div(
         [
             html.Div(
-                "Workflow implementations live in version-controlled code; enable, disable"
-                " or publish them through the catalog.",
+                "Workflow implementations live in version-controlled code; enable,"
+                " disable or publish them through the catalog.",
                 className="small text-muted mb-2",
             ),
             *cards,
@@ -2127,6 +2028,88 @@ def audit(action, actor, target, start, end, page, _n):
 # --- approvals (next.md B2) -----------------------------------------------------------
 
 
+APPROVAL_COLUMNS = [
+    "Calculation",
+    "User",
+    "Material",
+    "Program",
+    "Properties",
+    "Core-h (est.)",
+    "Submitted",
+    "",
+]
+
+
+def _decision_buttons(item_id: str, approve: str, reject: str, suffix: str = ""):
+    """Approve / reject buttons; ``suffix`` is "-batch" for batches."""
+    approve_button = dbc.Button(
+        approve,
+        id={"type": "admin-approval", "action": f"approve{suffix}", "id": item_id},
+        size="sm",
+        color="success",
+        n_clicks=0,
+        className="me-1",
+    )
+    reject_button = dbc.Button(
+        reject,
+        id={"type": "admin-approval", "action": f"reject{suffix}", "id": item_id},
+        size="sm",
+        color="outline-danger",
+        n_clicks=0,
+    )
+    return html.Td([approve_button, reject_button], className="text-nowrap")
+
+
+def _request_cells(request: dict) -> list:
+    """The program, properties, estimate and submission time of a request."""
+    core_hours = (request.get("estimate") or {}).get("total_core_hours")
+    return [
+        html.Td((request.get("program") or "").upper()),
+        html.Td(", ".join(p.replace("_", " ") for p in request.get("properties", []))),
+        html.Td(_num(core_hours, 1), className="text-end"),
+        html.Td(fmt_time(request.get("submitted_at")), **ROW),
+    ]
+
+
+def _calculation_approval_row(request: dict) -> html.Tr:
+    calculation_id = request["calculation_id"]
+    calculation_link = dcc.Link(
+        html.Code(calculation_id),
+        href=f"/calculations/{calculation_id}",
+    )
+    owner = [
+        request.get("owner") or "—",
+        html.Div(request.get("owner_full_name") or "", className="small text-muted"),
+    ]
+    return html.Tr(
+        [
+            html.Td(calculation_link),
+            html.Td(owner),
+            html.Td(f"{request.get('material')}"),
+            *_request_cells(request),
+            _decision_buttons(calculation_id, "Approve", "Reject"),
+        ]
+    )
+
+
+def _batch_approval_row(batch: dict) -> html.Tr:
+    batch_id = batch["batch_id"]
+    name = [
+        dbc.Badge("batch", color="info", className="me-1"),
+        html.Code(batch_id),
+        html.Div(batch.get("name") or "", className="small text-muted"),
+    ]
+    return html.Tr(
+        [
+            html.Td(name),
+            html.Td(batch.get("owner") or "—"),
+            html.Td(f"{batch['count']} structures"),
+            *_request_cells(batch),
+            _decision_buttons(batch_id, "Approve batch", "Reject batch", "-batch"),
+        ]
+    )
+
+
 @callback(
     Output("admin-approvals-body", "children"),
     Input("admin-approvals-refresh", "n_clicks"),
@@ -2139,134 +2122,13 @@ def load_approvals(_n, _version):
     batches = data.get("batches") or []
     if not data["results"] and not batches:
         return html.Div("Nothing is waiting for approval.", className="text-muted")
-    batch_rows = [
-        html.Tr(
-            [
-                html.Td(
-                    [
-                        dbc.Badge("batch", color="info", className="me-1"),
-                        html.Code(b["batch_id"]),
-                        html.Div(b.get("name") or "", className="small text-muted"),
-                    ]
-                ),
-                html.Td(b.get("owner") or "—"),
-                html.Td(f"{b['count']} structures"),
-                html.Td((b.get("program") or "").upper()),
-                html.Td(
-                    ", ".join(p.replace("_", " ") for p in b.get("properties", []))
-                ),
-                html.Td(
-                    _num((b.get("estimate") or {}).get("total_core_hours"), 1),
-                    className="text-end",
-                ),
-                html.Td(fmt_time(b.get("submitted_at")), **ROW),
-                html.Td(
-                    [
-                        dbc.Button(
-                            "Approve batch",
-                            id={
-                                "type": "admin-approval",
-                                "action": "approve-batch",
-                                "id": b["batch_id"],
-                            },
-                            size="sm",
-                            color="success",
-                            n_clicks=0,
-                            className="me-1",
-                        ),
-                        dbc.Button(
-                            "Reject batch",
-                            id={
-                                "type": "admin-approval",
-                                "action": "reject-batch",
-                                "id": b["batch_id"],
-                            },
-                            size="sm",
-                            color="outline-danger",
-                            n_clicks=0,
-                        ),
-                    ],
-                    className="text-nowrap",
-                ),
-            ]
-        )
-        for b in batches
-    ]
-    rows = [
-        html.Tr(
-            [
-                html.Td(
-                    dcc.Link(
-                        html.Code(r["calculation_id"]),
-                        href=f"/calculations/{r['calculation_id']}",
-                    )
-                ),
-                html.Td(
-                    [
-                        r.get("owner") or "—",
-                        html.Div(
-                            r.get("owner_full_name") or "", className="small text-muted"
-                        ),
-                    ]
-                ),
-                html.Td(f"{r.get('material')}"),
-                html.Td((r.get("program") or "").upper()),
-                html.Td(
-                    ", ".join(p.replace("_", " ") for p in r.get("properties", []))
-                ),
-                html.Td(
-                    _num((r.get("estimate") or {}).get("total_core_hours"), 1),
-                    className="text-end",
-                ),
-                html.Td(fmt_time(r.get("submitted_at")), **ROW),
-                html.Td(
-                    [
-                        dbc.Button(
-                            "Approve",
-                            id={
-                                "type": "admin-approval",
-                                "action": "approve",
-                                "id": r["calculation_id"],
-                            },
-                            size="sm",
-                            color="success",
-                            n_clicks=0,
-                            className="me-1",
-                        ),
-                        dbc.Button(
-                            "Reject",
-                            id={
-                                "type": "admin-approval",
-                                "action": "reject",
-                                "id": r["calculation_id"],
-                            },
-                            size="sm",
-                            color="outline-danger",
-                            n_clicks=0,
-                        ),
-                    ],
-                    className="text-nowrap",
-                ),
-            ]
-        )
-        for r in data["results"]
-    ] + batch_rows
+
+    rows = [_calculation_approval_row(request) for request in data["results"]]
+    rows += [_batch_approval_row(batch) for batch in batches]
     return html.Div(
         [
             html.Div(f"{data['count']} waiting", className="small text-muted mb-1"),
-            _table(
-                [
-                    "Calculation",
-                    "User",
-                    "Material",
-                    "Program",
-                    "Properties",
-                    "Core-h (est.)",
-                    "Submitted",
-                    "",
-                ],
-                rows,
-            ),
+            _table(APPROVAL_COLUMNS, rows),
         ]
     )
 

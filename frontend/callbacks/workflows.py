@@ -236,167 +236,189 @@ def file_block(index: int, name: str, text: str, *, required: bool) -> html.Div:
     )
 
 
-def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc.Card:
-    res = step.get("resources") or {}
-    files = step.get("files") or {}
-    files_text = "\n".join(files.values())
-    present = list(dict.fromkeys(re.findall(r"\{\{\s*([A-Z_]+)\s*\}\}", files_text)))
-    placeholders = (
-        present
-        if files_text.strip()
-        else (templates.get(step["program_id"]) or {}).get("placeholders", [])
+PLACEHOLDER = re.compile(r"\{\{\s*([A-Z_]+)\s*\}\}")
+
+
+def _step_placeholders(step: dict, templates: dict) -> list[str]:
+    """Placeholders in the step's files, or the template's while it has none."""
+    files_text = "\n".join((step.get("files") or {}).values())
+    if not files_text.strip():
+        template = templates.get(step["program_id"]) or {}
+        return template.get("placeholders", [])
+    return list(dict.fromkeys(PLACEHOLDER.findall(files_text)))
+
+
+def _step_header(index: int, step: dict) -> dbc.CardHeader:
+    program_id = step["program_id"]
+    program = PROGRAM_LABELS.get(program_id, program_id.upper())
+    remove_button = dbc.Button(
+        "Remove",
+        id={"type": "wf-remove", "index": index},
+        size="sm",
+        color="link",
+        n_clicks=0,
+        className="p-0 text-danger",
     )
-    generic = step["program_id"] == "generic"
-    program = PROGRAM_LABELS.get(step["program_id"], step["program_id"].upper())
-    required = required_files(step["program_id"], templates)
-    max_files, max_bytes, _ = _limits(step["program_id"], templates)
-    uses = [f"{u['step']}:{u['output']}" for u in step.get("uses") or []]
-    return dbc.Card(
+    return dbc.CardHeader(
+        html.Div(
+            [
+                html.Span(f"Step {index + 1} · {program}", className="fw-semibold"),
+                remove_button,
+            ],
+            className="d-flex justify-content-between",
+        )
+    )
+
+
+def _step_fields(index: int, step: dict) -> dbc.Row:
+    resources = step.get("resources") or {}
+    return dbc.Row(
         [
-            dbc.CardHeader(
-                html.Div(
-                    [
-                        html.Span(
-                            f"Step {index + 1} · {program}", className="fw-semibold"
-                        ),
-                        dbc.Button(
-                            "Remove",
-                            id={"type": "wf-remove", "index": index},
-                            size="sm",
-                            color="link",
-                            n_clicks=0,
-                            className="p-0 text-danger",
-                        ),
-                    ],
-                    className="d-flex justify-content-between",
-                )
+            _field(
+                index,
+                "key",
+                "Key",
+                md=3,
+                value=step.get("key"),
+                placeholder="e.g. scf",
             ),
-            dbc.CardBody(
-                [
-                    dbc.Row(
-                        [
-                            _field(
-                                index,
-                                "key",
-                                "Key",
-                                md=3,
-                                value=step.get("key"),
-                                placeholder="e.g. scf",
-                            ),
-                            _field(
-                                index,
-                                "label",
-                                "Label",
-                                md=5,
-                                value=step.get("label"),
-                                placeholder="e.g. SCF",
-                            ),
-                            _field(
-                                index,
-                                "nodes",
-                                "Nodes",
-                                md=2,
-                                value=res.get("nodes", 1),
-                                type="number",
-                                min=1,
-                            ),
-                            _field(
-                                index,
-                                "walltime",
-                                "Walltime (h)",
-                                md=2,
-                                value=res.get("walltime_hours", 1),
-                                type="number",
-                                min=0.1,
-                                step=0.1,
-                            ),
-                        ],
-                        className="g-2 mb-2",
-                    ),
-                    structure_note(step) if step["program_id"] in IMPORTS else None,
-                    dbc.Label("Uses from earlier steps", className="small mb-0"),
-                    dbc.Checklist(
-                        id={"type": "wf-uses", "index": index},
-                        options=uses_options(steps, index, templates),
-                        value=uses,
-                        inline=True,
-                        className="small mb-1",
-                    ),
-                    (
-                        html.Div(RESULT_FILES_HELP, className="small text-muted mb-2")
-                        if len(steps) > 1
-                        else None
-                    ),
-                    (
-                        html.Div(
-                            "run.sh runs with bash in the job directory. Write output.cif"
-                            " to pass a structure on.",
-                            className="small text-muted mb-2",
-                        )
-                        if generic
-                        else None
-                    ),
-                    html.Div(
-                        [
-                            html.Span("Input files", className="small fw-semibold"),
-                            html.Span(
-                                f" · {len(files)} of at most {max_files}",
-                                className="small text-muted",
-                            ),
-                        ],
-                        className="mb-1",
-                    ),
-                    *[
-                        file_block(index, name, text, required=name in required)
-                        for name, text in files.items()
-                    ],
-                    html.Div(
-                        [
-                            dbc.Button(
-                                "+ Add file",
-                                id={"type": "wf-addfile", "index": index},
-                                size="sm",
-                                color="outline-secondary",
-                                n_clicks=0,
-                                disabled=len(files) >= max_files,
-                            ),
-                            dcc.Upload(
-                                dbc.Button(
-                                    "Upload files",
-                                    size="sm",
-                                    color="outline-secondary",
-                                    disabled=len(files) >= max_files,
-                                ),
-                                id={"type": "wf-upload", "index": index},
-                                multiple=True,
-                                max_size=MAX_UPLOAD_BYTES,
-                                disabled=len(files) >= max_files,
-                            ),
-                            html.Span(
-                                f"Text files up to {max_bytes // 1000} kB each; one with"
-                                " the same name is replaced.",
-                                className="small text-muted",
-                            ),
-                        ],
-                        className="d-flex align-items-center gap-2 mb-2",
-                    ),
-                    (
-                        html.Div(
-                            [
-                                "Filled in on the compute node: ",
-                                *[
-                                    html.Code("{{" + p + "}}", className="me-1")
-                                    for p in placeholders
-                                ],
-                            ],
-                            className="small text-muted",
-                        )
-                        if placeholders
-                        else None
-                    ),
-                ]
+            _field(
+                index,
+                "label",
+                "Label",
+                md=5,
+                value=step.get("label"),
+                placeholder="e.g. SCF",
+            ),
+            _field(
+                index,
+                "nodes",
+                "Nodes",
+                md=2,
+                value=resources.get("nodes", 1),
+                type="number",
+                min=1,
+            ),
+            _field(
+                index,
+                "walltime",
+                "Walltime (h)",
+                md=2,
+                value=resources.get("walltime_hours", 1),
+                type="number",
+                min=0.1,
+                step=0.1,
             ),
         ],
+        className="g-2 mb-2",
+    )
+
+
+def _file_buttons(index: int, file_count: int, max_files: int, max_bytes: int):
+    full = file_count >= max_files
+    add_button = dbc.Button(
+        "+ Add file",
+        id={"type": "wf-addfile", "index": index},
+        size="sm",
+        color="outline-secondary",
+        n_clicks=0,
+        disabled=full,
+    )
+    upload = dcc.Upload(
+        dbc.Button(
+            "Upload files",
+            size="sm",
+            color="outline-secondary",
+            disabled=full,
+        ),
+        id={"type": "wf-upload", "index": index},
+        multiple=True,
+        max_size=MAX_UPLOAD_BYTES,
+        disabled=full,
+    )
+    hint = html.Span(
+        f"Text files up to {max_bytes // 1000} kB each; one with the same name is"
+        " replaced.",
+        className="small text-muted",
+    )
+    return html.Div(
+        [add_button, upload, hint],
+        className="d-flex align-items-center gap-2 mb-2",
+    )
+
+
+def _placeholder_note(placeholders: list[str]):
+    if not placeholders:
+        return None
+    codes = [
+        html.Code("{{" + placeholder + "}}", className="me-1")
+        for placeholder in placeholders
+    ]
+    return html.Div(
+        ["Filled in on the compute node: ", *codes],
+        className="small text-muted",
+    )
+
+
+def step_card(index: int, step: dict, steps: list[dict], templates: dict) -> dbc.Card:
+    # --- data ---
+    program_id = step["program_id"]
+    files = step.get("files") or {}
+    required = required_files(program_id, templates)
+    max_files, max_bytes, _ = _limits(program_id, templates)
+    used_outputs = [f"{use['step']}:{use['output']}" for use in step.get("uses") or []]
+
+    # --- UI ---
+    uses_picker = dbc.Checklist(
+        id={"type": "wf-uses", "index": index},
+        options=uses_options(steps, index, templates),
+        value=used_outputs,
+        inline=True,
+        className="small mb-1",
+    )
+    result_files_help = None
+    if len(steps) > 1:
+        result_files_help = html.Div(
+            RESULT_FILES_HELP, className="small text-muted mb-2"
+        )
+    generic_help = None
+    if program_id == "generic":
+        generic_help = html.Div(
+            "run.sh runs with bash in the job directory. Write output.cif to pass a"
+            " structure on.",
+            className="small text-muted mb-2",
+        )
+    files_heading = html.Div(
+        [
+            html.Span("Input files", className="small fw-semibold"),
+            html.Span(
+                f" · {len(files)} of at most {max_files}",
+                className="small text-muted",
+            ),
+        ],
+        className="mb-1",
+    )
+    file_blocks = [
+        file_block(index, name, text, required=name in required)
+        for name, text in files.items()
+    ]
+
+    body = dbc.CardBody(
+        [
+            _step_fields(index, step),
+            structure_note(step) if program_id in IMPORTS else None,
+            dbc.Label("Uses from earlier steps", className="small mb-0"),
+            uses_picker,
+            result_files_help,
+            generic_help,
+            files_heading,
+            *file_blocks,
+            _file_buttons(index, len(files), max_files, max_bytes),
+            _placeholder_note(_step_placeholders(step, templates)),
+        ]
+    )
+    return dbc.Card(
+        [_step_header(index, step), body],
         className="shadow-sm mb-3",
     )
 
@@ -451,10 +473,7 @@ def collect_steps(
         if fid["index"] < len(out) and new and new != fid["file"]:
             renames.setdefault(fid["index"], {})[fid["file"]] = new
     # a clash with another file keeps the old name
-    for (
-        index,
-        mapping,
-    ) in renames.items():
+    for index, mapping in renames.items():
         files = out[index]["files"]
         taken = set(files)
         renamed = {}

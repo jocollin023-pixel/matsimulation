@@ -51,41 +51,37 @@ def job_counts(jobs: dict) -> html.Div:
 
 
 def project_card(p: dict) -> dbc.Col:
-    badge = (
-        html.Span("default", className="msp-proj-default")
-        if p.get("is_default")
-        else None
+    default_badge = None
+    if p.get("is_default"):
+        default_badge = html.Span("default", className="msp-proj-default")
+    if p.get("last_submitted_at"):
+        last_activity = f"Last submission {fmt_time(p['last_submitted_at'])}"
+    else:
+        last_activity = f"Created {fmt_time(p.get('created_at'))}"
+
+    title = html.Div(
+        [
+            html.Span(className="msp-ico ico-folder msp-proj-icon"),
+            html.Span(p["name"], className="msp-proj-name text-truncate"),
+            default_badge,
+        ],
+        className="d-flex align-items-center gap-2",
+    )
+    card = html.Div(
+        [
+            title,
+            html.Div(
+                p.get("description") or "No description.",
+                className="msp-proj-desc",
+            ),
+            job_counts(p.get("jobs") or {}),
+            html.Div(last_activity, className="small text-muted mt-auto"),
+        ],
+        className="msp-proj-card",
     )
     return dbc.Col(
         dcc.Link(
-            html.Div(
-                [
-                    html.Div(
-                        [
-                            html.Span(className="msp-ico ico-folder msp-proj-icon"),
-                            html.Span(
-                                p["name"], className="msp-proj-name text-truncate"
-                            ),
-                            badge,
-                        ],
-                        className="d-flex align-items-center gap-2",
-                    ),
-                    html.Div(
-                        p.get("description") or "No description.",
-                        className="msp-proj-desc",
-                    ),
-                    job_counts(p.get("jobs") or {}),
-                    html.Div(
-                        (
-                            f"Last submission {fmt_time(p['last_submitted_at'])}"
-                            if p.get("last_submitted_at")
-                            else f"Created {fmt_time(p.get('created_at'))}"
-                        ),
-                        className="small text-muted mt-auto",
-                    ),
-                ],
-                className="msp-proj-card",
-            ),
+            card,
             href=f"/projects/{p['project_id']}",
             className="text-reset text-decoration-none",
         ),

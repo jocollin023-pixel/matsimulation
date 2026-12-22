@@ -575,131 +575,139 @@ def elastic_view(el: dict) -> dbc.Row:
     )
 
 
-def eos_view(eos: dict) -> html.Div:
-    parts = []
-    for job_type, data in (eos.get("datasets") or {}).items():
-        fig = go.Figure(
-            go.Scatter(
-                x=data["volume"],
-                y=data["energy_ev"],
-                mode="markers",
-                name="Calculated",
-                marker={"size": 9, "color": "#333"},
-            )
+EOS_FIT_COLUMNS = ("Fit", "B₀ (GPa)", "V₀ (Å³)", "E₀ (eV)", "B₀′")
+
+
+def _eos_dataset_row(data: dict) -> dbc.Row:
+    """E(V) points with the fitted curves (Birch-Murnaghan shown, the others in the
+    legend) next to the table of fit parameters."""
+    figure = go.Figure(
+        go.Scatter(
+            x=data["volume"],
+            y=data["energy_ev"],
+            mode="markers",
+            name="Calculated",
+            marker={"size": 9, "color": "#333"},
         )
-        rows = []
-        for i, (name, fit) in enumerate(sorted(data.get("fits", {}).items())):
-            if fit.get("curve"):
-                fig.add_trace(
-                    go.Scatter(
-                        x=fit["curve"]["volume"],
-                        y=fit["curve"]["energy_ev"],
-                        mode="lines",
-                        name=name.replace("_", "-"),
-                        line={"color": PALETTE[i % len(PALETTE)]},
-                        visible=True if name == "birch_murnaghan" else "legendonly",
-                    )
-                )
-            rows.append(
-                html.Tr(
-                    [
-                        html.Td(name.replace("_", "-")),
-                        html.Td(_fmt(fit.get("b0_gpa"), 1)),
-                        html.Td(_fmt(fit.get("v0"), 3)),
-                        html.Td(_fmt(fit.get("e0"), 4)),
-                        html.Td(_fmt(fit.get("b1"), 2)),
-                    ]
-                )
-            )
-        fig.update_xaxes(title_text="Volume (Å³)")
-        fig.update_yaxes(title_text="Energy (eV)")
-        table = dbc.Table(
-            [
-                html.Thead(
-                    html.Tr(
-                        [
-                            html.Th(h)
-                            for h in ("Fit", "B₀ (GPa)", "V₀ (Å³)", "E₀ (eV)", "B₀′")
-                        ]
-                    )
-                ),
-                html.Tbody(rows),
-            ],
-            size="sm",
-            className="mb-0",
-        )
-        parts.append(dbc.Row([dbc.Col(_graph(fig, 380), lg=7), dbc.Col(table, lg=5)]))
-        if len(eos["datasets"]) > 1:
-            parts.insert(-1, html.H6(job_type.capitalize()))
-    parts.extend(
-        dbc.Alert(w, color="warning", className="py-1 small")
-        for w in eos.get("warnings") or []
     )
-    side = []
-    eq = eos.get("equilibrium")
-    if eq and eq.get("lattice"):
-        lat = eq["lattice"]
-        side.append(
+    rows = []
+    fits = sorted(data.get("fits", {}).items())
+    for index, (name, fit) in enumerate(fits):
+        label = name.replace("_", "-")
+        if fit.get("curve"):
+            visible = True if name == "birch_murnaghan" else "legendonly"
+            figure.add_trace(
+                go.Scatter(
+                    x=fit["curve"]["volume"],
+                    y=fit["curve"]["energy_ev"],
+                    mode="lines",
+                    name=label,
+                    line={"color": PALETTE[index % len(PALETTE)]},
+                    visible=visible,
+                )
+            )
+        row = html.Tr(
+            [
+                html.Td(label),
+                html.Td(_fmt(fit.get("b0_gpa"), 1)),
+                html.Td(_fmt(fit.get("v0"), 3)),
+                html.Td(_fmt(fit.get("e0"), 4)),
+                html.Td(_fmt(fit.get("b1"), 2)),
+            ]
+        )
+        rows.append(row)
+    figure.update_xaxes(title_text="Volume (Å³)")
+    figure.update_yaxes(title_text="Energy (eV)")
+
+    header = html.Tr([html.Th(column) for column in EOS_FIT_COLUMNS])
+    table = dbc.Table(
+        [html.Thead(header), html.Tbody(rows)],
+        size="sm",
+        className="mb-0",
+    )
+    return dbc.Row(
+        [
+            dbc.Col(_graph(figure, 380), lg=7),
+            dbc.Col(table, lg=5),
+        ]
+    )
+
+
+def _equilibrium_summary(equilibrium: dict) -> html.Div:
+    lattice = equilibrium["lattice"]
+    lengths = f"{lattice['a']:.4f}, {lattice['b']:.4f}, {lattice['c']:.4f}"
+    angles = f"{lattice['alpha']:.2f}, {lattice['beta']:.2f}, {lattice['gamma']:.2f}"
+    values = [
+        ("a, b, c (Å)", lengths),
+        ("α, β, γ (°)", angles),
+        ("Volume (Å³)", _fmt(equilibrium.get("volume"), 3)),
+        ("Energy (eV)", _fmt(equilibrium.get("energy_ev"), 4)),
+        ("Residual pressure (GPa)", _fmt(equilibrium.get("pressure_gpa"), 2)),
+    ]
+    rows = [
+        html.Tr(
+            [
+                html.Th(label, className="fw-normal text-muted"),
+                html.Td(value),
+            ]
+        )
+        for label, value in values
+    ]
+    return html.Div(
+        [
             html.Div(
+                "Equilibrium structure (positions relaxed at V₀)",
+                className="small text-muted",
+            ),
+            dbc.Table(html.Tbody(rows), size="sm", className="mb-0"),
+        ]
+    )
+
+
+def _pressure_figure(pressure: dict) -> go.Figure:
+    figure = go.Figure(
+        go.Scatter(
+            x=pressure["volume"],
+            y=pressure["pressure_gpa"],
+            mode="lines+markers",
+            line={"color": ACCENT, "width": 2},
+            marker={"size": 8},
+            hovertemplate="V = %{x:.2f} Å³<br>P = %{y:.2f} GPa<extra></extra>",
+        )
+    )
+    figure.add_hline(y=0, line={"color": "#999", "width": 1, "dash": "dot"})
+    figure.update_xaxes(title_text="Volume (Å³)")
+    figure.update_yaxes(title_text="Pressure (GPa)")
+    return figure
+
+
+def eos_view(eos: dict) -> html.Div:
+    datasets = eos.get("datasets") or {}
+    parts = []
+    for job_type, data in datasets.items():
+        # a heading per dataset only when there are several
+        if len(datasets) > 1:
+            parts.append(html.H6(job_type.capitalize()))
+        parts.append(_eos_dataset_row(data))
+    for warning in eos.get("warnings") or []:
+        parts.append(dbc.Alert(warning, color="warning", className="py-1 small"))
+
+    side = []
+    equilibrium = eos.get("equilibrium")
+    if equilibrium and equilibrium.get("lattice"):
+        side.append(_equilibrium_summary(equilibrium))
+
+    pressure = eos.get("pressure")
+    if pressure:
+        pressure_graph = _graph(_pressure_figure(pressure), 320)
+        parts.append(
+            dbc.Row(
                 [
-                    html.Div(
-                        "Equilibrium structure (positions relaxed at V₀)",
-                        className="small text-muted",
-                    ),
-                    dbc.Table(
-                        html.Tbody(
-                            [
-                                html.Tr(
-                                    [
-                                        html.Th(
-                                            label, className="fw-normal text-muted"
-                                        ),
-                                        html.Td(value),
-                                    ]
-                                )
-                                for label, value in (
-                                    (
-                                        "a, b, c (Å)",
-                                        f"{lat['a']:.4f}, {lat['b']:.4f}, {lat['c']:.4f}",
-                                    ),
-                                    (
-                                        "α, β, γ (°)",
-                                        (
-                                            f"{lat['alpha']:.2f}, {lat['beta']:.2f},"
-                                            f" {lat['gamma']:.2f}"
-                                        ),
-                                    ),
-                                    ("Volume (Å³)", _fmt(eq.get("volume"), 3)),
-                                    ("Energy (eV)", _fmt(eq.get("energy_ev"), 4)),
-                                    (
-                                        "Residual pressure (GPa)",
-                                        _fmt(eq.get("pressure_gpa"), 2),
-                                    ),
-                                )
-                            ]
-                        ),
-                        size="sm",
-                        className="mb-0",
-                    ),
+                    dbc.Col(pressure_graph, lg=7),
+                    dbc.Col(side, lg=5),
                 ]
             )
         )
-    pressure = eos.get("pressure")
-    if pressure:
-        pv = go.Figure(
-            go.Scatter(
-                x=pressure["volume"],
-                y=pressure["pressure_gpa"],
-                mode="lines+markers",
-                line={"color": ACCENT, "width": 2},
-                marker={"size": 8},
-                hovertemplate="V = %{x:.2f} Å³<br>P = %{y:.2f} GPa<extra></extra>",
-            )
-        )
-        pv.add_hline(y=0, line={"color": "#999", "width": 1, "dash": "dot"})
-        pv.update_xaxes(title_text="Volume (Å³)")
-        pv.update_yaxes(title_text="Pressure (GPa)")
-        parts.append(dbc.Row([dbc.Col(_graph(pv, 320), lg=7), dbc.Col(side, lg=5)]))
     elif side:
         parts.append(html.Div(side))
     return html.Div(parts)
