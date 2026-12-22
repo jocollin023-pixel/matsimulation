@@ -1,7 +1,8 @@
 """WSGI entry point for production servers that need a module-level application object.
 
     waitress-serve --listen=127.0.0.1:8050 frontend.wsgi:application     (Windows)
-    gunicorn "frontend.wsgi:application" -b 127.0.0.1:8050 -w 2          (Linux)
+    gunicorn -c deploy/gunicorn/frontend.conf.py frontend.wsgi:application   (Linux; workers, threads and
+                                                                              the bind address are in the config)
 """
 
 from frontend.app import create_app
