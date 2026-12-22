@@ -46,7 +46,7 @@ def theme_toggle() -> html.Button:
 
 # The administration area has its own sidebar menu (shown on /admin pages, see shell_mode).
 ADMIN_ICONS = {"/admin": "shield", "/admin/approvals": "bolt", "/admin/users": "user", "/admin/catalog": "layers",
-               "/admin/workflows": "flow", "/admin/calculations": "chart", "/admin/resources": "bolt",
+               "/admin/workflows": "flow", "/admin/calculations": "chart", "/admin/resources": "gauge",
                "/admin/policies": "tools",
                "/admin/cluster": "server", "/admin/audit": "chat"}
 
@@ -108,8 +108,12 @@ def navbar(user: dict | None, nav: list[dict] | None = None):
         html.Div("You", className="msp-nav-label"),
         dbc.Nav(personal, vertical=True, pills=False),
     ], className="msp-nav-workspace")
+    # Below 992 px the menu folds behind a "Menu" button (assets/40-nav.js toggles .is-open and closes it again
+    # when a link is followed). On desktop the button is hidden and the icon rail is used.
+    toggle = [html.Button([icon("layers"), html.Span("Menu")], type="button", className="msp-nav-button",
+                          title="Show or hide the menu", **{"aria-label": "Show or hide the menu"})]
     return html.Aside([
-        brand(),
+        html.Div([brand(), *toggle], className="msp-sidebar-head"),
         workspace,
         admin_nav() if user.get("role") == "admin" else None,
         html.Div(f"{user.get('username')} · {ROLE_LABELS.get(user.get('role'), user.get('role'))}",

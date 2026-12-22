@@ -25,7 +25,7 @@ def refresh(_n, _version, calc_id):
         client = session_client()
         calc = client.calculation(calc_id)
         usage = None
-        if calc.get("slurm_job_ids"):
+        if calc.get("slurm_job_ids") or calc.get("submitted_at"):
             try:
                 usage = client.calculation_resource_usage(calc_id)
             except ApiError:

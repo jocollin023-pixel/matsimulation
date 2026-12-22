@@ -690,7 +690,7 @@ def resources(_refresh, collect):
                  html.Td(_model_text(m.get("memory_model"), m.get("memory_error"))),
                  html.Td(fmt_time(m.get("last")))], **ROW) for m in data["models"]])
     records = _table(["Finished", "Calculation", "Program / stage", "State", "Atoms", "k-points", "Cores",
-                      "Wall time", "Core-hours", "CPU eff.", "Peak memory", "Source", ""], [
+                      "Wall time", "Core-hours", "CPU eff.", "Peak memory", "Source", "Run"], [
         html.Tr([html.Td(fmt_time(r.get("finished_at"))), html.Td(html.A(r["calculation_id"],
                                                                           href=f"/calculations/{r['calculation_id']}")),
                  html.Td(f"{r.get('program_id')} / {r.get('stage') or '—'}"), html.Td(r.get("state")),

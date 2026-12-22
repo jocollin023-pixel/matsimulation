@@ -7,7 +7,7 @@ import plotly.graph_objects as go
 from dash import dcc, html
 
 from frontend import session as auth_session
-from frontend.components.common import login_required_notice, page_header
+from frontend.components.common import fmt_time, login_required_notice, page_header
 
 REFRESH_MS = 30_000
 STATE_COLORS = {"idle": "#198754", "mixed": "#0dcaf0", "allocated": "#0d6efd", "drained": "#ffc107",
@@ -25,10 +25,12 @@ def layout(**_):
     ])
 
 
-def _card(label, value, color="primary"):
-    return dbc.Col(dbc.Card(dbc.CardBody([html.Div(label, className="small text-muted text-uppercase"),
-                                          html.H3(value, className=f"mb-0 text-{color}")]),
-                                          className="shadow-sm h-100"),
+def _card(label, value, note=None, tone=""):
+    """The design system's stat card (same look as the dashboard): label, large number, optional note."""
+    return dbc.Col(dbc.Card(dbc.CardBody([html.Div(label, className="msp-stat-label"),
+                                          html.Div(value, className="msp-stat-value"),
+                                          html.Div(note, className=f"msp-stat-note {tone}") if note else None]),
+                            className="h-100 msp-stat"),
                    xs=6, md=3, className="mb-3")
 
 
@@ -39,10 +41,11 @@ def cluster_view(data: dict) -> html.Div:
     cpus, queue, states = data["cpus"], data["queue"], data["node_states"]
     used = round(100 * cpus["allocated"] / cpus["total"]) if cpus["total"] else 0
     cards = dbc.Row([
-        _card("Nodes", data["nodes_total"]),
-        _card("CPUs in use", f"{cpus['allocated']} / {cpus['total']} ({used}%)", "info"),
-        _card("Running jobs", queue["running"], "success"),
-        _card("Pending jobs", queue["pending"], "secondary"),
+        _card("Nodes", data["nodes_total"], ", ".join(f"{n} {s}" for s, n in states.items() if n)),
+        _card("CPUs in use", f"{cpus['allocated']} / {cpus['total']}", f"{used}% allocated",
+              "tone-amber" if used >= 90 else ""),
+        _card("Running jobs", queue["running"], "on the cluster", "tone-green" if queue["running"] else ""),
+        _card("Pending jobs", queue["pending"], "waiting for resources" if queue["pending"] else "nothing waiting"),
     ])
     node_fig = go.Figure(go.Bar(x=list(states.values()), y=list(states), orientation="h",
                                 marker_color=[STATE_COLORS.get(s, "#adb5bd") for s in states]))
@@ -76,6 +79,7 @@ def cluster_view(data: dict) -> html.Div:
                                                      "Jobs")])), html.Tbody(rows)], size="sm", responsive=True))],
                  className="shadow-sm mb-3"),
         dbc.Card([dbc.CardHeader("Most common pending reasons"), dbc.CardBody(reasons)], className="shadow-sm mb-3"),
-        html.Div(f"Data as of {data.get('as_of', '?')}{' (cached)' if data.get('cached') else ''}.",
+        html.Div(f"Data as of {fmt_time(data.get('as_of')) if data.get('as_of') else '?'}"
+                 f"{' (cached)' if data.get('cached') else ''}. Refreshes every {REFRESH_MS // 1000} s.",
                  className="small text-muted"),
     ])

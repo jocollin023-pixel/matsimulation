@@ -158,7 +158,24 @@ a:hover { text-decoration: underline; }
               font-size: .82rem; color: var(--msp-faint); }
 .msp-footer .ok::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
                           background: var(--msp-green); margin-right: .45rem; }
+.msp-nav-button { display: none; }
 @media (max-width: 991px) {
+  /* the menu folds behind a "Menu" button */
+  .msp-sidebar-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  .msp-sidebar-head .msp-brand { padding-bottom: 0; }
+  .msp-nav-button { display: inline-flex; align-items: center; gap: .45rem; margin: 0; padding: .4rem .75rem;
+                    border: 1px solid var(--msp-border); border-radius: 10px; cursor: pointer; font-size: .9rem;
+                    color: var(--msp-text); background: var(--msp-surface); }
+  .msp-root .msp-sidebar .msp-nav-workspace, .msp-root .msp-sidebar .msp-nav-admin { display: none !important; }
+  .msp-root:not(.is-admin) .msp-sidebar.is-open .msp-nav-workspace,
+  .msp-root.is-admin .msp-sidebar.is-open .msp-nav-admin {
+    display: block !important; padding-top: .5rem; }
+  .msp-sidebar { padding-top: .8rem !important; }
+  /* top bar: keep the controls, drop the name; footer: one column */
+  .msp-user-name { display: none !important; }
+  .msp-topbar { gap: .5rem; flex-wrap: wrap; }
+  .msp-footer { flex-direction: column; gap: .25rem; text-align: center; }
+  .msp-content h1, .msp-content .msp-calc-id { word-break: break-all; }
   .msp-shell { flex-direction: column; }
   .msp-sidebar { width: 100%; flex: none; height: auto; position: static; padding-bottom: .5rem; }
   .msp-sidebar-foot { display: none; }
@@ -172,6 +189,7 @@ a:hover { text-decoration: underline; }
 .ico-overview { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Crect x='3.5' y='3.5' width='7' height='7' rx='1'/%3E%3Crect x='13.5' y='3.5' width='7' height='7' rx='1'/%3E%3Crect x='3.5' y='13.5' width='7' height='7' rx='1'/%3E%3Crect x='13.5' y='13.5' width='7' height='7' rx='1'/%3E%3C/svg%3E"); }
 .ico-plus { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Ccircle cx='12' cy='12' r='8.5'/%3E%3Cpath d='M12 8v8M8 12h8'/%3E%3C/svg%3E"); }
 .ico-bolt { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='M13 3 5 13.5h6L10 21l8-10.5h-6z'/%3E%3C/svg%3E"); }
+.ico-gauge { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round'%3E%3Cpath d='M4 17a8 8 0 1 1 16 0'/%3E%3Cpath d='M12 17l4-5'/%3E%3Ccircle cx='12' cy='17' r='1.2'/%3E%3Cpath d='M6.5 11.5l1 .8M12 7v1.3M17.5 11.5l-1 .8'/%3E%3C/svg%3E"); }
 .ico-layers { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linejoin='round'%3E%3Cpath d='m12 4 8.5 4.5L12 13 3.5 8.5z'/%3E%3Cpath d='m3.5 12.5 8.5 4.5 8.5-4.5M3.5 16.5 12 21l8.5-4.5'/%3E%3C/svg%3E"); }
 .ico-chart { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4v16h16'/%3E%3Cpath d='m7 15 4-5 3 3 5-7'/%3E%3C/svg%3E"); }
 .ico-flow { --i: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Crect x='3.5' y='4' width='6' height='5' rx='1'/%3E%3Crect x='14.5' y='15' width='6' height='5' rx='1'/%3E%3Cpath d='M6.5 9v4.5a2 2 0 0 0 2 2h6'/%3E%3C/svg%3E"); }

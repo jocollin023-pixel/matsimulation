@@ -20,7 +20,7 @@ SECTIONS = [("approvals", "Approvals", "/admin/approvals"),
             ("audit", "Audit log", "/admin/audit")]
 # the icons of the administration sidebar (layouts/shell.py ADMIN_ICONS), by section
 SECTION_ICONS = {"approvals": "bolt", "users": "user", "catalog": "layers", "workflows": "flow",
-                 "calculations": "chart", "resources": "bolt", "policies": "tools", "cluster": "server",
+                 "calculations": "chart", "resources": "gauge", "policies": "tools", "cluster": "server",
                  "audit": "chat"}
 LEADS = {"approvals": "Calculations waiting for an administrator's decision.",
          "users": "Accounts, roles and access.",

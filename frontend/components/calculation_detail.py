@@ -70,25 +70,66 @@ def _hms(seconds) -> str:
     return f"{seconds // 3600}:{seconds % 3600 // 60:02d}:{seconds % 60:02d}"
 
 
-def usage_view(usage: dict | None):
-    if not usage:
+def _sacct_table(usage: dict):
+    rows = [html.Tr([html.Td(j["job_id"]), html.Td(j.get("name")), html.Td(j.get("state")),
+                     html.Td(_hms(j.get("elapsed_seconds"))), html.Td(j.get("allocated_cpus")),
+                     html.Td(j.get("nodes")),
+                     html.Td(f"{j['cpu_efficiency'] * 100:.0f}%" if j.get("cpu_efficiency") is not None else "—"),
+                     html.Td(f"{j['max_rss_bytes'] / 1024 ** 3:.2f} GB" if j.get("max_rss_bytes") else "—")])
+            for j in usage["jobs"]]
+    return dbc.Table([html.Thead(html.Tr([html.Th(h) for h in ("SLURM job", "Name", "State", "Elapsed", "CPUs",
+                                                              "Nodes", "CPU efficiency", "Max memory")])),
+                      html.Tbody(rows)], size="sm", responsive=True, className="mb-0")
+
+
+def _num(value, fmt="{:.2f}") -> str:
+    return "—" if value in (None, "") else fmt.format(value)
+
+
+def usage_view(usage: dict | None, calc: dict | None = None):
+    """Estimated resources per stage next to what the jobs actually used (measured inside each Slurm job), plus
+    Slurm accounting when the cluster has it."""
+    from frontend.components.submission import basis_badge, memory_text
+
+    estimate = {s.get("key"): s for s in ((calc or {}).get("estimate") or {}).get("stages") or []}
+    measured = [r for r in (usage or {}).get("measured") or [] if r.get("role", "compute") == "compute"]
+    by_stage: dict[str, list[dict]] = {}
+    for rec in measured:
+        by_stage.setdefault(rec.get("stage") or "other", []).append(rec)
+    if not estimate and not measured and not (usage or {}).get("jobs"):
         return None
-    if not usage.get("available"):
-        body = html.Div(f"Resource usage is unavailable: {usage.get('reason', '')}", className="small text-muted")
-    elif not usage.get("jobs"):
-        body = html.Div("No accounting data yet.", className="small text-muted")
-    else:
-        rows = [html.Tr([html.Td(j["job_id"]), html.Td(j.get("name")), html.Td(j.get("state")),
-                         html.Td(_hms(j.get("elapsed_seconds"))), html.Td(j.get("allocated_cpus")),
-                         html.Td(j.get("nodes")),
-                         html.Td(f"{j['cpu_efficiency'] * 100:.0f}%" if j.get("cpu_efficiency") is not None else "—"),
-                         html.Td(f"{j['max_rss_bytes'] / 1024 ** 3:.2f} GB" if j.get("max_rss_bytes") else "—")])
-                for j in usage["jobs"]]
-        body = dbc.Table([html.Thead(html.Tr([html.Th(h) for h in ("SLURM job", "Name", "State", "Elapsed", "CPUs",
-                                                                  "Nodes", "CPU efficiency", "Max memory")])),
-                          html.Tbody(rows)], size="sm", responsive=True, className="mb-0")
-    return dbc.Card([dbc.CardHeader("Resource usage (SLURM accounting)"), dbc.CardBody(body)],
-                    className="shadow-sm mb-3")
+
+    rows = []
+    for key in list(estimate) + [k for k in by_stage if k not in estimate]:
+        est = estimate.get(key, {})
+        recs = by_stage.get(key) or [None]
+        for i, rec in enumerate(recs):
+            m = (rec or {}).get("measured") or {}
+            rows.append(html.Tr([
+                html.Td(est.get("label") or key if i == 0 else ""),
+                html.Td(_num(est.get("core_hours_per_job")) if i == 0 else ""),
+                html.Td(memory_text(est.get("memory_mb_per_job")) if i == 0 else ""),
+                html.Td(basis_badge(est) if i == 0 and est else ""),
+                html.Td(rec.get("state", "").title() if rec else "—"),
+                html.Td(_hms(m.get("elapsed_s")) if rec else "—"),
+                html.Td(m.get("cores") or "—"),
+                html.Td(_num(rec.get("core_hours")) if rec else "—"),
+                html.Td(f"{rec['cpu_efficiency'] * 100:.0f}%" if rec and rec.get("cpu_efficiency") is not None
+                        else "—"),
+                html.Td(memory_text(m.get("peak_memory_mb")) if rec else "—"),
+            ]))
+    head = html.Thead([
+        html.Tr([html.Th(""), html.Th("Estimated", colSpan=3, className="text-center border-end"),
+                 html.Th("Measured", colSpan=6, className="text-center")]),
+        html.Tr([html.Th(h) for h in ("Stage", "Core-h / job", "Memory / job", "Based on", "State", "Elapsed",
+                                      "Cores", "Core-h", "CPU eff.", "Peak memory")]),
+    ])
+    parts = [dbc.Table([head, html.Tbody(rows)], size="sm", responsive=True, className="mb-2 msp-usage-table")]
+    parts.append(html.Div("Measured inside each Slurm job (cgroup CPU time and peak memory). Every finished job "
+                          "improves the estimates of later calculations.", className="small text-muted"))
+    if (usage or {}).get("available") and usage.get("jobs"):
+        parts += [html.H6("Slurm accounting", className="mt-3"), _sacct_table(usage)]
+    return dbc.Card([dbc.CardHeader("Resources"), dbc.CardBody(parts)], className="shadow-sm mb-3")
 
 
 def detail_view(calc: dict, usage: dict | None = None) -> html.Div:
@@ -181,4 +222,4 @@ def detail_view(calc: dict, usage: dict | None = None) -> html.Div:
 
     return html.Div([header, approval, readable, custom_note, sync_error, sub_error,
                      dbc.Row([dbc.Col(info, lg=6, className="mb-3"), dbc.Col(execution, lg=6, className="mb-3")]),
-                     graph, stages, usage_view(usage), diagnostics, results, history])
+                     graph, stages, usage_view(usage, calc), diagnostics, results, history])

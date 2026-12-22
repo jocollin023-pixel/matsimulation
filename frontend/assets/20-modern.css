@@ -180,6 +180,17 @@ a:hover { text-decoration: none; color: var(--bs-link-hover-color); }
                     background: transparent; border-bottom: 1px solid var(--msp-border); color: var(--msp-faint); }
 .dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner th { font-family: var(--msp-sans);
   font-weight: 600 !important; }
+/* DataTable cells match the other tables: sans-serif text, row lines only, the same padding; ids stay monospace */
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner td,
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner td .dash-cell-value {
+  font-family: var(--msp-sans) !important; }
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner td,
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner th {
+  border-left: 0 !important; border-right: 0 !important; padding: .6rem .7rem !important; }
+.dash-table-container .dash-spreadsheet-container .dash-spreadsheet-inner td[data-dash-column="calculation_id"] .dash-cell-value {
+  font-family: var(--msp-mono) !important; color: var(--msp-accent) !important; }
+.dash-table-container .dash-spreadsheet-container { border: 1px solid var(--msp-border); border-radius: 12px;
+  overflow: hidden; background: var(--msp-surface); }
 
 /* --- tabs, pills ------------------------------------------------------------------- */
 .nav-tabs .nav-link { font-weight: 500; }
