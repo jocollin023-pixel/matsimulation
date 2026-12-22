@@ -131,6 +131,9 @@ def elastic_deformations(spacegroup_number: int) -> int:
     return 24
 
 
+MEASURED_SAFETY = 1.25    # on top of the upper measured estimate: Slurm kills jobs at the limit
+
+
 class StagedAdapter(ProgramAdapter):
     """Generic planning, checks and estimation; subclasses define stages and costs."""
 
@@ -243,22 +246,38 @@ class StagedAdapter(ProgramAdapter):
         return key in self.serial_stages
 
     def estimate(self, request: CalculationRequest, limits: ClusterLimits) -> Estimate:
+        """Per-stage resources: measured jobs when there are any (estimation.predict), else the catalog's
+        default numbers. Credits use the median prediction; Slurm time limits use the upper one."""
+        from backend.engines.workflow.estimation import predict, stage_features
+
         model = request.program["estimation_model"]
         safety = model.get("walltime_safety_factor", 1.5)
         planned = self.required_stages(request)
         stages: list[StageEstimate] = []
+        runtime: dict[str, float] = {}
         for key, props in planned.items():
-            per_job, jobs = self.stage_cost(key, request)
-            if self.is_serial(key, request):
-                nodes, cores, wall = 1, 1, round_walltime(per_job * safety)
+            features = stage_features(self, key, request)
+            prediction = predict(self.program_id, key, request.method.get("method_id"), features)
+            serial = self.is_serial(key, request)
+            if prediction is not None:
+                per_job, jobs = prediction.core_hours, self.stage_cost(key, request)[1]
+                budget, factor = prediction.core_hours_high, MEASURED_SAFETY
+                memory, basis, samples = prediction.memory_mb_high, prediction.basis, prediction.samples
             else:
-                nodes, wall = self._resources(per_job, limits, safety)
+                per_job, jobs = self.stage_cost(key, request)
+                budget, factor, memory, basis, samples = per_job, safety, None, "default", 0
+            if serial:
+                nodes, cores, wall = 1, 1, round_walltime(budget * factor)
+            else:
+                nodes, wall = self._resources(budget, limits, factor)
                 cores = nodes * limits.cores_per_node
+            runtime[key] = per_job / max(1, cores)
             stages.append(StageEstimate(
                 key=key, label=self.stage_labels[key], properties=props,
                 depends_on=[d for d in self.stage_dependencies[key] if d in planned],
-                jobs=jobs, core_hours_per_job=round(per_job, 3), nodes=nodes, cores=cores,
-                walltime_hours_per_job=wall,
+                jobs=jobs, core_hours_per_job=round(per_job, 4), nodes=nodes, cores=cores,
+                walltime_hours_per_job=wall, memory_mb_per_job=round(memory, 0) if memory else None,
+                basis=basis, samples=samples, features=features,
             ))
 
         # Runtime = longest dependency path; parallel jobs run in waves.
@@ -266,11 +285,20 @@ class StagedAdapter(ProgramAdapter):
         for s in stages:
             waves = math.ceil(s.jobs / max(1, limits.max_concurrent_jobs))
             start = max((finish[d] for d in s.depends_on), default=0.0)
-            finish[s.key] = start + waves * s.walltime_hours_per_job / safety
+            finish[s.key] = start + waves * runtime[s.key]
         total = sum(s.core_hours for s in stages)
         rate = float((request.program.get("pricing") or {}).get("credits_per_core_hour", 0.0))
         base_credits = sum(float((p.get("pricing") or {}).get("base_credits", 0.0)) for p in request.properties)
-        notes = ["Estimates are approximate and exclude queue waiting time."]
+        notes = ["Estimates exclude queue waiting time."]
+        measured = [s for s in stages if s.basis != "default"]
+        if measured and len(measured) == len(stages):
+            notes.append(f"All stages are estimated from {sum(s.samples for s in measured)} measured jobs.")
+        elif measured:
+            notes.append(f"{len(measured)} of {len(stages)} stages are estimated from measured jobs; the others "
+                         "use the catalog's default numbers until they have been run once.")
+        else:
+            notes.append("No measured jobs for these stages yet: default numbers from the catalog are used. "
+                         "Estimates improve automatically as calculations finish.")
         if len(request.properties) > 1:
             notes.append("Shared stages are counted once.")
         return Estimate(stages=stages, total_core_hours=total, estimated_runtime_hours=max(finish.values()),

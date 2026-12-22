@@ -79,6 +79,10 @@ class StageEstimate:
     nodes: int
     cores: int
     walltime_hours_per_job: float
+    memory_mb_per_job: float | None = None     # predicted peak memory of one job (measured data only)
+    basis: str = "default"                     # "measured", "measured:method" or "default" (catalog numbers)
+    samples: int = 0                           # measured jobs behind the estimate
+    features: dict = field(default_factory=dict)
 
     @property
     def core_hours(self) -> float:

@@ -125,6 +125,23 @@ class AdminUsageReportView(AdminView):
         return Response(operations.usage_report(q.get("from"), q.get("to")))
 
 
+class AdminResourceModelsView(AdminView):
+    """GET /api/v1/admin/resources/ - measured job resources and the estimation model per program stage.
+    POST .../resources/collect/ - record finished jobs of every calculation now (backfill)."""
+
+    def get(self, request):
+        from backend.apps.calculations import resource_usage
+        return Response(resource_usage.summary(max(1, min(int_param(request.query_params.get("limit"), 200), 2000))))
+
+
+class AdminCollectUsageView(AdminView):
+    def post(self, request):
+        from backend.apps.calculations import resource_usage
+        result = resource_usage.backfill()
+        AuditLog().record("resources.collect", actor_id=request.user.id, details=result)
+        return Response(result)
+
+
 class AdminPoliciesView(AdminView):
     def get(self, request):
         return Response(policies.describe())

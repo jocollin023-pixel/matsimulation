@@ -46,7 +46,8 @@ def theme_toggle() -> html.Button:
 
 # The administration area has its own sidebar menu (shown on /admin pages, see shell_mode).
 ADMIN_ICONS = {"/admin": "shield", "/admin/approvals": "bolt", "/admin/users": "user", "/admin/catalog": "layers",
-               "/admin/workflows": "flow", "/admin/calculations": "chart", "/admin/policies": "tools",
+               "/admin/workflows": "flow", "/admin/calculations": "chart", "/admin/resources": "bolt",
+               "/admin/policies": "tools",
                "/admin/cluster": "server", "/admin/audit": "chat"}
 
 

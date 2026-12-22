@@ -56,6 +56,8 @@ class ValidationReport:
     warnings: list[Issue] = field(default_factory=list)
     request: CalculationRequest | None = None
     normalized: dict | None = None
+    admin: bool = False      # the requesting user is an administrator
+    test_run: bool = False   # some property is not validated yet: recorded as a test calculation
 
     @property
     def valid(self) -> bool:
@@ -66,9 +68,18 @@ class ValidationReport:
                 "warnings": [w.to_dict() for w in self.warnings], "request": self.normalized}
 
 
+def is_admin(user_id: str) -> bool:
+    """Administrators may submit ``testing`` properties as test runs (validation on the cluster)."""
+    from backend.apps.users.repository import UserRepository
+
+    user = UserRepository().get_by_id(user_id)
+    return bool(user and user.is_admin)
+
+
 def validate_request(user_id: str, data: dict) -> ValidationReport:
     report = ValidationReport()
-    catalog = CatalogService()
+    admin = is_admin(user_id)
+    catalog = CatalogService(include_unvalidated=True if admin else None)
     err = report.errors.append
 
     material = MaterialRepository().get_owned(user_id, data["material_id"])
@@ -128,8 +139,12 @@ def validate_request(user_id: str, data: dict) -> ValidationReport:
     report.warnings.extend(warnings)
     unvalidated = [p["name"] for p in properties if p.get("validation_status") != VALIDATED]
     if unvalidated:
+        tail = (". It runs as a test calculation (validation run)." if admin
+                else ". Submission will be enabled after validation.")
         report.warnings.append(Issue("properties", "Not yet validated on this cluster: " + ", ".join(unvalidated)
-                                     + ". Submission will be enabled after validation."))
+                                     + tail))
+    report.test_run = bool(unvalidated)
+    report.admin = admin
     report.request = request
     report.normalized = {"material_id": material["material_id"], "program_id": pid, "properties": property_ids,
                          "method_id": method["method_id"], "profile_id": profile["profile_id"], "parameters": params}

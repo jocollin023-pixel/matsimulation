@@ -568,6 +568,12 @@ class ApiClient:
         return self._request("GET", "admin/usage/", params={k: v for k, v in params.items() if v},
                              timeout=self.RESULTS_TIMEOUT)
 
+    def admin_resources(self, limit: int = 200) -> dict:
+        return self._request("GET", "admin/resources/", params={"limit": limit}, timeout=self.RESULTS_TIMEOUT)
+
+    def admin_collect_resources(self) -> dict:
+        return self._request("POST", "admin/resources/collect/", timeout=self.RESULTS_TIMEOUT)
+
     def admin_policies(self) -> dict:
         return self._request("GET", "admin/policies/")
 

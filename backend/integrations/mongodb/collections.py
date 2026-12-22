@@ -26,6 +26,8 @@ BATCHES = "batches"
 PROJECTS = "projects"
 CUSTOM_WORKFLOWS = "custom_workflows"
 PYLAB_NOTEBOOKS = "pylab_notebooks"
+# measured resources of every finished job (backend/apps/calculations/resource_usage.py)
+RESOURCE_USAGE = "resource_usage"
 # JupyterLab on the cluster (backend/apps/labhub)
 LAB_HPC_ACCOUNTS = "lab_hpc_accounts"
 LAB_TICKETS = "lab_tickets"
@@ -54,6 +56,7 @@ ALL = (
     PROJECTS,
     CUSTOM_WORKFLOWS,
     PYLAB_NOTEBOOKS,
+    RESOURCE_USAGE,
     LAB_HPC_ACCOUNTS,
     LAB_TICKETS,
     LAB_TOKENS,

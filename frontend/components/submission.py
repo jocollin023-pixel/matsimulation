@@ -243,6 +243,24 @@ def plan_view(body: dict, payload_summary: list) -> html.Div:
     ])
 
 
+def memory_text(mb) -> str:
+    if not mb:
+        return "—"
+    return f"{mb / 1024:.1f} GB" if mb >= 1024 else f"{mb:.0f} MB"
+
+
+def basis_badge(stage: dict):
+    """Where a stage's numbers come from: measured jobs (how many) or the catalog's defaults."""
+    basis = stage.get("basis") or "default"
+    if basis.startswith("measured"):
+        n = stage.get("samples") or 0
+        return dbc.Badge(f"{n} measured job{'s' if n != 1 else ''}", color="success", className="fw-normal",
+                         title="Fitted to the resources that finished jobs actually used"
+                               + (" (same method)" if basis.endswith("method") else ""))
+    return dbc.Badge("default", color="secondary", className="fw-normal",
+                     title="No finished job of this stage yet: the catalog's default numbers")
+
+
 def estimate_view(body: dict) -> html.Div:
     est = body.get("estimate")
     parts = [issues_list(body.get("errors", []), "danger"), issues_list(body.get("warnings", []), "warning")]
@@ -253,10 +271,12 @@ def estimate_view(body: dict) -> html.Div:
         html.Td(s["jobs"]),
         html.Td(f"{s['nodes']} × {s['cores'] // max(1, s['nodes'])}" if s["cores"] > 1 else "1 core"),
         html.Td(f"{s['walltime_hours_per_job']:g} h"), html.Td(f"{s['core_hours']:g}"),
+        html.Td(memory_text(s.get("memory_mb_per_job"))), html.Td(basis_badge(s)),
         html.Td(", ".join(s["depends_on"]) or "—"),
     ]) for s in est["stages"]]
     table = dbc.Table([html.Thead(html.Tr([html.Th(h) for h in ("Stage", "For", "Jobs", "Nodes × cores",
-                                                                "Walltime / job", "Core-hours", "After")])),
+                                                                "Walltime / job", "Core-hours", "Memory / job",
+                                                                "Based on", "After")])),
                        html.Tbody(rows)], size="sm", responsive=True, className="align-middle")
     credits = f"{est['credits']:g}" + ("" if est.get("credits_enabled") else " (credits not enabled yet)")
     totals = dbc.Row([

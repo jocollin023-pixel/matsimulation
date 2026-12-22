@@ -62,6 +62,13 @@ INDEX_SPECS: dict[str, list[IndexModel]] = {
         IndexModel([("owner_id", ASCENDING), ("updated_at", DESCENDING)], name="owner_updated"),
         IndexModel([("shared_with", ASCENDING)], name="shared_with"),
     ],
+    c.RESOURCE_USAGE: [
+        IndexModel([("key", ASCENDING)], unique=True, name="uniq_job_run"),
+        IndexModel([("program_id", ASCENDING), ("stage", ASCENDING), ("state", ASCENDING), ("role", ASCENDING),
+                    ("finished_at", DESCENDING)], name="training"),
+        IndexModel([("calculation_id", ASCENDING)], name="calculation_id"),
+        IndexModel([("recorded_at", DESCENDING)], name="recorded_at"),
+    ],
     c.PYLAB_NOTEBOOKS: [
         IndexModel([("notebook_id", ASCENDING)], unique=True, name="uniq_notebook_id"),
         IndexModel([("owner_id", ASCENDING), ("updated_at", DESCENDING)], name="owner_updated"),

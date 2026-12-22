@@ -61,9 +61,17 @@ def method_supports(method: dict, property_ids: list[str]) -> bool:
 
 
 class CatalogService:
-    def __init__(self) -> None:
+    def __init__(self, *, include_unvalidated: bool | None = None) -> None:
         self.repo = CatalogRepository()
-        self.include_unvalidated = settings.CATALOG["INCLUDE_UNVALIDATED"]
+        self.include_unvalidated = (settings.CATALOG["INCLUDE_UNVALIDATED"] if include_unvalidated is None
+                                    else include_unvalidated)
+
+    @classmethod
+    def for_user(cls, user) -> CatalogService:
+        """The catalog as ``user`` sees it: administrators also see the ``testing`` properties, so they
+        can run the validation calculations in production (those are recorded as test runs)."""
+        admin = bool(getattr(user, "is_admin", False))
+        return cls(include_unvalidated=settings.CATALOG["INCLUDE_UNVALIDATED"] or admin)
 
     # --- visibility -----------------------------------------------------------
     @staticmethod

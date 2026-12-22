@@ -56,7 +56,9 @@ def test_jobflow_remote_project_template_is_valid():
         assert ec.pre_run.strip() == f'source "$MPP_ETC/programs/{pid}.sh" || exit 3'
         assert not ec.export and not ec.modules
     for worker in project.workers.values():
-        assert worker.pre_run.strip() == 'source "/opt/mpplatform/app/site/generated/mpp-env.sh" || exit 3'
+        assert worker.pre_run.strip() == ('export MPP_JOB_START=$(date +%s); '
+                                          'source "/opt/mpplatform/app/site/generated/mpp-env.sh" || exit 3')
+        assert worker.post_run.strip() == "python -m backend.engines.workflow.usage_probe || true"
     assert project.queue.store["password"] == 'pa"ss:wo\\rd@x'   # YAML-escaped, read back intact
     assert not project.queue.store["database"].endswith("_dev")
 

@@ -102,6 +102,21 @@ def test_unvalidated_properties_blocked_unless_allowed(setup, monkeypatch, gatew
     assert submit(client, req(mid, ["dos"])).status_code == 201
 
 
+def test_admins_run_testing_properties_as_test_calculations(auth_client, catalog, gateway, monkeypatch):
+    """In production only administrators see and submit ``testing`` properties; the run is a test run."""
+    monkeypatch.setitem(settings.JOBFLOW_REMOTE, "ALLOW_UNVALIDATED_SUBMISSION", False)
+    monkeypatch.setitem(settings.CATALOG, "INCLUDE_UNVALIDATED", False)
+    client, _ = auth_client("ada", role=UserRole.ADMIN)
+    props = client.get("/api/v1/modeling-programs/vasp/properties/").json()["results"]
+    assert "dos" in {p["property_id"] for p in props}
+    mid = upload(client, "si.cif", st.cif(st.silicon())).json()["material"]["material_id"]
+    plan = client.post("/api/v1/calculations/plan/", req(mid, ["dos"]), format="json").json()
+    assert plan["submission_allowed"] is True
+    assert any("test calculation" in w["message"] for w in plan["warnings"])
+    calc = submitted(client, req(mid, ["dos"]))
+    assert collection(CALCULATIONS).find_one({"calculation_id": calc["calculation_id"]})["is_test"] is True
+
+
 # --- reliability ---------------------------------------------------------------------------
 
 def test_submit_error_after_flow_reached_queue_is_reconciled(setup, gateway):

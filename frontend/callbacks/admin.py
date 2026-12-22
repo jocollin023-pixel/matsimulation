@@ -651,6 +651,71 @@ def reconcile(n):
     return err or alert(f"Reconciled: {json.dumps(result)}", "info")
 
 
+# --- resources (measured job usage and the estimation models) ---------------------------------------------
+
+def _model_text(model: dict | None, error) -> str:
+    if not model:
+        return "—"
+    c = model["coef"]
+    text = f"atoms^{c['log_sites']:.2g} · k^{c['log_kpoints']:.2g} · ±{100 * (2.718 ** model['sigma'] - 1):.0f}%"
+    return text + (f" · LOO {100 * error:.0f}%" if error is not None else "")
+
+
+def _mem(mb):
+    if mb is None:
+        return "—"
+    return f"{mb / 1024:.1f} GB" if mb >= 1024 else f"{mb:.0f} MB"
+
+
+@callback(
+    Output("admin-resources-body", "children"),
+    Output("admin-resources-alert", "children"),
+    Input("admin-resources-refresh", "n_clicks"),
+    Input("admin-resources-collect", "n_clicks"),
+)
+def resources(_refresh, collect):
+    message = None
+    if ctx.triggered_id == "admin-resources-collect" and collect:
+        result, err = _call(lambda c: c.admin_collect_resources())
+        message = err or alert(f"Checked {result['checked']} calculations, recorded {result['recorded']} new jobs.",
+                               "success")
+    data, err = _call(lambda c: c.admin_resources())
+    if err:
+        return err, message
+    models = _table(["Program", "Stage", "Jobs (completed)", "Core-hours used", "Max memory", "Core-hours model",
+                     "Memory model", "Last job"], [
+        html.Tr([html.Td(m["program_id"]), html.Td(m["stage"] or "—"), html.Td(f"{m['jobs']} ({m['completed']})"),
+                 html.Td(_num(m["core_hours"], 3)), html.Td(_mem(m.get("max_memory_mb"))),
+                 html.Td(_model_text(m.get("core_hours_model"), m.get("core_hours_error"))),
+                 html.Td(_model_text(m.get("memory_model"), m.get("memory_error"))),
+                 html.Td(fmt_time(m.get("last")))], **ROW) for m in data["models"]])
+    records = _table(["Finished", "Calculation", "Program / stage", "State", "Atoms", "k-points", "Cores",
+                      "Wall time", "Core-hours", "CPU eff.", "Peak memory", "Source", ""], [
+        html.Tr([html.Td(fmt_time(r.get("finished_at"))), html.Td(html.A(r["calculation_id"],
+                                                                          href=f"/calculations/{r['calculation_id']}")),
+                 html.Td(f"{r.get('program_id')} / {r.get('stage') or '—'}"), html.Td(r.get("state")),
+                 html.Td((r.get("features") or {}).get("sites", "—")),
+                 html.Td((r.get("features") or {}).get("kpoints", "—")),
+                 html.Td((r.get("measured") or {}).get("cores", "—")),
+                 html.Td(f"{(r['measured'].get('elapsed_s') or 0) / 60:.1f} min" if r.get("measured") else "—"),
+                 html.Td(_num(r.get("core_hours"), 4)),
+                 html.Td(f"{100 * r['cpu_efficiency']:.0f}%" if r.get("cpu_efficiency") else "—"),
+                 html.Td(_mem((r.get("measured") or {}).get("peak_memory_mb"))),
+                 html.Td((r.get("measured") or {}).get("source")),
+                 html.Td([dbc.Badge("test", color="warning", className="me-1") if r.get("test") else None,
+                          dbc.Badge("helper", color="light", text_color="dark") if r.get("role") == "helper"
+                          else None])], **ROW) for r in data["records"]])
+    return html.Div([
+        html.H6("Estimation models (one per program stage)", className="mt-1"),
+        html.Div("Core-hours and peak memory per job are fitted as power laws of atoms, k-points, cutoff, spin and "
+                 "the number of calculations in the stage. ± is the spread of the measurements around the fit; "
+                 "LOO is the leave-one-out median error (3 or more jobs).", className="small text-muted mb-2"),
+        models if data["models"] else html.Div("No finished compute job recorded yet.", className="text-muted mb-3"),
+        html.H6(f"Recorded jobs ({data['total']})", className="mt-3"),
+        records if data["records"] else html.Div("Nothing recorded yet.", className="text-muted"),
+    ]), message
+
+
 # --- policies -----------------------------------------------------------------------------------------------------
 
 @callback(

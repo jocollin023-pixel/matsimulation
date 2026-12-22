@@ -15,16 +15,19 @@ from frontend.components.common import login_required_notice, page_header
 SECTIONS = [("approvals", "Approvals", "/admin/approvals"),
             ("users", "Users", "/admin/users"), ("catalog", "Catalog", "/admin/catalog"),
             ("workflows", "Workflows", "/admin/workflows"), ("calculations", "Calculations", "/admin/calculations"),
+            ("resources", "Resources", "/admin/resources"),
             ("policies", "Policies", "/admin/policies"), ("cluster", "Cluster", "/admin/cluster"),
             ("audit", "Audit log", "/admin/audit")]
 # the icons of the administration sidebar (layouts/shell.py ADMIN_ICONS), by section
 SECTION_ICONS = {"approvals": "bolt", "users": "user", "catalog": "layers", "workflows": "flow",
-                 "calculations": "chart", "policies": "tools", "cluster": "server", "audit": "chat"}
+                 "calculations": "chart", "resources": "bolt", "policies": "tools", "cluster": "server",
+                 "audit": "chat"}
 LEADS = {"approvals": "Calculations waiting for an administrator's decision.",
          "users": "Accounts, roles and access.",
          "catalog": "Modeling programs, methods and properties offered to users.",
          "workflows": "Custom workflows available on the platform.",
          "calculations": "Every calculation on the platform.",
+         "resources": "What finished jobs actually used, and the estimates fitted to it.",
          "policies": "Limits and rules that apply to submissions.",
          "cluster": "Nodes, partitions and jobs on the HPC cluster.",
          "audit": "Who did what, and when."}
@@ -197,6 +200,20 @@ def calculations_layout(**_):
                  dcc.Loading(html.Div(id="admin-calc-body")))
 
 
+def resources_layout(**_):
+    return _page("resources",
+                 html.Div("Every finished job records its wall time, CPU time and peak memory (mpp_usage.json, "
+                          "written by the job). Estimates for new calculations are fitted to these records per "
+                          "program stage; stages without records use the catalog's default numbers.",
+                          className="small text-muted mb-2"),
+                 dbc.Row([dbc.Col(html.Div(id="admin-resources-alert"), md=8),
+                          dbc.Col([dbc.Button("Collect finished jobs", id="admin-resources-collect", size="sm",
+                                              color="outline-primary", n_clicks=0, className="me-2"),
+                                   _refresh("admin-resources-refresh")], md=4, className="text-md-end")],
+                         className="g-2 mb-2"),
+                 dcc.Loading(html.Div(id="admin-resources-body")))
+
+
 def policies_layout(**_):
     return _page("policies",
                  html.Div("Application policies used for estimates, request checks and submission limits. SLURM "
@@ -247,6 +264,7 @@ ADMIN_PAGES = [
     ("admin_catalog", "/admin/catalog", "Catalog", catalog_layout),
     ("admin_workflows", "/admin/workflows", "Workflows", workflows_layout),
     ("admin_calculations", "/admin/calculations", "Calculations", calculations_layout),
+    ("admin_resources", "/admin/resources", "Resources", resources_layout),
     ("admin_policies", "/admin/policies", "Policies", policies_layout),
     ("admin_cluster", "/admin/cluster", "Cluster", cluster_layout),
     ("admin_audit", "/admin/audit", "Audit log", audit_layout),

@@ -28,14 +28,18 @@ workers:
     type: local
     scheduler_type: slurm
     work_dir: @MPP_JOBS@/single
-    pre_run: source "@MPP_ETC@/mpp-env.sh" || exit 3
+    pre_run: export MPP_JOB_START=$(date +%s); source "@MPP_ETC@/mpp-env.sh" || exit 3
+    # measured CPU time, wall time and peak memory -> mpp_usage.json (resource estimation)
+    post_run: python -m backend.engines.workflow.usage_probe || true
     max_jobs: @MAX_JOBS_SINGLE@
     timeout_execute: 60
   vasp_multi:
     type: local
     scheduler_type: slurm
     work_dir: @MPP_JOBS@/multi
-    pre_run: source "@MPP_ETC@/mpp-env.sh" || exit 3
+    pre_run: export MPP_JOB_START=$(date +%s); source "@MPP_ETC@/mpp-env.sh" || exit 3
+    # measured CPU time, wall time and peak memory -> mpp_usage.json (resource estimation)
+    post_run: python -m backend.engines.workflow.usage_probe || true
     max_jobs: @MAX_JOBS_MULTI@
     timeout_execute: 60
 

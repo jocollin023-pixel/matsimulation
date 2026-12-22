@@ -131,7 +131,9 @@ def plan_request(user_id: str, data: dict) -> dict:
 
 
 def _submission_allowed(report) -> bool:
-    if _cfg()["ALLOW_UNVALIDATED_SUBMISSION"]:
+    """Validated properties are open to everyone; ``testing`` ones only to administrators (test runs)
+    or everywhere when ``ALLOW_UNVALIDATED_SUBMISSION`` is on (development)."""
+    if _cfg()["ALLOW_UNVALIDATED_SUBMISSION"] or report.admin:
         return True
     return all(p.get("validation_status") == VALIDATED for p in report.request.properties)
 
@@ -260,6 +262,8 @@ def _create_record(user, report, calc_id: str, key: str, *, awaiting_approval: b
         "profile_id": report.normalized["profile_id"],
         "parameters": report.normalized["parameters"],
         "request": report.normalized,
+        # a run of a property that is not validated yet (resource records keep the flag)
+        "is_test": report.test_run,
         "plan": plan.to_dict(),
         "stages": [{"key": s.key, "label": s.label, "properties": s.properties, "depends_on": s.depends_on,
                     "fingerprint": s.fingerprint, "state": "pending", "jobs": []} for s in plan.stages],
@@ -354,7 +358,10 @@ def _submit_to_queue(doc: dict) -> dict:
     # Durable intent: record what is about to be submitted before touching the queue.
     if not repo.update_if(calc_id, {"submission.state": {"$in": ["pending", "submitting", "uncertain", "failed"]}},
                           {"submission.state": "submitting", "workflow.flow_uuid": built.flow.uuid,
-                           "workflow.job_stages": built.job_stages, "updated_at": utc_now()},
+                           "workflow.job_stages": built.job_stages,
+                           # which jobs run the program (resource_usage fits only these)
+                           "workflow.compute_jobs": [job.uuid for job, _ in job_res],
+                           "workflow.dynamic_filters": [flt for flt, _ in dyn_res], "updated_at": utc_now()},
                           {"history": {"at": utc_now(), "event": "submitting"}}):
         return repo.get(calc_id)
     repo.col.update_one({"calculation_id": calc_id}, {"$inc": {"submission.attempts": 1}})
@@ -466,6 +473,10 @@ def sync(doc: dict, *, force: bool = False) -> dict:
     }
     if new_status in TERMINAL:
         fields["completed_at"] = max(ends) if ends else now
+    from backend.apps.calculations import resource_usage
+    recorded = resource_usage.collect(doc, by_stage)
+    if recorded:
+        fields["usage_recorded"] = sorted(set(doc.get("usage_recorded") or []) | set(recorded))
     push = _event("status", status=new_status) if new_status != doc["status"] else None
     repo = CalculationRepository()
     if repo.update_if(doc["calculation_id"], {"status": doc["status"]}, fields, push) and push:
