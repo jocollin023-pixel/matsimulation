@@ -10,14 +10,10 @@ has its manylinux and its win_amd64 wheel side by side, so pip picks the right o
 each machine. Contents per platform:
 
 * linux   - head node and HPC workers (x86_64, glibc >= 2.28: RHEL/Rocky 8+, Ubuntu
-  20.04+): backend.lock, frontend.lock, worker.txt, dev.txt, jupyter-singleuser.txt,
-  jupyter-hub.txt, plus gunicorn (the Linux WSGI server, not in the Windows-made locks)
+  20.04+): backend.lock, frontend.lock, worker.txt, dev.txt, plus gunicorn (the Linux
+  WSGI server, not in the Windows-made locks)
 * windows - Windows backend/frontend (win_amd64): backend.lock, frontend.lock, dev.txt,
-  jupyter-singleuser.txt, jupyter-hub.txt, plus waitress
-
-mpp-jupyterlab and mpp-jupyterhub are this repository's own packages: pip takes them
-from the bundle folder (the committed copies) or from requirements/wheels/_built after a
-rebuild (docs/project overview/jupyterlab-extensions.md, jupyter/hub/README.md).
+  plus waitress
 
 All for CPython 3.12 (the version of the environments and the cluster). Packages
 published only as source are built here once as wheels (pure-Python ones work on every
@@ -73,8 +69,6 @@ PLATFORMS = {
             "frontend.lock",
             "worker.txt",
             "dev.txt",
-            "jupyter-singleuser.txt",
-            "jupyter-hub.txt",
         ],
         "extra": ["gunicorn>=23"],
     },
@@ -84,8 +78,6 @@ PLATFORMS = {
             "backend.lock",
             "frontend.lock",
             "dev.txt",
-            "jupyter-singleuser.txt",
-            "jupyter-hub.txt",
         ],
         "extra": ["waitress>=3"],
     },

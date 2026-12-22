@@ -38,4 +38,4 @@ ignore = [
 "backend/config/settings.py" = ["F405", "E402"]
 
 [lint.isort]
-known-first-party = ["backend", "frontend", "shared", "tests", "mpp_jupyterlab", "mpp_jupyterhub"]
+known-first-party = ["backend", "frontend", "shared", "tests"]

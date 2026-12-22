@@ -107,7 +107,7 @@ email.
 ## 5. MariaDB and slurmdbd (accounting)
 
 Accounting stores the users, accounts, QOS and job history. The platform needs it: `sacct` and `sreport` for the
-cluster pages, and the QOS that limits JupyterLab sessions ([hpc/admin/slurm-qos.md](../hpc/admin/slurm-qos.md)).
+cluster pages.
 
 ### 5.1 MariaDB
 
@@ -276,7 +276,7 @@ Notes on the values:
 
 ## 7. `cgroup.conf`
 
-cgroups keep each job inside the cores and memory it was given. The platform's JupyterLab limits rely on this.
+cgroups keep each job inside the cores and memory it was given.
 
 ### 7.1 Ubuntu 24.04 (Slurm 23.11, cgroup v2)
 
@@ -312,8 +312,7 @@ Slurm 21.08 supports only cgroup v1, and Ubuntu 22.04 boots with cgroup v2. On *
    AllowedSwapSpace=0
    ```
 
-2. **Run without cgroups**. There are then no core or memory limits per job, and the JupyterLab limits are not
-   enforced by the nodes. In `slurm.conf`, write `ProctrackType=proctrack/linuxproc`, `TaskPlugin=task/affinity`
+2. **Run without cgroups**. There are then no core or memory limits per job. In `slurm.conf`, write `ProctrackType=proctrack/linuxproc`, `TaskPlugin=task/affinity`
    and `JobAcctGatherType=jobacct_gather/linux`, and leave `cgroup.conf` out.
 
 Upgrading to Ubuntu 24.04 removes the problem.
@@ -359,10 +358,6 @@ sudo sacctmgr -i add user mpplatform Account=materials       # the platform's se
 sudo sacctmgr -i add user <person> Account=<their account>   # every other user
 sacctmgr show assoc format=cluster,account,user,qos
 ```
-
-The platform's JupyterLab QOS and account (`lab-interactive`, `mpp-lab`) are in
-[hpc/admin/slurm-qos.md](../hpc/admin/slurm-qos.md). Users that the platform creates in LDAP also need an
-association before they can start a session.
 
 Now set up the compute nodes with [slurm-client-node.md](slurm-client-node.md). Come back for section 10 when they
 are done.

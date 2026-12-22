@@ -11,7 +11,7 @@ There are two kinds of installation:
 | MongoDB | local, no password | local or the site's MongoDB, with authentication |
 | Calculations | stay *queued*, or cheap ones run on this machine with the development runner | run on the cluster through jobflow-remote and SLURM |
 | Served by | `runserver` and `python -m frontend.app` | gunicorn and daphne under systemd, behind nginx with HTTPS |
-| Sections | 1–5, then 6 (13 for pymatgen settings) | 1–4, then 7–15 (12 Slurm, 13 pymatgen, 14 JupyterHub) |
+| Sections | 1–5, then 6 (13 for pymatgen settings) | 1–4, then 7–14 (12 Slurm, 13 pymatgen) |
 
 If the backend has to run on Windows, with only the jobs on the cluster, follow
 [windows-backend.md](windows-backend.md) instead.
@@ -507,8 +507,7 @@ Then run the check script until it reports no failures:
 .venv-backend/bin/python scripts/deploy/check_head_node.py --partition <H5> --account <H6>
 ```
 
-Slurm itself is covered in section 12, the pymatgen settings the jobs need in section 13, and JupyterLab for
-users on the cluster (JupyterHub with BatchSpawner) in section 14.
+Slurm itself is covered in section 12 and the pymatgen settings the jobs need in section 13.
 
 ---
 
@@ -520,9 +519,8 @@ The platform uses Slurm's **client commands** on the machine where the backend a
 |---|---|
 | `sbatch` | the jobflow-remote Runner, which submits the calculations (the backend never calls it) |
 | `squeue`, `sinfo`, `sacct`, `sreport` | the backend's read-only cluster pages (`SLURM_MONITORING_ENABLED`) |
-| `sbatch`, `squeue`, `scancel` | JupyterHub, which starts users' JupyterLab sessions (section 14) |
 
-`sacct`, `sreport` and the JupyterLab QOS need Slurm **accounting** (slurmdbd). Which part of this section applies
+`sacct` and `sreport` need Slurm **accounting** (slurmdbd). Which part of this section applies
 depends on the machine:
 
 | The platform host is… | Follow |
@@ -555,7 +553,7 @@ sacct -X -u $USER --starttime today --format=JobID,Partition,State,Elapsed      
 | Result | Meaning |
 |---|---|
 | `sbatch: error: Invalid account or account/partition combination` | The service account has no association for this account or partition. The HPC administrator adds one with `sacctmgr add user mpplatform account=<H6>`. |
-| `Slurm accounting storage is disabled` from `sacct` | No slurmdbd. Calculations still run, but the accounting and utilization pages stay empty and the JupyterLab QOS (section 14) cannot be enforced. |
+| `Slurm accounting storage is disabled` from `sacct` | No slurmdbd. Calculations still run, but the accounting and utilization pages stay empty. |
 | The job stays `PD` (pending) | `squeue -j <id> -o %R` gives the reason, for example a partition limit or busy nodes. |
 
 Write the values into `.env` (section 7): `SLURM_BIN_DIR`, and `CLUSTER_CORES_PER_NODE` / `CLUSTER_MAX_NODES` /
@@ -689,221 +687,12 @@ srun --partition=<H5> --account=<H6> -N1 -t 00:02:00 bash -c "source $MPP_ETC/mp
 
 `scripts/deploy/check_head_node.py` (section 11) checks the same settings and names a wrong key.
 
-pymatgen's Materials Project client needs `PMG_MAPI_KEY`, but the platform does not use it. Users who want it in
-JupyterLab set their own key with `pmg config --add PMG_MAPI_KEY <key>`. The platform's database import uses
-`MATERIALS_DB_*` in `.env` instead.
+pymatgen's Materials Project client needs `PMG_MAPI_KEY`, but the platform does not use it. The platform's
+database import uses `MATERIALS_DB_*` in `.env` instead.
 
 ---
 
-## 14. JupyterHub
-
-JupyterHub gives experts and administrators a JupyterLab on the cluster:
-- They sign in **only through the platform**: its Lab page posts a single-use ticket to the hub.
-- Each session is a Slurm job that runs **as the user's own Unix account** on a compute node. The platform
-  creates those accounts in the site's LDAP.
-- The hub runs as the service account, never as root. It is allowed, through one sudoers file, to start, query
-  and stop jobs as the lab group's members.
-
-The design, the account model and day-to-day operation are in [lab-operations.md](project%20overview/lab-operations.md).
-This section is the installation on an Ubuntu hub host, usually the head node.
-
-### 14.1 Before you start
-
-| Requirement | Check |
-|---|---|
-| The hub host resolves the LDAP users | `getent passwd <a user>` |
-| The hub host can use Slurm (section 12) | `sinfo -s` |
-| Slurm accounting for the lab QOS | `sacctmgr show qos` |
-| The shared file system is at the same path on the hub host and every node (`/SHARED` below, **ST1/ST2**) | `srun -N8 ls -d /SHARED/sw` |
-| The same Python 3.12 path on every node (**ST3**), for the users' project environments | `srun -N8 /usr/bin/python3.12 -V` |
-| The compute nodes reach the hub's API port 8081 on the hub host's cluster address (**JH1, JH7**) | after 14.6: `srun -N1 curl -s http://<hub cluster IP>:8081/hub/api` |
-| A host name of its own for the lab, separate from the platform's, with a TLS certificate (**JH2, JH3**) | e.g. `lab.example.org`. User code runs in JupyterLab, so it must not share cookies with the platform. |
-| The private PyPI index (**PY2**) | [private-pypi-index.md](project%20overview/private-pypi-index.md) |
-
-On the platform side, the backend's `.env` needs the LDAP writer (`LAB_LDAP_*`, lab-operations.md section 1)
-before Unix accounts can be created.
-
-### 14.2 Software
-
-configurable-http-proxy, the hub's proxy, is a Node.js program:
-
-```bash
-sudo apt install -y nodejs npm
-sudo npm install -g configurable-http-proxy        # or from the site's npm mirror
-configurable-http-proxy --version
-```
-
-If the Node.js of Ubuntu 22.04 is too old for the current configurable-http-proxy, install a current Node.js LTS
-from the site's mirror or NodeSource.
-
-The hub and the shared Jupyter environment are owned by root and read by everyone. Run these from the checkout:
-
-```bash
-INDEX=http://<PY2>/simple/                         # CHANGE
-sudo python3.12 -m venv /SHARED/sw/jupyterhub/venv
-sudo /SHARED/sw/jupyterhub/venv/bin/pip install --index-url $INDEX -r requirements/jupyter-hub.txt
-
-sudo python3.12 -m venv /SHARED/sw/jupyter/2026.12/venv
-sudo /SHARED/sw/jupyter/2026.12/venv/bin/pip install --index-url $INDEX -r requirements/jupyter-singleuser.txt
-sudo ln -sfn /SHARED/sw/jupyter/2026.12 /SHARED/sw/jupyter/current
-
-# JupyterLab defaults and server settings, into the shared environment:
-V=/SHARED/sw/jupyter/current/venv
-sudo install -D -m 0644 jupyter/config/overrides.json        $V/share/jupyter/lab/settings/overrides.json
-sudo install -D -m 0644 jupyter/config/page_config.json      $V/etc/jupyter/labconfig/page_config.json
-sudo install -D -m 0644 jupyter/config/jupyter_server_config.py $V/etc/jupyter/jupyter_server_config.py
-```
-
-- The platform's two packages must be on the index first: `mpp-jupyterhub` (`jupyter/hub`, built with
-  `python -m build --wheel`) and `mpp-jupyterlab` (`jupyter/lab-extension`,
-  [jupyterlab-extensions.md](project%20overview/jupyterlab-extensions.md)). Publishing them with
-  `scripts/deploy/publish_to_private_pypi.py --apply` is an approved step.
-- Without an index, install with `--no-index --find-links requirements/wheels/linux`, which contains
-  `mpp-jupyterhub`. Add `--find-links <folder with the built mpp-jupyterlab wheel>`.
-
-### 14.3 Configuration
-
-```bash
-sudo install -d -m 0750 -o root -g mpplatform /etc/mpp
-sudo install -m 0640 -o root -g mpplatform jupyter/config/jupyterhub_config.py.template /etc/mpp/jupyterhub_config.py
-sudoedit /etc/mpp/jupyterhub_config.py              # replace every CHANGE
-sudo install -d -m 0700 -o mpplatform -g mpplatform /var/lib/jupyterhub
-```
-
-The values marked `CHANGE` in `jupyterhub_config.py`:
-
-| Setting | Value |
-|---|---|
-| `hub_connect_url` | `http://<hub host's cluster IP>:8081` (JH1, JH7) |
-| `platform_api_url`, `platform_lab_url`, `platform_origin` | the platform's public URL (section 10), e.g. `https://materials.example.org/api/v1` |
-| `partitions` | the partitions sessions may use (JH5) |
-| `slurm_bin` | `SLURM_BIN_DIR` (H13) |
-| `min_uid` | the start of the platform's UID range (`LAB_LDAP_UID_MIN`) |
-| `req_jupyter_env`, `shared_envs_root` | `/SHARED/sw/jupyter/current/venv`, `/SHARED/sw/envs` |
-| `index_url` | read from `MPP_INDEX_URL` below |
-| `base_python` | `/usr/bin/python3.12`, the same on every node (ST3) |
-
-Secrets go into a separate root-only file that systemd reads. Generate a hub secret for the platform and the hub
-(the same value on both sides) and two hub-only keys:
-
-```bash
-python3 -c "import secrets; print(secrets.token_urlsafe(48))"     # LAB_HUB_SECRET = MPP_HUB_SECRET
-openssl rand -hex 32                                              # JUPYTERHUB_CRYPT_KEY
-openssl rand -hex 32                                              # CONFIGPROXY_AUTH_TOKEN
-sudo install -m 0600 -o root -g root /dev/null /etc/mpp/jupyterhub.env
-sudoedit /etc/mpp/jupyterhub.env
-```
-
-```ini
-MPP_HUB_SECRET=<the hub secret>
-JUPYTERHUB_CRYPT_KEY=<first openssl value>
-CONFIGPROXY_AUTH_TOKEN=<second openssl value>
-MPP_INDEX_URL=http://<PY2>/simple/
-```
-
-### 14.4 sudo, home directories and the Slurm QOS
-
-Review both files under `hpc/admin/` before installing them, and replace `mpplatform`, `mpp-lab` and the paths
-with the site's values:
-
-```bash
-sudo visudo -cf hpc/admin/sudoers-mpp-jupyterhub
-sudo install -o root -g root -m 0440 hpc/admin/sudoers-mpp-jupyterhub /etc/sudoers.d/mpp-jupyterhub
-sudo install -o root -g root -m 0755 hpc/admin/mpp-mkhome /usr/local/sbin/mpp-mkhome
-sudo install -o root -g root -m 0644 /dev/null /etc/mpp/mkhome.conf
-sudoedit /etc/mpp/mkhome.conf
-```
-
-```ini
-UID_MIN=<LAB_LDAP_UID_MIN>
-UID_MAX=<LAB_LDAP_UID_MAX>
-HOME_PREFIX=<parent directory of the users' homes>
-```
-
-- The sudoers file allows the service account exactly three commands as members of the lab group:
-  `sbatch --parsable`, a fixed `squeue` query and `scancel <id>`. It also allows `mpp-mkhome`.
-- The Slurm administrator creates the QOS `lab-interactive` and, if wanted, a `lab` partition with the commands
-  in [hpc/admin/slurm-qos.md](../hpc/admin/slurm-qos.md). Each platform-created user also needs an association:
-  `sacctmgr -i add user <name> Account=mpp-lab`.
-
-### 14.5 nginx for the lab's own host name
-
-The template is [hpc/admin/nginx-jupyterhub.conf](../hpc/admin/nginx-jupyterhub.conf). It proxies to the hub on
-`127.0.0.1:8010` and leaves query strings out of the access log, so tokens never land there.
-
-```bash
-sudo cp hpc/admin/nginx-jupyterhub.conf /etc/nginx/sites-available/mpp-jupyterhub
-sudoedit /etc/nginx/sites-available/mpp-jupyterhub           # LAB-HOST and the certificate paths
-```
-
-The access log format is defined once in the `http {}` block. Create `/etc/nginx/conf.d/log-noquery.conf` with
-the `log_format combined_noquery ...` lines from the end of the template, then:
-
-```bash
-sudo ln -s /etc/nginx/sites-available/mpp-jupyterhub /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-sudo ufw allow from <cluster network, e.g. 10.0.0.0/24> to any port 8081 proto tcp   # hub API, nodes only
-```
-
-Only 80 and 443 (already open from section 10) and the hub API port toward the compute nodes are needed. 8010 and
-8011 stay on localhost.
-
-### 14.6 Start the hub
-
-```bash
-sudo install -m 0644 deploy/systemd/mpp-jupyterhub.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now mpp-jupyterhub
-sudo systemctl status mpp-jupyterhub
-sudo journalctl -u mpp-jupyterhub -f
-```
-
-This is a system unit with `User=mpplatform`, unlike the platform's user units. If the shared paths differ from
-`/SHARED/...`, change `Environment=PATH` and `ExecStart` in the copy first.
-
-### 14.7 Connect the platform
-
-In the platform's `.env` (section 7), then restart the backend:
-
-```ini
-LAB_HUB_URL=https://lab.example.org             # the lab's own host name (JH2)
-LAB_HUB_SECRET=<the hub secret>                 # the same value as MPP_HUB_SECRET
-MPP_INDEX_URL=http://<PY2>/simple/
-```
-
-```bash
-systemctl --user restart mpplatform-backend
-.venv-backend/bin/python scripts/deploy/check_lab.py --ldap --hub --index-url http://<PY2>/simple/
-```
-
-`check_lab.py` is read-only, prints no secrets and exits with 1 if anything failed.
-
-### 14.8 First session (canary)
-
-Enable one administrator first:
-
-1. **Admin → Users → (the administrator) → Unix account on the cluster**: **Preview**, then **Create account**.
-2. Create the home directory: `sudo mpp-mkhome <unix name>`.
-3. Add the Slurm association: `sudo sacctmgr -i add user <unix name> Account=mpp-lab`.
-4. On the platform's Lab page, click **Open JupyterLab**, choose a small session, and wait for the job to start.
-   `squeue -n jhub-<unix name>` shows it.
-5. In a JupyterLab terminal, `id` must show the user's own account. Then create a project environment in the
-   Package Manager, stop the server, and check that the job has left `squeue`.
-
-Only then enable the experts.
-
-| Symptom | Likely cause and fix |
-|---|---|
-| **Open JupyterLab** is missing on the Lab page | `LAB_HUB_URL` or `LAB_HUB_SECRET` not set, or the backend not restarted. |
-| The hub refuses the login | The user is not an expert or administrator, has no active Unix account, or `MPP_HUB_SECRET` differs from `LAB_HUB_SECRET`. |
-| `sudo: a password is required` in the hub log | The sudoers file is missing, or the user is not in the lab group (`id <user>`). |
-| The session times out while starting | The job waited in the queue longer than `start_timeout` (600 s): `squeue -j <id> -o %R` shows why. |
-| The job runs, but the hub never sees the server | The node cannot reach `hub_connect_url` (port 8081, firewall). |
-| `configurable-http-proxy: not found` | npm installed it outside the unit's `PATH`: `which configurable-http-proxy`, then adjust `Environment=PATH`. |
-
----
-
-## 15. Operation
+## 14. Operation
 
 ### Restart, logs and status
 
@@ -929,12 +718,10 @@ sudo systemctl status mongod nginx
 
 - MongoDB: `materials_platform` (users, calculations, catalog) and `jobflow_remote` (queue and results).
 - `.env`, `site/site.conf` (everything in `site/generated/` can be regenerated) and `PYLAB_ROOT` (the Python Lab's notebooks and data).
-- JupyterHub: `/etc/mpp/` and `/var/lib/jupyterhub/jupyterhub.sqlite`
-  ([lab-operations.md](project%20overview/lab-operations.md) section 9). Users' projects live in their home directories.
 
 ---
 
-## 16. Troubleshooting
+## 15. Troubleshooting
 
 | Symptom | Likely cause and fix |
 |---|---|
@@ -954,14 +741,12 @@ sudo systemctl status mongod nginx
 
 ---
 
-## 17. Security checklist
+## 16. Security checklist
 
 - Run every service as the unprivileged service account, never as root or as a personal account.
 - `chmod 600` on `.env` and on the project file: both contain passwords.
 - MongoDB listens on `127.0.0.1` with `authorization: enabled`.
 - Only nginx (80, 443) and SSH are open in the firewall.
-- JupyterHub runs as the service account with the sudoers file of section 14.4 only; `/etc/mpp/jupyterhub.env`
-  is root-only (0600), and the lab has its own host name.
 - POTCARs and other licensed data are readable only by the accounts allowed to use them (section 13.2).
 - Keep `APP_ENV=production` on any machine that other people use: unvalidated properties stay hidden and
   production refuses to start with missing secrets.

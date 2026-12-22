@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Read-only assessment of the HPC head/login node before installing JupyterHub,
-BatchSpawner and the Python Lab.
+"""Read-only assessment of the HPC head/login node before connecting the platform to
+the cluster.
 
 Run it on the head (or login) node as a normal user and send back the report:
 
@@ -240,7 +240,7 @@ def check_system() -> None:
     record("pythons", pythons)
     has312 = any("3.12" in v["version"] for v in pythons.values())
     say("PASS" if has312 else "WARN", "Python 3.12", ", ".join(f"{k}={v['path']}" for k, v in pythons.items()),
-        hint="JupyterLab sessions and project environments need the same Python 3.12 path on every node")
+        hint="jobs and project environments need the same Python 3.12 path on every node")
 
 
 def check_slurm(args) -> None:
@@ -317,7 +317,7 @@ def check_identity(args) -> None:
             record(f"group_{group}", {"gid": f[2], "members": len(members)})
             say("PASS", f"group {group}", f"gid={f[2]}, {len(members)} direct members")
         else:
-            say("WARN", f"group {group}", "not found", hint="create the lab group in LDAP before Phase 4")
+            say("WARN", f"group {group}", "not found", hint="check the group name with the site administrators")
     passwd = run(["getent", "passwd"])
     if passwd and passwd.returncode == 0:
         ranges = uid_ranges(passwd.stdout)

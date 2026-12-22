@@ -67,7 +67,7 @@ def pip_config_text(index_url: str) -> str:
     """Contents of a pip configuration file (``<venv>/pip.conf``, ``pip.ini`` on
     Windows)."""
     lines = [
-        "# Written by mpp-jupyterlab: packages come from the private index only.",
+        "# Written by the platform: packages come from the private index only.",
         "[global]",
     ]
     lines += [f"{key} = {value}" for key, value in pip_settings(index_url).items()]
@@ -86,9 +86,7 @@ class PackageIndex:
     def _load(self) -> dict[str, dict]:
         if self._cached is not None and time.monotonic() - self._fetched < self.ttl:
             return self._cached
-        request = Request(
-            feed_url(self.index_url), headers={"User-Agent": "mpp-jupyterlab"}
-        )
+        request = Request(feed_url(self.index_url), headers={"User-Agent": "mpp-pylab"})
         if self._last_modified and self._cached is not None:
             request.add_header("If-Modified-Since", self._last_modified)
         try:

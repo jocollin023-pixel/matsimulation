@@ -226,26 +226,6 @@ def users_layout(**_):
 ROLES = ("user", "expert", "admin")
 
 
-def _unix_account_card() -> dbc.Card:
-    body = dbc.CardBody(
-        [
-            _hint(
-                "The platform creates the user's personal Unix account in the site"
-                " directory (LDAP); it has the same UID/GID on every node and is"
-                " needed for JupyterLab on the cluster. Accounts are never deleted;"
-                " locking stops logins and new sessions."
-            ),
-            dcc.Store(id="admin-hpc-version", data=0),
-            html.Div(id="admin-hpc-alert"),
-            dcc.Loading(html.Div(id="admin-hpc-body")),
-        ]
-    )
-    return dbc.Card(
-        [dbc.CardHeader("Unix account on the cluster"), body],
-        className="shadow-sm mb-3",
-    )
-
-
 def _reset_password_card() -> dbc.Card:
     new_password = dbc.Input(
         id="admin-new-password",
@@ -281,7 +261,6 @@ def user_detail_layout(user_id: str | None = None, **_):
         dcc.Store(id="admin-user-version", data=0),
         html.Div(id="admin-user-alert"),
         dcc.Loading(html.Div(id="admin-user-body")),
-        _unix_account_card(),
         _reset_password_card(),
     )
 

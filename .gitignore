@@ -20,13 +20,10 @@ __pycache__/
 .coverage
 htmlcov/
 
-# Node and JupyterLab extension builds (jupyter/; rebuilt with jlpm build, see docs/project overview/jupyterlab-extensions.md)
+# Node builds
 node_modules/
 .yarn/
 *.tsbuildinfo
-jupyter/lab-extension/lib/
-jupyter/lab-extension/mpp_jupyterlab/labextension/
-jupyter/*/dist/
 
 # Editors / OS
 .vscode/
@@ -51,7 +48,6 @@ requirements/virtual-pypi/
 
 # Local stand-in for the private PyPI (hpc/dev/build_virtual_pypi.py); rebuilt on demand
 requirements/virtual-pypi/
-backend/jupyter/lab-extensions/node_modules/
 # Site configuration and everything rendered from it (scripts/setup/configure.py): contains the
 # MongoDB password. Template: deploy/site.conf.example
 /site/

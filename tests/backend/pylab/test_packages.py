@@ -23,7 +23,7 @@ MIRROR = Path(settings.ROOT_DIR) / "requirements" / "virtual-pypi"
 
 @pytest.fixture
 def no_index(monkeypatch):
-    monkeypatch.setattr(settings, "LAB", {**settings.LAB, "INDEX_URL": ""})
+    monkeypatch.setattr(settings, "PYLAB", {**settings.PYLAB, "INDEX_URL": ""})
 
 
 @pytest.fixture(scope="module")
@@ -43,7 +43,9 @@ def virtual_index():
 
 @pytest.fixture
 def with_index(virtual_index, monkeypatch):
-    monkeypatch.setattr(settings, "LAB", {**settings.LAB, "INDEX_URL": virtual_index})
+    monkeypatch.setattr(
+        settings, "PYLAB", {**settings.PYLAB, "INDEX_URL": virtual_index}
+    )
     packages._indexes.clear()
     return virtual_index
 

@@ -57,7 +57,6 @@ INSTALLED_APPS = [
     "backend.apps.administration",
     "backend.apps.messaging",
     "backend.apps.workflows_custom",
-    "backend.apps.labhub",  # management command migrate_pylab
 ]
 
 MIDDLEWARE = [
@@ -244,7 +243,6 @@ PLATFORM_SERVICES = [
     "backend.apps.workflows_custom.service.SERVICE",
     "backend.apps.tools.service.SERVICE",
     "backend.apps.pylab.service.SERVICE",
-    "backend.apps.labhub.service.SERVICE",
 ]
 
 # --- Python Lab (backend/apps/pylab; engine: backend/engines/jupyter) --------------
@@ -269,49 +267,9 @@ PYLAB = {
     "BASE_PYTHON": env_str("PYLAB_BASE_PYTHON", ""),
     "MAX_ENV_MB": int(env_str("PYLAB_MAX_ENV_MB", "3072")),
     "PACKAGE_TIMEOUT_SECONDS": int(env_str("PYLAB_PACKAGE_TIMEOUT_SECONDS", "1200")),
-}
-# --- JupyterLab on the cluster (backend/apps/labhub, jupyter/hub; docs/project overview/lab-operations.md) ---
-# The hub (JupyterHub + BatchSpawner) signs its calls to the platform with
-# LAB_HUB_SECRET (HMAC-SHA256, at least
-# 32 characters; LAB_HUB_SECRET_PREVIOUS is still accepted during a rotation). Without
-# LAB_HUB_URL and the secret
-# the lab is "not configured" and every lab endpoint says so.
-LAB = {
-    "HUB_URL": env_str("LAB_HUB_URL", "").rstrip("/"),
-    "HUB_SECRET": env_str("LAB_HUB_SECRET", ""),
-    "HUB_SECRET_PREVIOUS": env_str("LAB_HUB_SECRET_PREVIOUS", ""),
-    "SIGNATURE_MAX_SKEW_SECONDS": env_int("LAB_SIGNATURE_MAX_SKEW_SECONDS", 60),
-    "TICKET_TTL_SECONDS": env_int("LAB_TICKET_TTL_SECONDS", 60),
-    "TOKEN_TTL_HOURS": env_int("LAB_TOKEN_TTL_HOURS", 12),
-    # Disabling a platform user also locks their Unix account (no SSH login, no new
-    # jobs).
-    "LOCK_ON_DISABLE": env_bool("LAB_LOCK_ON_DISABLE", True),
-    # The private PyPI's simple index (the existing http.server + mpp_simple_index.py),
-    # e.g. http://pypi-host:8080/simple/. JupyterLab sessions install packages only from
-    # it.
+    # The private PyPI's simple index (http.server + jupyter/pypi_index), e.g.
+    # http://pypi-host:8080/simple/. Without it the Package Manager is unavailable.
     "INDEX_URL": env_str("MPP_INDEX_URL", ""),
-}
-# Unix accounts are created by the platform in the site's LDAP directory (OpenLDAP /
-# 389-DS), bound as the one service account the administrators created. UIDs/GIDs come
-# from LAB_LDAP_UID_MIN..MAX, a range reserved for platform-created accounts
-# (docs/project overview/deployment-variables.md, LD1-LD7).
-LAB_LDAP = {
-    "URI": env_str("LAB_LDAP_URI", ""),
-    "BIND_DN": env_str("LAB_LDAP_BIND_DN", ""),
-    "BIND_PASSWORD": env_str("LAB_LDAP_BIND_PASSWORD", ""),
-    "USERS_DN": env_str("LAB_LDAP_USERS_DN", ""),
-    "GROUPS_DN": env_str("LAB_LDAP_GROUPS_DN", ""),
-    "LAB_GROUP": env_str("LAB_LDAP_LAB_GROUP", "mpp-lab"),
-    "UID_MIN": env_int("LAB_LDAP_UID_MIN", 0),
-    "UID_MAX": env_int("LAB_LDAP_UID_MAX", 0),
-    "HOME_TEMPLATE": env_str("LAB_LDAP_HOME_TEMPLATE", "/home/{username}"),
-    "LOGIN_SHELL": env_str("LAB_LDAP_LOGIN_SHELL", "/bin/bash"),
-    "LOCKED_SHELL": env_str("LAB_LDAP_LOCKED_SHELL", "/usr/sbin/nologin"),
-    "LOCK_STYLE": env_str("LAB_LDAP_LOCK_STYLE", "shadow"),
-    "CA_FILE": env_str("LAB_LDAP_CA_FILE", ""),
-    "START_TLS": env_bool("LAB_LDAP_START_TLS", True),
-    "TIMEOUT_SECONDS": env_int("LAB_LDAP_TIMEOUT_SECONDS", 10),
-    "RESERVED_NAMES": env_list("LAB_LDAP_RESERVED_NAMES", []),
 }
 
 # The "hello" example service (an echo engine); tests and docs only.
@@ -326,9 +284,6 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_TOKEN": None,
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "backend.apps.authentication.authentication.JWTAuthentication",
-        # Scoped service tokens of the users' JupyterLab servers; allowed only on an
-        # allow-list of paths.
-        "backend.apps.labhub.tokens.MppTokenAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["backend.common.permissions.IsAuthenticatedUser"],
     "DEFAULT_THROTTLE_CLASSES": [

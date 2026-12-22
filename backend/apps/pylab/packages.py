@@ -14,8 +14,7 @@ must never change. A project gets its own environment instead:
   Notebooks of the project switch to it (and back when the environment is deleted); open
   notebooks reconnect by themselves.
 
-The environment code is the JupyterLab Package Manager's
-(jupyter/lab-extension/mpp_jupyterlab/envs.py): pip runs from an argument list, only
+The environment code is in backend/engines/jupyter/envs.py: pip runs from an argument list, only
 against ``MPP_INDEX_URL`` (``--index-url``, configuration files ignored), names and
 versions must be on the index, hashed lock, ``pip check``, size quota, one operation at
 a time, progress. pip starts from the same stripped environment as the kernels, without
@@ -36,6 +35,7 @@ from rest_framework.exceptions import APIException, ValidationError
 
 from backend.apps.administration.audit import AuditLog
 from backend.apps.pylab import notebook_service as svc
+from backend.engines.jupyter import envs, package_index
 from backend.engines.jupyter.server import KERNEL_NAME, stripped_environ
 
 
@@ -51,23 +51,12 @@ class EnvironmentBusy(APIException):
     default_detail = "Another operation is running on this environment."
 
 
-def _lab_extension():
-    """mpp_jupyterlab's environment and index modules (installed, or from the
-    checkout's jupyter/lab-extension)."""
-    path = str(Path(settings.ROOT_DIR) / "jupyter" / "lab-extension")
-    if path not in sys.path:
-        sys.path.append(path)  # after site-packages: an installed copy wins
-    from mpp_jupyterlab import envs, package_index
-
-    return envs, package_index
-
-
 def _cfg() -> dict:
     return settings.PYLAB
 
 
 def index_url() -> str:
-    return (settings.LAB.get("INDEX_URL") or "").strip()
+    return (settings.PYLAB.get("INDEX_URL") or "").strip()
 
 
 _indexes: dict = {}
@@ -80,7 +69,6 @@ def _index():
         raise IndexUnavailable(
             "No private package index is configured (MPP_INDEX_URL in .env)."
         )
-    _, package_index = _lab_extension()
     with _indexes_lock:
         if url not in _indexes:
             _indexes[url] = package_index.PackageIndex(url)
@@ -93,7 +81,6 @@ def kernel_name(project_rel: str) -> str:
 
 @lru_cache(maxsize=1)
 def _env_class():
-    envs, _ = _lab_extension()
 
     class PylabProjectEnv(envs.ProjectEnv):
         """ProjectEnv whose kernel is a Python Lab kernelspec (launcher.py and its
@@ -128,7 +115,6 @@ def _env_class():
 
 
 def _environment_for(doc: dict, actor_id: str | None = None):
-    _, package_index = _lab_extension()
     owner, project = doc["owner_id"], doc["project"]
     rel = svc.project_rel(owner, project)
     root = Path(_cfg()["ROOT"])
@@ -185,7 +171,6 @@ def kernel_for(doc: dict) -> str:
 
 
 def _guard(fn, *args):
-    envs, package_index = _lab_extension()
     try:
         return fn(*args)
     except envs.EnvBusy as exc:

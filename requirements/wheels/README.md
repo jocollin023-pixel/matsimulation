@@ -6,8 +6,7 @@ Every pinned package as a wheel, so the platform installs without internet acces
 python scripts/deploy/download_wheels.py            # both platforms (or: linux | windows)
 ```
 
-after changing `backend.lock`, `frontend.lock`, `worker.txt`, `dev.txt`, `jupyter-singleuser.txt` or
-`jupyter-hub.txt`.
+after changing `backend.lock`, `frontend.lock`, `worker.txt` or `dev.txt`.
 
 Both platforms are in **one folder, `linux/`** (the name is older than the merge). Pure-Python wheels are stored
 once; a compiled package has its `manylinux` and its `win_amd64` wheel side by side, and pip installs the one that
@@ -15,8 +14,8 @@ matches the machine. Copy the folder to the target machine with the checkout.
 
 | Platform | For | Requirements |
 |---|---|---|
-| Linux | head node, HPC workers, JupyterHub and the shared Jupyter environment: x86_64, CPython 3.12, glibc 2.28 or newer (RHEL/Rocky 8+, Ubuntu 20.04+) | backend.lock, frontend.lock, worker.txt, dev.txt, jupyter-singleuser.txt, jupyter-hub.txt, gunicorn |
-| Windows | Windows backend/frontend: win_amd64, CPython 3.12 | backend.lock, frontend.lock, dev.txt, jupyter-singleuser.txt, jupyter-hub.txt, waitress |
+| Linux | head node and HPC workers: x86_64, CPython 3.12, glibc 2.28 or newer (RHEL/Rocky 8+, Ubuntu 20.04+) | backend.lock, frontend.lock, worker.txt, dev.txt, gunicorn |
+| Windows | Windows backend/frontend: win_amd64, CPython 3.12 | backend.lock, frontend.lock, dev.txt, waitress |
 
 Dependencies are resolved for the target platform (pip would otherwise judge markers such as
 `sys_platform == "win32"` by the machine that downloads). Packages published only as source

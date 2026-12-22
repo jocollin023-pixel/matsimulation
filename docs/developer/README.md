@@ -44,14 +44,13 @@ Read them in this order:
 | Topic | Document |
 |---|---|
 | Deployment variables (every site decision) | [deployment-variables.md](../project%20overview/deployment-variables.md) |
-| Contracts with the cluster, the materials database and JupyterHub | [integration-contracts.md](../project%20overview/integration-contracts.md) |
+| Contracts with the cluster and the materials database | [integration-contracts.md](../project%20overview/integration-contracts.md) |
 | Adding a backend service | [adding-a-service.md](../project%20overview/adding-a-service.md) |
 | Programs, data folder, building the codes | [programs-and-data.md](../programs-and-data.md) |
 | Connecting to the HPC cluster | [hpc-connection.md](../hpc-connection.md), [HPC-environment.md](../../HPC-environment.md) |
 | Single node and cluster setup | [setup-single-node.md](../setup-single-node.md), [setup-cluster.md](../setup-cluster.md) |
 | Slurm | [slurm-head-node.md](../slurm-head-node.md), [slurm-client-node.md](../slurm-client-node.md) |
 | Property engines per program | [docs/modeling program/](../modeling%20program/) |
-| Python Lab (JupyterLab) operations | [lab-operations.md](../project%20overview/lab-operations.md) |
 
 ## Code style
 

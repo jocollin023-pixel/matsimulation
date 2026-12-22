@@ -19,7 +19,7 @@ Written into the document root: ``simple/`` (the index; with ``--mode symlink-sw
 symbolic link to the current build) and ``.mpp-simple/`` (builds, cache, lock). Pages
 carry ``#sha256=`` fragments, which pip verifies, and ``data-requires-python`` from the
 package metadata, which pip uses to choose versions. ``simple/packages.json`` lists
-every project, version and file for tools such as the JupyterLab Package Manager.
+every project, version and file for tools such as the Python Lab's Package Manager.
 ``--json`` also writes PEP 691 JSON pages (``index.json``); http.server cannot negotiate
 content types, so pip keeps using the HTML pages.
 

@@ -1004,226 +1004,6 @@ URL routes of this app (path → view class).
 - class `HelloTasksView`
 - class `HelloTaskView`
 
-### `backend/apps/labhub/`
-
-#### `backend/apps/labhub/__init__.py`
-
-> JupyterLab on the cluster: Unix accounts (LDAP), hand-off to JupyterHub, service
-> tokens, lab audit.
->
-> See docs/project overview/lab-operations.md. The hub side lives in jupyter/hub/, the
-> JupyterLab extension in jupyter/lab-extension/.
-
-#### `backend/apps/labhub/config.py`
-
-> Settings access for the lab service (``settings.LAB`` and ``settings.LAB_LDAP``).
-
-- class `LabNotConfigured`
-- `lab()`
-- `hub_configured()`
-- `hub_secrets()`
-- `ldap_settings()`
-- `uid_range()`
-- `accounts_configured()`
-- `directory()`
-- `override_directory()`: Tests: use a directory backed by ldap3's MOCK_SYNC strategy.
-
-#### `backend/apps/labhub/hpc_accounts.py`
-
-> Personal Unix accounts, created by the platform in LDAP (one per platform user, same
-> UID/GID on every node).
->
-> Lifecycle (administrators only):
->
-> * **create**: the Unix name is the platform user name when it is a valid POSIX name that
->   nobody uses, otherwise the administrator chooses one. The number comes from the
->   reserved range ``LAB_LDAP_UID_MIN..MAX``. It must be free in LDAP, and it is reserved
->   atomically in MongoDB (unique indexes on user, name and number), so two concurrent
->   requests can never get the same one. UID = GID (user-private group). Numbers and names
->   are never reused.
-> * **lock / unlock**: no login and no new jobs (login shell nologin + account expiry).
->   Disabling a platform user locks the account automatically (``LAB_LOCK_ON_DISABLE``)
->   and revokes the user's JupyterLab tokens.
-> * Accounts are **never deleted** by the platform: home directories and results stay with
->   their owner.
->
-> A dry run reports the entries that would be written, without writing anything. Home
-> directories are not created by LDAP. ``hpc/admin/mpp-mkhome`` does that, run by the
-> administrators or through the single sudoers rule documented in docs/project
-> overview/lab-operations.md.
-
-- class `AccountConflict`
-- class `InvalidUnixName`
-- class `DirectoryUnavailable`
-- `public()`
-- `get()`
-- `get_by_unix_name()`
-- `status()`
-- `suggested_name()`
-- `create()`
-- `set_locked()`
-- `lock_on_disable()`: Called when a platform user is disabled. Returns a warning when the account
-
-#### `backend/apps/labhub/hub_auth.py`
-
-> HMAC authentication of the hub's server-to-server calls (no user session involved).
->
-> Headers::
->
->     X-MPP-Hub-Timestamp: <unix seconds>
->     X-MPP-Hub-Nonce:     <16-64 url-safe characters, never reused>
->     X-MPP-Hub-Signature: v1=<hex HMAC-SHA256(secret, "<ts>\n<nonce>\n<METHOD>\n<path>\n" + body)>
->
-> The timestamp must be within ``LAB_SIGNATURE_MAX_SKEW_SECONDS``, and a nonce is accepted
-> once (stored with a TTL), so captured requests cannot be replayed. Both the current and
-> the previous secret are accepted, so the secret can be rotated without downtime.
-> jupyter/hub/mpp_jupyterhub/platform.py implements the signing side.
-
-- `signature()`
-- `verify()`: (ok, reason). ``request`` is a DRF/Django request; the body is read raw.
-- class `HubSignature`
-
-### `backend/apps/labhub/management/`
-
-#### `backend/apps/labhub/management/__init__.py`
-
-Package marker.
-
-### `backend/apps/labhub/management/commands/`
-
-#### `backend/apps/labhub/management/commands/__init__.py`
-
-Package marker.
-
-#### `backend/apps/labhub/management/commands/migrate_pylab.py`
-
-> Export the old Python Lab's notebooks for JupyterLab on the cluster (read-only on the
-> sources).
->
->     python backend/manage.py migrate_pylab                       # dry run: what would be exported
->     python backend/manage.py migrate_pylab --user alice          # only some users (repeatable)
->     python backend/manage.py migrate_pylab --export /srv/mpp/pylab-export-2026-12-06
->
-> Each user's bundle is then imported by that user (as their Unix account) with
-> hpc/admin/import_pylab_bundle.py. See docs/project overview/lab-operations.md, section
-> 8.
-
-- class `Command`
-
-### `backend/apps/labhub/`
-
-#### `backend/apps/labhub/pylab_migration.py`
-
-> Export the old Python Lab's notebooks (backend/apps/pylab) as bundles for JupyterLab
-> on the cluster.
->
-> Read-only on the sources: notebooks are read from
-> ``<PYLAB_ROOT>/projects/<owner>/<project>/`` (or, for notebooks of the first Python Lab,
-> from their cells in MongoDB) and written to a **new** directory. Nothing in PYLAB_ROOT
-> or MongoDB is changed. The old Python Lab keeps working until its removal is approved.
->
-> Bundle layout (one folder per user, imported by that user with hpc/admin/import_pylab_bundle.py)::
->
->     <out>/<platform username>/
->         manifest.json                     # files with sha256 and sizes, sources, notebook ids, problems
->         projects/<project slug>/
->             project.json                  # JupyterLab project (mpp-jupyterlab format), template "migrated"
->             README-migrated.md
->             <notebook>.ipynb              # at the project root, so relative paths such as data/x.csv still work
->             data/...                      # the project's data files
->             notebooks/ results/ envs/     # empty, as in new projects
->
-> Notebook changes: the kernel becomes the standard ``python3``, and
-> ``metadata.materials_platform.migrated_from`` records where the notebook came from.
-> Cells and outputs are unchanged.
-
-- class `MigrationError`
-- class `FilePlan`
-- class `UserPlan`
-- `build_plan()`
-- `export()`: Write the bundles. Refuses to write into an existing user folder (never
-
-#### `backend/apps/labhub/service.py`
-
-> Descriptor of the JupyterLab-on-the-cluster service (JupyterHub + BatchSpawner,
-> docs/project overview/lab-operations.md).
->
-> It has no navigation entry of its own: the "Python Lab" entry (/lab) becomes the
-> JupyterLab launcher once the hub is configured, and the old in-platform Python Lab stays
-> until its notebooks are migrated.
-
-#### `backend/apps/labhub/tickets.py`
-
-> Single-use hand-off tickets: the platform (where the user is signed in) -> the hub
-> (another origin).
->
-> The browser posts the ticket to ``<hub>/hub/mpp-login`` in a form (never in a URL, so it
-> is not logged). The hub redeems it once, server to server (``POST
-> /api/v1/lab/hub/redeem/``, HMAC-signed). A ticket lives ``LAB_TICKET_TTL_SECONDS`` (60
-> s). Only its SHA-256 is stored, and redeeming is atomic.
-
-- `issue()`
-- `redeem()`: The ticket document (user_id, sid) if valid, unused and unexpired; marks it
-
-#### `backend/apps/labhub/tokens.py`
-
-> Opaque, scoped service tokens for the users' JupyterLab servers (``Authorization:
-> MppToken <token>``).
->
-> A JupyterLab server needs to call the platform for its user (materials, calculations,
-> cluster summary, lab audit). It gets a token from the hub at spawn time. The token:
->
-> * is random (``mpt_`` + 43 characters); only its SHA-256 is stored;
-> * expires (``LAB_TOKEN_TTL_HOURS``) and is revoked when the user is disabled or demoted
->   below expert, changes or has their password reset, logs out of the platform session it
->   came from, or when their HPC account is locked;
-> * is **deny by default**: it authenticates only requests whose (method, path) is on its
->   scope's allow-list. Everything else is refused here, before any view runs, so a new
->   endpoint is never reachable with a token by accident (tests/backend/test_labhub.py
->   checks every URL pattern).
->
-> The allow-list mirrors the JupyterLab extension's proxy list
-> (jupyter/lab-extension/mpp_jupyterlab/ platform_client.py); a test keeps the two equal.
-
-- `path_allowed()`
-- class `ServiceTokenContext`: ``request.auth`` for token requests. ``sid`` is the platform session the token
-- `issue()`: Return (raw token, expires_at, token_id). The raw token is shown once and
-- `lookup()`: The live token document for ``raw`` or None (unknown, expired or revoked).
-- `revoke()`
-- `revoke_for_user()`
-- `revoke_for_session()`
-- `active_count()`
-- class `MppTokenAuthentication`
-
-#### `backend/apps/labhub/urls.py`
-
-URL routes of this app (path → view class).
-
-#### `backend/apps/labhub/views.py`
-
-> Lab API (mounted at /api/v1/lab/).
->
-> Users (platform session):    GET status/, POST launch/
-> JupyterLab (MppToken):       POST audit/
-> Administrators:              GET/POST admin/users/<id>/hpc-account/, POST admin/users/<id>/hpc-account/lock/
-> Hub (HMAC, no session):      POST hub/redeem/, GET hub/users/<unix name>/, POST hub/tokens/renew/,
->                              POST hub/tokens/revoke/, GET hub/policy/
-
-- `lab_policy()`
-- `launch_state()`: (can_launch, reason, account).
-- `hub_user()`
-- class `LabStatusView`
-- class `LabLaunchView`: Issue a single-use ticket; the frontend posts it to the hub in a form (new
-- class `LabAuditView`: Audit events from a user's JupyterLab server (package operations, submissions,
-- class `AdminHpcAccountView`
-- class `AdminHpcAccountLockView`
-- class `HubView`
-- class `HubRedeemView`
-- class `HubUserView`: Used by the authenticator's refresh_user: is this person still allowed?
-- class `HubTokenRenewView`
-- class `HubTokenRevokeView`
-- class `HubPolicyView`
-
 ### `backend/apps/materials/`
 
 #### `backend/apps/materials/__init__.py`
@@ -1638,8 +1418,7 @@ URL routes of this app (path → view class).
 >   Notebooks of the project switch to it (and back when the environment is deleted); open
 >   notebooks reconnect by themselves.
 >
-> The environment code is the JupyterLab Package Manager's
-> (jupyter/lab-extension/mpp_jupyterlab/envs.py): pip runs from an argument list, only
+> The environment code is in backend/engines/jupyter/envs.py: pip runs from an argument list, only
 > against ``MPP_INDEX_URL`` (``--index-url``, configuration files ignored), names and
 > versions must be on the index, hashed lock, ``pip check``, size quota, one operation at
 > a time, progress. pip starts from the same stripped environment as the kernels, without
@@ -1953,7 +1732,42 @@ Program adapters, planning, estimation, status mapping, results. No Django: the 
 >
 > See ``server.py`` (server management, contents/sessions/kernels API, isolation) and
 > ``launcher.py`` (the kernelspec's launcher, which applies resource limits before
-> starting ipykernel).
+> starting ipykernel). ``envs.py`` and ``package_index.py`` are the Package Manager's
+> project environments and the private PyPI's package feed.
+
+#### `backend/engines/jupyter/envs.py`
+
+> Project Python environments for the Python Lab's Package Manager
+> (backend/apps/pylab/packages.py; no privileges needed).
+>
+> Each project may have one environment, ``<project>/envs/default`` (a venv from the
+> common base Python), with:
+>
+> * a Jupyter kernel ``mpp-<project>`` registered in the user's kernel directory, so
+>   notebooks can use it;
+> * ``requirements.in`` (the packages the user chose) and ``requirements.lock`` (every
+>   installed package pinned with the sha256 of each file on the private index), so the
+>   environment can be rebuilt exactly (``sync``).
+>
+> pip always runs from an argument list (never a shell), against the private index only:
+> ``--index-url`` is the private index, user/site pip configuration is ignored
+> (``PIP_CONFIG_FILE`` = devnull) and ``PIP_INDEX_URL`` / ``PIP_EXTRA_INDEX_URL`` /
+> ``PIP_FIND_LINKS`` are removed, so a package missing from the private index can never be
+> fetched from public PyPI by name (dependency confusion). Names and versions must exist
+> in the index feed. Each environment also gets ``pip.conf`` (``pip.ini`` on Windows)
+> naming the private index, so ``pip install`` or ``%pip install`` with the environment's
+> kernel uses the same index.
+>
+> Operations run in the background (one at a time per environment: an ``mkdir`` lock,
+> which works on NFS), log to ``envs/.mpp/ops/<id>.log`` and are polled by the UI.
+
+- `estimate_progress()`: Percent (0-100) and phase of an operation, read from its log and pip's raw
+- class `EnvError`: A user-facing problem with an environment operation.
+- class `EnvBusy`
+- class `ProjectEnv`
+  - `start()`: Validate, take the lock and run ``op`` in a background thread; returns the
+  - `run_sync()`: Run an operation in the calling thread (tests and scripts).
+  - `pip_config()`: pip's site configuration file of the environment: plain ``pip install`` in
 
 #### `backend/engines/jupyter/launcher.py`
 
@@ -1965,6 +1779,28 @@ Program adapters, planning, estimation, status mapping, results. No Django: the 
 > ipykernel it applies the limits passed in the kernelspec's environment (Linux and macOS;
 > Windows has no setrlimit): address space (``PYLAB_MEMORY_BYTES``) and file size
 > (``PYLAB_FILE_BYTES``).
+
+#### `backend/engines/jupyter/package_index.py`
+
+> The private PyPI's package feed (``<index>/packages.json`` written by
+> jupyter/pypi_index/mpp_simple_index.py).
+>
+> Used for searching and for choosing versions: only names and versions that exist in the
+> feed can be installed (no free-text requirement strings), versions are filtered by
+> ``Requires-Python`` and by the wheel tags the environment's interpreter supports, and
+> every file's sha256 goes into the project's hashed lock file.
+
+- class `IndexError_`: The package index could not be read.
+- `normalize()`
+- `feed_url()`
+- `pip_settings()`: pip options that make the private index the only package source
+- `pip_environment()`: ``environ`` with pip pointed at the private index only (other package sources
+- `pip_config_text()`: Contents of a pip configuration file (``<venv>/pip.conf``, ``pip.ini`` on
+- class `PackageIndex`
+  - `search()`: Matching projects: exact name first, then name prefix, then the rest; A-Z
+  - `browse()`: One page of :meth:`search` with the total number of matches.
+  - `versions()`: Versions installable into an environment with this Python and these tags,
+  - `check_requirement()`: ``name==version`` when both exist in the feed; raises otherwise.
 
 #### `backend/engines/jupyter/server.py`
 
@@ -5036,50 +4872,6 @@ MongoDB client and indexes, jobflow-remote gateway, Slurm monitoring, external s
 - `get_gateway()`
 - `override_gateway()`: Install a fake gateway (tests only). Pass None to remove it.
 
-### `backend/integrations/ldap/`
-
-#### `backend/integrations/ldap/__init__.py`
-
-> Account directory (LDAP) client used to create the users' Unix accounts. No Django
-> imports.
-
-#### `backend/integrations/ldap/directory.py`
-
-> Create and lock the users' Unix accounts in the site's LDAP directory (OpenLDAP or
-> 389 Directory Server).
->
-> The eight compute nodes resolve users through their LDAP client (sssd or nslcd), so an
-> account created here has the same name, UID and GID on every node. Each account is:
->
-> * ``uid=<name>,<users_dn>``: objectClass inetOrgPerson + posixAccount + shadowAccount,
->   with no password (people sign in through the platform; SSH access, if any, is the
->   administrators' decision);
-> * ``cn=<name>,<groups_dn>``: the user-private posixGroup (gidNumber = the account's
->   gidNumber);
-> * a ``memberUid`` of the lab group (``cn=<lab_group>,<groups_dn>``), which the sudoers
->   rule for BatchSpawner and the lab's Slurm QOS are tied to.
->
-> The bind identity is the one service account the administrators created. Its ACLs should
-> allow writing only the users and groups subtrees (docs/project
-> overview/lab-operations.md). Its password is never logged or returned.
->
-> FreeIPA and Active Directory manage POSIX attributes through their own APIs. This module
-> refuses to run against them, and they need a different backend.
->
-> Numbers are **not** chosen here: the caller (backend/apps/labhub/hpc_accounts.py)
-> reserves them atomically and asks :meth:`AccountDirectory.number_in_use` whether the
-> directory already uses them.
-
-- `is_valid_unix_name()`
-- class `DirectoryError`: The directory refused or could not be reached. The message is safe to show to
-- class `LdapSettings`
-- class `PosixAccount`
-- class `AccountDirectory`: Small, explicit LDAP client. ``connect`` may be injected (tests use ldap3's
-  - `name_in_use()`: True when a user or a group with this name exists anywhere under the two
-  - `number_in_use()`: True when ``number`` is any account's uidNumber or gidNumber, or any
-  - `plan_create()`: The entries :meth:`create` would write (for dry runs and the audit log).
-  - `set_locked()`: Lock (no login, no new jobs: the shell becomes nologin and the account
-
 ### `backend/integrations/materials_db/`
 
 #### `backend/integrations/materials_db/__init__.py`
@@ -5292,8 +5084,6 @@ Package marker.
 - `load_users()`
 - `load_user()`
 - `user_action()`
-- `hpc_account()`
-- `hpc_action()`
 - `reset_password()`
 - `load_catalog()`
 - `render_catalog()`
@@ -5421,8 +5211,6 @@ Package marker.
 - `switch_notebook()`
 - `ask_delete()`
 - `delete_notebook()`
-- `hub_status()`
-- `hub_launch()`
 
 #### `frontend/callbacks/lab_packages.py`
 
@@ -5928,7 +5716,6 @@ Package marker.
 > that script handles. Dash keeps the tabs, the side cards, new/switch/delete and export.
 
 - `can_use_lab()`
-- `jupyterlab_card()`: JupyterLab on the cluster (backend/apps/labhub). Hidden until the hub is
 - `packages_card()`: The project's environment (Package Manager): status, progress of the running
 - `packages_modal()`
 - `new_notebook_modal()`
@@ -6415,31 +6202,6 @@ Checks run on the cluster after installation.
 - `check_services()`
 - `main()`
 
-#### `scripts/deploy/check_lab.py`
-
-> Check JupyterLab on the cluster from the platform host (read-only).
->
->     python scripts/deploy/check_lab.py                      # settings, MongoDB indexes, tokens
->     python scripts/deploy/check_lab.py --ldap               # + bind to LDAP and look up the lab group (read-only)
->     python scripts/deploy/check_lab.py --hub                # + the hub's API and login redirect over HTTPS
->     python scripts/deploy/check_lab.py --index-url http://pypi-host:8080/simple/   # + the private index
->
-> Run it with the backend's environment (.env), as the service account. It writes nothing
-> anywhere and never prints secrets (only their length). Exit code: 0 when nothing failed
-> (warnings allowed), 1 otherwise.
-
-- `say()`
-- `section()`
-- `short()`
-- class `NoRedirect`
-- `fetch()`
-- `check_settings()`
-- `check_database()`
-- `check_ldap()`
-- `check_hub()`
-- `check_index()`
-- `main()`
-
 #### `scripts/deploy/download_wheels.py`
 
 > Download every pinned package as wheels, for offline installs on Linux and on
@@ -6454,14 +6216,10 @@ Checks run on the cluster after installation.
 > each machine. Contents per platform:
 >
 > * linux   - head node and HPC workers (x86_64, glibc >= 2.28: RHEL/Rocky 8+, Ubuntu
->   20.04+): backend.lock, frontend.lock, worker.txt, dev.txt, jupyter-singleuser.txt,
->   jupyter-hub.txt, plus gunicorn (the Linux WSGI server, not in the Windows-made locks)
+>   20.04+): backend.lock, frontend.lock, worker.txt, dev.txt, plus gunicorn (the Linux
+>   WSGI server, not in the Windows-made locks)
 > * windows - Windows backend/frontend (win_amd64): backend.lock, frontend.lock, dev.txt,
->   jupyter-singleuser.txt, jupyter-hub.txt, plus waitress
->
-> mpp-jupyterlab and mpp-jupyterhub are this repository's own packages: pip takes them
-> from the bundle folder (the committed copies) or from requirements/wheels/_built after a
-> rebuild (docs/project overview/jupyterlab-extensions.md, jupyter/hub/README.md).
+>   plus waitress
 >
 > All for CPython 3.12 (the version of the environments and the cluster). Packages
 > published only as source are built here once as wheels (pure-Python ones work on every
@@ -6670,31 +6428,6 @@ Local development servers and helper tools.
 
 > Start the Dash frontend for local development (Linux/macOS). Equivalent of start_frontend.ps1.
 
-#### `scripts/dev/start_jupyterlab.py`
-
-> Start JupyterLab with the MPP extension on this machine, using the private PyPI named
-> in .env.
->
->     .venv-lab\Scripts\python scripts\dev\start_jupyterlab.py            # Windows
->     .venv-lab/bin/python scripts/dev/start_jupyterlab.py                 # Linux
->     ... start_jupyterlab.py --port 8889 --projects D:/mpp/projects       # other port / projects folder
->
-> MPP_INDEX_URL comes from the environment or, if not set there, from .env (for example
-> the local test server http://127.0.0.1:8765/simple/, served with ``python -m http.server
-> 8765 --bind 127.0.0.1 --directory requirements/virtual-pypi``). The Package Manager,
-> terminals and ``%pip`` then install only from it. The server configuration is
-> jupyter/config/jupyter_server_config.py, the same file the cluster sessions use.
-> Anything after ``--`` is passed to ``jupyter lab``.
->
-> The top-bar logo links back to the platform: MPP_PLATFORM_WEB_URL (environment or .env),
-> else the local Dash frontend at FRONTEND_HOST:FRONTEND_PORT from .env (on the cluster
-> the hub sets it).
-
-- `read_dotenv()`: KEY=VALUE lines of a .env file (comments and blank lines skipped; surrounding
-- `index_reachable()`: '' when the index's packages.json answers, else the problem.
-- `platform_web_url()`: Where the top-bar logo leads: MPP_PLATFORM_WEB_URL, else the local platform
-- `main()`
-
 #### `scripts/dev/start_mongodb.sh`
 
 > Start a development MongoDB in the foreground, bound to 127.0.0.1, without authentication.
@@ -6798,10 +6531,6 @@ Templates rendered by scripts/setup/configure.py and server settings.
 > Empty = not used. docs/programs-and-data.md describes every key.
 
 ### `deploy/systemd/`
-
-#### `deploy/systemd/mpp-jupyterhub.service`
-
-> /etc/systemd/system/mpp-jupyterhub.service -- TEMPLATE (runs on the hub host, not the platform host) (docs/project overview/lab-operations.md, section 5)
 
 #### `deploy/systemd/mpplatform-backend.service`
 

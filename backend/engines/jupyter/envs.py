@@ -1,5 +1,5 @@
-"""Project Python environments for the JupyterLab Package Manager (runs as the user; no
-privileges).
+"""Project Python environments for the Python Lab's Package Manager
+(backend/apps/pylab/packages.py; no privileges needed).
 
 Each project may have one environment, ``<project>/envs/default`` (a venv from the
 common base Python), with:
@@ -38,7 +38,12 @@ import uuid
 from collections.abc import Callable
 from pathlib import Path
 
-from .package_index import PackageIndex, normalize, pip_config_text, pip_settings
+from backend.engines.jupyter.package_index import (
+    PackageIndex,
+    normalize,
+    pip_config_text,
+    pip_settings,
+)
 
 ENV_NAME = "default"
 OPS = ("create", "install", "remove", "sync", "check", "delete")

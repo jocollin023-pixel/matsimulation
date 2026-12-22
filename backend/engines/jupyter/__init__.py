@@ -3,7 +3,8 @@ host.
 
 See ``server.py`` (server management, contents/sessions/kernels API, isolation) and
 ``launcher.py`` (the kernelspec's launcher, which applies resource limits before
-starting ipykernel).
+starting ipykernel). ``envs.py`` and ``package_index.py`` are the Package Manager's
+project environments and the private PyPI's package feed.
 """
 
 from backend.engines.jupyter.server import (

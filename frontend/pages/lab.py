@@ -29,55 +29,6 @@ def _card(title, body, *, extra=None, class_name="") -> dbc.Card:
     return dbc.Card(dbc.CardBody([head, *body]), className=f"mb-3 {class_name}".strip())
 
 
-def jupyterlab_card() -> dbc.Card:
-    """JupyterLab on the cluster (backend/apps/labhub). Hidden until the hub is
-    configured on the platform.
-
-    "Open JupyterLab" opens a named tab during the click, asks the backend for a
-    single-use ticket (a Dash callback, so the session's CSRF token and origin check
-    apply) and posts it to the hub in that tab.
-    """
-    description = html.Div(
-        [
-            html.Div("JupyterLab on the cluster", className="fw-semibold"),
-            html.Div(id="lab-hub-text", className="small text-muted"),
-        ]
-    )
-    open_button = dbc.Button(
-        "Open JupyterLab ↗",
-        id="lab-hub-open",
-        color="primary",
-        size="sm",
-        n_clicks=0,
-        disabled=True,
-        title="Opens in a new tab",
-    )
-    controls = html.Div(
-        [
-            html.Span(id="lab-hub-state", className="me-2"),
-            open_button,
-        ],
-        className="d-flex align-items-center",
-    )
-    header = html.Div(
-        [description, controls],
-        className="d-flex justify-content-between align-items-center gap-3 flex-wrap",
-    )
-    return dbc.Card(
-        dbc.CardBody(
-            [
-                dcc.Store(id="lab-hub-init", data=0),
-                dcc.Store(id="lab-hub-launch"),
-                header,
-                html.Div(id="lab-hub-alert", className="mt-2"),
-            ]
-        ),
-        id="lab-hub-card",
-        className="mb-3",
-        style={"display": "none"},
-    )
-
-
 def packages_card() -> dbc.Card:
     """The project's environment (Package Manager): status, progress of the running
     operation, and the buttons. Packages come only from the private package index;
@@ -479,7 +430,6 @@ def layout(notebook_id: str | None = None, **_):
             new_notebook_modal(),
             packages_modal(),
             header,
-            jupyterlab_card(),
             html.Div(id="lab-empty"),
             main,
         ]
