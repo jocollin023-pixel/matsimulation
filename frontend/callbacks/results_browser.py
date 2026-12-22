@@ -20,18 +20,22 @@ def table_rows(results: list[dict]) -> list[dict]:
     rows = []
     for r in results:
         summary = r.get("result_summary") or {}
-        rows.append({
-            "calculation_id": r["calculation_id"],
-            "material": r.get("material"),
-            "elements": " ".join(r.get("elements") or []),
-            "program": (r.get("program") or "").upper(),
-            "properties": ", ".join(p.replace("_", " ") for p in r.get("properties") or []),
-            "status": (r.get("status") or "").replace("_", " "),
-            "energy_per_atom_ev": _round(summary.get("energy_per_atom_ev")),
-            "band_gap_ev": _round(summary.get("band_gap_ev")),
-            "owner": "you" if r.get("is_owner") else r.get("owner"),
-            "submitted": fmt_time(r.get("submitted_at")),
-        })
+        rows.append(
+            {
+                "calculation_id": r["calculation_id"],
+                "material": r.get("material"),
+                "elements": " ".join(r.get("elements") or []),
+                "program": (r.get("program") or "").upper(),
+                "properties": ", ".join(
+                    p.replace("_", " ") for p in r.get("properties") or []
+                ),
+                "status": (r.get("status") or "").replace("_", " "),
+                "energy_per_atom_ev": _round(summary.get("energy_per_atom_ev")),
+                "band_gap_ev": _round(summary.get("band_gap_ev")),
+                "owner": "you" if r.get("is_owner") else r.get("owner"),
+                "submitted": fmt_time(r.get("submitted_at")),
+            }
+        )
     return rows
 
 
@@ -53,21 +57,42 @@ def table_rows(results: list[dict]) -> list[dict]:
     State("rb-owner", "value"),
     State("rb-has-results", "value"),
 )
-def search(_n, page, formula, elements, program, prop, status, start, end, owner, has_results):
-    params = {"formula": (formula or "").strip(), "elements": (elements or "").strip(),
-              "program": (program or "").strip().lower(), "property": (prop or "").strip().lower(),
-              "status": status or "", "from": (start or "")[:10], "to": (end or "")[:10],
-              "owner": (owner or "").strip(), "has_results": "1" if has_results else "",
-              "page": page or 1, "page_size": PAGE_SIZE}
+def search(
+    _n, page, formula, elements, program, prop, status, start, end, owner, has_results
+):
+    params = {
+        "formula": (formula or "").strip(),
+        "elements": (elements or "").strip(),
+        "program": (program or "").strip().lower(),
+        "property": (prop or "").strip().lower(),
+        "status": status or "",
+        "from": (start or "")[:10],
+        "to": (end or "")[:10],
+        "owner": (owner or "").strip(),
+        "has_results": "1" if has_results else "",
+        "page": page or 1,
+        "page_size": PAGE_SIZE,
+    }
     try:
         data = session_client().search_results(**params)
     except AuthExpired:
         return [], [], no_update, no_update, session_expired()
     except ApiError as exc:
-        return no_update, no_update, no_update, no_update, alert(error_message(exc), "warning")
+        return (
+            no_update,
+            no_update,
+            no_update,
+            no_update,
+            alert(error_message(exc), "warning"),
+        )
     count = data.get("count", 0)
-    return (table_rows(data["results"]), [], max(1, math.ceil(count / PAGE_SIZE)),
-            f"{count} calculation{'s' if count != 1 else ''}", None)
+    return (
+        table_rows(data["results"]),
+        [],
+        max(1, math.ceil(count / PAGE_SIZE)),
+        f"{count} calculation{'s' if count != 1 else ''}",
+        None,
+    )
 
 
 @callback(
@@ -106,7 +131,8 @@ def export(clicks, data, selected):
     return dcc.send_bytes(content, filename), None
 
 
-# --- single export on the calculation page ------------------------------------------------------
+# --- single export on the calculation page --------------------------------------------
+
 
 @callback(
     Output("calc-export-download", "data"),
@@ -120,7 +146,9 @@ def export_one(clicks, calc_id):
     if not isinstance(trigger, dict) or not any(clicks or []) or not calc_id:
         return no_update, no_update
     try:
-        filename, content = session_client().export_calculation(calc_id, trigger["format"])
+        filename, content = session_client().export_calculation(
+            calc_id, trigger["format"]
+        )
     except AuthExpired:
         return no_update, session_expired()
     except ApiError as exc:

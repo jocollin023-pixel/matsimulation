@@ -1,4 +1,5 @@
-"""Domain errors and a uniform JSON error format: ``{"error": {"code", "message", "details"}}``."""
+"""Domain errors and a uniform JSON error format: ``{"error": {"code", "message",
+"details"}}``."""
 
 from __future__ import annotations
 
@@ -57,13 +58,20 @@ class NotFound(AppError):
 
 
 def api_exception_handler(exc, context):
-    # Imported lazily: rest_framework.views loads the DRF auth classes, which import this module.
+    # Imported lazily: rest_framework.views loads the DRF auth classes, which import
+    # this module.
     from rest_framework.views import exception_handler
 
     if isinstance(exc, (ServerSelectionTimeoutError, ConnectionFailure)):
         logger.error("MongoDB unavailable: %s", exc)
         return Response(
-            {"error": {"code": "service_unavailable", "message": "Database is unavailable.", "details": None}},
+            {
+                "error": {
+                    "code": "service_unavailable",
+                    "message": "Database is unavailable.",
+                    "details": None,
+                }
+            },
             status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
 
@@ -73,10 +81,18 @@ def api_exception_handler(exc, context):
 
     data = response.data
     if isinstance(exc, ValidationError):
-        body = {"code": "validation_error", "message": "Invalid input.", "details": data}
+        body = {
+            "code": "validation_error",
+            "message": "Invalid input.",
+            "details": data,
+        }
     elif isinstance(data, dict) and "detail" in data:
         code = exc.get_codes() if isinstance(exc, APIException) else "error"
-        body = {"code": code if isinstance(code, str) else "error", "message": str(data["detail"]), "details": None}
+        body = {
+            "code": code if isinstance(code, str) else "error",
+            "message": str(data["detail"]),
+            "details": None,
+        }
     else:
         body = {"code": "error", "message": "Request failed.", "details": data}
     response.data = {"error": body}

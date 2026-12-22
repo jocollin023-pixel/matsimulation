@@ -1,4 +1,5 @@
-"""HTTP API of the server extension, under ``<base_url>/mpp/api/`` (Jupyter login + XSRF required)."""
+"""HTTP API of the server extension, under ``<base_url>/mpp/api/`` (Jupyter login +
+XSRF required)."""
 
 from __future__ import annotations
 
@@ -58,39 +59,68 @@ class MppHandler(APIHandler):
 
     def env(self, project: str) -> ProjectEnv:
         path = projects.find_project(self.mpp.projects_root, project)
-        return ProjectEnv(path, self.mpp.index, base_python=self.mpp.base_python, max_env_mb=self.mpp.max_env_mb,
-                          timeout=self.mpp.op_timeout, audit=self.mpp.audit_event)
+        return ProjectEnv(
+            path,
+            self.mpp.index,
+            base_python=self.mpp.base_python,
+            max_env_mb=self.mpp.max_env_mb,
+            timeout=self.mpp.op_timeout,
+            audit=self.mpp.audit_event,
+        )
 
 
 class HealthHandler(MppHandler):
     @tornado.web.authenticated
     def get(self):
-        self.finish(json.dumps({"status": "ok", "platform_connected": self.mpp.platform.configured,
-                                "index_url": self.mpp.index.index_url}))
+        self.finish(
+            json.dumps(
+                {
+                    "status": "ok",
+                    "platform_connected": self.mpp.platform.configured,
+                    "index_url": self.mpp.index.index_url,
+                }
+            )
+        )
 
 
 class ConfigHandler(MppHandler):
     @tornado.web.authenticated
     def get(self):
-        self.finish(json.dumps({"platform_connected": self.mpp.platform.configured,
-                                "platform_url": self.mpp.platform_web_url, "index_url": self.mpp.index.index_url,
-                                "projects_root": str(self.mpp.projects_root),
-                                "projects_dir_rel": self.mpp.projects_dir_rel,
-                                "python": ".".join(map(str, sys.version_info[:3]))}))
+        self.finish(
+            json.dumps(
+                {
+                    "platform_connected": self.mpp.platform.configured,
+                    "platform_url": self.mpp.platform_web_url,
+                    "index_url": self.mpp.index.index_url,
+                    "projects_root": str(self.mpp.projects_root),
+                    "projects_dir_rel": self.mpp.projects_dir_rel,
+                    "python": ".".join(map(str, sys.version_info[:3])),
+                }
+            )
+        )
 
 
 class ProjectsHandler(MppHandler):
     @tornado.web.authenticated
     def get(self):
-        self.finish(json.dumps({"projects": projects.list_projects(self.mpp.projects_root)}))
+        self.finish(
+            json.dumps({"projects": projects.list_projects(self.mpp.projects_root)})
+        )
 
     @tornado.web.authenticated
     def post(self):
         data = self.body()
-        created = self.guarded(projects.create_project, self.mpp.projects_root, data.get("name"),
-                               data.get("template") or "blank")
+        created = self.guarded(
+            projects.create_project,
+            self.mpp.projects_root,
+            data.get("name"),
+            data.get("template") or "blank",
+        )
         if created is not None:
-            self.mpp.audit_event("project.create", {"project": created["slug"], "template": created["template"]})
+            self.mpp.audit_event(
+                "project.create",
+                {"project": created["slug"], "template": created["template"]},
+            )
             self.set_status(201)
             rel = self.mpp.projects_dir_rel
             parts = (rel, created["slug"], "notebooks", "start.ipynb")
@@ -108,7 +138,11 @@ class EnvHandler(MppHandler):
     @tornado.web.authenticated
     def post(self, project):
         data = self.body()
-        op_id = self.guarded(lambda: self.env(project).start(str(data.get("op") or ""), data.get("packages") or []))
+        op_id = self.guarded(
+            lambda: self.env(project).start(
+                str(data.get("op") or ""), data.get("packages") or []
+            )
+        )
         if op_id is not None:
             self.set_status(202)
             self.finish(json.dumps({"op_id": op_id}))
@@ -139,7 +173,9 @@ class SearchHandler(MppHandler):
         except ValueError:
             self.fail(400, "offset and limit must be numbers")
             return
-        page = self.guarded(self.mpp.index.browse, self.get_argument("q", "")[:100], offset, limit)
+        page = self.guarded(
+            self.mpp.index.browse, self.get_argument("q", "")[:100], offset, limit
+        )
         if page is not None:
             self.finish(json.dumps(page))
 
@@ -153,7 +189,15 @@ class VersionsHandler(MppHandler):
         versions = self.guarded(self.mpp.index.versions, name, python, sys_tags())
         if versions is not None:
             project = self.mpp.index.project(name)
-            self.finish(json.dumps({"name": project["name"], "summary": project.get("summary"), "versions": versions}))
+            self.finish(
+                json.dumps(
+                    {
+                        "name": project["name"],
+                        "summary": project.get("summary"),
+                        "versions": versions,
+                    }
+                )
+            )
 
 
 class SharedEnvsHandler(MppHandler):
@@ -163,11 +207,22 @@ class SharedEnvsHandler(MppHandler):
         envs = []
         if root and root.is_dir():
             for entry in sorted(root.iterdir()):
-                if (entry / "bin" / "python").exists() or (entry / "Scripts" / "python.exe").exists():
+                if (entry / "bin" / "python").exists() or (
+                    entry / "Scripts" / "python.exe"
+                ).exists():
                     info = entry / "mpp-env.json"
-                    meta = json.loads(info.read_text(encoding="utf-8")) if info.is_file() else {}
-                    envs.append({"name": entry.name, "kernel": meta.get("kernel", f"mpp-shared-{entry.name}"),
-                                 "description": meta.get("description", "")})
+                    meta = (
+                        json.loads(info.read_text(encoding="utf-8"))
+                        if info.is_file()
+                        else {}
+                    )
+                    envs.append(
+                        {
+                            "name": entry.name,
+                            "kernel": meta.get("kernel", f"mpp-shared-{entry.name}"),
+                            "description": meta.get("description", ""),
+                        }
+                    )
         self.finish(json.dumps({"environments": envs}))
 
 
@@ -181,9 +236,17 @@ class PlatformProxyHandler(MppHandler):
     async def _forward(self, method: str, path: str):
         try:
             status, body = await self.mpp.platform.request(
-                method, path, query=self.request.query, body=self.request.body if method != "GET" else None,
-                headers={"Content-Type": self.request.headers.get("Content-Type", "application/json"),
-                         "Idempotency-Key": self.request.headers.get("Idempotency-Key", "")})
+                method,
+                path,
+                query=self.request.query,
+                body=self.request.body if method != "GET" else None,
+                headers={
+                    "Content-Type": self.request.headers.get(
+                        "Content-Type", "application/json"
+                    ),
+                    "Idempotency-Key": self.request.headers.get("Idempotency-Key", ""),
+                },
+            )
         except PlatformError as exc:
             return self.fail(exc.status, str(exc), "platform")
         self.set_status(status)
@@ -209,21 +272,34 @@ class ResultsImportHandler(MppHandler):
             return self.fail(400, "Invalid calculation id.", "invalid")
         client = self.mpp.platform
         try:
-            overview = await client.json("GET", f"calculations/{calculation_id}/results/")
-            dos = (await client.json("GET", f"calculations/{calculation_id}/dos/")).get("items", [])
-            bands = (await client.json("GET", f"calculations/{calculation_id}/bands/")).get("items", [])
+            overview = await client.json(
+                "GET", f"calculations/{calculation_id}/results/"
+            )
+            dos = (await client.json("GET", f"calculations/{calculation_id}/dos/")).get(
+                "items", []
+            )
+            bands = (
+                await client.json("GET", f"calculations/{calculation_id}/bands/")
+            ).get("items", [])
         except PlatformError as exc:
             return self.fail(exc.status, str(exc), "platform")
-        written = results.write_bundle(path, calculation_id, results.bundle(calculation_id, overview, dos, bands))
+        written = results.write_bundle(
+            path, calculation_id, results.bundle(calculation_id, overview, dos, bands)
+        )
         meta = json.loads((path / projects.PROJECT_FILE).read_text(encoding="utf-8"))
-        connected = sorted(set(meta.get("connected_calculations", [])) | {calculation_id})
+        connected = sorted(
+            set(meta.get("connected_calculations", [])) | {calculation_id}
+        )
         projects.update_meta(path, connected_calculations=connected)
-        self.mpp.audit_event("results.import", {"project": project, "calculation_id": calculation_id})
+        self.mpp.audit_event(
+            "results.import", {"project": project, "calculation_id": calculation_id}
+        )
         self.finish(json.dumps({"files": written}))
 
 
 class SubmitHandler(MppHandler):
-    """Simulation Center: submit a calculation through the platform (its policies, approval and quotas apply)."""
+    """Simulation Center: submit a calculation through the platform (its policies,
+    approval and quotas apply)."""
 
     @tornado.web.authenticated
     async def post(self, project):
@@ -233,17 +309,32 @@ class SubmitHandler(MppHandler):
         request = self.body().get("request")
         if not isinstance(request, dict):
             return self.fail(400, "Missing calculation request.", "invalid")
-        key = re.sub(r"[^A-Za-z0-9_-]", "", self.request.headers.get("Idempotency-Key", ""))[:100] or uuid.uuid4().hex
+        key = (
+            re.sub(
+                r"[^A-Za-z0-9_-]", "", self.request.headers.get("Idempotency-Key", "")
+            )[:100]
+            or uuid.uuid4().hex
+        )
         try:
-            body = await self.mpp.platform.json("POST", "calculations/submit/", body=json.dumps(request).encode(),
-                                                headers={"Content-Type": "application/json", "Idempotency-Key": key})
+            body = await self.mpp.platform.json(
+                "POST",
+                "calculations/submit/",
+                body=json.dumps(request).encode(),
+                headers={"Content-Type": "application/json", "Idempotency-Key": key},
+            )
         except PlatformError as exc:
             return self.fail(exc.status, str(exc), "platform")
         calc = body.get("calculation") or {}
         meta = json.loads((path / projects.PROJECT_FILE).read_text(encoding="utf-8"))
-        watched = sorted(set(meta.get("submitted_calculations", [])) | {calc.get("calculation_id")} - {None})
+        watched = sorted(
+            set(meta.get("submitted_calculations", []))
+            | {calc.get("calculation_id")} - {None}
+        )
         projects.update_meta(path, submitted_calculations=watched)
-        self.mpp.audit_event("calculation.submit", {"project": project, "calculation_id": calc.get("calculation_id")})
+        self.mpp.audit_event(
+            "calculation.submit",
+            {"project": project, "calculation_id": calc.get("calculation_id")},
+        )
         self.set_status(201 if body.get("created") else 200)
         self.finish(json.dumps(body))
 
@@ -258,7 +349,10 @@ def setup_handlers(web_app, mpp) -> None:
         (rf"/projects/{PROJECT}/env", EnvHandler),
         (rf"/projects/{PROJECT}/env/ops/(?P<op_id>[0-9a-f-]{{1,40}})", EnvOpHandler),
         (rf"/projects/{PROJECT}/env/installed", InstalledHandler),
-        (rf"/projects/{PROJECT}/results/(?P<calculation_id>[A-Za-z0-9_-]{{1,64}})", ResultsImportHandler),
+        (
+            rf"/projects/{PROJECT}/results/(?P<calculation_id>[A-Za-z0-9_-]{{1,64}})",
+            ResultsImportHandler,
+        ),
         (rf"/projects/{PROJECT}/submit", SubmitHandler),
         (r"/packages/search", SearchHandler),
         (r"/packages/(?P<name>[A-Za-z0-9._-]{1,100})", VersionsHandler),
@@ -266,4 +360,6 @@ def setup_handlers(web_app, mpp) -> None:
         (r"/hpc/jobs", JobsHandler),
         (r"/platform/(?P<path>.*)", PlatformProxyHandler),
     ]
-    web_app.add_handlers(".*$", [(url_path_join(base, pattern), handler) for pattern, handler in routes])
+    web_app.add_handlers(
+        ".*$", [(url_path_join(base, pattern), handler) for pattern, handler in routes]
+    )

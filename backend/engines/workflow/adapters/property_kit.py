@@ -1,16 +1,22 @@
-"""Program-independent property analyses shared by the FHI-aims, LAMMPS and VASP engines (compute nodes).
+"""Program-independent property analyses shared by the FHI-aims, LAMMPS and VASP engines
+(compute nodes).
 
-The fits and documents come from :mod:`analysis` (the same for every program, so the same platform
-normalizers read them); only *how one calculation runs* changes between programs. An :class:`Ops` bundles that:
+The fits and documents come from :mod:`analysis` (the same for every program, so the
+same platform normalizers read them); only *how one calculation runs* changes between
+programs. An :class:`Ops` bundles that:
 
-* ``ground_state(structure, name, **options) -> result`` (energy eV, forces eV/Å, stress eV/Å³ physical sign,
-  optional band edges, charges, moments);
-* ``relax(structure, name, *, cell=False, fixed=None, **options) -> (structure dict, result, history)``;
+* ``ground_state(structure, name, **options) -> result`` (energy eV, forces eV/Å, stress
+  eV/Å³ physical sign, optional band edges, charges, moments);
+* ``relax(structure, name, *, cell=False, fixed=None, **options) -> (structure dict,
+  result, history)``;
 * ``document(structure, **sections) -> dict`` (the program's task document);
-* ``isolated_atom(element) -> eV`` and ``molecule(name, moment) -> (eV, atoms)`` for free atoms and molecules;
-* ``slab_options(slab, dipole) -> options`` and ``work_function(slab, dipole, problems) -> dict | None``.
+* ``isolated_atom(element) -> eV`` and ``molecule(name, moment) -> (eV, atoms)`` for
+  free atoms and molecules;
+* ``slab_options(slab, dipole) -> options`` and ``work_function(slab, dipole, problems)
+  -> dict | None``.
 
-Functions here never start a program themselves; every calculation goes through the ``Ops``.
+Functions here never start a program themselves; every calculation goes through the
+``Ops``.
 """
 
 from __future__ import annotations
@@ -32,8 +38,8 @@ from backend.engines.workflow.adapters.analysis.units import EV_PER_A3_TO_GPA
 
 @dataclass
 class Ops:
-    program: str                                    # program id in the documents ("aims", "lammps")
-    label: str                                      # name in messages and method notes ("FHI-aims")
+    program: str  # program id in the documents ("aims", "lammps")
+    label: str  # name in messages and method notes ("FHI-aims")
     ground_state: Callable
     relax: Callable
     document: Callable
@@ -44,18 +50,21 @@ class Ops:
     notes: str = ""
 
 
-# --- equation of state and elastic constants ----------------------------------------------------------
+# --- equation of state and elastic constants ------------------------------------------
 
 
 def eos_document(ops: Ops, structure, settings: dict) -> dict:
-    """E(V) with positions relaxed at every volume, four EOS fits, the equilibrium structure and H = E + PV."""
+    """E(V) with positions relaxed at every volume, four EOS fits, the equilibrium
+    structure and H = E + PV."""
     from backend.engines.workflow.adapters.analysis.mechanics import eos_fits
 
     s0 = as_structure(structure)
     n, span = int(settings["eos_points"]), float(settings["eos_strain"])
     volumes, energies, pressures = [], [], []
     for i, factor in enumerate(np.linspace(1.0 - span, 1.0 + span, n)):
-        relaxed, result, _ = ops.relax(scaled_cell(s0, float(factor)), f"eos_{i + 1:02d}")
+        relaxed, result, _ = ops.relax(
+            scaled_cell(s0, float(factor)), f"eos_{i + 1:02d}"
+        )
         volumes.append(float(as_structure(relaxed).volume))
         energies.append(result["energy"])
         pressures.append(pressure_gpa(result["stress"]))
@@ -63,22 +72,40 @@ def eos_document(ops: Ops, structure, settings: dict) -> dict:
     best = fits.get("birch_murnaghan") or {}
     equilibrium, problems = None, []
     if "v0" in best and min(volumes) <= best["v0"] <= max(volumes):
-        relaxed, result, _ = ops.relax(scaled_cell(s0, best["v0"] / s0.volume), "eos_v0")
-        equilibrium = {"structure": relaxed, "volume": float(as_structure(relaxed).volume),
-                       "energy": result["energy"], "pressure_gpa": pressure_gpa(result["stress"])}
+        relaxed, result, _ = ops.relax(
+            scaled_cell(s0, best["v0"] / s0.volume), "eos_v0"
+        )
+        equilibrium = {
+            "structure": relaxed,
+            "volume": float(as_structure(relaxed).volume),
+            "energy": result["energy"],
+            "pressure_gpa": pressure_gpa(result["stress"]),
+        }
     elif "v0" in best:
-        problems.append("The fitted equilibrium volume lies outside the sampled range: relax the structure "
-                        "first or widen the volume range.")
-    return ops.document(s0, relax={"volume": volumes, "energy": energies, "EOS": fits}, pressure_gpa=pressures,
-                        enthalpy=enthalpy_curve(volumes, energies, pressures), equilibrium=equilibrium,
-                        n_atoms=len(s0), warnings=problems)
+        problems.append(
+            "The fitted equilibrium volume lies outside the sampled range: relax the"
+            " structure first or widen the volume range."
+        )
+    return ops.document(
+        s0,
+        relax={"volume": volumes, "energy": energies, "EOS": fits},
+        pressure_gpa=pressures,
+        enthalpy=enthalpy_curve(volumes, energies, pressures),
+        equilibrium=equilibrium,
+        n_atoms=len(s0),
+        warnings=problems,
+    )
 
 
 def elastic_document(ops: Ops, structure, settings: dict) -> dict:
-    """Cij from stress-strain (six independent strains at four magnitudes, relaxed ions)."""
+    """Cij from stress-strain (six independent strains at four magnitudes, relaxed
+    ions)."""
     from pymatgen.analysis.elasticity import ElasticTensor, Stress
 
-    from backend.engines.workflow.adapters.analysis.mechanics import elastic_summary, strain_set
+    from backend.engines.workflow.adapters.analysis.mechanics import (
+        elastic_summary,
+        strain_set,
+    )
 
     s = as_structure(structure)
     reference = ops.ground_state(s, "elastic_ref")
@@ -91,24 +118,41 @@ def elastic_document(ops: Ops, structure, settings: dict) -> dict:
         stress = Stress(np.asarray(result["stress"]) * EV_PER_A3_TO_GPA)
         strains.append(strain)
         stresses.append(stress)
-        points.append({"strain_voigt": [round(float(x), 6) for x in strain.voigt],
-                       "stress_voigt_gpa": [round(float(x), 4) for x in stress.voigt]})
-    tensor = ElasticTensor.from_independent_strains(strains, stresses, eq_stress=eq_stress, vasp=False)
+        points.append(
+            {
+                "strain_voigt": [round(float(x), 6) for x in strain.voigt],
+                "stress_voigt_gpa": [round(float(x), 4) for x in stress.voigt],
+            }
+        )
+    tensor = ElasticTensor.from_independent_strains(
+        strains, stresses, eq_stress=eq_stress, vasp=False
+    )
     summary = elastic_summary(tensor, s)
     problems = []
     residual = float(np.abs(eq_stress).max())
     if residual > 1.0:
-        problems.append(f"The unstrained cell has a residual stress of {residual:.2f} GPa: relax the structure "
-                        "with tighter settings for accurate elastic constants.")
-    return ops.document(s, **summary, fitting_method=f"independent strains, {ops.label} stresses (relaxed ions)",
-                        order=2, n_deformations=len(strains), residual_stress_gpa=residual,
-                        stress_strain=points, warnings=problems)
+        problems.append(
+            f"The unstrained cell has a residual stress of {residual:.2f} GPa: relax"
+            " the structure with tighter settings for accurate elastic constants."
+        )
+    return ops.document(
+        s,
+        **summary,
+        fitting_method=f"independent strains, {ops.label} stresses (relaxed ions)",
+        order=2,
+        n_deformations=len(strains),
+        residual_stress_gpa=residual,
+        stress_strain=points,
+        warnings=problems,
+    )
 
 
-# --- energetics --------------------------------------------------------------------------------------
+# --- energetics -----------------------------------------------------------------------
+
 
 def reference_energy(ops: Ops, element: str, settings: dict) -> tuple[float, str]:
-    """(μ in eV/atom, description): relaxed diatomic molecule for H, N, O, F, Cl; else the relaxed ASE crystal."""
+    """(μ in eV/atom, description): relaxed diatomic molecule for H, N, O, F, Cl;
+    else the relaxed ASE crystal."""
     from backend.engines.workflow.adapters.analysis.structures import MOLECULES
 
     if element in MOLECULES and ops.molecule is not None:
@@ -122,28 +166,42 @@ def reference_energy(ops: Ops, element: str, settings: dict) -> tuple[float, str
     state = reference_states[atomic_numbers[element]] or {}
     try:
         crystal = AseAtomsAdaptor.get_structure(bulk(element))
-    except Exception as exc:  # noqa: BLE001 - ASE has no simple crystal for some elements
-        raise ValueError(f"no built-in reference crystal for {element} ({state.get('symmetry', 'unknown')})") \
-            from exc
+    # ASE has no simple crystal for some elements
+    except Exception as exc:  # noqa: BLE001
+        raise ValueError(
+            f"no built-in reference crystal for {element}"
+            f" ({state.get('symmetry', 'unknown')})"
+        ) from exc
     relaxed, result, _ = ops.relax(crystal, f"ref_{element}", cell=True)
-    return result["energy"] / len(as_structure(relaxed)), f"{state.get('symmetry', 'bulk')} crystal"
+    return (
+        result["energy"] / len(as_structure(relaxed)),
+        f"{state.get('symmetry', 'bulk')} crystal",
+    )
 
 
 def energetics_document(ops: Ops, structure, settings: dict, *, method: str) -> dict:
-    """Total, cohesive (needs ``ops.isolated_atom``) and formation energy against the elemental references."""
+    """Total, cohesive (needs ``ops.isolated_atom``) and formation energy against the
+    elemental references."""
     s = as_structure(structure)
     material = ops.ground_state(s, "material")
     energy, n = material["energy"], len(s)
     counts = Counter(site.specie.symbol for site in s)
     references, problems = [], []
-    atoms_sum, mu_sum, mu_complete, atoms_complete = 0.0, 0.0, True, ops.isolated_atom is not None
+    atoms_sum, mu_sum, mu_complete, atoms_complete = (
+        0.0,
+        0.0,
+        True,
+        ops.isolated_atom is not None,
+    )
     for element in sorted(counts):
         row = {"element": element, "count": counts[element]}
         if ops.isolated_atom is not None:
             row["atom_energy_ev"] = ops.isolated_atom(element)
             atoms_sum += counts[element] * row["atom_energy_ev"]
         try:
-            row["mu_ev_per_atom"], row["reference"] = reference_energy(ops, element, settings)
+            row["mu_ev_per_atom"], row["reference"] = reference_energy(
+                ops, element, settings
+            )
             mu_sum += counts[element] * row["mu_ev_per_atom"]
         except ValueError as exc:
             mu_complete = False
@@ -151,22 +209,45 @@ def energetics_document(ops: Ops, structure, settings: dict, *, method: str) -> 
             problems.append(f"Formation energy not available: {exc}.")
         references.append(row)
     formation = (energy - mu_sum) / n if mu_complete else None
-    stability = None if formation is None else {
-        "stable_vs_elements": formation < 0,
-        "note": "Compared with the elemental reference phases only; competing compounds are not included."}
-    return ops.document(s, energetics={
-        "total_energy_ev": energy, "energy_per_atom_ev": energy / n, "n_atoms": n,
-        "formula": s.composition.reduced_formula, "pressure_gpa": pressure_gpa(material["stress"]),
-        "fermi_level_ev": material.get("efermi"), "bandgap_ev": material.get("bandgap"),
-        "cohesive_energy_ev_per_atom": (atoms_sum - energy) / n if atoms_complete else None,
-        "formation_energy_ev_per_atom": formation, "stability": stability,
-        "references": references, "warnings": problems, "method": method})
+    stability = (
+        None
+        if formation is None
+        else {
+            "stable_vs_elements": formation < 0,
+            "note": (
+                "Compared with the elemental reference phases only; competing compounds"
+                " are not included."
+            ),
+        }
+    )
+    return ops.document(
+        s,
+        energetics={
+            "total_energy_ev": energy,
+            "energy_per_atom_ev": energy / n,
+            "n_atoms": n,
+            "formula": s.composition.reduced_formula,
+            "pressure_gpa": pressure_gpa(material["stress"]),
+            "fermi_level_ev": material.get("efermi"),
+            "bandgap_ev": material.get("bandgap"),
+            "cohesive_energy_ev_per_atom": (
+                (atoms_sum - energy) / n if atoms_complete else None
+            ),
+            "formation_energy_ev_per_atom": formation,
+            "stability": stability,
+            "references": references,
+            "warnings": problems,
+            "method": method,
+        },
+    )
 
 
-# --- phonons and quasi-harmonic thermodynamics ------------------------------------------------------
+# --- phonons and quasi-harmonic thermodynamics ----------------------------------------
+
 
 def displaced_forces_fn(ops: Ops, **options):
-    """phonopy ``forces`` hook of ``analysis.phonons.force_constants`` running ``ops.ground_state``."""
+    """phonopy ``forces`` hook of ``analysis.phonons.force_constants`` running
+    ``ops.ground_state``."""
     from pymatgen.io.ase import AseAtomsAdaptor
 
     from backend.engines.workflow.adapters.analysis.structures import ase_atoms
@@ -174,7 +255,11 @@ def displaced_forces_fn(ops: Ops, **options):
     def forces(cells, settings: dict, prefix: str) -> np.ndarray:
         out = []
         for i, cell in enumerate(cells, start=1):
-            result = ops.ground_state(AseAtomsAdaptor.get_structure(ase_atoms(cell)), f"{prefix}_{i:04d}", **options)
+            result = ops.ground_state(
+                AseAtomsAdaptor.get_structure(ase_atoms(cell)),
+                f"{prefix}_{i:04d}",
+                **options,
+            )
             f = np.asarray(result["forces"], dtype=float)
             out.append(f - f.mean(axis=0))
         return np.asarray(out)
@@ -184,21 +269,35 @@ def displaced_forces_fn(ops: Ops, **options):
 
 def phonon_document(ops: Ops, structure, settings: dict, **options) -> dict:
     from backend.engines.workflow.adapters.analysis.phonons import force_constants
-    from backend.engines.workflow.adapters.analysis.phonons import phonon_document as document
+    from backend.engines.workflow.adapters.analysis.phonons import (
+        phonon_document as document,
+    )
     from backend.engines.workflow.adapters.analysis.structures import primitive
 
     prim = primitive(structure)
-    phonon, matrix, n_disp = force_constants(prim, settings, forces=displaced_forces_fn(ops, **options))
-    doc = document(prim, phonon, matrix, n_disp, float(settings["thermal_t_max"]), ops.program)
-    doc["method"] = (f"Finite displacements (phonopy) with {ops.label} forces; no LO-TO (non-analytical) "
-                     f"correction. Supercell {np.diag(matrix).tolist()} of the primitive cell, {n_disp} "
-                     "displacement(s).")
+    phonon, matrix, n_disp = force_constants(
+        prim, settings, forces=displaced_forces_fn(ops, **options)
+    )
+    doc = document(
+        prim, phonon, matrix, n_disp, float(settings["thermal_t_max"]), ops.program
+    )
+    doc["method"] = (
+        f"Finite displacements (phonopy) with {ops.label} forces; no LO-TO"
+        f" (non-analytical) correction. Supercell {np.diag(matrix).tolist()} of the"
+        f" primitive cell, {n_disp} displacement(s)."
+    )
     return doc
 
 
 def qha_document(ops: Ops, structure, settings: dict, **options) -> dict:
-    from backend.engines.workflow.adapters.analysis.phonons import T_STEP, force_constants, harmonic_thermo
-    from backend.engines.workflow.adapters.analysis.phonons import qha_document as document
+    from backend.engines.workflow.adapters.analysis.phonons import (
+        T_STEP,
+        force_constants,
+        harmonic_thermo,
+    )
+    from backend.engines.workflow.adapters.analysis.phonons import (
+        qha_document as document,
+    )
     from backend.engines.workflow.adapters.analysis.structures import primitive
 
     prim = primitive(structure)
@@ -210,28 +309,42 @@ def qha_document(ops: Ops, structure, settings: dict, **options) -> dict:
         cell.scale_lattice(prim.volume * factor)
         relaxed, result, _ = ops.relax(cell, f"qha_v{i}")
         relaxed = as_structure(relaxed)
-        phonon, _, _ = force_constants(relaxed, settings, prefix=f"qha_v{i}_ph",
-                                       forces=displaced_forces_fn(ops, **options))
-        thermo = harmonic_thermo(phonon, t_max + 2 * T_STEP)   # phonopy's QHA drops the last temperature
+        phonon, _, _ = force_constants(
+            relaxed,
+            settings,
+            prefix=f"qha_v{i}_ph",
+            forces=displaced_forces_fn(ops, **options),
+        )
+        # phonopy's QHA drops the last temperature
+        thermo = harmonic_thermo(phonon, t_max + 2 * T_STEP)
         volumes.append(float(relaxed.volume))
         energies.append(result["energy"])
         free.append(thermo["free_energy"])
         cv.append(thermo["heat_capacity"])
         entropy.append(thermo["entropy"])
         temps = np.asarray(thermo["temperatures"], dtype=float)
-    return document(prim, volumes, energies, free, cv, entropy, temps, n, span, t_max, ops.program)
+    return document(
+        prim, volumes, energies, free, cv, entropy, temps, n, span, t_max, ops.program
+    )
 
 
 def bte_document(ops: Ops, structure, settings: dict, missing: Exception) -> dict:
-    """κ(T) from the phonon Boltzmann equation (:func:`analysis.phonons.thermal_conductivity`) with forces from
+    """κ(T) from the phonon Boltzmann equation
+    (:func:`analysis.phonons.thermal_conductivity`) with forces from
     ``ops.ground_state``. ``missing`` is raised without phono3py."""
     from backend.engines.workflow.adapters.analysis.phonons import thermal_conductivity
 
-    return thermal_conductivity(structure, settings, forces=displaced_forces_fn(ops), source=ops.label,
-                                missing=missing)
+    return thermal_conductivity(
+        structure,
+        settings,
+        forces=displaced_forces_fn(ops),
+        source=ops.label,
+        missing=missing,
+    )
 
 
-# --- surfaces ---------------------------------------------------------------------------------------
+# --- surfaces -------------------------------------------------------------------------
+
 
 def adsorbate_reference(ops: Ops, name: str, settings: dict) -> tuple[float, str]:
     from backend.engines.workflow.adapters.analysis.structures import MOLECULES
@@ -250,7 +363,11 @@ def adsorption(ops: Ops, slab, e_slab: float, name: str, settings: dict) -> dict
     from pymatgen.analysis.adsorption import AdsorbateSiteFinder
     from pymatgen.core import Molecule
 
-    from backend.engines.workflow.adapters.analysis.surfaces import ADSORPTION_HEIGHT, ATOMIC_ADSORBATES, SITE_KINDS
+    from backend.engines.workflow.adapters.analysis.surfaces import (
+        ADSORPTION_HEIGHT,
+        ATOMIC_ADSORBATES,
+        SITE_KINDS,
+    )
 
     if name in ATOMIC_ADSORBATES:
         ads = Molecule([name], [[0, 0, 0]])
@@ -266,19 +383,34 @@ def adsorption(ops: Ops, slab, e_slab: float, name: str, settings: dict) -> dict
         if not sites.get(kind):
             continue
         s = finder.add_adsorbate(ads, sites[kind][0])
-        fixed = [i for i, site in enumerate(s) if i < len(slab) and site.coords[2] < center]
-        _, result, _ = ops.relax(s, f"ads_{kind}", fixed=fixed, **ops.slab_options(s, True))
-        rows.append({"site": kind, "adsorption_energy_ev": round(result["energy"] - e_slab - e_ref, 4),
-                     "position_angstrom": [round(float(x), 3) for x in sites[kind][0]]})
+        fixed = [
+            i for i, site in enumerate(s) if i < len(slab) and site.coords[2] < center
+        ]
+        _, result, _ = ops.relax(
+            s, f"ads_{kind}", fixed=fixed, **ops.slab_options(s, True)
+        )
+        rows.append(
+            {
+                "site": kind,
+                "adsorption_energy_ev": round(result["energy"] - e_slab - e_ref, 4),
+                "position_angstrom": [round(float(x), 3) for x in sites[kind][0]],
+            }
+        )
     if not rows:
         raise ValueError("No adsorption site was found on the slab.")
     best = min(rows, key=lambda r: r["adsorption_energy_ev"])
-    return {"adsorbate": name, "reference": ref_text, "sites": rows, "preferred_site": best["site"],
-            "adsorption_energy_ev": best["adsorption_energy_ev"]}
+    return {
+        "adsorbate": name,
+        "reference": ref_text,
+        "sites": rows,
+        "preferred_site": best["site"],
+        "adsorption_energy_ev": best["adsorption_energy_ev"],
+    }
 
 
 def surface_document(ops: Ops, structure, settings: dict) -> dict:
-    """γ = (E_slab − N ε_bulk)/2A of a relaxed slab, the program's work function and adsorption energies."""
+    """γ = (E_slab − N ε_bulk)/2A of a relaxed slab, the program's work function and
+    adsorption energies."""
     from pymatgen.core import Structure
 
     from backend.engines.workflow.adapters.analysis.surfaces import (
@@ -289,28 +421,54 @@ def surface_document(ops: Ops, structure, settings: dict) -> dict:
     )
 
     hkl = miller(settings["surface_miller"])
-    slab, problems = make_slab(structure, hkl, float(settings["slab_thickness"]), float(settings["slab_vacuum"]))
+    slab, problems = make_slab(
+        structure,
+        hkl,
+        float(settings["slab_thickness"]),
+        float(settings["slab_vacuum"]),
+    )
     bulk = ops.ground_state(slab.oriented_unit_cell, "surf_bulk")
     e_bulk = bulk["energy"] / bulk["n_atoms"]
     area = surface_area(slab)
     dipole = not slab.is_symmetric()
-    relaxed, result, history = ops.relax(slab, "surf_slab", **ops.slab_options(slab, dipole))
+    relaxed, result, history = ops.relax(
+        slab, "surf_slab", **ops.slab_options(slab, dipole)
+    )
     unrelaxed = history[0]["energy"] if history else result["energy"]
     gamma = (result["energy"] - len(slab) * e_bulk) / (2 * area)
     gamma_unrelaxed = (unrelaxed - len(slab) * e_bulk) / (2 * area)
     relaxed_slab = slab.copy()
     for i, site in enumerate(Structure.from_dict(relaxed)):
-        relaxed_slab.replace(i, site.specie, coords=site.coords, coords_are_cartesian=True)
-    wf = ops.work_function(relaxed_slab, dipole, problems) if ops.work_function else None
+        relaxed_slab.replace(
+            i, site.specie, coords=site.coords, coords_are_cartesian=True
+        )
+    wf = (
+        ops.work_function(relaxed_slab, dipole, problems) if ops.work_function else None
+    )
     ads = None
     if settings.get("adsorbate"):
-        ads = adsorption(ops, relaxed_slab, result["energy"], settings["adsorbate"], settings)
-    return ops.document(relaxed, surface={
-        "miller": list(hkl), "n_atoms": len(slab), "area_a2": round(area, 4),
-        "thickness_angstrom": float(settings["slab_thickness"]), "vacuum_angstrom": float(settings["slab_vacuum"]),
-        "surface_energy_j_per_m2": round(gamma * EV_PER_A2_TO_J_PER_M2, 4),
-        "surface_energy_ev_per_a2": round(gamma, 6),
-        "unrelaxed_surface_energy_j_per_m2": round(gamma_unrelaxed * EV_PER_A2_TO_J_PER_M2, 4),
-        "bulk_energy_per_atom_ev": round(e_bulk, 6), "slab_energy_ev": round(result["energy"], 6),
-        "symmetric": bool(slab.is_symmetric()), "polar": bool(slab.is_polar()),
-        **(wf or {}), "adsorption": ads, "warnings": problems})
+        ads = adsorption(
+            ops, relaxed_slab, result["energy"], settings["adsorbate"], settings
+        )
+    return ops.document(
+        relaxed,
+        surface={
+            "miller": list(hkl),
+            "n_atoms": len(slab),
+            "area_a2": round(area, 4),
+            "thickness_angstrom": float(settings["slab_thickness"]),
+            "vacuum_angstrom": float(settings["slab_vacuum"]),
+            "surface_energy_j_per_m2": round(gamma * EV_PER_A2_TO_J_PER_M2, 4),
+            "surface_energy_ev_per_a2": round(gamma, 6),
+            "unrelaxed_surface_energy_j_per_m2": round(
+                gamma_unrelaxed * EV_PER_A2_TO_J_PER_M2, 4
+            ),
+            "bulk_energy_per_atom_ev": round(e_bulk, 6),
+            "slab_energy_ev": round(result["energy"], 6),
+            "symmetric": bool(slab.is_symmetric()),
+            "polar": bool(slab.is_polar()),
+            **(wf or {}),
+            "adsorption": ads,
+            "warnings": problems,
+        },
+    )

@@ -1,0 +1,24 @@
+# Code formatting of the platform: Black (https://black.readthedocs.io), 88 columns. Run from the repository root:
+#   black .              format
+#   black --check .      verify (CI)
+# Linting is configured in ruff.toml (same line length).
+
+[tool.black]
+line-length = 88
+target-version = ["py312"]
+extend-exclude = '''
+/(
+    node_modules
+  | var
+  | requirements
+  | design
+  | \.venv-[^/]*
+  | site
+  | data
+)/
+| ^/hpc/
+| ^/jupyter/pypi_index/
+| ^/scripts/deploy/publish_to_private_pypi\.py
+'''
+# The excluded host scripts above must stay compatible with Python 3.8; format them with
+#   black --target-version py38 hpc jupyter/pypi_index scripts/deploy/publish_to_private_pypi.py

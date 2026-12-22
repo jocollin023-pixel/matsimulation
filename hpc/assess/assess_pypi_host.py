@@ -1,17 +1,20 @@
 #!/usr/bin/env python3
-"""Read-only assessment of the private PyPI host (a package directory served by ``python -m http.server``).
+"""Read-only assessment of the private PyPI host (a package directory served by ``python
+-m http.server``).
 
-Copy this file together with ``mpp_simple_index.py`` (jupyter/pypi_index/) to the PyPI host and run it as the
-account that runs the server:
+Copy this file together with ``mpp_simple_index.py`` (jupyter/pypi_index/) to the PyPI
+host and run it as the account that runs the server:
 
-    python3 assess_pypi_host.py                       # finds the running http.server and its document root
+    python3 assess_pypi_host.py                       # finds the running http.server
+                                                      and its document root
     python3 assess_pypi_host.py --root /srv/pypi --json pypi.json
 
-It reports how the server is started (command line, document root, port, systemd unit or cron), the shape of
-the repository (package directories, file kinds, names that need PEP 503 normalization, files under the
-"wrong" directory, anything that would clash with a generated ``simple/`` index or hide a directory listing),
-free space and write access for the index, and whether the packages the Python Lab needs are already there.
-Nothing is written, nothing is hashed (that is what ``mpp_simple_index.py --dry-run`` is for).
+It reports how the server is started (command line, document root, port, systemd unit or
+cron), the shape of the repository (package directories, file kinds, names that need PEP
+503 normalization, files under the "wrong" directory, anything that would clash with a
+generated ``simple/`` index or hide a directory listing), free space and write access
+for the index, and whether the packages the Python Lab needs are already there. Nothing
+is written, nothing is hashed (that is what ``mpp_simple_index.py --dry-run`` is for).
 """
 
 from __future__ import annotations
@@ -44,7 +47,8 @@ WANTED = ("jupyterlab", "jupyterhub", "batchspawner", "jupyterhub-idle-culler", 
 
 
 def processes() -> list[dict[str, str]]:
-    """Running ``http.server`` processes: pid, user, command line, working directory (Linux /proc)."""
+    """Running ``http.server`` processes: pid, user, command line, working directory
+    (Linux /proc)."""
     found = []
     proc = Path("/proc")
     if proc.is_dir():
@@ -97,7 +101,8 @@ def server_args(argv: list[str]) -> dict[str, str | None]:
 
 
 def how_started() -> dict[str, list[str]]:
-    """systemd units and crontab lines that mention http.server (file names and lines only)."""
+    """systemd units and crontab lines that mention http.server (file names and lines
+    only)."""
     units = []
     for base in (Path("/etc/systemd/system"), Path("/lib/systemd/system"), Path.home() / ".config/systemd/user"):
         if base.is_dir():

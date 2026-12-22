@@ -12,12 +12,19 @@ def _quiet(fn):
 
 
 def silicon() -> Structure:
-    return _quiet(lambda: Structure.from_spacegroup("Fd-3m", Lattice.cubic(5.43), ["Si"], [[0, 0, 0]]))
+    return _quiet(
+        lambda: Structure.from_spacegroup(
+            "Fd-3m", Lattice.cubic(5.43), ["Si"], [[0, 0, 0]]
+        )
+    )
 
 
 def rocksalt() -> Structure:
-    return _quiet(lambda: Structure.from_spacegroup("Fm-3m", Lattice.cubic(5.64), ["Na", "Cl"],
-                                                    [[0, 0, 0], [0.5, 0.5, 0.5]]))
+    return _quiet(
+        lambda: Structure.from_spacegroup(
+            "Fm-3m", Lattice.cubic(5.64), ["Na", "Cl"], [[0, 0, 0], [0.5, 0.5, 0.5]]
+        )
+    )
 
 
 def iron() -> Structure:

@@ -9,9 +9,9 @@ core-hours are calculated as::
 All coefficients live in the program's ``estimation_model`` (MongoDB), so
 administrators can calibrate them against real accounting data.
 
-The atomate2 stages are one calculation per job; the property engines (vasp/*.py) run all
-their VASP calculations in one job, so their cost is the cost of one SCF of their cell
-times ``calculations_per_stage``.
+The atomate2 stages are one calculation per job; the property engines (vasp/*.py) run
+all their VASP calculations in one job, so their cost is the cost of one SCF of their
+cell times ``calculations_per_stage``.
 """
 
 from __future__ import annotations
@@ -67,27 +67,65 @@ STAGE_LABELS = {
     "gw": "SCF, exact diagonalization, G₀W₀",
     "bse": "SCF, exact diagonalization, G₀W₀, Bethe-Salpeter",
 }
-ENGINE_STAGES = ("pdos", "charge", "energetics", "surface", "qha", "thermal_conductivity", "dfpt", "md", "magnetic",
-                 "magnetic_anisotropy", "hubbard", "defects", "migration", "transport", "soc_bands", "polarization",
-                 "gw", "bse")
-STAGE_DEPENDENCIES = {**COMMON_STAGE_DEPENDENCIES, "nscf_optics": ["static"], "dielectric": ["relax"],
-                      **{k: ["relax"] for k in ENGINE_STAGES}}
+ENGINE_STAGES = (
+    "pdos",
+    "charge",
+    "energetics",
+    "surface",
+    "qha",
+    "thermal_conductivity",
+    "dfpt",
+    "md",
+    "magnetic",
+    "magnetic_anisotropy",
+    "hubbard",
+    "defects",
+    "migration",
+    "transport",
+    "soc_bands",
+    "polarization",
+    "gw",
+    "bse",
+)
+STAGE_DEPENDENCIES = {
+    **COMMON_STAGE_DEPENDENCIES,
+    "nscf_optics": ["static"],
+    "dielectric": ["relax"],
+    **{k: ["relax"] for k in ENGINE_STAGES},
+}
 
-FORCE_STAGES = {"relax", "phonon_displacement", "elastic_deformation", "eos_deformation", "dielectric", "qha",
-                "thermal_conductivity", "md", "defects", "migration", "surface"}
+FORCE_STAGES = {
+    "relax",
+    "phonon_displacement",
+    "elastic_deformation",
+    "eos_deformation",
+    "dielectric",
+    "qha",
+    "thermal_conductivity",
+    "md",
+    "defects",
+    "migration",
+    "surface",
+}
 SPIN_ORBIT_STAGES = {"magnetic_anisotropy", "soc_bands"}
 HYBRID_WARN_SITES = 40
 EOS_POINTS = 6
-RELAX_STEPS = 6                    # typical ionic steps of an engine relaxation, for the estimate
+RELAX_STEPS = 6  # typical ionic steps of an engine relaxation, for the estimate
 SLAB_SIZE_FACTOR = 4
-MD_STEP_FRACTION = 0.3             # one MD step ≈ this fraction of an SCF (extrapolated wavefunctions)
+MD_STEP_FRACTION = (
+    0.3  # one MD step ≈ this fraction of an SCF (extrapolated wavefunctions)
+)
 NEB_STEPS = 30
-SOC_FACTOR = 4.0                   # non-collinear spin-orbit run relative to a collinear one
-FC3_DISPLACEMENTS_PER_ATOM = 60    # rough count of phono3py displaced supercells per atom of the cell
-LEPSILON_FACTOR = 3.0              # a LEPSILON run relative to an SCF
-GW_FACTOR = 40                     # exact diagonalization + G₀W₀ ≈ this many SCFs of the cell
+SOC_FACTOR = 4.0  # non-collinear spin-orbit run relative to a collinear one
+FC3_DISPLACEMENTS_PER_ATOM = (
+    60  # rough count of phono3py displaced supercells per atom of the cell
+)
+LEPSILON_FACTOR = 3.0  # a LEPSILON run relative to an SCF
+GW_FACTOR = 40  # exact diagonalization + G₀W₀ ≈ this many SCFs of the cell
 BSE_FACTOR = 60
-METALLIC_HINT = frozenset({"Li", "Na", "K", "Mg", "Al", "Cu", "Ag", "Au", "Fe", "Ni", "Co", "Pt", "Pd", "Zn"})
+METALLIC_HINT = frozenset(
+    {"Li", "Na", "K", "Mg", "Al", "Cu", "Ag", "Au", "Fe", "Ni", "Co", "Pt", "Pd", "Zn"}
+)
 VASP_RESULT_SOURCES = {
     "pdos": (("dos", "charges"), None),
     "charge": (("charge_density", "charges", "magnetism"), None),
@@ -126,25 +164,87 @@ STAGE_PARAMETERS = {
     "pdos": (*_ELEC, "dos_kspacing"),
     "charge": _ELEC,
     "energetics": (*_ELEC, "ediffg", "reference_box"),
-    "surface": (*_ELEC, "ediffg", "surface_miller", "slab_thickness", "slab_vacuum", "adsorbate", "reference_box"),
-    "qha": (*_ELEC, "ediffg", "phonon_min_length", "phonon_displacement", "thermal_t_max", "qha_points",
-            "qha_strain"),
-    "thermal_conductivity": (*_ELEC, "kappa_min_length", "kappa_mesh", "phonon_displacement", "thermal_t_max"),
+    "surface": (
+        *_ELEC,
+        "ediffg",
+        "surface_miller",
+        "slab_thickness",
+        "slab_vacuum",
+        "adsorbate",
+        "reference_box",
+    ),
+    "qha": (
+        *_ELEC,
+        "ediffg",
+        "phonon_min_length",
+        "phonon_displacement",
+        "thermal_t_max",
+        "qha_points",
+        "qha_strain",
+    ),
+    "thermal_conductivity": (
+        *_ELEC,
+        "kappa_min_length",
+        "kappa_mesh",
+        "phonon_displacement",
+        "thermal_t_max",
+    ),
     "dfpt": ("encut", "kspacing", "ediff", "phonon_displacement", "dfpt_raman"),
-    "md": (*_ELEC, "md_ensemble", "md_temperature", "md_pressure", "md_steps", "md_timestep", "md_min_length",
-           "md_equilibration"),
+    "md": (
+        *_ELEC,
+        "md_ensemble",
+        "md_temperature",
+        "md_pressure",
+        "md_steps",
+        "md_timestep",
+        "md_min_length",
+        "md_equilibration",
+    ),
     "magnetic": ("encut", "kspacing", "ediff", "ismear", "sigma"),
     "magnetic_anisotropy": ("encut", "kspacing", "ediff", "ismear", "sigma"),
-    "hubbard": ("encut", "kspacing", "ediff", "ismear", "sigma", "hubbard_u", "hubbard_j"),
-    "defects": (*_ELEC, "ediffg", "defect_min_length", "defect_dopant", "defect_max_interstitials",
-                "defect_charges", "defect_dielectric", "reference_box"),
+    "hubbard": (
+        "encut",
+        "kspacing",
+        "ediff",
+        "ismear",
+        "sigma",
+        "hubbard_u",
+        "hubbard_j",
+    ),
+    "defects": (
+        *_ELEC,
+        "ediffg",
+        "defect_min_length",
+        "defect_dopant",
+        "defect_max_interstitials",
+        "defect_charges",
+        "defect_dielectric",
+        "reference_box",
+    ),
     "migration": (*_ELEC, "ediffg", "defect_min_length", "neb_images", "neb_fmax"),
-    "transport": ("encut", "ediff", "ismear", "sigma", "dos_kspacing", "transport_tau_fs", "transport_t_max"),
+    "transport": (
+        "encut",
+        "ediff",
+        "ismear",
+        "sigma",
+        "dos_kspacing",
+        "transport_tau_fs",
+        "transport_t_max",
+    ),
     "soc_bands": ("encut", "kspacing", "ediff", "ismear", "sigma", "band_line_density"),
     "polarization": ("encut", "kspacing", "ediff"),
     "gw": ("encut", "kspacing", "ediff", "gw_nbands_factor", "gw_frequency_points"),
-    "bse": ("encut", "kspacing", "ediff", "gw_nbands_factor", "gw_frequency_points", "bse_nbands_occupied",
-            "bse_nbands_empty", "bse_max_energy", "bse_broadening"),
+    "bse": (
+        "encut",
+        "kspacing",
+        "ediff",
+        "gw_nbands_factor",
+        "gw_frequency_points",
+        "bse_nbands_occupied",
+        "bse_nbands_empty",
+        "bse_max_energy",
+        "bse_broadening",
+    ),
 }
 
 
@@ -166,42 +266,89 @@ class VaspAdapter(StagedAdapter):
 
     def build_workflow(self, request, stage_keys, structure, name):
         from backend.engines.workflow.adapters.vasp.workflow import build_vasp_flow
+
         return build_vasp_flow(request, stage_keys, structure, name)
 
     def result_sources(self):
-        return {**{k: v for k, v in RESULT_SOURCES.items() if k in self.stage_labels}, **VASP_RESULT_SOURCES}
+        return {
+            **{k: v for k, v in RESULT_SOURCES.items() if k in self.stage_labels},
+            **VASP_RESULT_SOURCES,
+        }
 
     # --- checks --------------------------------------------------------------
     def extra_checks(self, request, stages, errors, warnings):
         params, facts = request.parameters, request.structure
         if params.get("ismear") == -5 and FORCE_STAGES & set(stages):
-            warnings.append(Issue("parameters.ismear", "The tetrahedron method (ISMEAR = -5) gives inaccurate forces; "
-                                                       "Gaussian smearing is recommended for relaxations and phonons."))
+            warnings.append(
+                Issue(
+                    "parameters.ismear",
+                    "The tetrahedron method (ISMEAR = -5) gives inaccurate forces; "
+                    "Gaussian smearing is recommended for relaxations and phonons.",
+                )
+            )
         if params.get("ispin") == 1 and MAGNETIC_ELEMENTS & set(facts.elements):
-            warnings.append(Issue("parameters.ispin", "The structure contains elements that are often magnetic; "
-                                                      "consider a spin-polarized calculation."))
-        if request.method.get("category") == "hybrid" and facts.n_sites > HYBRID_WARN_SITES:
-            warnings.append(Issue("method", f"Hybrid functionals on {facts.n_sites} atoms are very expensive."))
+            warnings.append(
+                Issue(
+                    "parameters.ispin",
+                    "The structure contains elements that are often magnetic; "
+                    "consider a spin-polarized calculation.",
+                )
+            )
+        if (
+            request.method.get("category") == "hybrid"
+            and facts.n_sites > HYBRID_WARN_SITES
+        ):
+            warnings.append(
+                Issue(
+                    "method",
+                    f"Hybrid functionals on {facts.n_sites} atoms are very expensive.",
+                )
+            )
         self.phonon_size_warning(request, stages, warnings)
         elements = set(facts.elements)
-        if {"dfpt", "polarization", "dielectric"} & set(stages) and elements and elements <= METALLIC_HINT:
-            warnings.append(Issue("material", "Dielectric response, infrared/Raman spectra and polarization need an "
-                                              "insulator; the structure contains only metallic elements."))
-        if {"magnetic", "magnetic_anisotropy"} & set(stages) and not MAGNETIC_ELEMENTS & elements:
-            warnings.append(Issue("material", "The structure has no typically magnetic element; magnetic orderings "
-                                              "and anisotropy will fail without magnetic sites."))
+        if (
+            {"dfpt", "polarization", "dielectric"} & set(stages)
+            and elements
+            and elements <= METALLIC_HINT
+        ):
+            warnings.append(
+                Issue(
+                    "material",
+                    "Dielectric response, infrared/Raman spectra and polarization need"
+                    " an insulator; the structure contains only metallic elements.",
+                )
+            )
+        if {"magnetic", "magnetic_anisotropy"} & set(
+            stages
+        ) and not MAGNETIC_ELEMENTS & elements:
+            warnings.append(
+                Issue(
+                    "material",
+                    "The structure has no typically magnetic element; magnetic"
+                    " orderings and anisotropy will fail without magnetic sites.",
+                )
+            )
         if {"gw", "bse"} & set(stages) and facts.n_sites > 16:
-            warnings.append(Issue("material", f"G₀W₀ and BSE on {facts.n_sites} atoms are very expensive; the "
-                                              "engines use the primitive cell."))
+            warnings.append(
+                Issue(
+                    "material",
+                    f"G₀W₀ and BSE on {facts.n_sites} atoms are very expensive; the "
+                    "engines use the primitive cell.",
+                )
+            )
 
-    # --- estimation of the property engines ------------------------------------------------------
+    # --- estimation of the property engines -------------------------------------------
     def calculations_per_stage(self, key: str, request: CalculationRequest) -> float:
         params, facts = request.parameters, request.structure
         elements = len(set(facts.elements))
         if key == "energetics":
             return 1 + elements * (1 + 2 * RELAX_STEPS) / 4
         if key == "surface":
-            extra = 3 * RELAX_STEPS * 2 if params.get("adsorbate") not in (None, "none") else 0
+            extra = (
+                3 * RELAX_STEPS * 2
+                if params.get("adsorbate") not in (None, "none")
+                else 0
+            )
             return 1 + RELAX_STEPS * 2 + 1 + extra
         if key == "qha":
             return int(params.get("qha_points") or 5) * phonon_jobs(facts)
@@ -221,9 +368,13 @@ class VaspAdapter(StagedAdapter):
             return 2
         if key == "defects":
             charges = 2 * int(params.get("defect_charges") or 0) + 1
-            return 1 + (2 * elements + 1) * charges * RELAX_STEPS + elements * RELAX_STEPS
+            return (
+                1 + (2 * elements + 1) * charges * RELAX_STEPS + elements * RELAX_STEPS
+            )
         if key == "migration":
-            return min(2, elements) * (2 * RELAX_STEPS + int(params.get("neb_images") or 5) * NEB_STEPS)
+            return min(2, elements) * (
+                2 * RELAX_STEPS + int(params.get("neb_images") or 5) * NEB_STEPS
+            )
         if key == "soc_bands":
             return 2 + SOC_FACTOR
         if key == "polarization":
@@ -254,8 +405,10 @@ class VaspAdapter(StagedAdapter):
         elif key == "eos_deformation":
             jobs = EOS_POINTS
         elif key in ("md", "defects", "migration", "thermal_conductivity"):
-            length = {"md": params.get("md_min_length"), "thermal_conductivity": params.get("kappa_min_length")}.get(
-                key, params.get("defect_min_length"))
+            length = {
+                "md": params.get("md_min_length"),
+                "thermal_conductivity": params.get("kappa_min_length"),
+            }.get(key, params.get("defect_min_length"))
             multiple = supercell_multiple(facts.reciprocal_abc, float(length or 10.0))
             sites = facts.n_sites * multiple
             reciprocal = tuple(b / multiple ** (1 / 3) for b in facts.reciprocal_abc)
@@ -273,7 +426,12 @@ class VaspAdapter(StagedAdapter):
         if key == "soc_bands":
             nk += max(1, round(params["band_line_density"] * sum(reciprocal) * 1.5))
 
-        spin = params.get("ispin") == 2 or key in ("magnetic", "magnetic_anisotropy", "hubbard", "defects")
+        spin = params.get("ispin") == 2 or key in (
+            "magnetic",
+            "magnetic_anisotropy",
+            "hubbard",
+            "defects",
+        )
         factor = (
             (sites / model["reference_sites"]) ** model["size_exponent"]
             * (params["encut"] / model["reference_encut"]) ** model["encut_exponent"]
@@ -284,6 +442,10 @@ class VaspAdapter(StagedAdapter):
         cost = max(0.01, base * factor)
         if key in ENGINE_STAGES:
             cost *= self.calculations_per_stage(key, request)
-        if key == "qha":                                  # relaxations at every volume, in the primitive cell
-            cost += int(params.get("qha_points") or 5) * RELAX_STEPS * self.stage_cost("static", request)[0]
+        if key == "qha":  # relaxations at every volume, in the primitive cell
+            cost += (
+                int(params.get("qha_points") or 5)
+                * RELAX_STEPS
+                * self.stage_cost("static", request)[0]
+            )
         return cost, jobs

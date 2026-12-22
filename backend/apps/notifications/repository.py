@@ -1,4 +1,5 @@
-"""User notifications (``<prefix>notifications``). Created when status changes are observed (webapp.md 2.3)."""
+"""User notifications (``<prefix>notifications``). Created when status changes are
+observed (webapp.md 2.3)."""
 
 from __future__ import annotations
 
@@ -26,15 +27,32 @@ class NotificationRepository:
     def __init__(self) -> None:
         self.col = collection(NOTIFICATIONS)
 
-    def create(self, user_id: str, message: str, *, kind: str = "info", calculation_id: str | None = None) -> str:
+    def create(
+        self,
+        user_id: str,
+        message: str,
+        *,
+        kind: str = "info",
+        calculation_id: str | None = None,
+    ) -> str:
         result = self.col.insert_one(
-            {"user_id": user_id, "kind": kind, "message": message, "calculation_id": calculation_id,
-             "read": False, "created_at": utc_now()}
+            {
+                "user_id": user_id,
+                "kind": kind,
+                "message": message,
+                "calculation_id": calculation_id,
+                "read": False,
+                "created_at": utc_now(),
+            }
         )
         return str(result.inserted_id)
 
     def list_for_user(self, user_id: str, limit: int = 20) -> list[dict]:
-        return list(self.col.find({"user_id": user_id}).sort("created_at", DESCENDING).limit(limit))
+        return list(
+            self.col.find({"user_id": user_id})
+            .sort("created_at", DESCENDING)
+            .limit(limit)
+        )
 
     def unread_count(self, user_id: str) -> int:
         return self.col.count_documents({"user_id": user_id, "read": False})

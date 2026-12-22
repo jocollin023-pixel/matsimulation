@@ -1,4 +1,5 @@
-"""scripts/deploy/publish_to_private_pypi.py: copy-only publishing into the private PyPI layout."""
+"""scripts/deploy/publish_to_private_pypi.py: copy-only publishing into the private
+PyPI layout."""
 
 import sys
 from pathlib import Path
@@ -17,21 +18,32 @@ def test_publish_rules(tmp_path, capsys):
     new = make_wheel(dist, "foo_bar-2.0-py3-none-any.whl", "foo-bar", "2.0")
     other = make_wheel(dist, "mpp_tool-0.1-py3-none-any.whl", "mpp-tool", "0.1")
 
-    assert publish.main(["--root", str(repo), str(new), str(other)]) == 0           # dry run by default
-    assert not (repo / "Foo_Bar" / new.name).exists() and not (repo / "mpp-tool").exists()
+    # dry run by default
+    assert publish.main(["--root", str(repo), str(new), str(other)]) == 0
+    assert (
+        not (repo / "Foo_Bar" / new.name).exists() and not (repo / "mpp-tool").exists()
+    )
 
     assert publish.main(["--root", str(repo), str(new), str(other), "--apply"]) == 0
-    assert (repo / "Foo_Bar" / new.name).is_file()                                    # existing dir reused
-    assert (repo / "mpp-tool" / other.name).is_file()                                # new dir, metadata Name
-    assert (repo / "Foo_Bar" / "foo_bar-1.0-py3-none-any.whl").is_file()            # nothing removed
-    assert "foo_bar-2.0-py3-none-any.whl" in (repo / "simple" / "foo-bar" / "index.html").read_text()
-    assert new.is_file()                                                              # copied, not moved
+    assert (repo / "Foo_Bar" / new.name).is_file()  # existing dir reused
+    assert (repo / "mpp-tool" / other.name).is_file()  # new dir, metadata Name
+    # nothing removed
+    assert (repo / "Foo_Bar" / "foo_bar-1.0-py3-none-any.whl").is_file()
+    assert (
+        "foo_bar-2.0-py3-none-any.whl"
+        in (repo / "simple" / "foo-bar" / "index.html").read_text()
+    )
+    assert new.is_file()  # copied, not moved
 
     capsys.readouterr()
-    assert publish.main(["--root", str(repo), str(new), "--apply"]) == 0             # identical: skipped
+    # identical: skipped
+    assert publish.main(["--root", str(repo), str(new), "--apply"]) == 0
     assert "skip (identical)" in capsys.readouterr().out
 
-    changed = make_wheel(tmp_path / "rebuilt", "foo_bar-2.0-py3-none-any.whl", "foo-bar", "2.0", ">=3.12")
+    changed = make_wheel(
+        tmp_path / "rebuilt", "foo_bar-2.0-py3-none-any.whl", "foo-bar", "2.0", ">=3.12"
+    )
     before = (repo / "Foo_Bar" / new.name).read_bytes()
-    assert publish.main(["--root", str(repo), str(changed), "--apply"]) == 1          # different content: refused
+    # different content: refused
+    assert publish.main(["--root", str(repo), str(changed), "--apply"]) == 1
     assert (repo / "Foo_Bar" / new.name).read_bytes() == before

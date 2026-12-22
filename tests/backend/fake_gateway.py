@@ -8,35 +8,60 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 
-from backend.integrations.jobflow_remote.gateway import CALCULATION_ID_KEY, FlowStatus, GatewayUnavailable, JobStatus
+from backend.integrations.jobflow_remote.gateway import (
+    CALCULATION_ID_KEY,
+    FlowStatus,
+    GatewayUnavailable,
+    JobStatus,
+)
 
 
 class FakeGateway:
     def __init__(self):
-        self.flows: dict[str, dict] = {}     # flow uuid -> {"metadata", "jobs": {uuid: JobStatus}, "state"}
+        # flow uuid -> {"metadata", "jobs": {uuid: JobStatus}, "state"}
+        self.flows: dict[str, dict] = {}
         self.submissions = []
         self.fail_submit: str | None = None  # None | "before_queue" | "after_queue"
         self.unreachable = False
         self.calls = {"flow_status": 0, "jobs": 0, "stop": 0, "retry": 0, "find": 0}
-        self.outputs: dict[tuple[str, int], object] = {}   # (job uuid, index) -> output document
-        self.roots: list[str] = []                         # worker work directories
+        # (job uuid, index) -> output document
+        self.outputs: dict[tuple[str, int], object] = {}
+        self.roots: list[str] = []  # worker work directories
         self.calls["output"] = 0
-        self.time_limits: dict[tuple[str, int], int] = {}   # (job uuid, index) -> Slurm time limit (s)
+        # (job uuid, index) -> Slurm time limit (s)
+        self.time_limits: dict[tuple[str, int], int] = {}
 
     # --- WorkflowGateway protocol ---------------------------------------------------
     def submit(self, flow, spec):
         self._check()
         if self.fail_submit == "before_queue":
             raise ConnectionError("queue database timeout")
-        flow.metadata = {**(flow.metadata or {}), CALCULATION_ID_KEY: spec.calculation_id}
+        flow.metadata = {
+            **(flow.metadata or {}),
+            CALCULATION_ID_KEY: spec.calculation_id,
+        }
         jobs = {}
         for job, parents in flow.iterflow():
-            jobs[job.uuid] = JobStatus(uuid=job.uuid, index=1, db_id=str(len(jobs) + 1), name=job.name,
-                                       state="WAITING" if parents else "READY", worker=None, slurm_job_id=None,
-                                       queue_state=None, error=None, start_time=None, end_time=None)
-        self.flows[flow.uuid] = {"metadata": flow.metadata, "jobs": jobs, "state": "READY"}
+            jobs[job.uuid] = JobStatus(
+                uuid=job.uuid,
+                index=1,
+                db_id=str(len(jobs) + 1),
+                name=job.name,
+                state="WAITING" if parents else "READY",
+                worker=None,
+                slurm_job_id=None,
+                queue_state=None,
+                error=None,
+                start_time=None,
+                end_time=None,
+            )
+        self.flows[flow.uuid] = {
+            "metadata": flow.metadata,
+            "jobs": jobs,
+            "state": "READY",
+        }
         for job, res in spec.job_resources:
-            self.time_limits[(job.uuid, 1)] = res["time_limit_seconds"]
+            self.time_limits[job.uuid, 1] = res["time_limit_seconds"]
         self.submissions.append((flow, spec))
         if self.fail_submit == "after_queue":
             raise ConnectionError("connection reset after insert")
@@ -45,8 +70,11 @@ class FakeGateway:
     def find_flows(self, calculation_id):
         self._check()
         self.calls["find"] += 1
-        return [FlowStatus(u, f["state"], f["metadata"]) for u, f in self.flows.items()
-                if f["metadata"].get(CALCULATION_ID_KEY) == calculation_id]
+        return [
+            FlowStatus(u, f["state"], f["metadata"])
+            for u, f in self.flows.items()
+            if f["metadata"].get(CALCULATION_ID_KEY) == calculation_id
+        ]
 
     def flow_status(self, flow_uuid):
         self._check()
@@ -57,7 +85,11 @@ class FakeGateway:
     def jobs(self, flow_uuid):
         self._check()
         self.calls["jobs"] += 1
-        return list(self.flows[flow_uuid]["jobs"].values()) if flow_uuid in self.flows else []
+        return (
+            list(self.flows[flow_uuid]["jobs"].values())
+            if flow_uuid in self.flows
+            else []
+        )
 
     def stop(self, flow_uuid):
         self._check()
@@ -86,10 +118,10 @@ class FakeGateway:
         return self.time_limits.get((uuid, index))
 
     def set_time_limit(self, uuid, index, seconds):
-        self.time_limits[(uuid, index)] = int(seconds)
+        self.time_limits[uuid, index] = int(seconds)
         return True
 
-    # --- test helpers (what the Runner would do) ---------------------------------------
+    # --- test helpers (what the Runner would do) --------------------------------------
     def _check(self):
         if self.unreachable:
             raise GatewayUnavailable("unreachable")
@@ -114,17 +146,27 @@ class FakeGateway:
 
     def add_dynamic_job(self, flow_uuid, name, state="RUNNING"):
         uuid = f"dyn-{len(self.flows[flow_uuid]['jobs'])}"
-        self.flows[flow_uuid]["jobs"][uuid] = JobStatus(uuid=uuid, index=1, db_id=uuid, name=name, state=state,
-                                                        worker="vasp_single", slurm_job_id="999", queue_state=None,
-                                                        error=None, start_time=None, end_time=None)
+        self.flows[flow_uuid]["jobs"][uuid] = JobStatus(
+            uuid=uuid,
+            index=1,
+            db_id=uuid,
+            name=name,
+            state=state,
+            worker="vasp_single",
+            slurm_job_id="999",
+            queue_state=None,
+            error=None,
+            start_time=None,
+            end_time=None,
+        )
 
-    # --- results (Phase 4) -------------------------------------------------------------
+    # --- results (Phase 4) ------------------------------------------------------------
     def job_output(self, uuid, index):
         self._check()
         self.calls["output"] += 1
         if (uuid, index) not in self.outputs:
             raise KeyError(f"no output for {uuid}")
-        return self.outputs[(uuid, index)]
+        return self.outputs[uuid, index]
 
     def worker_roots(self):
         return list(self.roots)
@@ -132,7 +174,6 @@ class FakeGateway:
     def set_output(self, flow_uuid, predicate, output, *, run_dir=None):
         for j in self.flows[flow_uuid]["jobs"].values():
             if predicate(j):
-                self.outputs[(j.uuid, j.index)] = output
+                self.outputs[j.uuid, j.index] = output
                 if run_dir is not None:
                     j.run_dir = str(run_dir)
-

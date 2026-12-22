@@ -30,23 +30,44 @@ SACCT = """4242|relax|COMPLETED|01:00:00|1-06:00:00|32|1||0:0
 
 # --- parsers -------------------------------------------------------------------------
 
+
 def test_sinfo_summary_counts_each_node_once():
     summary = parsers.summarize_nodes(parsers.parse_sinfo_nodes(SINFO))
     assert summary["nodes_total"] == 5
-    assert summary["node_states"] == {"idle": 1, "mixed": 1, "allocated": 1, "drained": 1, "down": 1}
+    assert summary["node_states"] == {
+        "idle": 1,
+        "mixed": 1,
+        "allocated": 1,
+        "drained": 1,
+        "down": 1,
+    }
     assert summary["cpus"] == {"allocated": 48, "idle": 48, "other": 64, "total": 160}
     parts = {p["partition"]: p for p in summary["partitions"]}
-    assert parts["cpu"]["default"] and parts["cpu"]["nodes"] == 5 and parts["long"]["nodes"] == 1
+    assert (
+        parts["cpu"]["default"]
+        and parts["cpu"]["nodes"] == 5
+        and parts["long"]["nodes"] == 1
+    )
 
 
 def test_squeue_is_aggregated_without_user_data():
     q = parsers.parse_squeue(SQUEUE)
     assert q["running"] == 2 and q["pending"] == 3
-    assert q["pending_reasons"][0] == ("Resources", 2) and q["by_partition"]["long"] == {"PENDING": 1}
+    assert q["pending_reasons"][0] == ("Resources", 2) and q["by_partition"][
+        "long"
+    ] == {"PENDING": 1}
 
 
-@pytest.mark.parametrize("text,seconds", [("01:00:00", 3600), ("1-06:00:00", 108000), ("00:01.500", 1.5),
-                                          ("59:58", 3598), ("garbage", None)])
+@pytest.mark.parametrize(
+    "text,seconds",
+    [
+        ("01:00:00", 3600),
+        ("1-06:00:00", 108000),
+        ("00:01.500", 1.5),
+        ("59:58", 3598),
+        ("garbage", None),
+    ],
+)
 def test_duration_parsing(text, seconds):
     assert parsers.duration_seconds(text) == seconds
 
@@ -54,12 +75,17 @@ def test_duration_parsing(text, seconds):
 def test_sacct_aggregates_steps():
     jobs = {j["job_id"]: j for j in parsers.parse_sacct(SACCT)}
     a = jobs["4242"]
-    assert a["state"] == "COMPLETED" and a["allocated_cpus"] == 32 and a["max_rss_bytes"] == int(2.5 * 1024 ** 3)
+    assert (
+        a["state"] == "COMPLETED"
+        and a["allocated_cpus"] == 32
+        and a["max_rss_bytes"] == int(2.5 * 1024**3)
+    )
     assert a["cpu_efficiency"] == pytest.approx(108000 / (3600 * 32), rel=1e-3)
     assert jobs["4243"]["state"] == "TIMEOUT" and jobs["4243"]["nodes"] == 2
 
 
-# --- command safety --------------------------------------------------------------------
+# --- command safety -------------------------------------------------------------------
+
 
 def test_commands_never_use_shell_and_validate_ids(monkeypatch, tmp_path):
     seen = {}
@@ -71,8 +97,12 @@ def test_commands_never_use_shell_and_validate_ids(monkeypatch, tmp_path):
         return type("R", (), {"returncode": 0, "stdout": ""})()
 
     monkeypatch.setattr(commands.subprocess, "run", fake_run)
-    commands.sacct_jobs(SlurmConfig(bin_dir=str(tmp_path)), ["4242", "1;rm -rf /", "$(id)", "77_3"])
-    assert seen["shell"] is False and seen["argv"][0] == str(exe) and seen["timeout"] == 10
+    commands.sacct_jobs(
+        SlurmConfig(bin_dir=str(tmp_path)), ["4242", "1;rm -rf /", "$(id)", "77_3"]
+    )
+    assert (
+        seen["shell"] is False and seen["argv"][0] == str(exe) and seen["timeout"] == 10
+    )
     assert seen["argv"][seen["argv"].index("--jobs") + 1] == "4242,77_3"
     assert "PATH" in seen["env"] and len(seen["env"]) <= 4
 
@@ -82,7 +112,8 @@ def test_missing_binaries_are_reported_not_raised(tmp_path):
         commands.sinfo_nodes(SlurmConfig(bin_dir=str(tmp_path)))
 
 
-# --- service + API -------------------------------------------------------------------------
+# --- service + API --------------------------------------------------------------------
+
 
 @pytest.fixture
 def fake_slurm():
@@ -109,12 +140,21 @@ def test_summary_endpoint_is_cached(auth_client, fake_slurm):
     client, _ = auth_client()
     first = client.get("/api/v1/cluster/summary/").json()
     second = client.get("/api/v1/cluster/summary/").json()
-    assert first["available"] and first["nodes_total"] == 5 and first["queue"]["pending"] == 3
-    assert first["cached"] is False and second["cached"] is True and fake_slurm["sinfo"] == 1
+    assert (
+        first["available"]
+        and first["nodes_total"] == 5
+        and first["queue"]["pending"] == 3
+    )
+    assert (
+        first["cached"] is False
+        and second["cached"] is True
+        and fake_slurm["sinfo"] == 1
+    )
 
 
 def test_summary_degrades_when_slurm_missing(auth_client, monkeypatch):
     from django.conf import settings
+
     monkeypatch.setitem(settings.SLURM_MONITORING, "BIN_DIR", "/nonexistent")
     client, _ = auth_client()
     body = client.get("/api/v1/cluster/summary/").json()
@@ -131,16 +171,44 @@ def test_node_details_are_admin_only(auth_client, fake_slurm):
 
 def test_calculation_resource_usage(auth_client, col, fake_slurm):
     alice, user = auth_client()
-    col(CALCULATIONS).insert_one({"calculation_id": "calc-1", "owner_id": user.id, "status": "completed",
-                                  "slurm_job_ids": ["4242", "4243"]})
+    col(CALCULATIONS).insert_one(
+        {
+            "calculation_id": "calc-1",
+            "owner_id": user.id,
+            "status": "completed",
+            "slurm_job_ids": ["4242", "4243"],
+        }
+    )
     body = alice.get("/api/v1/calculations/calc-1/resource-usage/").json()
-    assert {j["job_id"] for j in body["jobs"]} == {"4242", "4243"} and fake_slurm["sacct"] == [["4242", "4243"]]
+    assert {j["job_id"] for j in body["jobs"]} == {"4242", "4243"} and fake_slurm[
+        "sacct"
+    ] == [["4242", "4243"]]
     assert body["measured"] == []
-    col("resource_usage").insert_one({"key": "j:1@x", "calculation_id": "calc-1", "stage": "static",
-                                      "role": "compute", "state": "COMPLETED", "test": True, "core_hours": 0.5,
-                                      "measured": {"elapsed_s": 900, "cpu_s": 7000, "peak_memory_mb": 800,
-                                                   "cores": 8, "nodes": 1, "source": "cgroup2"}})
-    measured = alice.get("/api/v1/calculations/calc-1/resource-usage/").json()["measured"]
-    assert measured[0]["stage"] == "static" and measured[0]["measured"]["peak_memory_mb"] == 800
+    col("resource_usage").insert_one(
+        {
+            "key": "j:1@x",
+            "calculation_id": "calc-1",
+            "stage": "static",
+            "role": "compute",
+            "state": "COMPLETED",
+            "test": True,
+            "core_hours": 0.5,
+            "measured": {
+                "elapsed_s": 900,
+                "cpu_s": 7000,
+                "peak_memory_mb": 800,
+                "cores": 8,
+                "nodes": 1,
+                "source": "cgroup2",
+            },
+        }
+    )
+    measured = alice.get("/api/v1/calculations/calc-1/resource-usage/").json()[
+        "measured"
+    ]
+    assert (
+        measured[0]["stage"] == "static"
+        and measured[0]["measured"]["peak_memory_mb"] == 800
+    )
     bob, _ = auth_client("bob")
     assert bob.get("/api/v1/calculations/calc-1/resource-usage/").status_code == 404

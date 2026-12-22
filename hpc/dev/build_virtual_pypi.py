@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
 """Build a local stand-in for the site's private PyPI from the downloaded wheel bundles.
 
-The real server keeps one directory per package (several ``.whl``/``.tar.gz`` versions each) and is served
-with ``python -m http.server``. This builds the same shape in ``requirements/virtual-pypi/`` from
-``requirements/wheels/{linux,_built}`` (scripts/deploy/download_wheels.py), so the PEP 503 index
-generator (jupyter/pypi_index/mpp_simple_index.py) and pip can be tested end to end without the cluster.
+The real server keeps one directory per package (several ``.whl``/``.tar.gz`` versions
+each) and is served with ``python -m http.server``. This builds the same shape in
+``requirements/virtual-pypi/`` from ``requirements/wheels/{linux,_built}``
+(scripts/deploy/download_wheels.py), so the PEP 503 index generator
+(jupyter/pypi_index/mpp_simple_index.py) and pip can be tested end to end without the
+cluster.
 
-    python hpc/dev/build_virtual_pypi.py                 # build (hard links: no extra disk space)
-    python hpc/dev/build_virtual_pypi.py --no-extra      # only the bundles (no download of sdists/old versions)
+    python hpc/dev/build_virtual_pypi.py                 # build (hard links: no extra
+                                                         disk space)
+    python hpc/dev/build_virtual_pypi.py --no-extra      # only the bundles (no download
+                                                         of sdists/old versions)
     python jupyter/pypi_index/mpp_simple_index.py --root requirements/virtual-pypi
     python -m http.server 8765 --bind 127.0.0.1 --directory requirements/virtual-pypi
     pip install --index-url http://127.0.0.1:8765/simple/ <package>
 
-Directories are named after each distribution's own ``Name`` (``PyYAML``, ``ruamel.yaml``, ``Django``...), so
-the index's name normalization is exercised as on a real server. ``--extra`` (the default) also downloads a
-few source distributions and older versions once (internet needed) into ``requirements/wheels/_extra``, so
-directories hold several versions and both file kinds. Nothing here is used in production.
+Directories are named after each distribution's own ``Name`` (``PyYAML``,
+``ruamel.yaml``, ``Django``...), so the index's name normalization is exercised as on a
+real server. ``--extra`` (the default) also downloads a few source distributions and
+older versions once (internet needed) into ``requirements/wheels/_extra``, so
+directories hold several versions and both file kinds. Nothing here is used in
+production.
 """
 
 from __future__ import annotations
@@ -29,7 +35,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "jupyter" / "pypi_index"))
-from mpp_simple_index import DIST_SUFFIXES, parse_wheel_name, read_metadata, split_sdist_name  # noqa: E402
+from mpp_simple_index import (  # noqa: E402
+    DIST_SUFFIXES,
+    parse_wheel_name,
+    read_metadata,
+    split_sdist_name,
+)
 
 BUNDLES = ROOT / "requirements" / "wheels"
 DEFAULT_OUT = ROOT / "requirements" / "virtual-pypi"
@@ -37,8 +48,8 @@ EXTRA_DIR = BUNDLES / "_extra"
 # Real repositories hold several versions and source archives too.
 EXTRA_SDISTS = ["bibtexparser==1.4.4", "tabulate==0.9.0", "six==1.16.0"]
 EXTRA_OLD_WHEELS = ["requests==2.32.3", "idna==3.6", "packaging==24.1"]
-# pip builds source-only packages, so their build backends must be on the index too (the real index needs the
-# same; the assessment of the PyPI host checks for them).
+# pip builds source-only packages, so their build backends must be on the index too (the
+# real index needs the same; the assessment of the PyPI host checks for them).
 BUILD_BACKENDS = ["setuptools", "setuptools_scm", "wheel", "flit_core", "hatchling", "pdm-backend", "poetry-core"]
 
 
@@ -75,14 +86,16 @@ def download_extras() -> None:
     pip = [*base, "--no-deps"]
     for spec in EXTRA_SDISTS:
         subprocess.run([*pip, "--no-binary", ":all:", spec], check=True, capture_output=True)
-    # build backends with their own dependencies (setuptools_scm needs vcs-versioning, ...)
+    # build backends with their own dependencies (setuptools_scm needs vcs-versioning,
+    # ...)
     subprocess.run([*base, "--only-binary", ":all:", *BUILD_BACKENDS], check=True, capture_output=True)
     for spec in EXTRA_OLD_WHEELS:
         subprocess.run([*pip, "--only-binary", ":all:", spec], check=True, capture_output=True)
 
 
 def build(out: Path, *, extra: bool, clean: bool) -> dict:
-    sources = [BUNDLES / name for name in ("linux", "windows", "_built")]   # windows: older two-folder layout
+    # windows: older two-folder layout
+    sources = [BUNDLES / name for name in ("linux", "windows", "_built")]
     if extra:
         download_extras()
         sources.append(EXTRA_DIR)

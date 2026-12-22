@@ -10,7 +10,11 @@ from django.conf import settings
 from django.core.management import call_command
 
 from backend.common.db import app_db
-from backend.integrations.mongodb.indexes import INDEX_SPECS, ensure_indexes, inspect_database
+from backend.integrations.mongodb.indexes import (
+    INDEX_SPECS,
+    ensure_indexes,
+    inspect_database,
+)
 
 from .conftest import ROOT
 
@@ -52,23 +56,45 @@ def test_health(api):
 
 
 def test_no_sql_database_and_no_orm_apps():
-    assert settings.DATABASES == {} or set(settings.DATABASES["default"].get("ENGINE", "dummy").split(".")) & {"dummy"}
-    for app in ("django.contrib.auth", "django.contrib.admin", "django.contrib.sessions",
-                "django.contrib.contenttypes"):
+    assert settings.DATABASES == {} or set(
+        settings.DATABASES["default"].get("ENGINE", "dummy").split(".")
+    ) & {"dummy"}
+    for app in (
+        "django.contrib.auth",
+        "django.contrib.admin",
+        "django.contrib.sessions",
+        "django.contrib.contenttypes",
+    ):
         assert app not in settings.INSTALLED_APPS
 
 
 def _import_settings(env: dict) -> subprocess.CompletedProcess:
-    clean = {k: v for k, v in os.environ.items() if not k.startswith(("DJANGO_", "MONGODB_", "JWT_", "APP_ENV"))}
+    clean = {
+        k: v
+        for k, v in os.environ.items()
+        if not k.startswith(("DJANGO_", "MONGODB_", "JWT_", "APP_ENV"))
+    }
     clean.update(env)
     # Block .env loading so a developer's local .env cannot influence the result.
-    code = (f"import sys, dotenv; dotenv.load_dotenv = lambda *a, **k: False; sys.path.insert(0, r'{ROOT}'); "
-            "import backend.config.settings")
-    return subprocess.run([sys.executable, "-c", code], env=clean, capture_output=True, text=True, cwd=ROOT / "tests")
+    code = (
+        "import sys, dotenv; dotenv.load_dotenv = lambda *a, **k: False;"
+        f" sys.path.insert(0, r'{ROOT}'); import backend.config.settings"
+    )
+    return subprocess.run(
+        [sys.executable, "-c", code],
+        env=clean,
+        capture_output=True,
+        text=True,
+        cwd=ROOT / "tests",
+    )
 
 
-PROD = {"APP_ENV": "production", "DJANGO_SECRET_KEY": "x" * 50, "MONGODB_URI": "mongodb://db:27017",
-        "JWT_SIGNING_KEY": "j" * 50}
+PROD = {
+    "APP_ENV": "production",
+    "DJANGO_SECRET_KEY": "x" * 50,
+    "MONGODB_URI": "mongodb://db:27017",
+    "JWT_SIGNING_KEY": "j" * 50,
+}
 
 
 def test_production_requires_secrets():
@@ -90,7 +116,9 @@ def test_production_forbids_debug():
     assert "DJANGO_DEBUG" in result.stderr
 
 
-@pytest.mark.parametrize("bad_key,message", [("short", "at least 32 bytes"), ("x" * 50, "must differ")])
+@pytest.mark.parametrize(
+    "bad_key,message", [("short", "at least 32 bytes"), ("x" * 50, "must differ")]
+)
 def test_production_rejects_weak_jwt_keys(bad_key, message):
     result = _import_settings({**PROD, "JWT_SIGNING_KEY": bad_key})
     assert result.returncode != 0

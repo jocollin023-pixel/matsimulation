@@ -20,8 +20,13 @@ def test_configured_services_are_loaded():
 
 def test_existing_api_paths_are_unchanged(auth_client):
     client, _ = auth_client()
-    # Mounted by the calculations and cluster services; same URLs as before the registry.
-    for url in ("/api/v1/calculations/", "/api/v1/modeling-programs/", "/api/v1/cluster/summary/"):
+    # Mounted by the calculations and cluster services; same URLs as before the
+    # registry.
+    for url in (
+        "/api/v1/calculations/",
+        "/api/v1/modeling-programs/",
+        "/api/v1/cluster/summary/",
+    ):
         assert client.get(url).status_code != 404, url
 
 
@@ -31,8 +36,14 @@ def test_services_endpoint_lists_navigation(auth_client):
     ids = [s["id"] for s in body["services"]]
     assert "calculations" in ids
     calc = next(s for s in body["services"] if s["id"] == "calculations")
-    assert [n["path"] for n in calc["nav"]] == ["/dashboard", "/projects", "/submit", "/jobs", "/batches",
-                                                 "/results"]
+    assert [n["path"] for n in calc["nav"]] == [
+        "/dashboard",
+        "/projects",
+        "/submit",
+        "/jobs",
+        "/batches",
+        "/results",
+    ]
 
 
 def test_services_endpoint_requires_login(api):
@@ -40,14 +51,26 @@ def test_services_endpoint_requires_login(api):
 
 
 def test_service_visibility_follows_role():
-    admin_only = ServiceDescriptor(id="x", name="X", required_role=UserRole.ADMIN,
-                                   nav=(NavEntry("X", "/x"), NavEntry("Y", "/y", min_role=UserRole.ADMIN)))
+    admin_only = ServiceDescriptor(
+        id="x",
+        name="X",
+        required_role=UserRole.ADMIN,
+        nav=(NavEntry("X", "/x"), NavEntry("Y", "/y", min_role=UserRole.ADMIN)),
+    )
     assert not admin_only.visible_to(UserRole.USER)
     assert admin_only.visible_to(UserRole.ADMIN)
-    open_service = ServiceDescriptor(id="o", name="O",
-                                     nav=(NavEntry("A", "/a"), NavEntry("B", "/b", min_role=UserRole.ADMIN)))
-    assert [n["path"] for n in open_service.to_public_dict(UserRole.USER)["nav"]] == ["/a"]
-    assert [n["path"] for n in open_service.to_public_dict(UserRole.ADMIN)["nav"]] == ["/a", "/b"]
+    open_service = ServiceDescriptor(
+        id="o",
+        name="O",
+        nav=(NavEntry("A", "/a"), NavEntry("B", "/b", min_role=UserRole.ADMIN)),
+    )
+    assert [n["path"] for n in open_service.to_public_dict(UserRole.USER)["nav"]] == [
+        "/a"
+    ]
+    assert [n["path"] for n in open_service.to_public_dict(UserRole.ADMIN)["nav"]] == [
+        "/a",
+        "/b",
+    ]
     assert all(s.visible_to(UserRole.USER) for s in visible_services(UserRole.USER))
 
 
@@ -98,7 +121,11 @@ def test_calculations_engine_uses_gateway_override():
 def test_duplicate_mount_prefix_is_rejected(monkeypatch):
     from backend.services import registry
 
-    clash = ServiceDescriptor(id="clash", name="Clash", mounts=(Mount("calculations/", "backend.apps.hello.urls"),))
+    clash = ServiceDescriptor(
+        id="clash",
+        name="Clash",
+        mounts=(Mount("calculations/", "backend.apps.hello.urls"),),
+    )
     monkeypatch.setitem(registry._services, "clash", clash)
     with pytest.raises(ValueError):
         registry.service_urlpatterns()

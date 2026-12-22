@@ -19,7 +19,12 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from backend.engines.workflow.adapters.base import CalculationRequest, ClusterLimits, Estimate, ProgramAdapter
+from backend.engines.workflow.adapters.base import (
+    CalculationRequest,
+    ClusterLimits,
+    Estimate,
+    ProgramAdapter,
+)
 from backend.engines.workflow.dag import layout, topological_order
 
 
@@ -35,7 +40,9 @@ class PlanStage:
     walltime_hours_per_job: float
     core_hours: float
     fingerprint: str
-    reusable_from: str | None = None   # calculation id holding an identical completed stage
+    reusable_from: str | None = (
+        None  # calculation id holding an identical completed stage
+    )
 
     @property
     def shared(self) -> bool:
@@ -43,10 +50,18 @@ class PlanStage:
 
     def to_dict(self) -> dict:
         return {
-            "key": self.key, "label": self.label, "properties": self.properties, "depends_on": self.depends_on,
-            "jobs": self.jobs, "nodes": self.nodes, "cores": self.cores,
-            "walltime_hours_per_job": self.walltime_hours_per_job, "core_hours": round(self.core_hours, 2),
-            "fingerprint": self.fingerprint, "shared": self.shared, "reusable_from": self.reusable_from,
+            "key": self.key,
+            "label": self.label,
+            "properties": self.properties,
+            "depends_on": self.depends_on,
+            "jobs": self.jobs,
+            "nodes": self.nodes,
+            "cores": self.cores,
+            "walltime_hours_per_job": self.walltime_hours_per_job,
+            "core_hours": round(self.core_hours, 2),
+            "fingerprint": self.fingerprint,
+            "shared": self.shared,
+            "reusable_from": self.reusable_from,
         }
 
 
@@ -67,7 +82,9 @@ class WorkflowPlan:
         return {
             "program_id": self.program_id,
             "workflow_version": self.workflow_version,
-            "stages": [{**s.to_dict(), "position": positions[s.key]} for s in self.stages],
+            "stages": [
+                {**s.to_dict(), "position": positions[s.key]} for s in self.stages
+            ],
             "edges": [[d, s.key] for s in self.stages for d in s.depends_on],
             "property_stages": self.property_stages,
             "estimate": self.estimate.to_dict(),
@@ -75,11 +92,19 @@ class WorkflowPlan:
 
 
 def _fingerprint(payload: dict) -> str:
-    return hashlib.sha256(json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode()
+    ).hexdigest()
 
 
-def build_plan(adapter: ProgramAdapter, request: CalculationRequest, limits: ClusterLimits, *, structure_hash: str,
-               find_reusable: Callable[[str], str | None] | None = None) -> WorkflowPlan:
+def build_plan(
+    adapter: ProgramAdapter,
+    request: CalculationRequest,
+    limits: ClusterLimits,
+    *,
+    structure_hash: str,
+    find_reusable: Callable[[str], str | None] | None = None,
+) -> WorkflowPlan:
     estimate = adapter.estimate(request, limits)
     by_key = {s.key: s for s in estimate.stages}
     order = topological_order({s.key: s.depends_on for s in estimate.stages})
@@ -88,23 +113,43 @@ def build_plan(adapter: ProgramAdapter, request: CalculationRequest, limits: Clu
     stages: list[PlanStage] = []
     for key in order:
         s = by_key[key]
-        fingerprints[key] = _fingerprint({
-            "program": request.program["program_id"],
-            "workflow_version": adapter.workflow_version,
-            "structure": structure_hash,
-            "method": request.method["method_id"],
-            "method_settings": request.method.get("program_settings"),
-            "stage": key,
-            "parameters": adapter.stage_parameters(key, request.parameters),
-            "upstream": [fingerprints[d] for d in s.depends_on],
-        })
-        stages.append(PlanStage(
-            key=key, label=s.label, properties=s.properties, depends_on=s.depends_on, jobs=s.jobs, nodes=s.nodes,
-            cores=s.cores, walltime_hours_per_job=s.walltime_hours_per_job, core_hours=s.core_hours,
-            fingerprint=fingerprints[key],
-            reusable_from=find_reusable(fingerprints[key]) if find_reusable else None,
-        ))
+        fingerprints[key] = _fingerprint(
+            {
+                "program": request.program["program_id"],
+                "workflow_version": adapter.workflow_version,
+                "structure": structure_hash,
+                "method": request.method["method_id"],
+                "method_settings": request.method.get("program_settings"),
+                "stage": key,
+                "parameters": adapter.stage_parameters(key, request.parameters),
+                "upstream": [fingerprints[d] for d in s.depends_on],
+            }
+        )
+        stages.append(
+            PlanStage(
+                key=key,
+                label=s.label,
+                properties=s.properties,
+                depends_on=s.depends_on,
+                jobs=s.jobs,
+                nodes=s.nodes,
+                cores=s.cores,
+                walltime_hours_per_job=s.walltime_hours_per_job,
+                core_hours=s.core_hours,
+                fingerprint=fingerprints[key],
+                reusable_from=(
+                    find_reusable(fingerprints[key]) if find_reusable else None
+                ),
+            )
+        )
 
-    property_stages = {p: [s.key for s in stages if p in s.properties] for p in request.property_ids}
-    return WorkflowPlan(program_id=request.program["program_id"], workflow_version=adapter.workflow_version,
-                        stages=stages, estimate=estimate, property_stages=property_stages)
+    property_stages = {
+        p: [s.key for s in stages if p in s.properties] for p in request.property_ids
+    }
+    return WorkflowPlan(
+        program_id=request.program["program_id"],
+        workflow_version=adapter.workflow_version,
+        stages=stages,
+        estimate=estimate,
+        property_stages=property_stages,
+    )

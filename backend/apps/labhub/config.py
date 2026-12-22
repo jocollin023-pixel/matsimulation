@@ -30,16 +30,31 @@ def hub_configured() -> bool:
 
 def hub_secrets() -> list[bytes]:
     cfg = lab()
-    return [s.encode() for s in (cfg["HUB_SECRET"], cfg["HUB_SECRET_PREVIOUS"]) if len(s) >= MIN_SECRET_LENGTH]
+    return [
+        s.encode()
+        for s in (cfg["HUB_SECRET"], cfg["HUB_SECRET_PREVIOUS"])
+        if len(s) >= MIN_SECRET_LENGTH
+    ]
 
 
 def ldap_settings() -> LdapSettings:
     c = settings.LAB_LDAP
-    return LdapSettings(uri=c["URI"], bind_dn=c["BIND_DN"], bind_password=c["BIND_PASSWORD"], users_dn=c["USERS_DN"],
-                        groups_dn=c["GROUPS_DN"], lab_group=c["LAB_GROUP"], home_template=c["HOME_TEMPLATE"],
-                        login_shell=c["LOGIN_SHELL"], locked_shell=c["LOCKED_SHELL"], lock_style=c["LOCK_STYLE"],
-                        ca_file=c["CA_FILE"], start_tls=c["START_TLS"], timeout=c["TIMEOUT_SECONDS"],
-                        reserved_names=frozenset(n.lower() for n in c["RESERVED_NAMES"]))
+    return LdapSettings(
+        uri=c["URI"],
+        bind_dn=c["BIND_DN"],
+        bind_password=c["BIND_PASSWORD"],
+        users_dn=c["USERS_DN"],
+        groups_dn=c["GROUPS_DN"],
+        lab_group=c["LAB_GROUP"],
+        home_template=c["HOME_TEMPLATE"],
+        login_shell=c["LOGIN_SHELL"],
+        locked_shell=c["LOCKED_SHELL"],
+        lock_style=c["LOCK_STYLE"],
+        ca_file=c["CA_FILE"],
+        start_tls=c["START_TLS"],
+        timeout=c["TIMEOUT_SECONDS"],
+        reserved_names=frozenset(n.lower() for n in c["RESERVED_NAMES"]),
+    )
 
 
 def uid_range() -> tuple[int, int]:
@@ -56,8 +71,10 @@ def directory() -> AccountDirectory:
     if _directory_override is not None:
         return _directory_override()
     if not accounts_configured():
-        raise LabNotConfigured("Unix accounts cannot be created: the LDAP directory or the UID range "
-                               "(LAB_LDAP_*) is not configured.")
+        raise LabNotConfigured(
+            "Unix accounts cannot be created: the LDAP directory or the UID range "
+            "(LAB_LDAP_*) is not configured."
+        )
     return AccountDirectory(ldap_settings())
 
 

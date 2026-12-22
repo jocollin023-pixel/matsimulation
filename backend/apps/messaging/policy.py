@@ -4,8 +4,8 @@
 * expert -> expert, admin
 * admin  -> anyone (to answer or follow up)
 
-User-to-user conversations are not allowed. Once a conversation exists, both participants
-may always reply, whatever their roles are now.
+User-to-user conversations are not allowed. Once a conversation exists, both
+participants may always reply, whatever their roles are now.
 """
 
 from __future__ import annotations

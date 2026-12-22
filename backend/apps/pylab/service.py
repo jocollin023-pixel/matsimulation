@@ -1,7 +1,8 @@
 """Descriptor of the Python Lab service (design: Python Lab.png).
 
-Notebooks run in IPython kernels of a Jupyter Server on the backend host (engine ``jupyter``), so the
-service is limited to experts and administrators; every endpoint and the WebSocket check the role too.
+Notebooks run in IPython kernels of a Jupyter Server on the backend host (engine
+``jupyter``), so the service is limited to experts and administrators; every endpoint
+and the WebSocket check the role too.
 """
 
 from django.conf import settings
@@ -13,9 +14,17 @@ from shared.enums import UserRole
 
 def _engine() -> JupyterEngine:
     cfg = settings.PYLAB
-    return JupyterEngine(cfg["ROOT"], KernelLimits(memory_mb=cfg["MEMORY_MB"], file_mb=cfg["FILE_MB"],
-                                                   idle_seconds=cfg["IDLE_MINUTES"] * 60, cpus=cfg["CPUS"]),
-                         url=cfg["JUPYTER_URL"] or None, token=cfg["JUPYTER_TOKEN"] or None)
+    return JupyterEngine(
+        cfg["ROOT"],
+        KernelLimits(
+            memory_mb=cfg["MEMORY_MB"],
+            file_mb=cfg["FILE_MB"],
+            idle_seconds=cfg["IDLE_MINUTES"] * 60,
+            cpus=cfg["CPUS"],
+        ),
+        url=cfg["JUPYTER_URL"] or None,
+        token=cfg["JUPYTER_TOKEN"] or None,
+    )
 
 
 SERVICE = ServiceDescriptor(

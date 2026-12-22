@@ -3,11 +3,11 @@
 An *engine* executes work on behalf of a *service* (backend/services). Two shapes exist:
 
 * :class:`WorkflowEngine`: runs jobflow flows on the cluster. Its operations are the
-  :class:`~backend.integrations.jobflow_remote.gateway.WorkflowGateway` protocol, which the
-  calculations service already uses (submit, find_flows, flow_status, jobs, stop,
+  :class:`~backend.integrations.jobflow_remote.gateway.WorkflowGateway` protocol, which
+  the calculations service already uses (submit, find_flows, flow_status, jobs, stop,
   retry_failed, job_output, worker_roots).
-* :class:`TaskEngine`: runs one self-contained task and returns its result. This is the shape
-  for future engines such as a sandboxed Python runner or a database query engine.
+* :class:`TaskEngine`: runs one self-contained task and returns its result. This is the
+  shape for future engines such as a sandboxed Python runner or a database query engine.
 
 Every engine has an ``engine_id`` and a ``health()`` that never raises.
 """
@@ -31,7 +31,9 @@ class TaskState(StrEnum):
     CANCELLED = "cancelled"
 
 
-TERMINAL_TASK_STATES = frozenset({TaskState.COMPLETED, TaskState.FAILED, TaskState.CANCELLED})
+TERMINAL_TASK_STATES = frozenset(
+    {TaskState.COMPLETED, TaskState.FAILED, TaskState.CANCELLED}
+)
 
 
 @dataclass

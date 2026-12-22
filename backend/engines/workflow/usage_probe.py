@@ -1,21 +1,29 @@
-"""Measured resources of one Slurm job, written by the job itself (the workers' ``post_run``).
+"""Measured resources of one Slurm job, written by the job itself (the workers'
+``post_run``).
 
     python -m backend.engines.workflow.usage_probe        # in the job's run directory
 
 It writes ``mpp_usage.json`` next to the job's files:
 
-| key              | meaning                                                                       |
+| key              | meaning
+                   |
 |------------------|-------------------------------------------------------------------------------|
-| elapsed_s        | wall time since the job's ``pre_run`` (``MPP_JOB_START``)                      |
-| cpu_s            | CPU time of every process of the job on this node (cgroup ``cpu.stat``)        |
-| peak_memory_mb   | peak memory of the job on this node (cgroup ``memory.peak``, incl. page cache) |
-| nodes, ntasks, cpus_per_node, slurm_job_id, hostname                                              |
-| source           | ``cgroup2`` / ``cgroup1`` / ``none`` (wall time only)                           |
+| elapsed_s        | wall time since the job's ``pre_run`` (``MPP_JOB_START``)
+                   |
+| cpu_s            | CPU time of every process of the job on this node (cgroup
+                   ``cpu.stat``)        |
+| peak_memory_mb   | peak memory of the job on this node (cgroup ``memory.peak``, incl.
+                   page cache) |
+| nodes, ntasks, cpus_per_node, slurm_job_id, hostname
+|
+| source           | ``cgroup2`` / ``cgroup1`` / ``none`` (wall time only)
+                   |
 
 Slurm's cgroup plugins put every process of a job, including ``srun`` steps, under one
 ``job_<id>`` directory per node. That directory is found from ``/proc/self/cgroup``. A
-multi-node job is measured on its first node; the backend scales CPU time by the node count
-(see backend/apps/calculations/resource_usage.py). No Slurm accounting (slurmdbd) is needed.
+multi-node job is measured on its first node; the backend scales CPU time by the node
+count (see backend/apps/calculations/resource_usage.py). No Slurm accounting (slurmdbd)
+is needed.
 
 Pure standard library: it must work in any worker environment and never fail the job.
 """
@@ -40,10 +48,19 @@ def _read(path: Path) -> str | None:
         return None
 
 
-def job_cgroup(job_id: str | None, proc_cgroup: str | None = None, root: Path = CGROUP_ROOT) -> dict | None:
-    """{"kind": "cgroup2"|"cgroup1", "memory": dir, "cpu": dir} of the job's cgroup, or None outside one."""
-    text = proc_cgroup if proc_cgroup is not None else (_read(Path("/proc/self/cgroup")) or "")
-    pattern = re.compile(rf"/job_{re.escape(job_id)}(?=/|$)" if job_id else r"/job_\d+(?=/|$)")
+def job_cgroup(
+    job_id: str | None, proc_cgroup: str | None = None, root: Path = CGROUP_ROOT
+) -> dict | None:
+    """{"kind": "cgroup2"|"cgroup1", "memory": dir, "cpu": dir} of the job's cgroup,
+    or None outside one."""
+    text = (
+        proc_cgroup
+        if proc_cgroup is not None
+        else (_read(Path("/proc/self/cgroup")) or "")
+    )
+    pattern = re.compile(
+        rf"/job_{re.escape(job_id)}(?=/|$)" if job_id else r"/job_\d+(?=/|$)"
+    )
     v1: dict = {}
     for line in text.splitlines():
         parts = line.split(":", 2)
@@ -68,7 +85,9 @@ def cgroup_usage(found: dict) -> dict:
     """CPU seconds and peak memory (MB) recorded by the job's cgroup."""
     out: dict = {"cpu_s": None, "peak_memory_mb": None}
     if found["kind"] == "cgroup2":
-        m = re.search(r"^usage_usec\s+(\d+)", _read(found["cpu"] / "cpu.stat") or "", re.M)
+        m = re.search(
+            r"^usage_usec\s+(\d+)", _read(found["cpu"] / "cpu.stat") or "", re.M
+        )
         peak = _read(found["memory"] / "memory.peak")
         if m:
             out["cpu_s"] = int(m.group(1)) / 1e6
@@ -102,7 +121,9 @@ def measure(now: float | None = None) -> dict:
         "hostname": socket.gethostname(),
         "nodes": _int_env("SLURM_JOB_NUM_NODES") or _int_env("SLURM_NNODES") or 1,
         "ntasks": _int_env("SLURM_NTASKS"),
-        "cpus_per_node": _int_env("SLURM_CPUS_ON_NODE") or _int_env("SLURM_JOB_CPUS_PER_NODE"),
+        "cpus_per_node": (
+            _int_env("SLURM_CPUS_ON_NODE") or _int_env("SLURM_JOB_CPUS_PER_NODE")
+        ),
         "elapsed_s": round(now - float(start), 1) if start else None,
         "end_time": now,
         "cpu_s": None,
@@ -112,7 +133,9 @@ def measure(now: float | None = None) -> dict:
     found = job_cgroup(job_id)
     if found:
         usage = cgroup_usage(found)
-        record.update({k: (round(v, 1) if isinstance(v, float) else v) for k, v in usage.items()})
+        record.update(
+            {k: round(v, 1) if isinstance(v, float) else v for k, v in usage.items()}
+        )
         record["source"] = found["kind"]
     return record
 

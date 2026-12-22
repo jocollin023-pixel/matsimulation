@@ -1,4 +1,5 @@
-"""Application user (stored in MongoDB, not the Django ORM). Users log in with a username; no email is stored."""
+"""Application user (stored in MongoDB, not the Django ORM). Users log in with a
+username; no email is stored."""
 
 from __future__ import annotations
 
@@ -52,7 +53,8 @@ class AppUser:
 
     @property
     def needs_approval(self) -> bool:
-        """Calculations of plain users wait for an administrator's approval (next.md B2)."""
+        """Calculations of plain users wait for an administrator's approval (next.md
+        B2)."""
         return self.role == UserRole.USER
 
     @property

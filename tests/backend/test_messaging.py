@@ -24,15 +24,25 @@ def people(auth_client):
 
 
 def start(client, recipient, body="Hello", **extra):
-    return client.post(f"{M}/conversations/", {"recipient": recipient, "body": body, **extra}, format="json")
+    return client.post(
+        f"{M}/conversations/",
+        {"recipient": recipient, "body": body, **extra},
+        format="json",
+    )
 
 
-@pytest.mark.parametrize("sender, recipient, allowed", [
-    (UserRole.USER, UserRole.EXPERT, True), (UserRole.USER, UserRole.ADMIN, True),
-    (UserRole.USER, UserRole.USER, False), (UserRole.EXPERT, UserRole.EXPERT, True),
-    (UserRole.EXPERT, UserRole.ADMIN, True), (UserRole.EXPERT, UserRole.USER, False),
-    (UserRole.ADMIN, UserRole.USER, True),
-])
+@pytest.mark.parametrize(
+    "sender, recipient, allowed",
+    [
+        (UserRole.USER, UserRole.EXPERT, True),
+        (UserRole.USER, UserRole.ADMIN, True),
+        (UserRole.USER, UserRole.USER, False),
+        (UserRole.EXPERT, UserRole.EXPERT, True),
+        (UserRole.EXPERT, UserRole.ADMIN, True),
+        (UserRole.EXPERT, UserRole.USER, False),
+        (UserRole.ADMIN, UserRole.USER, True),
+    ],
+)
 def test_policy(sender, recipient, allowed):
     assert can_start(sender, recipient) is allowed
 
@@ -47,16 +57,26 @@ def test_user_writes_to_expert_and_expert_replies(people):
 
     assert expert.get(f"{M}/unread/").json() == {"unread": 1}
     listing = expert.get(f"{M}/conversations/").json()
-    assert listing["unread"] == 1 and listing["results"][0]["preview"] == "Is my k-mesh fine?"
+    assert (
+        listing["unread"] == 1
+        and listing["results"][0]["preview"] == "Is my k-mesh fine?"
+    )
     thread = expert.get(f"{M}/conversations/{conv_id}/messages/").json()
-    assert [m["body"] for m in thread["results"]] == ["Is my k-mesh fine?"] and not thread["results"][0]["mine"]
+    assert [m["body"] for m in thread["results"]] == [
+        "Is my k-mesh fine?"
+    ] and not thread["results"][0]["mine"]
 
     assert expert.post(f"{M}/conversations/{conv_id}/read/").status_code == 204
     assert expert.get(f"{M}/unread/").json() == {"unread": 0}
-    reply = expert.post(f"{M}/conversations/{conv_id}/messages/", {"body": "Use 8x8x8."}, format="json")
+    reply = expert.post(
+        f"{M}/conversations/{conv_id}/messages/", {"body": "Use 8x8x8."}, format="json"
+    )
     assert reply.status_code == 201 and reply.json()["message"]["mine"] is True
     thread = user.get(f"{M}/conversations/{conv_id}/messages/").json()
-    assert [m["body"] for m in thread["results"]] == ["Is my k-mesh fine?", "Use 8x8x8."]
+    assert [m["body"] for m in thread["results"]] == [
+        "Is my k-mesh fine?",
+        "Use 8x8x8.",
+    ]
     assert collection(NOTIFICATIONS).count_documents({"user_id": expert_user.id}) == 1
 
 
@@ -79,7 +99,12 @@ def test_user_to_user_is_refused_but_admin_can_write_users(people):
     assert resp.status_code == 201
     conv_id = resp.json()["conversation"]["conversation_id"]
     # the user can always reply inside an existing conversation
-    assert user.post(f"{M}/conversations/{conv_id}/messages/", {"body": "Thanks"}, format="json").status_code == 201
+    assert (
+        user.post(
+            f"{M}/conversations/{conv_id}/messages/", {"body": "Thanks"}, format="json"
+        ).status_code
+        == 201
+    )
 
 
 def test_outsiders_cannot_read_or_post(people):
@@ -87,15 +112,23 @@ def test_outsiders_cannot_read_or_post(people):
     other, _ = people["expert2"]
     conv_id = start(user, "erin").json()["conversation"]["conversation_id"]
     assert other.get(f"{M}/conversations/{conv_id}/messages/").status_code == 404
-    assert other.post(f"{M}/conversations/{conv_id}/messages/", {"body": "hi"}, format="json").status_code == 404
+    assert (
+        other.post(
+            f"{M}/conversations/{conv_id}/messages/", {"body": "hi"}, format="json"
+        ).status_code
+        == 404
+    )
 
 
-@pytest.mark.parametrize("payload, field", [
-    ({"recipient": "erin", "body": "  "}, "body"),
-    ({"recipient": "erin", "body": "x" * 5001}, "body"),
-    ({"recipient": "nobody", "body": "hi"}, "recipient"),
-    ({"recipient": "ursula", "body": "hi"}, "recipient"),
-])
+@pytest.mark.parametrize(
+    "payload, field",
+    [
+        ({"recipient": "erin", "body": "  "}, "body"),
+        ({"recipient": "erin", "body": "x" * 5001}, "body"),
+        ({"recipient": "nobody", "body": "hi"}, "recipient"),
+        ({"recipient": "ursula", "body": "hi"}, "recipient"),
+    ],
+)
 def test_validation(people, payload, field):
     user, _ = people["user"]
     resp = user.post(f"{M}/conversations/", payload, format="json")
@@ -105,19 +138,35 @@ def test_validation(people, payload, field):
 def test_contacts_follow_policy(people):
     user, _ = people["user"]
     expert, _ = people["expert"]
-    assert {c["username"] for c in user.get(f"{M}/contacts/").json()["results"]} == {"erin", "evan", "root"}
-    assert {c["username"] for c in expert.get(f"{M}/contacts/").json()["results"]} == {"evan", "root"}
-    assert [c["username"] for c in user.get(f"{M}/contacts/", {"search": "ER"}).json()["results"]] == ["erin"]
+    assert {c["username"] for c in user.get(f"{M}/contacts/").json()["results"]} == {
+        "erin",
+        "evan",
+        "root",
+    }
+    assert {c["username"] for c in expert.get(f"{M}/contacts/").json()["results"]} == {
+        "evan",
+        "root",
+    }
+    assert [
+        c["username"]
+        for c in user.get(f"{M}/contacts/", {"search": "ER"}).json()["results"]
+    ] == ["erin"]
 
 
 def test_conversation_about_a_calculation(setup, auth_client):
-    client, _, mid = setup          # an expert owning a calculation
+    client, _, mid = setup  # an expert owning a calculation
     calc = submitted(client, req(mid, ["static"]))
     auth_client("evan", role=UserRole.EXPERT)
     resp = start(client, "evan", "Look at this", calculation_id=calc["calculation_id"])
-    assert resp.status_code == 201 and resp.json()["conversation"]["calculation_id"] == calc["calculation_id"]
+    assert (
+        resp.status_code == 201
+        and resp.json()["conversation"]["calculation_id"] == calc["calculation_id"]
+    )
     stranger, _ = auth_client("ursula")
-    assert start(stranger, "evan", "x", calculation_id=calc["calculation_id"]).status_code == 400
+    assert (
+        start(stranger, "evan", "x", calculation_id=calc["calculation_id"]).status_code
+        == 400
+    )
 
 
 def test_pagination_returns_newest_last(people):
@@ -125,11 +174,15 @@ def test_pagination_returns_newest_last(people):
     expert, _ = people["expert"]
     conv_id = start(user, "erin", "m0").json()["conversation"]["conversation_id"]
     for i in range(1, 5):
-        expert.post(f"{M}/conversations/{conv_id}/messages/", {"body": f"m{i}"}, format="json")
+        expert.post(
+            f"{M}/conversations/{conv_id}/messages/", {"body": f"m{i}"}, format="json"
+        )
     page = user.get(f"{M}/conversations/{conv_id}/messages/", {"limit": 2}).json()
     assert [m["body"] for m in page["results"]] == ["m3", "m4"] and page["has_more"]
-    older = user.get(f"{M}/conversations/{conv_id}/messages/",
-                     {"limit": 10, "before": page["results"][0]["id"]}).json()
+    older = user.get(
+        f"{M}/conversations/{conv_id}/messages/",
+        {"limit": 10, "before": page["results"][0]["id"]},
+    ).json()
     assert [m["body"] for m in older["results"]] == ["m0", "m1", "m2"]
 
 

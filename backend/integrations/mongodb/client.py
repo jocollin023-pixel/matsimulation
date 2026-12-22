@@ -58,7 +58,8 @@ def get_app_database(settings: MongoSettings) -> Database:
 
 
 def get_app_collection(settings: MongoSettings, logical_name: str) -> Collection:
-    """Return the application collection for a logical name, e.g. ``users`` -> ``app_users``."""
+    """Return the application collection for a logical name, e.g. ``users`` ->
+    ``app_users``."""
     return get_app_database(settings)[settings.collection_prefix + logical_name]
 
 
@@ -66,4 +67,3 @@ def override_client(client: MongoClient | None) -> None:
     """Replace the client (tests only). Pass ``None`` to remove the override."""
     global _override
     _override = client
-

@@ -1,24 +1,32 @@
 #!/usr/bin/env python3
 """Render every configuration file of the platform from ONE site file (site/site.conf).
 
-    python3 scripts/setup/configure.py                  # render site/generated/, update .env
+    python3 scripts/setup/configure.py                  # render site/generated/, update
+                                                        .env
     python3 scripts/setup/configure.py --check          # only show what would change
     python3 scripts/setup/configure.py --site other.conf
 
-Standard library only, so it runs before any virtual environment exists. Re-run it after every
-change to site.conf; it is idempotent. docs/programs-and-data.md describes the files.
+Standard library only, so it runs before any virtual environment exists. Re-run it after
+every change to site.conf; it is idempotent. docs/programs-and-data.md describes the
+files.
 
-Reads:   site/site.conf (template: deploy/site.conf.example), .env (secrets, MongoDB password)
+Reads:   site/site.conf (template: deploy/site.conf.example), .env (secrets, MongoDB
+         password)
 Writes:  <MPP_ETC> (default site/generated/):
            mpp-env.sh            sourced by every job (worker pre_run) and the Runner
-           programs/<id>.sh      sourced by the jobs of each program (the standard exec_config)
-           jfremote/mp_prod.yaml the jobflow-remote project (from deploy/jfremote/mp_prod.yaml), mode 600
-           runner.env            the Runner's environment (project, SBATCH_*, worker environment)
+           programs/<id>.sh      sourced by the jobs of each program (the standard
+                                 exec_config)
+           jfremote/mp_prod.yaml the jobflow-remote project (from
+           deploy/jfremote/mp_prod.yaml), mode 600
+           runner.env            the Runner's environment (project, SBATCH_*, worker
+                                 environment)
            atomate2.yaml         copy of deploy/atomate2.yaml
            pmgrc.yaml            pymatgen data directories (PMG_CONFIG_FILE)
            systemd/*.service     the four user units (from deploy/systemd/)
-           nginx-mpplatform.conf the nginx site (HTTPS proxy), installed by the setup scripts
-         .env: only the keys listed in ENV_KEYS (backup .env.bak-<time> first); secrets are kept,
+           nginx-mpplatform.conf the nginx site (HTTPS proxy), installed by the setup
+           scripts
+         .env: only the keys listed in ENV_KEYS (backup .env.bak-<time> first); secrets
+         are kept,
                and created when missing.
 """
 
@@ -78,10 +86,19 @@ for _p in ("VASP", "QE", "CP2K", "ABINIT", "LAMMPS", "AIMS"):
     for _s in ("BIN", "MODULES", "SETUP"):
         DEFAULTS.setdefault(f"{_p}_{_s}", "")
 
-INT_KEYS = ("CORES_PER_NODE", "MAX_NODES", "MAX_WALLTIME_HOURS", "SINGLE_NODE_WALLTIME_HOURS",
-            "MAX_JOBS_SINGLE", "MAX_JOBS_MULTI", "MONGO_PORT", "FORCEFIELD_THREADS")
+INT_KEYS = (
+    "CORES_PER_NODE",
+    "MAX_NODES",
+    "MAX_WALLTIME_HOURS",
+    "SINGLE_NODE_WALLTIME_HOURS",
+    "MAX_JOBS_SINGLE",
+    "MAX_JOBS_MULTI",
+    "MONGO_PORT",
+    "FORCEFIELD_THREADS",
+)
 
-# Executables that must exist in <ID>_BIN for a program to be usable (checked, not required).
+# Executables that must exist in <ID>_BIN for a program to be usable (checked, not
+# required).
 EXECUTABLES = {
     "vasp": ["vasp_std", "vasp_gam", "vasp_ncl"],
     "qe": ["pw.x", "projwfc.x", "pp.x", "ph.x", "dynmat.x", "epsilon.x"],
@@ -92,11 +109,13 @@ EXECUTABLES = {
 }
 
 
-# ----------------------------------------------------------------------------------- site.conf
+# -----------------------------------------------------------------------------------
+# site.conf
 def _expand(value: str, known: dict) -> str:
     def sub(m):
         name = m.group(1) or m.group(2)
         return known.get(name, os.environ.get(name, ""))
+
     value = re.sub(r"\$\{(\w+)\}|\$(\w+)", sub, value)
     return os.path.expanduser(value) if value.startswith("~") else value
 
@@ -131,15 +150,25 @@ def validate(site: dict) -> list[str]:
     for key in INT_KEYS:
         if not site[key].isdigit() or int(site[key]) < 1:
             errors.append(f"{key} must be a positive integer (is {site[key]!r})")
-    for key in ("MPP_APP", "MPP_ROOT", "MPP_DATA", "MPP_WORKER_ENV", "MPP_JOBS", "MPP_VAR", "MPP_ETC"):
+    for key in (
+        "MPP_APP",
+        "MPP_ROOT",
+        "MPP_DATA",
+        "MPP_WORKER_ENV",
+        "MPP_JOBS",
+        "MPP_VAR",
+        "MPP_ETC",
+    ):
         if not site[key].startswith("/"):
             errors.append(f"{key} must be an absolute path (is {site[key]!r})")
     if site["MPI_LAUNCHER"] and shutil.which(site["MPI_LAUNCHER"].split()[0]) is None:
-        errors.append(f"MPI_LAUNCHER {site['MPI_LAUNCHER']!r} is not on PATH here")  # warning-level
+        # warning-level
+        errors.append(f"MPI_LAUNCHER {site['MPI_LAUNCHER']!r} is not on PATH here")
     return errors
 
 
-# ----------------------------------------------------------------------------------- .env
+# -----------------------------------------------------------------------------------
+# .env
 def read_env(path: Path) -> list[str]:
     return path.read_text().splitlines() if path.exists() else []
 
@@ -167,7 +196,9 @@ def public_host(site: dict) -> str:
     if site["PUBLIC_HOST"]:
         return site["PUBLIC_HOST"]
     try:
-        out = subprocess.run(["hostname", "-I"], capture_output=True, text=True, timeout=5).stdout.split()
+        out = subprocess.run(
+            ["hostname", "-I"], capture_output=True, text=True, timeout=5
+        ).stdout.split()
         if out:
             return out[0]
     except (OSError, subprocess.SubprocessError):
@@ -194,7 +225,9 @@ def env_updates(site: dict, env: dict, password: str | None) -> dict:
         "JOBFLOW_REMOTE_WORKER_MULTI": "vasp_multi",
         "CLUSTER_CORES_PER_NODE": site["CORES_PER_NODE"],
         "CLUSTER_MAX_NODES": site["MAX_NODES"],
-        "CLUSTER_MAX_CONCURRENT_JOBS": str(int(site["MAX_JOBS_SINGLE"]) + int(site["MAX_JOBS_MULTI"])),
+        "CLUSTER_MAX_CONCURRENT_JOBS": str(
+            int(site["MAX_JOBS_SINGLE"]) + int(site["MAX_JOBS_MULTI"])
+        ),
         "CLUSTER_MAX_WALLTIME_HOURS": site["MAX_WALLTIME_HOURS"],
         "CLUSTER_SINGLE_NODE_WALLTIME_HOURS": site["SINGLE_NODE_WALLTIME_HOURS"],
         "SLURM_MONITORING_ENABLED": "true",
@@ -207,9 +240,12 @@ def env_updates(site: dict, env: dict, password: str | None) -> dict:
     if password is not None:
         user = urllib.parse.quote(site["MONGO_USER"], safe="")
         pw = urllib.parse.quote(password, safe="")
-        updates["MONGODB_URI"] = (f"mongodb://{user}:{pw}@{site['MONGO_HOST']}:{site['MONGO_PORT']}/"
-                                  f"?authSource={site['MONGO_AUTH_SOURCE']}")
-    # Secrets: keep existing values, create missing ones (three different values, >= 32 bytes).
+        updates["MONGODB_URI"] = (
+            f"mongodb://{user}:{pw}@{site['MONGO_HOST']}:{site['MONGO_PORT']}/"
+            f"?authSource={site['MONGO_AUTH_SOURCE']}"
+        )
+    # Secrets: keep existing values, create missing ones (three different values, >= 32
+    # bytes).
     for key in ("DJANGO_SECRET_KEY", "JWT_SIGNING_KEY", "FRONTEND_SECRET_KEY"):
         if len(env.get(key, "")) < 32:
             updates[key] = secrets.token_urlsafe(50)
@@ -221,7 +257,7 @@ def apply_env(lines: list[str], updates: dict) -> list[str]:
     for line in lines:
         m = re.match(r"^([A-Z][A-Z0-9_]*)=", line)
         key = m.group(1) if m else None
-        if key == "PP_ENV":            # a known typo of APP_ENV
+        if key == "PP_ENV":  # a known typo of APP_ENV
             continue
         if key in updates:
             if key in seen:
@@ -232,19 +268,25 @@ def apply_env(lines: list[str], updates: dict) -> list[str]:
             out.append(line)
     missing = [k for k in updates if k not in seen]
     if missing:
-        out += ["", "# Written by scripts/setup/configure.py (values from site/site.conf)"]
+        out += [
+            "",
+            "# Written by scripts/setup/configure.py (values from site/site.conf)",
+        ]
         out += [f"{k}={updates[k]}" for k in missing]
     return out
 
 
-# ----------------------------------------------------------------------------------- rendering
+# -----------------------------------------------------------------------------------
+# rendering
 def render(text: str, values: dict) -> str:
     """Replace @KEY@ placeholders; unknown placeholders are an error."""
+
     def sub(m):
         key = m.group(1)
         if key not in values:
             raise KeyError(f"no value for @{key}@")
         return str(values[key])
+
     return re.sub(r"@([A-Z][A-Z0-9_]*)@", sub, text)
 
 
@@ -252,11 +294,16 @@ def _q(value: str) -> str:
     return shlex.quote(value)
 
 
-HEADER = "# Generated by scripts/setup/configure.py from site/site.conf -- do not edit; re-run configure.py.\n"
+HEADER = (
+    "# Generated by scripts/setup/configure.py from site/site.conf -- do not edit;"
+    " re-run configure.py.\n"
+)
 
 
 def mpp_env(site: dict) -> str:
-    return HEADER + f"""# Sourced first by every platform job (the workers' pre_run) and by the Runner's environment.
+    return (
+        HEADER
+        + f"""# Sourced first by every platform job (the workers' pre_run) and by the Runner's environment.
 export MPP_APP={_q(site['MPP_APP'])}
 export MPP_ROOT={_q(site['MPP_ROOT'])}
 export MPP_DATA={_q(site['MPP_DATA'])}
@@ -286,19 +333,39 @@ export AIMS_SPECIES_DIR="$MPP_DATA/aims/species_defaults"
 unset CP2K_DATA_DIR
 export OMP_NUM_THREADS=1
 """
+    )
 
 
 def program_env(site: dict, pid: str) -> str:
-    names = {"vasp": "VASP", "qe": "Quantum ESPRESSO", "cp2k": "CP2K", "abinit": "ABINIT", "aims": "FHI-aims",
-             "lammps": "LAMMPS", "forcefields": "ML force fields"}
-    head = HEADER + f"# {names[pid]}: sourced by its jobs (exec_config \"{pid}\" in the jobflow-remote project).\n"
+    names = {
+        "vasp": "VASP",
+        "qe": "Quantum ESPRESSO",
+        "cp2k": "CP2K",
+        "abinit": "ABINIT",
+        "aims": "FHI-aims",
+        "lammps": "LAMMPS",
+        "forcefields": "ML force fields",
+    }
+    head = HEADER + (
+        f'# {names[pid]}: sourced by its jobs (exec_config "{pid}" in the'
+        " jobflow-remote project).\n"
+    )
     if pid == "forcefields":
         return head + f"export OMP_NUM_THREADS={int(site['FORCEFIELD_THREADS'])}\n"
-    key = {"vasp": "VASP", "qe": "QE", "cp2k": "CP2K", "abinit": "ABINIT", "aims": "AIMS", "lammps": "LAMMPS"}[pid]
+    key = {
+        "vasp": "VASP",
+        "qe": "QE",
+        "cp2k": "CP2K",
+        "abinit": "ABINIT",
+        "aims": "AIMS",
+        "lammps": "LAMMPS",
+    }[pid]
     bindir = site[f"{key}_BIN"]
     if not bindir:
-        return head + (f'echo "mpp: {names[pid]} is not installed on this site ({key}_BIN is empty in '
-                       f'site/site.conf)" >&2\nreturn 3 2>/dev/null || exit 3\n')
+        return head + (
+            f'echo "mpp: {names[pid]} is not installed on this site ({key}_BIN is empty'
+            ' in site/site.conf)" >&2\nreturn 3 2>/dev/null || exit 3\n'
+        )
     lines = [head]
     if site[f"{key}_SETUP"]:
         lines.append(f"source {_q(site[f'{key}_SETUP'])}\n")
@@ -306,31 +373,46 @@ def program_env(site: dict, pid: str) -> str:
         lines.append(f"module load {site[f'{key}_MODULES']}\n")
     lines.append(f'export PATH={_q(bindir)}:"$PATH"\n')
     if pid == "vasp":
-        lines.append('export ATOMATE2_VASP_CMD="$MPP_MPI vasp_std"\n'
-                     'export ATOMATE2_VASP_GAMMA_CMD="$MPP_MPI vasp_gam"\n'
-                     'export ATOMATE2_VASP_NCL_CMD="$MPP_MPI vasp_ncl"\n')
+        lines.append(
+            'export ATOMATE2_VASP_CMD="$MPP_MPI vasp_std"\n'
+            'export ATOMATE2_VASP_GAMMA_CMD="$MPP_MPI vasp_gam"\n'
+            'export ATOMATE2_VASP_NCL_CMD="$MPP_MPI vasp_ncl"\n'
+        )
     elif pid == "qe":
-        lines.append(f"export QE_BIN_DIR={_q(bindir)}\n"
-                     'export QE_MPI_COMMAND="$MPP_MPI"\n')
+        lines.append(
+            f'export QE_BIN_DIR={_q(bindir)}\nexport QE_MPI_COMMAND="$MPP_MPI"\n'
+        )
     elif pid == "cp2k":
         lines.append(f'export ATOMATE2_CP2K_CMD="$MPP_MPI {site["CP2K_EXE"]}"\n')
     elif pid == "abinit":
-        lines.append('export ATOMATE2_ABINIT_CMD="abinit"\n'
-                     'export ATOMATE2_ABINIT_MPIRUN_CMD="$MPP_MPI"\n')
+        lines.append(
+            'export ATOMATE2_ABINIT_CMD="abinit"\n'
+            'export ATOMATE2_ABINIT_MPIRUN_CMD="$MPP_MPI"\n'
+        )
     elif pid == "aims":
-        lines.append(f'export ATOMATE2_AIMS_CMD="$MPP_MPI {site["AIMS_EXE"]} > aims.out"\n')
+        lines.append(
+            f'export ATOMATE2_AIMS_CMD="$MPP_MPI {site["AIMS_EXE"]} > aims.out"\n'
+        )
     elif pid == "lammps":
-        lines.append(f'export ATOMATE2_LAMMPS_CMD="{site["LAMMPS_EXE"]}"\n'
-                     'export ATOMATE2_LAMMPS_MPICMD="$MPP_MPI"\n')
+        lines.append(
+            f'export ATOMATE2_LAMMPS_CMD="{site["LAMMPS_EXE"]}"\n'
+            'export ATOMATE2_LAMMPS_MPICMD="$MPP_MPI"\n'
+        )
     return "".join(lines)
 
 
 def runner_env(site: dict) -> str:
-    lines = [HEADER, "# The jobflow-remote Runner's environment (mpplatform-runner.service sources it).\n",
-             f"source {_q(site['MPP_ETC'] + '/mpp-env.sh')}\n",
-             "export JFREMOTE_PROJECT=mp_prod\n",
-             f"export JFREMOTE_PROJECTS_FOLDER={_q(site['MPP_ETC'] + '/jfremote')}\n",
-             f"export SBATCH_PARTITION={_q(site['SLURM_PARTITION'])}\n"]
+    lines = [
+        HEADER,
+        (
+            "# The jobflow-remote Runner's environment (mpplatform-runner.service"
+            " sources it).\n"
+        ),
+        f"source {_q(site['MPP_ETC'] + '/mpp-env.sh')}\n",
+        "export JFREMOTE_PROJECT=mp_prod\n",
+        f"export JFREMOTE_PROJECTS_FOLDER={_q(site['MPP_ETC'] + '/jfremote')}\n",
+        f"export SBATCH_PARTITION={_q(site['SLURM_PARTITION'])}\n",
+    ]
     if site["SLURM_ACCOUNT"]:
         lines.append(f"export SBATCH_ACCOUNT={_q(site['SLURM_ACCOUNT'])}\n")
     if site["SLURM_QOS"]:
@@ -340,10 +422,12 @@ def runner_env(site: dict) -> str:
 
 def pmgrc(site: dict) -> str:
     d = site["MPP_DATA"]
-    return (HEADER + "# pymatgen data directories (PMG_CONFIG_FILE). Filled by scripts/setup/prepare_data.py.\n"
-            f"PMG_VASP_PSP_DIR: {d}/vasp/potcars\n"
-            f"PMG_CP2K_DATA_DIR: {d}/cp2k/pmg\n"
-            f"AIMS_SPECIES_DIR: {d}/aims/species_defaults\n")
+    return HEADER + (
+        "# pymatgen data directories (PMG_CONFIG_FILE). Filled by"
+        " scripts/setup/prepare_data.py.\nPMG_VASP_PSP_DIR:"
+        f" {d}/vasp/potcars\nPMG_CP2K_DATA_DIR: {d}/cp2k/pmg\nAIMS_SPECIES_DIR:"
+        f" {d}/aims/species_defaults\n"
+    )
 
 
 NGINX = """# Generated by scripts/setup/configure.py -- the platform's nginx site (HTTPS reverse proxy).
@@ -411,15 +495,30 @@ server {
 
 def nginx_conf(site: dict) -> str:
     text = NGINX
-    if _nginx_version() < (1, 25, 1):      # Ubuntu 22.04/24.04 nginx: "http2 on" is not known yet
-        text = text.replace("listen 443 ssl default_server;\n    http2 on;", "listen 443 ssl http2 default_server;")
-    return render(text, {"SSL_CERT": site.get("SSL_CERT") or "/etc/ssl/certs/mpplatform.pem",
-                         "SSL_KEY": site.get("SSL_KEY") or "/etc/ssl/private/mpplatform.key"})
+    # Ubuntu 22.04/24.04 nginx: "http2 on" is not known yet
+    if _nginx_version() < (
+        1,
+        25,
+        1,
+    ):
+        text = text.replace(
+            "listen 443 ssl default_server;\n    http2 on;",
+            "listen 443 ssl http2 default_server;",
+        )
+    return render(
+        text,
+        {
+            "SSL_CERT": site.get("SSL_CERT") or "/etc/ssl/certs/mpplatform.pem",
+            "SSL_KEY": site.get("SSL_KEY") or "/etc/ssl/private/mpplatform.key",
+        },
+    )
 
 
 def _nginx_version() -> tuple:
     try:
-        out = subprocess.run(["nginx", "-v"], capture_output=True, text=True, timeout=5).stderr
+        out = subprocess.run(
+            ["nginx", "-v"], capture_output=True, text=True, timeout=5
+        ).stderr
         m = re.search(r"nginx/(\d+)\.(\d+)\.(\d+)", out)
         return tuple(int(x) for x in m.groups()) if m else (1, 24, 0)
     except (OSError, subprocess.SubprocessError):
@@ -455,28 +554,59 @@ def outputs(site: dict, password: str | None) -> dict[Path, tuple[str, int]]:
 def program_report(site: dict) -> list[tuple[str, str, str]]:
     rows = []
     for pid, exes in EXECUTABLES.items():
-        key = {"vasp": "VASP", "qe": "QE", "cp2k": "CP2K", "abinit": "ABINIT", "aims": "AIMS", "lammps": "LAMMPS"}[pid]
+        key = {
+            "vasp": "VASP",
+            "qe": "QE",
+            "cp2k": "CP2K",
+            "abinit": "ABINIT",
+            "aims": "AIMS",
+            "lammps": "LAMMPS",
+        }[pid]
         bindir = site[f"{key}_BIN"]
         if not bindir:
             rows.append((pid, "off", f"{key}_BIN empty"))
             continue
-        missing = [e for e in (_expand(x, site) for x in exes) if not os.access(Path(bindir) / e, os.X_OK)]
-        rows.append((pid, "MISSING" if missing else "ok", f"{bindir}" + (f" (no {', '.join(missing)})" if missing else "")))
+        missing = [
+            e
+            for e in (_expand(x, site) for x in exes)
+            if not os.access(Path(bindir) / e, os.X_OK)
+        ]
+        rows.append(
+            (
+                pid,
+                "MISSING" if missing else "ok",
+                f"{bindir}" + (f" (no {', '.join(missing)})" if missing else ""),
+            )
+        )
     return rows
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--site", default=str(APP_DIR / "site" / "site.conf"), help="site file (default: site/site.conf)")
-    ap.add_argument("--env", default=None, help=".env to update (default: <MPP_APP>/.env)")
-    ap.add_argument("--check", action="store_true", help="show what would change, write nothing")
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    ap.add_argument(
+        "--site",
+        default=str(APP_DIR / "site" / "site.conf"),
+        help="site file (default: site/site.conf)",
+    )
+    ap.add_argument(
+        "--env", default=None, help=".env to update (default: <MPP_APP>/.env)"
+    )
+    ap.add_argument(
+        "--check", action="store_true", help="show what would change, write nothing"
+    )
     ap.add_argument("--no-env", action="store_true", help="do not touch .env")
     args = ap.parse_args(argv)
 
     site_path = Path(args.site)
     if not site_path.exists():
-        print(f"{site_path} does not exist. Start from deploy/site.conf.example, or run a setup script "
-              "(scripts/setup/setup_single_node.sh, setup_cluster.sh), which writes it.", file=sys.stderr)
+        print(
+            f"{site_path} does not exist. Start from deploy/site.conf.example, or run a"
+            " setup script (scripts/setup/setup_single_node.sh, setup_cluster.sh),"
+            " which writes it.",
+            file=sys.stderr,
+        )
         return 2
     site = read_site(site_path)
     problems = validate(site)
@@ -494,8 +624,11 @@ def main(argv=None) -> int:
     env = env_dict(env_lines)
     password = mongo_password(env)
     if password is None:
-        print("WARNING: no MongoDB password (MONGODB_URI in .env or MPP_MONGO_PASSWORD): the jobflow-remote "
-              "project file is not written.", file=sys.stderr)
+        print(
+            "WARNING: no MongoDB password (MONGODB_URI in .env or MPP_MONGO_PASSWORD):"
+            " the jobflow-remote project file is not written.",
+            file=sys.stderr,
+        )
 
     files = outputs(site, password)
     changed = []
@@ -510,7 +643,11 @@ def main(argv=None) -> int:
             tmp.chmod(mode)
             tmp.replace(path)
 
-    new_env = apply_env(env_lines, env_updates(site, env, password)) if not args.no_env else env_lines
+    new_env = (
+        apply_env(env_lines, env_updates(site, env, password))
+        if not args.no_env
+        else env_lines
+    )
     env_changed = not args.no_env and new_env != read_env(env_path)
     if env_changed and not args.check:
         if env_path.exists():
@@ -521,15 +658,23 @@ def main(argv=None) -> int:
         env_path.chmod(0o600)
 
     if not args.check:
-        for d in (f"{site['MPP_JOBS']}/single", f"{site['MPP_JOBS']}/multi", f"{site['MPP_VAR']}/pylab",
-                  f"{site['MPP_VAR']}/jfremote/mp_prod", site["MPP_DATA"]):
+        for d in (
+            f"{site['MPP_JOBS']}/single",
+            f"{site['MPP_JOBS']}/multi",
+            f"{site['MPP_VAR']}/pylab",
+            f"{site['MPP_VAR']}/jfremote/mp_prod",
+            site["MPP_DATA"],
+        ):
             Path(d).mkdir(parents=True, exist_ok=True)
 
     verb = "would change" if args.check else "written"
     print(f"site: {site_path}  mode: {site['MPP_MODE']}  generated: {site['MPP_ETC']}")
     for path in files:
         mark = "*" if path in changed else " "
-        print(f"  {mark} {path.relative_to(site['MPP_ETC']) if str(path).startswith(site['MPP_ETC']) else path}")
+        print(
+            f"  {mark}"
+            f" {path.relative_to(site['MPP_ETC']) if str(path).startswith(site['MPP_ETC']) else path}"
+        )
     print(f"  {'*' if env_changed else ' '} {env_path}")
     print(f"(* = {verb})")
     print("programs:")

@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
-"""Import a Python Lab bundle (made by ``manage.py migrate_pylab --export``) into the user's JupyterLab projects.
+"""Import a Python Lab bundle (made by ``manage.py migrate_pylab --export``) into the
+user's JupyterLab projects.
 
-Run it **as the user** (their own Unix account), for example from a JupyterLab terminal, or by an administrator with
-``sudo -u <user>``. It never runs as root:
+Run it **as the user** (their own Unix account), for example from a JupyterLab terminal,
+or by an administrator with ``sudo -u <user>``. It never runs as root:
 
-    python3 import_pylab_bundle.py /srv/mpp/pylab-export/alice                 # dry run: what would be copied
+    python3 import_pylab_bundle.py /srv/mpp/pylab-export/alice                 # dry
+    run: what would be copied
     python3 import_pylab_bundle.py /srv/mpp/pylab-export/alice --apply         # copy
     python3 import_pylab_bundle.py <bundle> --dest ~/mpp/projects --apply
 
 * Every file's SHA-256 is checked against manifest.json, before and after copying.
-* Nothing is overwritten. If ``<dest>/<project>`` exists, the project goes to ``<project>-migrated``, or to
-  ``-migrated-2``, ``-3`` and so on.
+* Nothing is overwritten. If ``<dest>/<project>`` exists, the project goes to
+  ``<project>-migrated``, or to ``-migrated-2``, ``-3`` and so on.
 * Files are created private to the user (umask 077). The bundle itself is not changed.
 
 Standard library only (Python 3.8+).

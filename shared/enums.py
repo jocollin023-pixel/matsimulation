@@ -9,8 +9,8 @@ from enum import StrEnum
 
 
 class UserRole(StrEnum):
-    USER = "user"        # calculations need administrator approval before they are queued
-    EXPERT = "expert"    # submits without approval; sees calculations shared with them
+    USER = "user"  # calculations need administrator approval before they are queued
+    EXPERT = "expert"  # submits without approval; sees calculations shared with them
     ADMIN = "admin"
 
 
@@ -36,8 +36,10 @@ class WorkflowStatus(StrEnum):
     """Application-level workflow status. Kept separate from scientific outcome."""
 
     DRAFT = "draft"
-    PENDING_APPROVAL = "pending_approval"   # waiting for an administrator (users' submissions)
-    REJECTED = "rejected"                   # an administrator declined it; never queued
+    PENDING_APPROVAL = (  # waiting for an administrator (users' submissions)
+        "pending_approval"
+    )
+    REJECTED = "rejected"  # an administrator declined it; never queued
     SUBMITTED = "submitted"
     VALIDATING = "validating"
     QUEUED = "queued"
@@ -67,7 +69,11 @@ class ScientificOutcome(StrEnum):
 # Dashboard counters (webapp.md 4.2) -> the workflow statuses they include.
 DASHBOARD_STATUS_GROUPS: dict[str, tuple[WorkflowStatus, ...]] = {
     "pending": (WorkflowStatus.PENDING_APPROVAL,),
-    "queued": (WorkflowStatus.SUBMITTED, WorkflowStatus.VALIDATING, WorkflowStatus.QUEUED),
+    "queued": (
+        WorkflowStatus.SUBMITTED,
+        WorkflowStatus.VALIDATING,
+        WorkflowStatus.QUEUED,
+    ),
     "running": (WorkflowStatus.RUNNING, WorkflowStatus.CANCELLATION_REQUESTED),
     "completed": (WorkflowStatus.COMPLETED, WorkflowStatus.PARTIALLY_COMPLETED),
     "failed": (WorkflowStatus.FAILED, WorkflowStatus.RECOVERY_REQUIRED),

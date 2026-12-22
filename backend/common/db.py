@@ -1,4 +1,5 @@
-"""Django-side access to the MongoDB integration, configured from ``settings.MONGODB``."""
+"""Django-side access to the MongoDB integration, configured from
+``settings.MONGODB``."""
 
 from __future__ import annotations
 
@@ -6,7 +7,11 @@ from django.conf import settings
 from pymongo.collection import Collection
 from pymongo.database import Database
 
-from backend.integrations.mongodb.client import MongoSettings, get_app_collection, get_app_database
+from backend.integrations.mongodb.client import (
+    MongoSettings,
+    get_app_collection,
+    get_app_database,
+)
 
 
 def mongo_settings() -> MongoSettings:

@@ -37,7 +37,13 @@ def nav_from_services(services: list[dict]) -> list[dict]:
         for entry in service.get("nav", []):
             if entry["path"] not in seen:
                 seen.add(entry["path"])
-                entries.append({"label": entry["label"], "path": entry["path"], "order": entry.get("order", 100)})
+                entries.append(
+                    {
+                        "label": entry["label"],
+                        "path": entry["path"],
+                        "order": entry.get("order", 100),
+                    }
+                )
     return sorted(entries, key=lambda e: (e["order"], e["label"]))
 
 
@@ -49,22 +55,32 @@ def nav_entries() -> list[dict]:
     try:
         entries = nav_from_services(session_client().services())
     except ApiError as exc:
-        logger.info("Service list unavailable (%s); using the fallback navigation.", exc)
+        logger.info(
+            "Service list unavailable (%s); using the fallback navigation.", exc
+        )
         return FALLBACK_NAV
     auth_session.set_nav(entries)
     return entries
 
 
-# --- keeping the session's role current ----------------------------------------------------------
+# --- keeping the session's role current -----------------------------------------------
 
-SKIP_PREFIXES = ("/assets/", "/_dash-component-suites/", "/_favicon", "/_reload", "/healthz")
+SKIP_PREFIXES = (
+    "/assets/",
+    "/_dash-component-suites/",
+    "/_favicon",
+    "/_reload",
+    "/healthz",
+)
 
 
 def refresh_user() -> None:
-    """Re-read the logged-in user from the backend (at most once a minute) so that a role an
-    administrator changed applies without logging in again: the navigation and role-gated pages
-    (Python Lab, Administration) follow. A disabled or deleted account ends the session. The backend
-    checks the role on every request in any case; this only keeps the frontend's view current."""
+    """Re-read the logged-in user from the backend (at most once a minute) so that a
+    role an administrator changed applies without logging in again: the navigation and
+    role-gated pages (Python Lab, Administration) follow. A disabled or deleted account
+    ends the session. The backend checks the role on every request in any case; this
+    only keeps the frontend's view current.
+    """
     if not auth_session.is_logged_in() or not auth_session.user_check_due():
         return
     try:
@@ -72,7 +88,7 @@ def refresh_user() -> None:
     except AuthExpired:
         auth_session.logout_session()
         return
-    except ApiError as exc:                           # backend unreachable: keep the stored user for now
+    except ApiError as exc:  # backend unreachable: keep the stored user for now
         logger.info("Could not refresh the session user (%s).", exc)
         return
     auth_session.refresh_user(user)

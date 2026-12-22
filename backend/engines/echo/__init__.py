@@ -1,4 +1,5 @@
-"""Echo engine: an in-memory example TaskEngine (tests and docs only); see ``engine.py``."""
+"""Echo engine: an in-memory example TaskEngine (tests and docs only); see
+``engine.py``."""
 
 from backend.engines.echo.engine import ENGINE_ID, EchoEngine
 

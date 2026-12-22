@@ -1,7 +1,7 @@
 """Builds the read-only SLURM ``ClusterMonitor`` from settings (webapp.md 2.5, 5.7).
 
-The monitor runs fixed squeue/sinfo/sacct/sreport commands and caches their parsed output
-in ``app_cluster_cache`` for ``SLURM_CACHE_TTL_SECONDS``.
+The monitor runs fixed squeue/sinfo/sacct/sreport commands and caches their parsed
+output in ``app_cluster_cache`` for ``SLURM_CACHE_TTL_SECONDS``.
 """
 
 from django.conf import settings
@@ -17,9 +17,14 @@ _runners_override = None
 
 def get_monitor() -> ClusterMonitor:
     cfg = settings.SLURM_MONITORING
-    return ClusterMonitor(SlurmConfig(bin_dir=cfg["BIN_DIR"], timeout_seconds=cfg["TIMEOUT_SECONDS"]),
-                          collection(CLUSTER_CACHE), cfg["CACHE_TTL_SECONDS"], enabled=cfg["ENABLED"], now=utc_now,
-                          runners=_runners_override)
+    return ClusterMonitor(
+        SlurmConfig(bin_dir=cfg["BIN_DIR"], timeout_seconds=cfg["TIMEOUT_SECONDS"]),
+        collection(CLUSTER_CACHE),
+        cfg["CACHE_TTL_SECONDS"],
+        enabled=cfg["ENABLED"],
+        now=utc_now,
+        runners=_runners_override,
+    )
 
 
 def override_runners(runners) -> None:

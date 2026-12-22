@@ -1,4 +1,5 @@
-"""GET /api/v1/health/: liveness and MongoDB reachability, for proxies and the check scripts."""
+"""GET /api/v1/health/: liveness and MongoDB reachability, for proxies and the check
+scripts."""
 
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
@@ -21,4 +22,7 @@ class HealthView(APIView):
         except Exception:  # noqa: BLE001 - any failure means "unavailable"
             mongo = "unavailable"
         status_code = 200 if mongo == "ok" else 503
-        return Response({"status": "ok" if mongo == "ok" else "degraded", "mongodb": mongo}, status=status_code)
+        return Response(
+            {"status": "ok" if mongo == "ok" else "degraded", "mongodb": mongo},
+            status=status_code,
+        )

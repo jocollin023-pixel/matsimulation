@@ -1,27 +1,33 @@
 #!/usr/bin/env python3
-"""Generate a PEP 503 "simple" package index for a package directory served by ``python -m http.server``.
+"""Generate a PEP 503 "simple" package index for a package directory served by ``python
+-m http.server``.
 
-The private PyPI this is written for keeps one directory per package under its document root, each holding
-several ``.whl`` and ``.tar.gz`` versions, and is served by Python's built-in HTTP server. That server sends
-``<dir>/index.html`` when a directory URL is requested, so a PEP 503 index can be added **without touching the
-server**: this script writes static pages under ``<root>/simple/`` whose links point back to the existing
-files. Package files are only ever read (never copied, moved, renamed or modified), and the existing
-directory listings keep working for anyone using ``--find-links``.
+The private PyPI this is written for keeps one directory per package under its document
+root, each holding several ``.whl`` and ``.tar.gz`` versions, and is served by Python's
+built-in HTTP server. That server sends ``<dir>/index.html`` when a directory URL is
+requested, so a PEP 503 index can be added **without touching the server**: this script
+writes static pages under ``<root>/simple/`` whose links point back to the existing
+files. Package files are only ever read (never copied, moved, renamed or modified), and
+the existing directory listings keep working for anyone using ``--find-links``.
 
-    python3 mpp_simple_index.py --root /srv/pypi --dry-run     # show what would change, write nothing
-    python3 mpp_simple_index.py --root /srv/pypi               # build or update <root>/simple/
-    python3 mpp_simple_index.py --root /srv/pypi --check       # exit 0 up to date, 1 stale, 2 error
+    python3 mpp_simple_index.py --root /srv/pypi --dry-run     # show what would change,
+    write nothing
+    python3 mpp_simple_index.py --root /srv/pypi               # build or update
+    <root>/simple/
+    python3 mpp_simple_index.py --root /srv/pypi --check       # exit 0 up to date, 1
+    stale, 2 error
     pip install --index-url http://<host>:<port>/simple/ --trusted-host <host> <package>
 
-Written into the document root: ``simple/`` (the index; with ``--mode symlink-swap`` a symbolic link to the
-current build) and ``.mpp-simple/`` (builds, cache, lock). Pages carry ``#sha256=`` fragments, which pip
-verifies, and ``data-requires-python`` from the package metadata, which pip uses to choose versions.
-``simple/packages.json`` lists every project, version and file for tools such as the JupyterLab Package
-Manager. ``--json`` also writes PEP 691 JSON pages (``index.json``); http.server cannot negotiate content
-types, so pip keeps using the HTML pages.
+Written into the document root: ``simple/`` (the index; with ``--mode symlink-swap`` a
+symbolic link to the current build) and ``.mpp-simple/`` (builds, cache, lock). Pages
+carry ``#sha256=`` fragments, which pip verifies, and ``data-requires-python`` from the
+package metadata, which pip uses to choose versions. ``simple/packages.json`` lists
+every project, version and file for tools such as the JupyterLab Package Manager.
+``--json`` also writes PEP 691 JSON pages (``index.json``); http.server cannot negotiate
+content types, so pip keeps using the HTML pages.
 
-Standard library only (Python 3.8+), so it runs with the server host's own ``python3``; ``packaging`` is used
-for version ordering when it is installed.
+Standard library only (Python 3.8+), so it runs with the server host's own ``python3``;
+``packaging`` is used for version ordering when it is installed.
 """
 
 from __future__ import annotations
@@ -46,10 +52,12 @@ from urllib.parse import quote
 GENERATOR = "mpp-simple-index/1.0"
 DIST_SUFFIXES = (".whl", ".tar.gz", ".zip", ".tar.bz2", ".tgz")
 IGNORED_SUFFIXES = (".egg", ".exe", ".msi", ".rpm", ".deb")
-STATE_DIR = ".mpp-simple"            # builds, cache and lock (inside the document root, not served as index)
+# builds, cache and lock (inside the document root, not served as index)
+STATE_DIR = ".mpp-simple"
 MAX_METADATA_BYTES = 1024 * 1024
 NAME_RE = re.compile(r"^([A-Z0-9]|[A-Z0-9][A-Z0-9._-]*[A-Z0-9])$", re.IGNORECASE)
-VERSION_RE = re.compile(  # PEP 440 (as in packaging.version.VERSION_PATTERN), case-insensitive
+# PEP 440 (as in packaging.version.VERSION_PATTERN), case-insensitive
+VERSION_RE = re.compile(
     r"^v?(?:(?:[0-9]+)!)?[0-9]+(?:\.[0-9]+)*(?:[-_.]?(?:a|b|c|rc|alpha|beta|pre|preview)[-_.]?[0-9]*)?"
     r"(?:-[0-9]+|[-_.]?(?:post|rev|r)[-_.]?[0-9]*)?(?:[-_.]?dev[-_.]?[0-9]*)?(?:\+[a-z0-9]+(?:[-_.][a-z0-9]+)*)?$",
     re.IGNORECASE)
@@ -66,7 +74,7 @@ def normalize(name: str) -> str:
     return re.sub(r"[-_.]+", "-", name).lower()
 
 
-# --- file names ---------------------------------------------------------------------------------------
+# --- file names -----------------------------------------------------------------------
 
 @dataclass
 class DistFile:
@@ -74,7 +82,8 @@ class DistFile:
     rel: str                       # relative to the document root, with forward slashes
     filename: str
     kind: str                      # "wheel" or "sdist"
-    name: str                      # project name as written in the file name (or metadata)
+    # project name as written in the file name (or metadata)
+    name: str
     version: str
     tags: list[str] = field(default_factory=list)
     size: int = 0
@@ -86,7 +95,8 @@ class DistFile:
 
 
 def parse_wheel_name(filename: str) -> tuple[str, str, list[str]] | None:
-    """(name, version, [py-abi-platform tags]) of a wheel file name (PEP 427/491), or None."""
+    """(name, version, [py-abi-platform tags]) of a wheel file name (PEP 427/491), or
+    None."""
     parts = filename[:-4].split("-")
     if len(parts) not in (5, 6):
         return None
@@ -98,7 +108,8 @@ def parse_wheel_name(filename: str) -> tuple[str, str, list[str]] | None:
 
 
 def split_sdist_name(filename: str) -> tuple[str, str, str] | None:
-    """(name, version, suffix) of an sdist file name; the version is what follows the last '-'."""
+    """(name, version, suffix) of an sdist file name; the version is what follows the
+    last '-'."""
     for suffix in (".tar.gz", ".tar.bz2", ".tgz", ".zip"):
         if filename.lower().endswith(suffix):
             stem = filename[: -len(suffix)]
@@ -109,7 +120,7 @@ def split_sdist_name(filename: str) -> tuple[str, str, str] | None:
     return None
 
 
-# --- metadata ---------------------------------------------------------------------------------------------
+# --- metadata -------------------------------------------------------------------------
 
 def _headers(raw: bytes) -> dict[str, str | None]:
     msg = HeaderParser().parsestr(raw.decode("utf-8", errors="replace"))
@@ -118,7 +129,8 @@ def _headers(raw: bytes) -> dict[str, str | None]:
 
 
 def read_metadata(path: Path, kind: str) -> dict[str, str | None]:
-    """Name/Version/Summary/Requires-Python from a wheel's METADATA or an sdist's PKG-INFO.
+    """Name/Version/Summary/Requires-Python from a wheel's METADATA or an sdist's
+    PKG-INFO.
 
     Only that one member is read (size-capped); nothing is extracted to disk.
     """
@@ -160,7 +172,7 @@ def sha256_of(path: Path) -> str:
     return digest.hexdigest()
 
 
-# --- scanning ----------------------------------------------------------------------------------------------
+# --- scanning -------------------------------------------------------------------------
 
 @dataclass
 class Report:
@@ -175,7 +187,8 @@ class Report:
 
 
 def fingerprint(root: Path, index_dir: str, exclude: Iterable[str] = ()) -> dict[str, tuple[int, int]]:
-    """(size, mtime_ns) of every file in the package directories (to prove nothing was touched)."""
+    """(size, mtime_ns) of every file in the package directories (to prove nothing
+    was touched)."""
     prints = {}
     for directory in _package_dirs(root, index_dir, exclude):
         for entry in sorted(directory.iterdir()):
@@ -186,7 +199,8 @@ def fingerprint(root: Path, index_dir: str, exclude: Iterable[str] = ()) -> dict
 
 
 def _package_dirs(root: Path, index_dir: str, exclude: Iterable[str]) -> list[Path]:
-    """First-level package directories (the index, our state and hidden directories excluded)."""
+    """First-level package directories (the index, our state and hidden directories
+    excluded)."""
     skip = {index_dir, STATE_DIR, *exclude}
     dirs = []
     for entry in sorted(root.iterdir()):
@@ -270,10 +284,12 @@ def _describe(root: Path, path: Path, cache: dict[str, dict], report: Report, st
             meta_error = str(exc)[:200]
         cache[key] = {"sha256": dist.sha256, "requires_python": dist.requires_python, "summary": dist.summary,
                       "meta_name": dist.meta_name, "meta_version": meta_version, "meta_error": meta_error}
-    if meta_error:                      # reported on every run, also when the result comes from the cache
+    # reported on every run, also when the result comes from the cache
+    if meta_error:
         (report.error if strict else report.warn)(f"{rel}: metadata unreadable ({meta_error}); listed without it")
     if dist.kind == "sdist" and (not VERSION_RE.match(dist.version) or not NAME_RE.match(dist.name)):
-        # The file name does not split into name + PEP 440 version (e.g. "foo-1.0-beta.tar.gz"): use PKG-INFO.
+        # The file name does not split into name + PEP 440 version (e.g.
+        # "foo-1.0-beta.tar.gz"): use PKG-INFO.
         if dist.meta_name and meta_version and VERSION_RE.match(meta_version) and NAME_RE.match(dist.meta_name):
             report.warn(f"{rel}: name/version taken from PKG-INFO ({dist.meta_name} {meta_version})")
             dist.name, dist.version = dist.meta_name, meta_version
@@ -283,7 +299,7 @@ def _describe(root: Path, path: Path, cache: dict[str, dict], report: Report, st
     return dist
 
 
-# --- rendering ---------------------------------------------------------------------------------------------
+# --- rendering ------------------------------------------------------------------------
 
 def _version_key(version: str):
     if Version is not None:
@@ -357,7 +373,7 @@ def render(projects: dict[str, list[DistFile]], *, pep691: bool = False) -> dict
     return out
 
 
-# --- writing ------------------------------------------------------------------------------------------------
+# --- writing --------------------------------------------------------------------------
 
 def read_tree(directory: Path) -> dict[str, bytes]:
     if not directory.exists():
@@ -415,7 +431,8 @@ def _owned_by_us(index: Path) -> bool:
 
 
 def write_in_place(index: Path, files: dict[str, bytes]) -> None:
-    """Replace changed pages one by one (each atomically) and drop pages of vanished projects."""
+    """Replace changed pages one by one (each atomically) and drop pages of vanished
+    projects."""
     index.mkdir(parents=True, exist_ok=True)
     current = read_tree(index)
     for rel, data in files.items():
@@ -430,7 +447,8 @@ def write_in_place(index: Path, files: dict[str, bytes]) -> None:
 
 
 def write_symlink_swap(root: Path, index: Path, files: dict[str, bytes], keep: int) -> None:
-    """Build the whole index in a new directory, then point ``index`` at it with one atomic rename."""
+    """Build the whole index in a new directory, then point ``index`` at it with one
+    atomic rename."""
     builds = root / STATE_DIR / "builds"
     build = builds / f"{time.strftime('%Y%m%dT%H%M%S')}-{os.getpid()}"
     for rel, data in files.items():
@@ -438,7 +456,8 @@ def write_symlink_swap(root: Path, index: Path, files: dict[str, bytes], keep: i
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
     (build / ".mpp-index").write_text(f"{GENERATOR}\n")
-    if index.exists() and not index.is_symlink():      # a previous in-place index of ours: move it aside
+    # a previous in-place index of ours: move it aside
+    if index.exists() and not index.is_symlink():
         shutil.move(str(index), str(builds / f"in-place-{int(time.time())}"))
     tmp_link = root / f".{index.name}.tmp-mpp"
     if tmp_link.is_symlink() or tmp_link.exists():
@@ -451,7 +470,7 @@ def write_symlink_swap(root: Path, index: Path, files: dict[str, bytes], keep: i
         shutil.rmtree(stale, ignore_errors=True)
 
 
-# --- main -------------------------------------------------------------------------------------------------
+# --- main -----------------------------------------------------------------------------
 
 def load_cache(path: Path) -> dict[str, dict]:
     try:

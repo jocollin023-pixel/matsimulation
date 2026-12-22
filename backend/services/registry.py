@@ -1,9 +1,9 @@
 """Service registry.
 
 Services are listed in ``settings.PLATFORM_SERVICES`` as dotted paths to
-:class:`~backend.services.base.ServiceDescriptor` objects. Adding a service = writing its
-descriptor and adding one line to that setting. The registry imports them once, registers
-their engines, and hands their URL mounts to backend/config/urls.py.
+:class:`~backend.services.base.ServiceDescriptor` objects. Adding a service = writing
+its descriptor and adding one line to that setting. The registry imports them once,
+registers their engines, and hands their URL mounts to backend/config/urls.py.
 """
 
 from __future__ import annotations

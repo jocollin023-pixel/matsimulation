@@ -20,7 +20,12 @@ class ConversationsView(APIView):
 
     def post(self, request):
         data = _data(request)
-        body = svc.start(request.user, data.get("recipient"), data.get("body"), data.get("calculation_id"))
+        body = svc.start(
+            request.user,
+            data.get("recipient"),
+            data.get("body"),
+            data.get("calculation_id"),
+        )
         return Response(body, status=status.HTTP_201_CREATED)
 
 
@@ -29,8 +34,14 @@ class MessagesView(APIView):
 
     def get(self, request, conversation_id: str):
         q = request.query_params
-        return Response(svc.messages(request.user, conversation_id, before=q.get("before"),
-                                     limit=q.get("limit", svc.PAGE_SIZE)))
+        return Response(
+            svc.messages(
+                request.user,
+                conversation_id,
+                before=q.get("before"),
+                limit=q.get("limit", svc.PAGE_SIZE),
+            )
+        )
 
     def post(self, request, conversation_id: str):
         message = svc.reply(request.user, conversation_id, _data(request).get("body"))
@@ -45,7 +56,13 @@ class MarkReadView(APIView):
 
 class ContactsView(APIView):
     def get(self, request):
-        return Response({"results": svc.contacts(request.user, request.query_params.get("search", ""))})
+        return Response(
+            {
+                "results": svc.contacts(
+                    request.user, request.query_params.get("search", "")
+                )
+            }
+        )
 
 
 class UnreadView(APIView):

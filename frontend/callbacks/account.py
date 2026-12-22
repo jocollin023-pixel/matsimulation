@@ -22,8 +22,11 @@ def save_profile(_clicks, name, company, position):
     if not name or not name.strip():
         return alert("Full name cannot be empty.")
     try:
-        user = session_client().update_me(full_name=name.strip(), company=(company or "").strip(),
-                                          position=(position or "").strip())
+        user = session_client().update_me(
+            full_name=name.strip(),
+            company=(company or "").strip(),
+            position=(position or "").strip(),
+        )
     except AuthExpired:
         return session_expired()
     except ApiError as exc:

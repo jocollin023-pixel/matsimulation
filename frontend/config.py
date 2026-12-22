@@ -40,8 +40,9 @@ class FrontendSettings:
     behind_proxy: bool
     host: str
     port: int
-    # Public base of the Python Lab's WebSocket (daphne): "ws(s)://host[:port]", or "same-origin" when the
-    # reverse proxy sends /ws/ to daphne on the frontend's own address. Empty: derived from BACKEND_API_URL.
+    # Public base of the Python Lab's WebSocket (daphne): "ws(s)://host[:port]", or
+    # "same-origin" when the reverse proxy sends /ws/ to daphne on the frontend's own
+    # address. Empty: derived from BACKEND_API_URL.
     pylab_ws_url: str = ""
 
     @property
@@ -65,12 +66,18 @@ def load_settings() -> FrontendSettings:
     if prod and debug:
         raise ConfigError("FRONTEND_DEBUG must be false in production.")
 
-    origins = tuple(o.strip().rstrip("/") for o in (_get("FRONTEND_ALLOWED_ORIGINS", "") or "").split(",") if o.strip())
+    origins = tuple(
+        o.strip().rstrip("/")
+        for o in (_get("FRONTEND_ALLOWED_ORIGINS", "") or "").split(",")
+        if o.strip()
+    )
     return FrontendSettings(
         app_env=app_env,
         debug=debug,
         secret_key=secret,
-        backend_api_url=(_get("BACKEND_API_URL", "http://127.0.0.1:8000/api/v1") or "").rstrip("/"),
+        backend_api_url=(
+            _get("BACKEND_API_URL", "http://127.0.0.1:8000/api/v1") or ""
+        ).rstrip("/"),
         api_timeout_seconds=float(_get("BACKEND_API_TIMEOUT", "15")),
         session_cookie_secure=_bool("SESSION_COOKIE_SECURE", prod),
         session_lifetime_hours=int(_get("SESSION_LIFETIME_HOURS", "12")),
@@ -92,7 +99,11 @@ def pylab_ws_base(settings: FrontendSettings) -> str:
         return ""
     if value:
         return value
-    from urllib.parse import urlsplit  # development: the backend itself (runserver = daphne)
+    # development: the backend itself (runserver = daphne)
+    from urllib.parse import (
+        urlsplit,
+    )
+
     parts = urlsplit(settings.backend_api_url)
     scheme = "wss" if parts.scheme == "https" else "ws"
     return f"{scheme}://{parts.netloc}"

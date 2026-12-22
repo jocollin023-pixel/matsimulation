@@ -18,7 +18,11 @@ class ParseView(APIView):
 
     def post(self, request):
         data = _data(request)
-        return Response(svc.parse_file(data.get("filename"), data.get("content"), limits=structure_limits()))
+        return Response(
+            svc.parse_file(
+                data.get("filename"), data.get("content"), limits=structure_limits()
+            )
+        )
 
 
 class TransformView(APIView):
@@ -26,7 +30,11 @@ class TransformView(APIView):
 
     def post(self, request):
         data = _data(request)
-        return Response(svc.transform(data.get("structure"), data.get("ops") or [], limits=structure_limits()))
+        return Response(
+            svc.transform(
+                data.get("structure"), data.get("ops") or [], limits=structure_limits()
+            )
+        )
 
 
 class ExportView(APIView):
@@ -34,7 +42,9 @@ class ExportView(APIView):
 
     def post(self, request):
         data = _data(request)
-        item = svc.export(data.get("structure"), data.get("format"), limits=structure_limits())
+        item = svc.export(
+            data.get("structure"), data.get("format"), limits=structure_limits()
+        )
         response = HttpResponse(item.content, content_type=item.content_type)
         response["Content-Disposition"] = f'attachment; filename="{item.filename}"'
         response["X-Content-Type-Options"] = "nosniff"
@@ -42,16 +52,26 @@ class ExportView(APIView):
 
 
 class SaveMaterialView(APIView):
-    """POST {structure, name?} -> a new material of the user (for "Use in calculation")."""
+    """POST {structure, name?} -> a new material of the user (for "Use in
+    calculation")."""
 
     def post(self, request):
         data = _data(request)
-        body = svc.save_material(request.user, data.get("structure"), data.get("name"), limits=structure_limits())
-        return Response(body, status=status.HTTP_200_OK if body["duplicate"] else status.HTTP_201_CREATED)
+        body = svc.save_material(
+            request.user,
+            data.get("structure"),
+            data.get("name"),
+            limits=structure_limits(),
+        )
+        return Response(
+            body,
+            status=status.HTTP_200_OK if body["duplicate"] else status.HTTP_201_CREATED,
+        )
 
 
 class PlotParseView(APIView):
-    """POST {content: <JSON text>} -> {kind: band_structure|dos|phonons, data: <normalized>}."""
+    """POST {content: <JSON text>} -> {kind: band_structure|dos|phonons, data:
+    <normalized>}."""
 
     def post(self, request):
         return Response(svc.parse_plot(_data(request).get("content")))

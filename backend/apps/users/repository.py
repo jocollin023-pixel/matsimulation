@@ -77,7 +77,9 @@ class UserRepository:
         return self.col.update_one({"_id": oid}, {"$set": fields}).matched_count == 1
 
     def set_password_hash(self, user_id: str, password_hash: str) -> bool:
-        return self._set(user_id, {"password_hash": password_hash, "password_changed_at": utc_now()})
+        return self._set(
+            user_id, {"password_hash": password_hash, "password_changed_at": utc_now()}
+        )
 
     def set_last_login(self, user_id: str) -> bool:
         return self._set(user_id, {"last_login_at": utc_now()})
@@ -89,8 +91,13 @@ class UserRepository:
         return self._set(user_id, {"role": str(role)})
 
     def update_profile(self, user_id: str, **fields) -> bool:
-        """Update profile fields only (full name, company, position); anything else is ignored."""
-        updates = {k: str(v).strip() for k, v in fields.items() if k in PROFILE_FIELDS and v is not None}
+        """Update profile fields only (full name, company, position); anything else
+        is ignored."""
+        updates = {
+            k: str(v).strip()
+            for k, v in fields.items()
+            if k in PROFILE_FIELDS and v is not None
+        }
         if not updates:
             return True
         return self._set(user_id, updates)

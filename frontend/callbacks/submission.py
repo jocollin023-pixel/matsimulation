@@ -44,10 +44,13 @@ def decode_upload(contents: str) -> str:
             return raw.decode(encoding)
         except UnicodeDecodeError:
             continue
-    raise ValueError("The file is not a text file.")  # pragma: no cover - latin-1 decodes any bytes
+    raise ValueError(
+        "The file is not a text file."
+    )  # pragma: no cover - latin-1 decodes any bytes
 
 
 # --- step 1: material ------------------------------------------------------------
+
 
 @callback(
     Output("material-upload-alert", "children"),
@@ -74,10 +77,17 @@ def upload_material(contents, filename, name):
     except ApiError as exc:
         return alert(error_message(exc)), no_update, no_update
     material = result["material"]
-    message = (f"This structure was already uploaded as “{material['name']}”; it has been selected."
-               if result.get("duplicate") else f"Uploaded {material['formula']} from {filename}.")
-    return alert(message, "info" if result.get("duplicate") else "success"), \
-        [material_option(m) for m in materials], material["material_id"]
+    message = (
+        f"This structure was already uploaded as “{material['name']}”; it has been"
+        " selected."
+        if result.get("duplicate")
+        else f"Uploaded {material['formula']} from {filename}."
+    )
+    return (
+        alert(message, "info" if result.get("duplicate") else "success"),
+        [material_option(m) for m in materials],
+        material["material_id"],
+    )
 
 
 HIDDEN = {"display": "none"}
@@ -101,7 +111,11 @@ def show_material(material_id):
         return None, no_update, SHOWN
     try:
         client = session_client()
-        return material_summary(client.material(material_id)), client.material_structure(material_id), HIDDEN
+        return (
+            material_summary(client.material(material_id)),
+            client.material_structure(material_id),
+            HIDDEN,
+        )
     except AuthExpired:
         return session_expired(), no_update, SHOWN
     except ApiError as exc:
@@ -109,6 +123,7 @@ def show_material(material_id):
 
 
 # --- steps 2-5: catalog selections ------------------------------------------------
+
 
 @callback(
     Output("property-cards", "children"),
@@ -133,13 +148,30 @@ def load_program(program_id, selected_properties, selected_profile):
     except ApiError as exc:
         return [], [], alert(exc.message), [], None
     available = {p["property_id"] for p in properties}
-    kept = [p for p in (selected_properties or []) if p in available]  # clear incompatible selections
+    # clear incompatible selections
+    kept = [p for p in (selected_properties or []) if p in available]
     profile_ids = [p["profile_id"] for p in profiles]
-    profile = selected_profile if selected_profile in profile_ids else (
-        DEFAULT_PROFILE if DEFAULT_PROFILE in profile_ids else (profile_ids[0] if profile_ids else None))
-    hint = "Select one or more properties. Shared stages run once." if properties else \
-        "This program has no available properties."
-    return property_cards(properties, kept), kept, hint, profile_options(profiles), profile
+    profile = (
+        selected_profile
+        if selected_profile in profile_ids
+        else (
+            DEFAULT_PROFILE
+            if DEFAULT_PROFILE in profile_ids
+            else (profile_ids[0] if profile_ids else None)
+        )
+    )
+    hint = (
+        "Select one or more properties. Shared stages run once."
+        if properties
+        else "This program has no available properties."
+    )
+    return (
+        property_cards(properties, kept),
+        kept,
+        hint,
+        profile_options(profiles),
+        profile,
+    )
 
 
 @callback(
@@ -149,7 +181,8 @@ def load_program(program_id, selected_properties, selected_profile):
     prevent_initial_call=True,
 )
 def select_properties(values, ids):
-    """The group cards' ticks, merged into one list (load_program sets it when the cards are rebuilt)."""
+    """The group cards' ticks, merged into one list (load_program sets it when the
+    cards are rebuilt)."""
     return merge_property_values(ids or [], values or [])
 
 
@@ -170,11 +203,16 @@ def load_methods(program_id, properties, selected):
     except ApiError:
         return [], None
     ids = [m["method_id"] for m in methods]
-    value = selected if selected in ids else (DEFAULT_METHOD if DEFAULT_METHOD in ids else (ids[0] if ids else None))
+    value = (
+        selected
+        if selected in ids
+        else (DEFAULT_METHOD if DEFAULT_METHOD in ids else (ids[0] if ids else None))
+    )
     return method_options(methods), value
 
 
 # --- step 6: parameters -------------------------------------------------------------
+
 
 @callback(
     Output("parameter-form", "children"),
@@ -185,8 +223,13 @@ def load_methods(program_id, properties, selected):
 )
 def load_parameters(program_id, properties, profile_id):
     if not program_id or not properties or not profile_id:
-        return html.Div("Select a program, properties and profile to see the parameters.",
-                        className="text-muted"), None
+        return (
+            html.Div(
+                "Select a program, properties and profile to see the parameters.",
+                className="text-muted",
+            ),
+            None,
+        )
     try:
         schema = session_client().parameter_schema(program_id, properties, profile_id)
     except AuthExpired:
@@ -207,14 +250,22 @@ def collect_parameters(schema: dict | None, ids: list[dict], values: list) -> di
         if spec is None:
             continue
         if spec["type"] == "choice":
-            value = next((c["value"] for c in spec.get("choices", []) if str(c["value"]) == str(value)), value)
+            value = next(
+                (
+                    c["value"]
+                    for c in spec.get("choices", [])
+                    if str(c["value"]) == str(value)
+                ),
+                value,
+            )
         elif spec["type"] == "bool":
             value = bool(value)
         out[spec["key"]] = value
     return out
 
 
-# --- steps 7-8: workflow preview, review, submit ---------------------------------------
+# --- steps 7-8: workflow preview, review, submit --------------------------------------
+
 
 def _review_summary(payload: dict, body: dict) -> list[str]:
     request = body.get("request") or payload
@@ -245,27 +296,69 @@ def _review_summary(payload: dict, body: dict) -> list[str]:
     State({"type": "param", "key": ALL}, "value"),
     prevent_initial_call=True,
 )
-def estimate(_clicks, material_id, program_id, properties, method_id, profile_id, schema, param_ids, param_values):
-    blocked = (True, None, None, "Preview the workflow first; then confirm the summary and submit.")
-    missing = [label for label, value in (("material", material_id), ("program", program_id),
-                                          ("at least one property", properties), ("method", method_id),
-                                          ("profile", profile_id)) if not value]
+def estimate(
+    _clicks,
+    material_id,
+    program_id,
+    properties,
+    method_id,
+    profile_id,
+    schema,
+    param_ids,
+    param_values,
+):
+    blocked = (
+        True,
+        None,
+        None,
+        "Preview the workflow first; then confirm the summary and submit.",
+    )
+    missing = [
+        label
+        for label, value in (
+            ("material", material_id),
+            ("program", program_id),
+            ("at least one property", properties),
+            ("method", method_id),
+            ("profile", profile_id),
+        )
+        if not value
+    ]
     if missing:
-        return (alert("Please select: " + ", ".join(missing) + ".", "warning"), *blocked)
-    payload = {"material_id": material_id, "program_id": program_id, "properties": properties,
-               "method_id": method_id, "profile_id": profile_id,
-               "parameters": collect_parameters(schema, param_ids or [], param_values or [])}
+        return (
+            alert("Please select: " + ", ".join(missing) + ".", "warning"),
+            *blocked,
+        )
+    payload = {
+        "material_id": material_id,
+        "program_id": program_id,
+        "properties": properties,
+        "method_id": method_id,
+        "profile_id": profile_id,
+        "parameters": collect_parameters(schema, param_ids or [], param_values or []),
+    }
     try:
         body = session_client().plan_calculation(payload)
     except AuthExpired:
         return (session_expired(), *blocked)
     except ApiError as exc:
         return (alert(error_message(exc)), *blocked)
-    view = plan_view(body, _review_summary(payload, body)) if body.get("valid") else estimate_view(body)
+    view = (
+        plan_view(body, _review_summary(payload, body))
+        if body.get("valid")
+        else estimate_view(body)
+    )
     if not (body.get("valid") and body.get("submission_allowed")):
         return (view, *blocked)
-    # A fresh key per previewed request: re-clicking Submit for the same request is idempotent.
-    return view, False, payload, uuid.uuid4().hex, "Ready to submit the previewed request."
+    # A fresh key per previewed request: re-clicking Submit for the same request is
+    # idempotent.
+    return (
+        view,
+        False,
+        payload,
+        uuid.uuid4().hex,
+        "Ready to submit the previewed request.",
+    )
 
 
 @callback(
@@ -308,14 +401,25 @@ def import_material(n, db_id):
         client = session_client()
         result = client.import_materials([db_id.strip()])["results"][0]
         if not result["ok"]:
-            return alert(f"{result['db_id']}: {result.get('error')}"), no_update, no_update
+            return (
+                alert(f"{result['db_id']}: {result.get('error')}"),
+                no_update,
+                no_update,
+            )
         materials = client.list_materials().get("results", [])
     except AuthExpired:
         return session_expired(), no_update, no_update
     except ApiError as exc:
         return alert(error_message(exc)), no_update, no_update
     material = result["material"]
-    message = (f"{result['db_id']} was already imported as “{material['name']}”; it has been selected."
-               if result.get("duplicate") else f"Imported {material['formula']} from the database ({result['db_id']}).")
-    return alert(message, "info" if result.get("duplicate") else "success"), \
-        [material_option(m) for m in materials], material["material_id"]
+    message = (
+        f"{result['db_id']} was already imported as “{material['name']}”; it has been"
+        " selected."
+        if result.get("duplicate")
+        else f"Imported {material['formula']} from the database ({result['db_id']})."
+    )
+    return (
+        alert(message, "info" if result.get("duplicate") else "success"),
+        [material_option(m) for m in materials],
+        material["material_id"],
+    )

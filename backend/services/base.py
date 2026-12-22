@@ -1,14 +1,17 @@
 """Service contract.
 
-A *service* is one user-facing feature (calculations today; database exploration, a Python
-runner and others later). The request path is always
+A *service* is one user-facing feature (calculations today; database exploration, a
+Python runner and others later). The request path is always
 
-    frontend page -> REST API (the service's urlconf) -> service module -> engine -> response
+frontend page -> REST API (the service's urlconf) -> service module -> engine ->
+response
 
 A service declares, in one :class:`ServiceDescriptor`:
 
-* ``mounts``: the REST API it adds, as ``(prefix, urlconf)`` pairs mounted under ``/api/v1/``;
-* ``nav``: the frontend navigation entries it contributes (the frontend registers the pages);
+* ``mounts``: the REST API it adds, as ``(prefix, urlconf)`` pairs mounted under
+  ``/api/v1/``;
+* ``nav``: the frontend navigation entries it contributes (the frontend registers the
+  pages);
 * ``engines``: engine factories it needs (see backend/engines), registered on load;
 * ``required_role``: the lowest role that sees the service at all.
 """
@@ -31,8 +34,8 @@ class NavEntry:
 
 @dataclass(frozen=True)
 class Mount:
-    prefix: str            # e.g. "calculations/" -> /api/v1/calculations/
-    urlconf: str           # dotted module path of a urls.py
+    prefix: str  # e.g. "calculations/" -> /api/v1/calculations/
+    urlconf: str  # dotted module path of a urls.py
 
 
 @dataclass(frozen=True)

@@ -13,19 +13,35 @@ from backend.integrations.mongodb.indexes import ensure_indexes, inspect_databas
 
 
 class Command(BaseCommand):
-    help = "Inspect the MongoDB database and create application indexes (never drops anything)."
+    help = (
+        "Inspect the MongoDB database and create application indexes (never drops"
+        " anything)."
+    )
 
     def add_arguments(self, parser):
-        parser.add_argument("--dry-run", action="store_true", help="Only report what exists and what would be created.")
+        parser.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Only report what exists and what would be created.",
+        )
 
     def handle(self, *args, dry_run: bool = False, **options):
         prefix = mongo_settings().collection_prefix
         db = app_db()
         report = inspect_database(db, prefix)
-        self.stdout.write(f"Database: {report.database}  (application prefix: {prefix!r})")
-        self.stdout.write(f"Existing application collections: {report.application_collections or '-'}")
-        self.stdout.write(f"Application collections to create: {report.planned_new_collections or '-'}")
-        self.stdout.write(f"Other collections (left untouched): {report.other_collections or '-'}")
+        self.stdout.write(
+            f"Database: {report.database}  (application prefix: {prefix!r})"
+        )
+        self.stdout.write(
+            f"Existing application collections: {report.application_collections or '-'}"
+        )
+        self.stdout.write(
+            "Application collections to create:"
+            f" {report.planned_new_collections or '-'}"
+        )
+        self.stdout.write(
+            f"Other collections (left untouched): {report.other_collections or '-'}"
+        )
         if dry_run:
             self.stdout.write(self.style.WARNING("Dry run: no changes made."))
             return

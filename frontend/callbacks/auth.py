@@ -34,13 +34,15 @@ def login(_clicks, _submits, username, password):
 @callback(
     Output("global-redirect", "href"),
     Input("logout-button", "n_clicks"),
-    Input("logout-button-home", "n_clicks"),       # the landing page's header (layouts/shell.py)
+    # the landing page's header (layouts/shell.py)
+    Input("logout-button-home", "n_clicks"),
     prevent_initial_call=True,
 )
 def logout(n_clicks, n_clicks_home=None):
     if not n_clicks and not n_clicks_home:
         return no_update
-    with contextlib.suppress(ApiError):   # the session may already be invalid; clear the local one regardless
+    # the session may already be invalid; clear the local one regardless
+    with contextlib.suppress(ApiError):
         session_client().logout()
     auth_session.logout_session()
     return "/login"
@@ -63,9 +65,21 @@ def register(_clicks, name, username, company, position, password, confirm):
     if password != confirm:
         return alert("Passwords do not match.")
     try:
-        public_client().register(username=username.strip(), password=password, full_name=name.strip(),
-                                 company=(company or "").strip(), position=(position or "").strip())
+        public_client().register(
+            username=username.strip(),
+            password=password,
+            full_name=name.strip(),
+            company=(company or "").strip(),
+            position=(position or "").strip(),
+        )
     except ApiError as exc:
         return alert(error_message(exc))
-    return alert(html.Span(["Account created. ", dcc.Link("Log in now", href="/login", className="alert-link")]),
-                 "success")
+    return alert(
+        html.Span(
+            [
+                "Account created. ",
+                dcc.Link("Log in now", href="/login", className="alert-link"),
+            ]
+        ),
+        "success",
+    )

@@ -1,6 +1,6 @@
-"""Draw the landing page's hero artwork (frontend/assets/hero-wave.svg): a blue-to-cyan field with a wireframe
-wave surface, a network of atoms and bonds, soft discs and plus-sign grids. Deterministic (fixed seed), so
-re-running it gives the same file.
+"""Draw the landing page's hero artwork (frontend/assets/hero-wave.svg): a blue-to-cyan
+field with a wireframe wave surface, a network of atoms and bonds, soft discs and
+plus-sign grids. Deterministic (fixed seed), so re-running it gives the same file.
 
     python scripts/design/hero_art.py
 """
@@ -24,9 +24,11 @@ def surface(u: float, v: float) -> float:
 
 
 def project(u: float, v: float) -> tuple[float, float]:
-    """A tilted, foreshortened view of the surface: a ribbon across the banner, thicker in the middle."""
+    """A tilted, foreshortened view of the surface: a ribbon across the banner,
+    thicker in the middle."""
     x = -80 + u * (W + 160) + (v - 0.5) * 140
-    belly = 0.55 + 0.45 * math.sin(math.pi * u * 0.95 + 0.25)          # the ribbon swells and narrows
+    # the ribbon swells and narrows
+    belly = 0.55 + 0.45 * math.sin(math.pi * u * 0.95 + 0.25)
     y = 345 + (v - 0.5) * 360 * belly - surface(u, v) * 95 * (0.55 + 0.6 * belly) + 55 * math.sin(2.2 * u + 0.4)
     return x, y
 
@@ -35,10 +37,12 @@ def mesh() -> list[str]:
     nu, nv = 190, 34
     pts = [[project(i / (nu - 1), j / (nv - 1)) for i in range(nu)] for j in range(nv)]
     out = []
-    for j in range(nv):                                                    # lines along the ribbon
+    # lines along the ribbon
+    for j in range(nv):
         d = " ".join(f"{x:.0f},{y:.0f}" for x, y in pts[j])
         out.append(f'<polyline points="{d}"/>')
-    for i in range(0, nu, 2):                                              # lines across it
+    # lines across it
+    for i in range(0, nu, 2):
         d = " ".join(f"{pts[j][i][0]:.0f},{pts[j][i][1]:.0f}" for j in range(nv))
         out.append(f'<polyline points="{d}"/>')
     return out

@@ -14,7 +14,10 @@ from frontend.components.submission import material_option
 
 HIDDEN, SHOWN = {"display": "none"}, {}
 HELP = {
-    "substitute": "from = element to replace, to = new element, fraction = share of those sites (default 1).",
+    "substitute": (
+        "from = element to replace, to = new element, fraction = share of those sites"
+        " (default 1)."
+    ),
     "supercell": "na,nb,nc multiples of the cell, e.g. 2,2,2.",
     "vacancy": "from = number of the site to remove (0-based, see the summary).",
     "substitution_defect": "from = site number, to = new element.",
@@ -23,14 +26,19 @@ HELP = {
 
 
 def _numbers(text: str | None, n: int | None = None, cast=float) -> list:
-    values = [cast(v) for v in (text or "").replace(";", ",").replace(" ", ",").split(",") if v.strip()]
+    values = [
+        cast(v)
+        for v in (text or "").replace(";", ",").replace(" ", ",").split(",")
+        if v.strip()
+    ]
     if n is not None and len(values) != n:
         raise ValueError
     return values
 
 
 def make_op(kind: str, a, b, c) -> dict:
-    """An operation for the API from the three generic inputs (raises ValueError if incomplete)."""
+    """An operation for the API from the three generic inputs (raises ValueError if
+    incomplete)."""
     if kind == "substitute":
         if not a or not b:
             raise ValueError("Give the element to replace and the new element.")
@@ -55,7 +63,9 @@ def make_op(kind: str, a, b, c) -> dict:
         try:
             coords = _numbers(c, 3)
         except ValueError:
-            raise ValueError("Give the element and three fractional coordinates x,y,z.") from None
+            raise ValueError(
+                "Give the element and three fractional coordinates x,y,z."
+            ) from None
         if not b:
             raise ValueError("Give the element to add.")
         return {"type": kind, "species": b.strip(), "frac_coords": coords}
@@ -65,8 +75,9 @@ def make_op(kind: str, a, b, c) -> dict:
 def describe(op: dict) -> str:
     kind = op["type"]
     if kind == "substitute":
-        return f"Replace {op['from']} by {op['to']}" + (f" ({op['fraction']:g} of the sites)" if "fraction" in op
-                                                       else "")
+        return f"Replace {op['from']} by {op['to']}" + (
+            f" ({op['fraction']:g} of the sites)" if "fraction" in op else ""
+        )
     if kind == "supercell":
         return "Supercell " + " x ".join(str(x) for x in op["matrix"])
     if kind == "vacancy":
@@ -79,18 +90,30 @@ def describe(op: dict) -> str:
 def summary_view(summary: dict | None):
     if not summary:
         return None
-    sg = (summary.get("spacegroup") or {}).get("symbol") if isinstance(summary.get("spacegroup"), dict) else \
-        summary.get("spacegroup_symbol")
-    return html.Div([html.Strong(summary.get("formula")), html.Span(f" · {summary.get('n_sites')} sites"),
-                     html.Span(f" · {sg}" if sg else "", className="text-muted")])
+    sg = (
+        (summary.get("spacegroup") or {}).get("symbol")
+        if isinstance(summary.get("spacegroup"), dict)
+        else summary.get("spacegroup_symbol")
+    )
+    return html.Div(
+        [
+            html.Strong(summary.get("formula")),
+            html.Span(f" · {summary.get('n_sites')} sites"),
+            html.Span(f" · {sg}" if sg else "", className="text-muted"),
+        ]
+    )
 
 
-# --- editor: loading --------------------------------------------------------------------------------
+# --- editor: loading ------------------------------------------------------------------
+
 
 @callback(Output("tools-material", "options"), Input("tools-tabs", "active_tab"))
 def load_materials(_tab):
     try:
-        return [material_option(m) for m in session_client().list_materials().get("results", [])]
+        return [
+            material_option(m)
+            for m in session_client().list_materials().get("results", [])
+        ]
     except ApiError:
         return []
 
@@ -113,29 +136,44 @@ def load_structure(contents, material_id, _db, _calc, filename, db_id, calc_id):
     try:
         client = session_client()
         if trigger == "tools-upload" and contents:
-            structure = client.tools_parse(filename or "upload.cif", decode_upload(contents))["structure"]
+            structure = client.tools_parse(
+                filename or "upload.cif", decode_upload(contents)
+            )["structure"]
         elif trigger == "tools-material" and material_id:
             structure = client.material_structure(material_id)
         elif trigger == "tools-db-load" and (db_id or "").strip():
             result = client.import_materials([db_id.strip()])["results"][0]
             if not result["ok"]:
-                return no_update, no_update, alert(f"{result['db_id']}: {result.get('error')}")
+                return (
+                    no_update,
+                    no_update,
+                    alert(f"{result['db_id']}: {result.get('error')}"),
+                )
             structure = client.material_structure(result["material"]["material_id"])
         elif trigger == "tools-calc-load" and (calc_id or "").strip():
             data = client.calculation_structures(calc_id.strip())
             structure = data.get("final") or data.get("initial")
             if not structure:
-                return no_update, no_update, alert("That calculation has no structure yet.", "warning")
+                return (
+                    no_update,
+                    no_update,
+                    alert("That calculation has no structure yet.", "warning"),
+                )
         else:
             return no_update, no_update, no_update
     except AuthExpired:
         return no_update, no_update, session_expired()
     except (ApiError, ValueError) as exc:
-        return no_update, no_update, alert(error_message(exc) if isinstance(exc, ApiError) else str(exc))
+        return (
+            no_update,
+            no_update,
+            alert(error_message(exc) if isinstance(exc, ApiError) else str(exc)),
+        )
     return structure, [], None
 
 
-# --- editor: operations -----------------------------------------------------------------------------
+# --- editor: operations ---------------------------------------------------------------
+
 
 @callback(Output("tools-op-help", "children"), Input("tools-op-type", "value"))
 def op_help(kind):
@@ -168,7 +206,9 @@ def edit_ops(add, clear, kind, a, b, c, ops):
 
 @callback(Output("tools-op-list", "children"), Input("tools-ops", "data"))
 def show_ops(ops):
-    return [html.Li(describe(op)) for op in ops or []] or [html.Li("No operations yet.", className="text-muted")]
+    return [html.Li(describe(op)) for op in ops or []] or [
+        html.Li("No operations yet.", className="text-muted")
+    ]
 
 
 @callback(
@@ -184,7 +224,9 @@ def apply_ops(original, _n, ops):
     if not original:
         return None, None, no_update
     try:
-        body = session_client().tools_transform(original, ops if ctx.triggered_id == "tools-apply" else [])
+        body = session_client().tools_transform(
+            original, ops if ctx.triggered_id == "tools-apply" else []
+        )
     except AuthExpired:
         return no_update, no_update, session_expired()
     except ApiError as exc:
@@ -201,7 +243,8 @@ def preview(structure):
     return (structure, HIDDEN) if structure else (no_update, SHOWN)
 
 
-# --- editor: results --------------------------------------------------------------------------------
+# --- editor: results ------------------------------------------------------------------
+
 
 @callback(
     Output("tools-download", "data"),
@@ -245,13 +288,26 @@ def save(n, structure, name):
         return alert(error_message(exc))
     m = body["material"]
     verb = "is already one of your materials" if body["duplicate"] else "was saved"
-    return alert(["“", m["name"], f"” {verb}. ", dcc.Link("Use it in a calculation", href="/submit")], "success")
+    return alert(
+        [
+            "“",
+            m["name"],
+            f"” {verb}. ",
+            dcc.Link("Use it in a calculation", href="/submit"),
+        ],
+        "success",
+    )
 
 
-# --- plotter ----------------------------------------------------------------------------------------
+# --- plotter --------------------------------------------------------------------------
+
 
 def plot_view(kind: str, data: dict, title: str):
-    builders = {"band_structure": band_structure_view, "dos": dos_view, "phonons": phonon_view}
+    builders = {
+        "band_structure": band_structure_view,
+        "dos": dos_view,
+        "phonons": phonon_view,
+    }
     return card(title, builders[kind](data))
 
 
@@ -269,18 +325,35 @@ def plot(contents, _n, filename, calc_id):
         client = session_client()
         if ctx.triggered_id == "plot-upload" and contents:
             body = client.tools_plot(decode_upload(contents))
-            return plot_view(body["kind"], body["data"], filename or "Uploaded file"), None
+            return (
+                plot_view(body["kind"], body["data"], filename or "Uploaded file"),
+                None,
+            )
         if ctx.triggered_id == "plot-calc-load" and (calc_id or "").strip():
             views = []
             for kind in ("band_structure", "dos", "phonons"):
                 for item in client.calculation_result(calc_id.strip(), kind):
                     if item.get("data"):
-                        views.append(plot_view(kind, item["data"], f"{kind.replace('_', ' ').capitalize()} · "
-                                                                   f"{item.get('stage_label') or item['stage']}"))
-            return (views or html.Div("This calculation has no band structure, DOS or phonon results yet.",
-                                      className="text-muted")), None
+                        views.append(
+                            plot_view(
+                                kind,
+                                item["data"],
+                                f"{kind.replace('_', ' ').capitalize()} · "
+                                f"{item.get('stage_label') or item['stage']}",
+                            )
+                        )
+            return (
+                views
+                or html.Div(
+                    "This calculation has no band structure, DOS or phonon results"
+                    " yet.",
+                    className="text-muted",
+                )
+            ), None
     except AuthExpired:
         return no_update, session_expired()
     except (ApiError, ValueError) as exc:
-        return no_update, alert(error_message(exc) if isinstance(exc, ApiError) else str(exc))
+        return no_update, alert(
+            error_message(exc) if isinstance(exc, ApiError) else str(exc)
+        )
     return no_update, no_update

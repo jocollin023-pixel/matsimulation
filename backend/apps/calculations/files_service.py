@@ -30,14 +30,75 @@ from backend.apps.calculations.submission_service import _gateway
 logger = logging.getLogger(__name__)
 
 CATEGORY_RULES: list[tuple[str, tuple[str, ...]]] = [
-    ("log", ("*.log", "*.err", "*.error", "std_err*", "std_out*", "queue.out", "queue.err", "custodian.json",
-             "jfremote_*", "FW_*", "*.out.txt", "OSZICAR*")),
-    ("restart", ("WAVECAR*", "CHGCAR*", "CHG", "CHG.*", "WAVEDER*", "*.wfn", "*_WFK*", "*_DEN*", "*restart*",
-                 "*.bak", "*.h5")),
-    ("input", ("INCAR*", "KPOINTS*", "POSCAR*", "*.inp", "control.in*", "geometry.in*", "run.abi*", "*.abi",
-               "*.files", "inputs.json*", "MPRelaxSet*")),
-    ("output", ("OUTCAR*", "vasprun.xml*", "CONTCAR*", "*.out", "aims.out*", "run.abo*", "*.abo", "DOSCAR*",
-                "EIGENVAL*", "PROCAR*", "*.xyz", "*.cif", "*.traj", "*.pdos", "*bands*")),
+    (
+        "log",
+        (
+            "*.log",
+            "*.err",
+            "*.error",
+            "std_err*",
+            "std_out*",
+            "queue.out",
+            "queue.err",
+            "custodian.json",
+            "jfremote_*",
+            "FW_*",
+            "*.out.txt",
+            "OSZICAR*",
+        ),
+    ),
+    (
+        "restart",
+        (
+            "WAVECAR*",
+            "CHGCAR*",
+            "CHG",
+            "CHG.*",
+            "WAVEDER*",
+            "*.wfn",
+            "*_WFK*",
+            "*_DEN*",
+            "*restart*",
+            "*.bak",
+            "*.h5",
+        ),
+    ),
+    (
+        "input",
+        (
+            "INCAR*",
+            "KPOINTS*",
+            "POSCAR*",
+            "*.inp",
+            "control.in*",
+            "geometry.in*",
+            "run.abi*",
+            "*.abi",
+            "*.files",
+            "inputs.json*",
+            "MPRelaxSet*",
+        ),
+    ),
+    (
+        "output",
+        (
+            "OUTCAR*",
+            "vasprun.xml*",
+            "CONTCAR*",
+            "*.out",
+            "aims.out*",
+            "run.abo*",
+            "*.abo",
+            "DOSCAR*",
+            "EIGENVAL*",
+            "PROCAR*",
+            "*.xyz",
+            "*.cif",
+            "*.traj",
+            "*.pdos",
+            "*bands*",
+        ),
+    ),
     ("parsed", ("*.json", "*.json.gz", "*.yaml", "*.yml")),
 ]
 
@@ -53,12 +114,19 @@ class JobFile:
     size: int
     modified: float
     category: str
-    path: Path            # server path, never serialized
+    path: Path  # server path, never serialized
 
     def public(self) -> dict:
-        return {"file_id": self.file_id, "name": self.relpath, "size": self.size, "modified": self.modified,
-                "category": self.category, "stage": self.stage, "job_name": self.job_name,
-                "job_index": self.job_index}
+        return {
+            "file_id": self.file_id,
+            "name": self.relpath,
+            "size": self.size,
+            "modified": self.modified,
+            "category": self.category,
+            "stage": self.stage,
+            "job_name": self.job_name,
+            "job_index": self.job_index,
+        }
 
 
 def _cfg() -> dict:
@@ -73,7 +141,10 @@ def _denied(name: str) -> bool:
 def category_of(name: str) -> str:
     base = Path(name).name
     for category, patterns in CATEGORY_RULES:
-        if any(fnmatch.fnmatch(base, p) or fnmatch.fnmatch(base.lower(), p.lower()) for p in patterns):
+        if any(
+            fnmatch.fnmatch(base, p) or fnmatch.fnmatch(base.lower(), p.lower())
+            for p in patterns
+        ):
             return category
     return "other"
 
@@ -84,7 +155,10 @@ def allowed_roots() -> list[Path]:
         try:
             roots = _gateway().worker_roots()
         except Exception:  # noqa: BLE001
-            logger.warning("Could not read the worker directories from jobflow-remote", exc_info=True)
+            logger.warning(
+                "Could not read the worker directories from jobflow-remote",
+                exc_info=True,
+            )
             roots = []
     out = []
     for root in roots:
@@ -110,7 +184,11 @@ def _walk(run_dir: Path, roots: list[Path]):
     for current, dirs, files in os.walk(run_dir, followlinks=False):
         here = Path(current)
         depth = len(here.relative_to(run_dir).parts)
-        dirs[:] = [d for d in sorted(dirs) if depth + 1 < max_depth and not _denied(d) and not d.startswith(".")]
+        dirs[:] = [
+            d
+            for d in sorted(dirs)
+            if depth + 1 < max_depth and not _denied(d) and not d.startswith(".")
+        ]
         for name in sorted(files):
             if _denied(name) or name.startswith("."):
                 continue
@@ -118,7 +196,7 @@ def _walk(run_dir: Path, roots: list[Path]):
             try:
                 resolved = path.resolve()
                 if not _inside(resolved, roots) or not resolved.is_file():
-                    continue            # e.g. a symlink pointing outside the work directories
+                    continue  # e.g. a symlink pointing outside the work directories
                 stat = resolved.stat()
             except OSError:
                 continue
@@ -132,7 +210,11 @@ def list_files(doc: dict) -> dict:
     """Files of every job of the calculation, grouped by stage order."""
     roots = allowed_roots()
     if not roots:
-        return {"available": False, "reason": "No job directories are configured for file access.", "files": []}
+        return {
+            "available": False,
+            "reason": "No job directories are configured for file access.",
+            "files": [],
+        }
     files: list[JobFile] = []
     missing = 0
     for stage in doc.get("stages") or []:
@@ -149,15 +231,32 @@ def list_files(doc: dict) -> dict:
                 missing += 1
                 continue
             for relpath, path, stat in _walk(resolved, roots):
-                files.append(JobFile(
-                    file_id=file_id(doc["calculation_id"], job["uuid"], job.get("index") or 1, relpath),
-                    job_uuid=job["uuid"], job_index=job.get("index") or 1, job_name=job.get("name") or "",
-                    stage=stage["key"], relpath=relpath, size=stat.st_size, modified=stat.st_mtime,
-                    category=category_of(relpath), path=path))
+                files.append(
+                    JobFile(
+                        file_id=file_id(
+                            doc["calculation_id"],
+                            job["uuid"],
+                            job.get("index") or 1,
+                            relpath,
+                        ),
+                        job_uuid=job["uuid"],
+                        job_index=job.get("index") or 1,
+                        job_name=job.get("name") or "",
+                        stage=stage["key"],
+                        relpath=relpath,
+                        size=stat.st_size,
+                        modified=stat.st_mtime,
+                        category=category_of(relpath),
+                        path=path,
+                    )
+                )
     result = {"available": True, "files": files}
     if missing:
-        result["note"] = f"{missing} job director{'y is' if missing == 1 else 'ies are'} not accessible from the " \
-                         "web server (not created yet, cleaned up, or on another file system)."
+        result["note"] = (
+            f"{missing} job director{'y is' if missing == 1 else 'ies are'} not"
+            " accessible from the web server (not created yet, cleaned up, or on"
+            " another file system)."
+        )
     return result
 
 

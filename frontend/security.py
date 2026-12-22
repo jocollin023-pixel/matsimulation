@@ -25,11 +25,13 @@ CSRF_COOKIE = "_csrf_token"
 CSRF_HEADER = "X-CSRFToken"
 SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 
-# "/" is the public landing page for visitors (pages/dashboard.py shows it when logged out).
+# "/" is the public landing page for visitors (pages/dashboard.py shows it when logged
+# out).
 PUBLIC_PATHS = frozenset({"/", "/login", "/register", "/healthz"})
 _FRAMEWORK_PREFIXES = ("/_dash", "/_reload", "/_favicon", "/assets/")
-# Request body limits: 5 MB for everyone (MAX_CONTENT_LENGTH); logged-in users may send more, because a
-# Python Lab upload (up to PYLAB_MAX_UPLOAD_MB, 20 MB by default) travels base64-encoded in one Dash request.
+# Request body limits: 5 MB for everyone (MAX_CONTENT_LENGTH); logged-in users may send
+# more, because a Python Lab upload (up to PYLAB_MAX_UPLOAD_MB, 20 MB by default)
+# travels base64-encoded in one Dash request.
 LOGGED_IN_MAX_REQUEST_BYTES = 32 * 1024 * 1024
 
 
@@ -49,7 +51,9 @@ def _origin_allowed(settings: FrontendSettings) -> bool:
         origin = _origin_of(referer)
     if not origin or origin == "null":
         return False
-    allowed = {o.lower() for o in settings.allowed_origins} or {request.host_url.rstrip("/").lower()}
+    allowed = {o.lower() for o in settings.allowed_origins} or {
+        request.host_url.rstrip("/").lower()
+    }
     return origin.rstrip("/").lower() in allowed
 
 
@@ -103,10 +107,17 @@ def init_security(server: Flask, settings: FrontendSettings) -> None:
             session["csrf"] = token
         if request.cookies.get(CSRF_COOKIE) != token:
             # Readable by JS on purpose (double-submit); it is not a credential.
-            response.set_cookie(CSRF_COOKIE, token, secure=settings.session_cookie_secure,
-                                httponly=False, samesite="Lax", path="/")
+            response.set_cookie(
+                CSRF_COOKIE,
+                token,
+                secure=settings.session_cookie_secure,
+                httponly=False,
+                samesite="Lax",
+                path="/",
+            )
         response.headers.setdefault("X-Frame-Options", "DENY")
-        # The platform is never framed (also not by the lab origin, where user code runs).
+        # The platform is never framed (also not by the lab origin, where user code
+        # runs).
         response.headers.setdefault("Content-Security-Policy", "frame-ancestors 'none'")
         response.headers.setdefault("X-Content-Type-Options", "nosniff")
         response.headers.setdefault("Referrer-Policy", "same-origin")

@@ -1,7 +1,8 @@
 """In-memory example :class:`~backend.engines.base.TaskEngine` (tests and docs only).
 
-It "runs" a task instantly and returns the payload's ``message`` upper-cased. It exists to show
-the TaskEngine contract end to end; see docs/project overview/adding-a-service.md.
+It "runs" a task instantly and returns the payload's ``message`` upper-cased. It exists
+to show the TaskEngine contract end to end; see docs/project
+overview/adding-a-service.md.
 """
 
 from __future__ import annotations
@@ -31,7 +32,9 @@ class EchoEngine:
         with self._lock:
             message = payload.get("message")
             if not isinstance(message, str):
-                self._tasks[handle] = TaskStatus(handle, TaskState.FAILED, error="'message' must be a string.")
+                self._tasks[handle] = TaskStatus(
+                    handle, TaskState.FAILED, error="'message' must be a string."
+                )
             else:
                 self._results[handle] = {"echo": message.upper()}
                 self._tasks[handle] = TaskStatus(handle, TaskState.COMPLETED)

@@ -12,30 +12,42 @@ def _data(request) -> dict:
 
 
 class ProjectListView(APIView):
-    """GET: the user's projects with job counts. POST {name, description?}: create one."""
+    """GET: the user's projects with job counts. POST {name, description?}: create
+    one."""
 
     def get(self, request):
         return Response({"results": svc.list_projects(request.user)})
 
     def post(self, request):
-        return Response({"project": svc.create(request.user, _data(request))}, status=status.HTTP_201_CREATED)
+        return Response(
+            {"project": svc.create(request.user, _data(request))},
+            status=status.HTTP_201_CREATED,
+        )
 
 
 class ProjectDetailView(APIView):
-    """GET, PATCH {name?, description?}, DELETE (its jobs move to the default project)."""
+    """GET, PATCH {name?, description?}, DELETE (its jobs move to the default
+    project)."""
 
     def get(self, request, project_id: str):
         return Response({"project": svc.detail(request.user, project_id)})
 
     def patch(self, request, project_id: str):
-        return Response({"project": svc.update(request.user, project_id, _data(request))})
+        return Response(
+            {"project": svc.update(request.user, project_id, _data(request))}
+        )
 
     def delete(self, request, project_id: str):
         return Response(svc.delete(request.user, project_id))
 
 
 class ProjectJobsView(APIView):
-    """POST {calculation_ids: [...]}: move the user's own calculations into the project."""
+    """POST {calculation_ids: [...]}: move the user's own calculations into the
+    project."""
 
     def post(self, request, project_id: str):
-        return Response(svc.move_jobs(request.user, project_id, _data(request).get("calculation_ids")))
+        return Response(
+            svc.move_jobs(
+                request.user, project_id, _data(request).get("calculation_ids")
+            )
+        )

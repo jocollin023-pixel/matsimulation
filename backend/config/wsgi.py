@@ -1,4 +1,5 @@
-"""WSGI entry point, e.g. ``gunicorn backend.config.wsgi:application`` from the project root."""
+"""WSGI entry point, e.g. ``gunicorn backend.config.wsgi:application`` from the
+project root."""
 
 import os
 

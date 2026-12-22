@@ -33,7 +33,9 @@ def check_password_rules(password: str, username: str, full_name: str) -> None:
     try:
         validate_new_password(password, username=username, full_name=full_name)
     except ValidationError as exc:
-        raise CommandError(" ".join(str(m) for msgs in exc.detail.values() for m in msgs)) from exc
+        raise CommandError(
+            " ".join(str(m) for msgs in exc.detail.values() for m in msgs)
+        ) from exc
 
 
 class Command(BaseCommand):
@@ -45,23 +47,52 @@ class Command(BaseCommand):
         parser.add_argument("--company", default="")
         parser.add_argument("--position", default="")
 
-    def handle(self, *args, username: str, full_name: str, company: str, position: str, **options):
+    def handle(
+        self,
+        *args,
+        username: str,
+        full_name: str,
+        company: str,
+        position: str,
+        **options,
+    ):
         users = UserRepository()
         audit = AuditLog()
         existing = users.get_by_username(username)
         if existing:
             users.set_role(existing.id, UserRole.ADMIN)
-            audit.record("user.role_changed", actor_id=None, target_type="user", target_id=existing.id,
-                         details={"role": "admin", "via": "create_admin command"})
-            self.stdout.write(self.style.SUCCESS(f"Promoted {existing.username} to administrator."))
+            audit.record(
+                "user.role_changed",
+                actor_id=None,
+                target_type="user",
+                target_id=existing.id,
+                details={"role": "admin", "via": "create_admin command"},
+            )
+            self.stdout.write(
+                self.style.SUCCESS(f"Promoted {existing.username} to administrator.")
+            )
             return
 
         if not is_valid_username(username):
-            raise CommandError("Invalid username: 3-32 letters, digits, '.', '_' or '-'.")
+            raise CommandError(
+                "Invalid username: 3-32 letters, digits, '.', '_' or '-'."
+            )
         password = read_new_password()
         check_password_rules(password, username, full_name)
-        user = users.create(username=username, password_hash=make_password(password), full_name=full_name,
-                            company=company, position=position, role=UserRole.ADMIN, status=AccountStatus.ACTIVE)
-        audit.record("user.created", actor_id=None, target_type="user", target_id=user.id,
-                     details={"role": "admin", "via": "create_admin command"})
+        user = users.create(
+            username=username,
+            password_hash=make_password(password),
+            full_name=full_name,
+            company=company,
+            position=position,
+            role=UserRole.ADMIN,
+            status=AccountStatus.ACTIVE,
+        )
+        audit.record(
+            "user.created",
+            actor_id=None,
+            target_type="user",
+            target_id=user.id,
+            details={"role": "admin", "via": "create_admin command"},
+        )
         self.stdout.write(self.style.SUCCESS(f"Created administrator {user.username}."))

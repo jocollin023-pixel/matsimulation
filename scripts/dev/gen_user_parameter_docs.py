@@ -1,11 +1,14 @@
-"""Generate the user documentation of every program's input parameters from the catalog code.
+"""Generate the user documentation of every program's input parameters from the catalog
+code.
 
-    .venv-backend/bin/python scripts/dev/gen_user_parameter_docs.py      # writes docs/user/parameters/*.md
+.venv-backend/bin/python scripts/dev/gen_user_parameter_docs.py      # writes
+docs/user/parameters/*.md
 
-The catalog modules (backend/engines/workflow/adapters/<program>/catalog.py) are the single source of the
-parameters, profiles, methods and properties a user sees on the Submit page, so the pages are generated rather
-than written by hand. Re-run after changing a catalog. Administrators can still edit the live catalog (Catalog
-admin page); these pages describe the code defaults.
+The catalog modules (backend/engines/workflow/adapters/<program>/catalog.py) are the
+single source of the parameters, profiles, methods and properties a user sees on the
+Submit page, so the pages are generated rather than written by hand. Re-run after
+changing a catalog. Administrators can still edit the live catalog (Catalog admin page);
+these pages describe the code defaults.
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ def _catalogs():
     from backend.engines.workflow.adapters.lammps import catalog as lammps
     from backend.engines.workflow.adapters.qe import catalog as qe
     from backend.engines.workflow.adapters.vasp import catalog as vasp
+
     return [qe, abinit, cp2k, vasp, aims, forcefields, lammps]
 
 
@@ -42,8 +46,14 @@ def _cell(value) -> str:
 
 def _range(p: dict) -> str:
     if p.get("choices"):
-        return ", ".join(f"`{c['value']}` ({c.get('label', c['value'])})" if isinstance(c, dict) else f"`{c}`"
-                         for c in p["choices"])
+        return ", ".join(
+            (
+                f"`{c['value']}` ({c.get('label', c['value'])})"
+                if isinstance(c, dict)
+                else f"`{c}`"
+            )
+            for c in p["choices"]
+        )
     lo, hi = p.get("min"), p.get("max")
     if lo is None and hi is None:
         return ""
@@ -61,74 +71,142 @@ def program_page(cat) -> str:
     prog = cat.PROGRAM
     names = {p["property_id"]: p.get("name", p["property_id"]) for p in cat.PROPERTIES}
     params = prog.get("parameter_schema") or []
-    lines = [f"# {prog['name']}: properties, methods and input parameters", "",
-             f"> Generated from `backend/engines/workflow/adapters/{cat.PROGRAM_ID}/catalog.py` by "
-             "`scripts/dev/gen_user_parameter_docs.py`. Do not edit by hand.", "",
-             prog.get("description", ""), "",
-             f"Installed program: {prog.get('version_info', '')}", ""]
+    lines = [
+        f"# {prog['name']}: properties, methods and input parameters",
+        "",
+        (
+            "> Generated from"
+            f" `backend/engines/workflow/adapters/{cat.PROGRAM_ID}/catalog.py` by"
+            " `scripts/dev/gen_user_parameter_docs.py`. Do not edit by hand."
+        ),
+        "",
+        prog.get("description", ""),
+        "",
+        f"Installed program: {prog.get('version_info', '')}",
+        "",
+    ]
     limit = (prog.get("resource_constraints") or {}).get("max_sites")
     if limit:
         lines += [f"Structures are limited to {limit} atoms for this program.", ""]
 
-    lines += ["## Properties", "",
-              "Each property is one or more workflow stages. Stages shared by several selected properties (for "
-              "example the relaxation) run only once. A property in status `testing` can only be run by "
-              "administrators, as a test calculation, until it is validated on this cluster.", "",
-              "| Property | What it computes | Stages | Relaxation first | Status |", "|---|---|---|---|---|"]
+    lines += [
+        "## Properties",
+        "",
+        (
+            "Each property is one or more workflow stages. Stages shared by several"
+            " selected properties (for example the relaxation) run only once. A"
+            " property in status `testing` can only be run by administrators, as a test"
+            " calculation, until it is validated on this cluster."
+        ),
+        "",
+        "| Property | What it computes | Stages | Relaxation first | Status |",
+        "|---|---|---|---|---|",
+    ]
     for p in cat.PROPERTIES:
-        lines.append(f"| **{_cell(p.get('name'))}** (`{p['property_id']}`) | {_cell(p.get('description'))} | "
-                     f"{_cell(p.get('stages'))} | {_cell(p.get('relaxation'))} | {_cell(p.get('validation_status'))} |")
+        lines.append(
+            f"| **{_cell(p.get('name'))}** (`{p['property_id']}`) |"
+            f" {_cell(p.get('description'))} | {_cell(p.get('stages'))} |"
+            f" {_cell(p.get('relaxation'))} | {_cell(p.get('validation_status'))} |"
+        )
 
-    lines += ["", "## Methods (exchange-correlation and pseudopotentials)", "",
-              "| Method | Category | Description | Relative cost |", "|---|---|---|---|"]
+    lines += [
+        "",
+        "## Methods (exchange-correlation and pseudopotentials)",
+        "",
+        "| Method | Category | Description | Relative cost |",
+        "|---|---|---|---|",
+    ]
     for m in cat.METHODS:
-        lines.append(f"| **{_cell(m.get('name'))}** (`{m['method_id']}`) | {_cell(m.get('category'))} | "
-                     f"{_cell(m.get('description'))} | ×{_cell(m.get('cost_factor', 1.0))} |")
+        lines.append(
+            f"| **{_cell(m.get('name'))}** (`{m['method_id']}`) |"
+            f" {_cell(m.get('category'))} | {_cell(m.get('description'))} |"
+            f" ×{_cell(m.get('cost_factor', 1.0))} |"
+        )
 
     profiles = {p["profile_id"]: p for p in cat.PROFILES}
     shown = [pid for pid in PROFILE_ORDER if pid in profiles]
-    keys = sorted({k for pid in shown for k in profiles[pid].get("defaults", {})},
-                  key=lambda k: next((i for i, p in enumerate(params) if p["key"] == k), 999))
+    keys = sorted(
+        {k for pid in shown for k in profiles[pid].get("defaults", {})},
+        key=lambda k: next((i for i, p in enumerate(params) if p["key"] == k), 999),
+    )
     labels = {p["key"]: p.get("label", p["key"]) for p in params}
-    lines += ["", "## Profiles", "",
-              "A profile sets every parameter at once. Only the **Custom** profile lets you change single "
-              "parameters (it starts from Standard).", "",
-              "| Parameter | " + " | ".join(profiles[pid]["name"] for pid in shown) + " |",
-              "|---|" + "---|" * len(shown)]
+    lines += [
+        "",
+        "## Profiles",
+        "",
+        (
+            "A profile sets every parameter at once. Only the **Custom** profile lets"
+            " you change single parameters (it starts from Standard)."
+        ),
+        "",
+        "| Parameter | " + " | ".join(profiles[pid]["name"] for pid in shown) + " |",
+        "|---|" + "---|" * len(shown),
+    ]
     for k in keys:
-        lines.append(f"| {_cell(labels.get(k, k))} (`{k}`) | "
-                     + " | ".join(_cell(profiles[pid].get("defaults", {}).get(k)) for pid in shown) + " |")
+        lines.append(
+            f"| {_cell(labels.get(k, k))} (`{k}`) | "
+            + " | ".join(
+                _cell(profiles[pid].get("defaults", {}).get(k)) for pid in shown
+            )
+            + " |"
+        )
 
-    lines += ["", "## Parameters", "",
-              "*Keyword* is the name in the program's own input file (empty when the platform uses the value "
-              "itself, for example to build the k-point mesh). *Advanced* parameters are folded away on the "
-              "Submit page.", ""]
+    lines += [
+        "",
+        "## Parameters",
+        "",
+        (
+            "*Keyword* is the name in the program's own input file (empty when the"
+            " platform uses the value itself, for example to build the k-point mesh)."
+            " *Advanced* parameters are folded away on the Submit page."
+        ),
+        "",
+    ]
     for adv in (False, True):
         group = [p for p in params if bool(p.get("advanced")) == adv]
         if not group:
             continue
-        lines += [f"### {'Advanced' if adv else 'Main'} parameters", "",
-                  "| Parameter | Keyword | Type / unit | Allowed | Default | Recommended | Used for | Meaning |",
-                  "|---|---|---|---|---|---|---|---|"]
+        lines += [
+            f"### {'Advanced' if adv else 'Main'} parameters",
+            "",
+            (
+                "| Parameter | Keyword | Type / unit | Allowed | Default | Recommended"
+                " | Used for | Meaning |"
+            ),
+            "|---|---|---|---|---|---|---|---|",
+        ]
         for p in group:
             kind = _cell(p.get("type")) + (f" ({p['unit']})" if p.get("unit") else "")
-            lines.append(f"| **{_cell(p.get('label'))}** (`{p['key']}`) | {_cell(p.get('program_key'))} | {kind} | "
-                         f"{_cell(_range(p))} | {_cell(p.get('default'))} | {_cell(p.get('recommended'))} | "
-                         f"{_cell(_applies(p, names))} | {_cell(p.get('description'))} |")
+            lines.append(
+                f"| **{_cell(p.get('label'))}** (`{p['key']}`) |"
+                f" {_cell(p.get('program_key'))} | {kind} | {_cell(_range(p))} |"
+                f" {_cell(p.get('default'))} | {_cell(p.get('recommended'))} |"
+                f" {_cell(_applies(p, names))} | {_cell(p.get('description'))} |"
+            )
         lines.append("")
     return "\n".join(lines).rstrip() + "\n"
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    index = ["# Input parameters per program", "",
-             "> Generated by `scripts/dev/gen_user_parameter_docs.py` from the catalog code.", "",
-             "| Program | Properties | Methods | Parameters |", "|---|---|---|---|"]
+    index = [
+        "# Input parameters per program",
+        "",
+        (
+            "> Generated by `scripts/dev/gen_user_parameter_docs.py` from the catalog"
+            " code."
+        ),
+        "",
+        "| Program | Properties | Methods | Parameters |",
+        "|---|---|---|---|",
+    ]
     for cat in _catalogs():
         page = OUT / f"{cat.PROGRAM_ID}.md"
         page.write_text(program_page(cat))
-        index.append(f"| [{cat.PROGRAM['name']}]({page.name}) | {len(cat.PROPERTIES)} | {len(cat.METHODS)} | "
-                     f"{len(cat.PROGRAM.get('parameter_schema') or [])} |")
+        index.append(
+            f"| [{cat.PROGRAM['name']}]({page.name}) | {len(cat.PROPERTIES)} |"
+            f" {len(cat.METHODS)} | {len(cat.PROGRAM.get('parameter_schema') or [])} |"
+        )
         print(page)
     (OUT / "README.md").write_text("\n".join(index) + "\n")
 
