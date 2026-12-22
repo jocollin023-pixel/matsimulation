@@ -49,12 +49,19 @@ def test_inline_retry_and_cancel(logged_in, fake_api, monkeypatch):
     http = fake_api({("POST", "/calculations/calc-f/retry/"): (200, {"calculation": {"status": "queued"}}),
                      ("POST", "/calculations/calc-r/cancel/"): (409, {"error": {"code": "action_not_allowed",
                                                                                 "message": "Too late."}})}, cb)
-    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "job-retry", "id": "calc-f"}})())
+    def fake_ctx(kind, calc_id, value):
+        return type("Ctx", (), {"triggered_id": {"type": kind, "id": calc_id},
+                                "triggered": [{"prop_id": "x.n_clicks", "value": value}]})()
+
+    monkeypatch.setattr(cb, "ctx", fake_ctx("job-retry", "calc-f", 1))
     alert_, version = cb.job_action([None], [1], 0)
     assert "resubmitted" in _render(alert_) and version == 1
-    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": {"type": "job-cancel", "id": "calc-r"}})())
+    monkeypatch.setattr(cb, "ctx", fake_ctx("job-cancel", "calc-r", 1))
     alert_, version = cb.job_action([1], [0], 1)
     assert "Too late." in _render(alert_) and version == 2
+    # a re-rendered row fires the callback without a click: nothing may happen to it
+    monkeypatch.setattr(cb, "ctx", fake_ctx("job-cancel", "calc-f", None))
+    assert cb.job_action([1, None], [0, 0], 2) == (cb.no_update, cb.no_update)
     assert [c[0] for c in http.calls] == ["POST", "POST"]
 
 
