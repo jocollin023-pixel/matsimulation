@@ -170,8 +170,10 @@ def test_collect_then_predict_drives_the_estimate(tmp_path, catalog):
         resource_usage.collect({**doc, "calculation_id": f"c{i}", "workflow": {"compute_jobs": [f"j{i}"]}},
                                {"static": [{"uuid": f"j{i}", "index": 1, "name": "static", "state": "COMPLETED",
                                             "start_time": start, "end_time": start + timedelta(minutes=30)}]})
-    assert resource_usage.collect({**doc, "usage_recorded": ["j0:1"], "workflow": {"compute_jobs": ["j0"]}},
-                                  {"static": [{"uuid": "j0", "index": 1, "state": "COMPLETED"}]}) == []
+    end = start + timedelta(minutes=30)
+    recorded = [resource_usage.record_key({"uuid": "j0", "index": 1, "end_time": end})]
+    assert resource_usage.collect({**doc, "usage_recorded": recorded, "workflow": {"compute_jobs": ["j0"]}},
+                                  {"static": [{"uuid": "j0", "index": 1, "state": "COMPLETED", "end_time": end}]}) == []
     try:
         stage = next(s for s in adapter.estimate(request, limits).stages if s.key == "static")
         assert stage.basis.startswith("measured") and stage.samples == 3
@@ -193,3 +195,51 @@ def test_estimate_falls_back_to_catalog_defaults_without_measurements():
         assert estimation.predict("qe", "static", None, {"sites": 1}) is None
     finally:
         estimation.set_predictor(None)
+
+
+def test_a_rerun_of_the_same_job_is_a_new_record():
+    from datetime import timedelta
+
+    from backend.apps.calculations import resource_usage
+
+    first = utc_now()
+    key = resource_usage.record_key
+    assert key({"uuid": "j", "index": 1, "end_time": first}) != key({"uuid": "j", "index": 1,
+                                                                     "end_time": first + timedelta(minutes=5)})
+    assert key({"uuid": "j", "index": 1}) == "j:1@-"
+
+
+def test_retry_doubles_the_time_limit_of_jobs_that_ran_out_of_time(setup, gateway, tmp_path, monkeypatch):
+    """A job killed at its Slurm time limit (elapsed ≈ limit in mpp_usage.json) gets twice the limit on retry;
+    a job that failed early keeps its limit."""
+    from django.conf import settings
+
+    from .helpers import req, submitted
+
+    client, _, mid = setup
+    monkeypatch.setitem(settings.RESULTS, "FILE_ROOTS", [])
+    gateway.roots = [str(tmp_path)]
+    calc = submitted(client, req(mid, ["static"], profile="custom", relax_first=False))
+    flow = gateway.only_flow()
+    (uuid, index), limit = next(iter(gateway.time_limits.items()))
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "mpp_usage.json").write_text(json.dumps({"elapsed_s": limit - 2, "cpu_s": 10, "peak_memory_mb": 100,
+                                                    "nodes": 1, "cpus_per_node": 4}))
+    gateway.set_output(flow, lambda j: j.uuid == uuid, {}, run_dir=run)
+    gateway.set_jobs(flow, lambda j: True, "FAILED", error="killed")
+    gateway.set_flow(flow, "FAILED")
+    cid = calc["calculation_id"]
+    assert client.get(f"/api/v1/calculations/{cid}/").json()["calculation"]["outcome"] == "walltime_exceeded"
+    assert client.post(f"/api/v1/calculations/{cid}/retry/", format="json").status_code == 200
+    cap = int(settings.CLUSTER_LIMITS["MAX_WALLTIME_HOURS"] * 3600)
+    assert gateway.time_limits[(uuid, index)] == min(cap, 2 * limit)
+
+
+def test_custodian_output_validation_is_not_an_input_error():
+    from backend.engines.workflow.status import classify_failure
+    from shared.enums import ScientificOutcome
+
+    msg = "custodian.custodian.ValidationError: Validation failed: Cp2kOutputValidator"
+    assert classify_failure([msg]) == ScientificOutcome.EXECUTION_ERROR
+    assert classify_failure(["pydantic ValidationError: invalid input"]) == ScientificOutcome.INPUT_ERROR

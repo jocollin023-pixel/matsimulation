@@ -47,7 +47,9 @@ def refresh_jobs(status, search, page, _n, _version, project=None):
 )
 def job_action(cancel_clicks, retry_clicks, version):
     trigger = ctx.triggered_id
-    if not isinstance(trigger, dict) or not (any(cancel_clicks or []) or any(retry_clicks or [])):
+    # Act only on a real click of the button that fired. Re-rendering the table recreates the buttons, and
+    # Dash then fires this callback for them; checking "any button was clicked" would act on the wrong row.
+    if not isinstance(trigger, dict) or not ctx.triggered or not ctx.triggered[0].get("value"):
         return no_update, no_update
     calc_id = trigger["id"]
     try:

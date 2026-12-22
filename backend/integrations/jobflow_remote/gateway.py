@@ -68,6 +68,8 @@ class WorkflowGateway(Protocol):
     def jobs(self, flow_uuid: str) -> list[JobStatus]: ...
     def stop(self, flow_uuid: str) -> list[str]: ...
     def retry_failed(self, flow_uuid: str) -> list[str]: ...
+    def time_limit(self, uuid: str, index: int) -> int | None: ...
+    def set_time_limit(self, uuid: str, index: int, seconds: int) -> bool: ...
     def job_output(self, uuid: str, index: int) -> Any: ...
     def worker_roots(self) -> list[str]: ...
 
@@ -157,6 +159,32 @@ class JobflowRemoteGateway:
                                              raise_on_error=False)
         rerun = self.controller.rerun_jobs(flow_ids=[flow_uuid], states=[JobState.FAILED], raise_on_error=False)
         return [*retried, *rerun]
+
+    def _resources(self, uuid: str, index: int) -> dict | None:
+        doc = self.controller.get_job_doc(job_id=uuid, job_index=index)
+        if doc is None or doc.resources is None:
+            return None
+        res = doc.resources
+        return dict(res.as_dict() if hasattr(res, "as_dict") else res)
+
+    def time_limit(self, uuid: str, index: int) -> int | None:
+        """The Slurm time limit (seconds) the job was queued with."""
+        res = self._resources(uuid, index) or {}
+        limit = res.get("time_limit")
+        return int(limit) if isinstance(limit, (int, float)) else None
+
+    def set_time_limit(self, uuid: str, index: int, seconds: int) -> bool:
+        """Give a FAILED job a new time limit before it is rerun (the other resources are kept)."""
+        from qtoolkit.core.data_objects import QResources
+
+        res = self._resources(uuid, index)
+        if res is None:
+            return False
+        res["time_limit"] = int(seconds)
+        keep = {k: v for k, v in res.items() if k in QResources.__dataclass_fields__ and v is not None}
+        done = self.controller.set_job_run_properties(resources=QResources(**keep), job_ids=[(uuid, index)],
+                                                      raise_on_error=False)
+        return bool(done)
 
     def job_output(self, uuid: str, index: int):
         """Output document of one job run, with large objects (band structures, DOS) loaded

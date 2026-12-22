@@ -102,7 +102,7 @@ def build_record(doc: dict, job: dict, usage: dict | None) -> dict:
     core_hours = elapsed * cores / 3600 if elapsed else None
     props = est.get("properties") or []
     return {
-        "key": f"{job['uuid']}:{job.get('index', 1)}",
+        "key": record_key(job),
         "job_uuid": job["uuid"], "job_index": job.get("index", 1), "job_name": job.get("name"),
         "calculation_id": doc["calculation_id"], "owner_id": doc.get("owner_id"),
         "program_id": doc.get("program_id"), "stage": stage_key, "method_id": doc.get("method_id"),
@@ -124,11 +124,19 @@ def build_record(doc: dict, job: dict, usage: dict | None) -> dict:
     }
 
 
+def record_key(job: dict) -> str:
+    """One record per run of a job: a rerun (same uuid and index) finishes at another time and is recorded too,
+    so a failed attempt and the successful rerun both count as measured usage."""
+    end = job.get("end_time")
+    stamp = end.isoformat(timespec="seconds") if hasattr(end, "isoformat") else str(end or "-")
+    return f"{job['uuid']}:{job.get('index', 1)}@{stamp}"
+
+
 def collect(doc: dict, jobs_by_stage: dict[str, list[dict]]) -> list[str]:
     """Record every finished job of ``doc`` that is not recorded yet; returns the new keys."""
     recorded = set(doc.get("usage_recorded") or [])
     pending = [(stage, job) for stage, jobs in jobs_by_stage.items() for job in jobs
-               if job.get("state") in FINISHED and f"{job['uuid']}:{job.get('index', 1)}" not in recorded]
+               if job.get("state") in FINISHED and record_key(job) not in recorded]
     if not pending:
         return []
     from backend.apps.calculations.files_service import allowed_roots
@@ -186,6 +194,25 @@ def backfill(limit: int = 500) -> dict:
 def invalidate() -> None:
     with _cache_lock:
         _cache.clear()
+
+
+def failed_records(calculation_id: str) -> list[dict]:
+    """The usage records of a calculation's FAILED jobs (retry looks for jobs that ran out of time)."""
+    return list(_col().find({"calculation_id": calculation_id, "state": "FAILED"}, {"_id": 0}))
+
+
+TIMEOUT_FRACTION = 0.95   # a failed job that ran this share of its time limit is taken as timed out
+
+
+def timed_out(calculation_id: str) -> bool:
+    """Whether a FAILED job of the calculation ran (nearly) its whole requested walltime: it was killed by
+    the time limit whatever error the program wrapper reported afterwards."""
+    for rec in failed_records(calculation_id):
+        elapsed = (rec.get("measured") or {}).get("elapsed_s")
+        hours = (rec.get("requested") or {}).get("walltime_hours")
+        if elapsed and hours and elapsed >= TIMEOUT_FRACTION * hours * 3600:
+            return True
+    return False
 
 
 def training_rows(program_id: str, stage: str, method_id: str | None = None) -> list[dict]:

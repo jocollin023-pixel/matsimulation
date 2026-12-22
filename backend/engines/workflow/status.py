@@ -65,6 +65,9 @@ _OUTCOME_PATTERNS: list[tuple[ScientificOutcome, re.Pattern]] = [
      re.compile(r"ZBRENT|EDDDAV|EDWAV|ZPOTRF|Sub-Space-Matrix|BRIONS|numerical", re.I)),
     (ScientificOutcome.MISSING_DEPENDENCY,
      re.compile(r"No such file|ModuleNotFound|ImportError|command not found|POTCAR.*not found", re.I)),
+    # custodian's ValidationError means the program's *output* failed a check (it crashed or was killed),
+    # not that the input was wrong: such jobs can be retried
+    (ScientificOutcome.EXECUTION_ERROR, re.compile(r"custodian[.\w]*ValidationError|Validation failed:", re.I)),
     (ScientificOutcome.INPUT_ERROR, re.compile(r"INCAR|KPOINTS|POSCAR|invalid input|ValidationError", re.I)),
     (ScientificOutcome.POST_PROCESSING_ERROR, re.compile(r"pars(e|ing)|TaskDoc|drone|vasprun\.xml", re.I)),
 ]

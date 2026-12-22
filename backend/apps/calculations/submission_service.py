@@ -477,6 +477,8 @@ def sync(doc: dict, *, force: bool = False) -> dict:
     recorded = resource_usage.collect(doc, by_stage)
     if recorded:
         fields["usage_recorded"] = sorted(set(doc.get("usage_recorded") or []) | set(recorded))
+    if derived.status == WorkflowStatus.FAILED and resource_usage.timed_out(doc["calculation_id"]):
+        fields["outcome"] = str(ScientificOutcome.WALLTIME_EXCEEDED)
     push = _event("status", status=new_status) if new_status != doc["status"] else None
     repo = CalculationRepository()
     if repo.update_if(doc["calculation_id"], {"status": doc["status"]}, fields, push) and push:
@@ -549,14 +551,36 @@ def cancel(user, calc_id: str) -> dict:
     return sync(repo.get(calc_id), force=True)
 
 
+def _extend_timed_out_jobs(doc: dict) -> list[dict]:
+    """Double the Slurm time limit of failed jobs that ran out of time (capped at the cluster limit), so a
+    retry does not hit the same wall. Uses the measured elapsed time of the resource-usage records."""
+    from backend.apps.calculations import resource_usage
+
+    gateway = _gateway()
+    cap = int(cluster_limits().max_walltime_hours * 3600)
+    extended = []
+    for rec in resource_usage.failed_records(doc["calculation_id"]):
+        elapsed = (rec.get("measured") or {}).get("elapsed_s")
+        limit = gateway.time_limit(rec["job_uuid"], rec["job_index"])
+        if not elapsed or not limit or elapsed < resource_usage.TIMEOUT_FRACTION * limit or limit >= cap:
+            continue
+        new = min(cap, 2 * int(limit))
+        if gateway.set_time_limit(rec["job_uuid"], rec["job_index"], new):
+            extended.append({"job": rec.get("job_name") or rec.get("stage"), "from_s": int(limit), "to_s": new})
+    return extended
+
+
 def retry(user, calc_id: str) -> dict:
     doc = sync(_actionable(user, calc_id), force=True)
     status = WorkflowStatus(doc["status"])
     if status not in RETRYABLE or doc["submission"]["state"] != "submitted":
         raise ActionNotAllowed(f"A calculation in status '{doc['status']}' cannot be retried.")
-    if doc.get("outcome") and ScientificOutcome(doc["outcome"]) in NOT_RETRYABLE_OUTCOMES:
+    from backend.apps.calculations import resource_usage
+    if (doc.get("outcome") and ScientificOutcome(doc["outcome"]) in NOT_RETRYABLE_OUTCOMES
+            and not resource_usage.timed_out(calc_id)):
         raise ActionNotAllowed("Input errors cannot be fixed by retrying; submit a corrected calculation.")
     try:
+        extended = _extend_timed_out_jobs(doc)
         retried = _gateway().retry_failed(doc["workflow"]["flow_uuid"])
     except GatewayUnavailable as exc:
         raise WorkflowManagerUnavailable() from exc
@@ -565,8 +589,9 @@ def retry(user, calc_id: str) -> dict:
     repo = CalculationRepository()
     repo.update_if(calc_id, {"status": doc["status"]},
                    {"status": str(WorkflowStatus.QUEUED), "outcome": None, "completed_at": None,
+                    "cancellation_requested": False,   # an explicit retry supersedes an earlier cancel
                     "retry_count": doc.get("retry_count", 0) + 1, "updated_at": utc_now()},
-                   _event("retried", by=user.id, jobs=len(retried)))
+                   _event("retried", by=user.id, jobs=len(retried), time_limits=extended))
     AuditLog().record("calculation.retry", actor_id=user.id, target_type="calculation", target_id=calc_id,
                       details={"jobs": len(retried)})
     return sync(repo.get(calc_id), force=True)

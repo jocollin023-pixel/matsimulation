@@ -21,6 +21,7 @@ class FakeGateway:
         self.outputs: dict[tuple[str, int], object] = {}   # (job uuid, index) -> output document
         self.roots: list[str] = []                         # worker work directories
         self.calls["output"] = 0
+        self.time_limits: dict[tuple[str, int], int] = {}   # (job uuid, index) -> Slurm time limit (s)
 
     # --- WorkflowGateway protocol ---------------------------------------------------
     def submit(self, flow, spec):
@@ -34,6 +35,8 @@ class FakeGateway:
                                        state="WAITING" if parents else "READY", worker=None, slurm_job_id=None,
                                        queue_state=None, error=None, start_time=None, end_time=None)
         self.flows[flow.uuid] = {"metadata": flow.metadata, "jobs": jobs, "state": "READY"}
+        for job, res in spec.job_resources:
+            self.time_limits[(job.uuid, 1)] = res["time_limit_seconds"]
         self.submissions.append((flow, spec))
         if self.fail_submit == "after_queue":
             raise ConnectionError("connection reset after insert")
@@ -78,6 +81,13 @@ class FakeGateway:
         if retried:
             self.flows[flow_uuid]["state"] = "RUNNING"
         return retried
+
+    def time_limit(self, uuid, index):
+        return self.time_limits.get((uuid, index))
+
+    def set_time_limit(self, uuid, index, seconds):
+        self.time_limits[(uuid, index)] = int(seconds)
+        return True
 
     # --- test helpers (what the Runner would do) ---------------------------------------
     def _check(self):
