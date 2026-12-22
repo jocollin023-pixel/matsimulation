@@ -2,17 +2,18 @@
 
 Fill in the **Your value** column before you deploy. Most values come from the HPC administrator
 or the MongoDB administrator. Each row says where the value goes:
-- `.env` in the project root
-- the jobflow-remote project file `~/.jfremote/<project>.yaml`
-- the service account's `~/.config/.pmgrc.yaml` (pymatgen)
+- `site/site.conf`, the one site file (template [deploy/site.conf.example](../../deploy/site.conf.example));
+  `scripts/setup/configure.py` generates the jobflow-remote project file, the Runner's environment,
+  the program environments and `pmgrc.yaml` from it, and writes the deployment keys of `.env`
+- `.env` in the project root, for secrets and web settings
 - the admin pages, after the first start
 
-Templates for the project file, `~/.atomate2.yaml`, `.pmgrc.yaml` and the Runner's environment
-are in [deploy/](../../deploy/README.md). Each value to replace is marked `CHANGE` with the row
-number from this worksheet.
+The setup scripts ([setup-single-node.md](../setup-single-node.md), [setup-cluster.md](../setup-cluster.md))
+detect and write most `site.conf` values themselves. The keys are described in
+[programs-and-data.md](../programs-and-data.md).
 
-The full procedure is in [hpc-connection.md](../hpc-connection.md). When everything is filled in,
-run the check script:
+The connection is explained in [hpc-connection.md](../hpc-connection.md). When everything is filled in,
+run `configure.py` and the check script:
 
 ```bash
 .venv-backend/bin/python scripts/deploy/check_head_node.py --partition <partition> --account <account>
@@ -26,16 +27,16 @@ run the check script:
 |---|---|---|---|---|
 | H1 | Head node host name | `hpc-login01` | (where you install) | |
 | H2 | Service account (Unix user that submits all jobs) | `mpplatform` | owner of everything below | |
-| H3 | Installation directory | `/opt/mpplatform/app` | project checkout; project file: `exec_config.{vasp,qe,lammps}.export.PYTHONPATH` (the property engines are Python jobs of the platform) | |
-| H4 | Shared work directory, visible from compute nodes | `/scratch/mpplatform/jobs` | project file: `workers.*.work_dir` | |
-| H5 | SLURM partition | `materials` | `SBATCH_PARTITION` (Runner environment) | |
-| H6 | SLURM account (if required) | `mpplatform` | `SBATCH_ACCOUNT` (Runner environment) | |
-| H7 | SLURM QoS (if required) | `normal` | `SBATCH_QOS` (Runner environment) | |
-| H8 | Cores per node in that partition | `16` | `.env`: `CLUSTER_CORES_PER_NODE` | |
-| H9 | Maximum nodes per job the platform may use | `8` | `.env`: `CLUSTER_MAX_NODES` | |
-| H10 | Partition time limit (hours) | `48` | `.env`: `CLUSTER_MAX_WALLTIME_HOURS` (≤ limit) | |
-| H11 | Walltime for single-node jobs (hours) | `24` | `.env`: `CLUSTER_SINGLE_NODE_WALLTIME_HOURS` | |
-| H12 | Jobs the platform may run at the same time | `50` | `.env`: `CLUSTER_MAX_CONCURRENT_JOBS`; project file: `max_jobs` | |
+| H3 | Installation directory | `/opt/mpplatform/app` | `site.conf`: `MPP_APP` (also put on the jobs' `PYTHONPATH` by `mpp-env.sh`) | |
+| H4 | Shared work directory, visible from compute nodes | `/scratch/mpplatform/jobs` | `site.conf`: `MPP_JOBS` | |
+| H5 | SLURM partition | `materials` | `site.conf`: `SLURM_PARTITION` (→ `SBATCH_PARTITION` in `runner.env`) | |
+| H6 | SLURM account (if required) | `mpplatform` | `site.conf`: `SLURM_ACCOUNT` | |
+| H7 | SLURM QoS (if required) | `normal` | `site.conf`: `SLURM_QOS` | |
+| H8 | Cores per node in that partition | `16` | `site.conf`: `CORES_PER_NODE` (→ `.env` `CLUSTER_CORES_PER_NODE`) | |
+| H9 | Maximum nodes per job the platform may use | `8` | `site.conf`: `MAX_NODES` | |
+| H10 | Partition time limit (hours) | `48` | `site.conf`: `MAX_WALLTIME_HOURS` (≤ limit) | |
+| H11 | Walltime for single-node jobs (hours) | `24` | `site.conf`: `SINGLE_NODE_WALLTIME_HOURS` | |
+| H12 | Jobs the platform may run at the same time | `50` | `site.conf`: `MAX_JOBS_SINGLE`, `MAX_JOBS_MULTI` (project file `max_jobs`; their sum → `.env` `CLUSTER_MAX_CONCURRENT_JOBS`) | |
 | H13 | Directory of the SLURM commands (`which squeue`) | `/usr/bin` | `.env`: `SLURM_BIN_DIR` | |
 | H14 | Is SLURM accounting (slurmdbd) enabled? | yes | needed for usage and utilization pages | |
 
@@ -43,21 +44,21 @@ run the check script:
 
 | # | Value | Example | Goes to | Your value |
 |---|---|---|---|---|
-| P1 | VASP modules to load | `intel/2023.2 vasp/6.4.2` | project file: `exec_config.vasp.modules` | |
-| P2 | VASP run command | `srun vasp_std` | project file: `exec_config.vasp.export.ATOMATE2_VASP_CMD` | |
-| P2b | VASP non-collinear run command (spin-orbit bands, magnetic anisotropy) | `srun vasp_ncl` | project file: `exec_config.vasp.export.ATOMATE2_VASP_NCL_CMD` | |
-| P3 | VASP POTCAR directory, with the **PBE_54** set (`potpaw_PBE.54`) | `/opt/vasp/potcars` | `.pmgrc.yaml`: `PMG_VASP_PSP_DIR` (pymatgen layout, must contain `POT_GGA_PAW_PBE_54/`) | |
-| P4 | CP2K modules and run command | `cp2k/2024.1`, `srun cp2k.psmp` | project file: `exec_config.cp2k` (`ATOMATE2_CP2K_CMD`) | |
-| P5 | CP2K data directory (basis sets, potentials) | `/opt/cp2k/data` | `.pmgrc.yaml`: `PMG_CP2K_DATA_DIR` | |
-| P6 | ABINIT modules, `abinit` command, MPI launcher | `abinit/9.10`, `abinit`, `srun` | project file: `exec_config.abinit` (`ATOMATE2_ABINIT_CMD`, `ATOMATE2_ABINIT_MPIRUN_CMD`) | |
-| P7 | ABINIT pseudopotential tables | `/opt/abinit/pseudos` | abipy configuration | |
-| P8 | FHI-aims modules and run command (must write `aims.out`) | `fhi-aims/240507`, `srun aims.x > aims.out` | project file: `exec_config.aims` (`ATOMATE2_AIMS_CMD`) | |
-| P9 | FHI-aims species_defaults directory | `/opt/aims/species_defaults` | `.pmgrc.yaml`: `AIMS_SPECIES_DIR` | |
+| P1 | VASP build directory, modules to load | `/shared/sw/vasp.6.4.3/bin`, `intel/2023.2` | `site.conf`: `VASP_BIN`, `VASP_MODULES` (`VASP_SETUP` for a file to source) | |
+| P2 | MPI launcher inside a job | `mpirun` or `srun` | `site.conf`: `MPI_LAUNCHER` (the commands become e.g. `mpirun vasp_std`; no quoting needed) | |
+| P2b | VASP executables | `vasp_std`, `vasp_gam`, `vasp_ncl` | expected in `VASP_BIN` | |
+| P3 | Your licensed VASP POTCARs, **PBE_54** set (`potpaw_PBE.54`) | `~/potpaw_PBE.54.tgz` | `prepare_data.py --vasp-potcars` (→ `data/vasp/potcars`) | |
+| P4 | CP2K build directory, setup file, modules | `/shared/sw/cp2k-2024.1/exe/local` | `site.conf`: `CP2K_BIN`, `CP2K_EXE`, `CP2K_SETUP`, `CP2K_MODULES` | |
+| P5 | CP2K data directory (basis sets, potentials) | `<cp2k source>/data` | `prepare_data.py --cp2k --cp2k-source` (else downloaded) | |
+| P6 | ABINIT build directory, modules | `/shared/sw/abinit-10.0.9/install/bin` | `site.conf`: `ABINIT_BIN`, `ABINIT_MODULES` | |
+| P7 | ABINIT pseudopotential tables | PseudoDojo | `prepare_data.py --abinit` (→ `data/abinit/pseudos`) | |
+| P8 | FHI-aims build directory and executable | `/shared/sw/aims/bin`, `aims.x` | `site.conf`: `AIMS_BIN`, `AIMS_EXE` (the command writes `aims.out` automatically) | |
+| P9 | FHI-aims species_defaults directory | from the FHI-aims distribution | copy to `data/aims/species_defaults` | |
 | P10 | Do compute nodes have internet access? (ML force-field model download) | no | if not, pre-download the models on the head node | |
-| P11 | Modules QEpy was built with (compiler, MPI) | `intel/2023.2` | project file: `exec_config.qe.modules` | |
-| P12 | Pseudopotential root holding `SSSP_efficiency/` and `SSSP_precision/` | `/opt/qe/pseudo` | project file: `exec_config.qe.export.QE_PSEUDO_DIR` | |
-| P13 | LAMMPS modules, executable and MPI launcher | `lammps/2Aug2023`, `lmp`, `srun` | project file: `exec_config.lammps` (`ATOMATE2_LAMMPS_CMD`, `ATOMATE2_LAMMPS_MPICMD`) | |
-| P14 | Directory with the LAMMPS potential files (the `potentials/` directory of the installation) | `/opt/lammps/potentials` | project file: `exec_config.lammps.export.LAMMPS_POTENTIALS` | |
+| P11 | QE build directory (the build QEpy was compiled from), modules | `/shared/sw/qe-7.2/bin` | `site.conf`: `QE_BIN`, `QE_MODULES`; QEpy in the worker env | |
+| P12 | QE pseudopotentials | SSSP 1.3.0 | `prepare_data.py --qe` (→ `data/qe/SSSP_*`) | |
+| P13 | LAMMPS build directory, executable, modules | `/shared/sw/lammps/build`, `lmp` | `site.conf`: `LAMMPS_BIN`, `LAMMPS_EXE`, `LAMMPS_MODULES` | |
+| P14 | LAMMPS potential files (the `potentials/` directory of the source) | `/shared/sw/lammps/potentials` | `prepare_data.py --lammps-potentials` (→ `data/lammps/potentials`) | |
 
 ---
 
@@ -65,13 +66,13 @@ run the check script:
 
 | # | Value | Example | Goes to | Your value |
 |---|---|---|---|---|
-| M1 | MongoDB host and port | `mongo.cluster.local:27017` | `.env`: `MONGODB_URI`; project file: `queue.store`, `jobstore` | |
-| M2 | User name | `mpplatform` | same places | |
-| M3 | Password | (secret) | same places; never commit | |
-| M4 | Authentication database | `admin` | `MONGODB_URI` `?authSource=` | |
-| M5 | TLS CA file (if TLS) | `/etc/pki/mongo-ca.pem` | `.env`: `MONGODB_TLS_CA_FILE`; project file store options | |
-| M6 | Platform database name | `materials_platform` | `.env`: `MONGODB_APP_DB` | |
-| M7 | jobflow-remote database name (queue + outputs) | `jobflow_remote` | project file: `queue.store.database`, `jobstore.*.database` | |
+| M1 | MongoDB host and port | `mongo.cluster.local:27017` | `site.conf`: `MONGO_HOST`, `MONGO_PORT`; `.env`: `MONGODB_URI` | |
+| M2 | User name | `mpplatform` | `site.conf`: `MONGO_USER`; `.env`: `MONGODB_URI` | |
+| M3 | Password | (secret) | `.env`: `MONGODB_URI` only (configure.py copies it into the generated project file, mode 600); never commit | |
+| M4 | Authentication database | `admin` | `site.conf`: `MONGO_AUTH_SOURCE`; `MONGODB_URI` `?authSource=` | |
+| M5 | TLS CA file (if TLS) | `/etc/pki/mongo-ca.pem` | `.env`: `MONGODB_TLS_CA_FILE`; for the project file add the TLS options to the stores in `deploy/jfremote/mp_prod.yaml` (not generated) | |
+| M6 | Platform database name | `materials_platform` | `site.conf`: `MONGO_APP_DB` (→ `.env` `MONGODB_APP_DB`) | |
+| M7 | jobflow-remote database name (queue + outputs) | `jobflow_remote` | `site.conf`: `MONGO_QUEUE_DB` | |
 
 The databases must not end in `_dev`. That suffix is reserved for development.
 
@@ -107,9 +108,9 @@ The databases must not end in `_dev`. That suffix is reserved for development.
 | S2 | JWT signing key (different from S1) | same command again | `.env`: `JWT_SIGNING_KEY` |
 | S3 | Frontend secret key (different from S1 and S2) | same command again | `.env`: `FRONTEND_SECRET_KEY` |
 | S4 | jobflow-remote project name | e.g. `mp_prod` | `.env`: `JOBFLOW_REMOTE_PROJECT`; project file `name` and file name |
-| S5 | Project folder | e.g. `/home/mpplatform/.jfremote` | `.env`: `JOBFLOW_REMOTE_PROJECTS_FOLDER` |
+| S5 | Project folder | `<MPP_ETC>/jfremote` (generated) | `.env`: `JOBFLOW_REMOTE_PROJECTS_FOLDER` (configure.py writes it) |
 | S6 | Worker names | `vasp_single`, `vasp_multi` (defaults) | `.env`: `JOBFLOW_REMOTE_WORKER_SINGLE` / `_MULTI`; project file `workers` |
-| S7 | Worker environment path | e.g. `/opt/mpplatform/worker-env` | project file: `workers.*.pre_run` (`source <path>/bin/activate`) |
+| S7 | Worker environment path | e.g. `/opt/mpplatform/worker-env` | `site.conf`: `MPP_WORKER_ENV` (activated by `mpp-env.sh` in the workers' `pre_run`) |
 | S8 | First administrator username | e.g. `admin` | `manage.py create_admin --username ...` |
 
 ---
@@ -118,7 +119,7 @@ The databases must not end in `_dev`. That suffix is reserved for development.
 
 | # | Setting | Where |
 |---|---|---|
-| A1 | exec_config name for each program (`vasp`, `cp2k`, `abinit`, `aims`, `forcefields`, `qe`, `lammps`) | Admin > Catalog > program > *jobflow-remote exec_config* |
+| A1 | exec_config name for each program | leave empty: the program id (`vasp`, `qe`, ...) is the name of its standard exec_config | Admin > Catalog > program > *jobflow-remote exec_config* |
 | A2 | Disable programs that are not installed | Admin > Catalog > *Enabled* |
 | A3 | Per-user limits (active calculations, submissions per day, core-hours per calculation) | Admin > Policies |
 | A4 | Mark properties *validated* after they pass the tests | Admin > Catalog > property > *Validation status* |
@@ -160,18 +161,12 @@ SLURM_BIN_DIR=<H13>
 BACKEND_API_URL=<W3>
 ```
 
-The Runner's environment (for example `~/.bashrc` of the service account):
+`configure.py` writes the `JOBFLOW_REMOTE_*`, `CLUSTER_*`, `MONGODB_APP_DB` and path keys above from
+`site.conf`, keeps the secrets, and saves the previous file as `.env.bak-<time>`. The Runner's environment
+(`SBATCH_PARTITION`, `SBATCH_ACCOUNT`, `SBATCH_QOS`, project, worker environment) is the generated
+`site/generated/runner.env`.
 
-```bash
-export JFREMOTE_PROJECT=<S4>
-export SBATCH_PARTITION=<H5>
-export SBATCH_ACCOUNT=<H6>
-export SBATCH_QOS=<H7>        # only if used
-```
-
-Template: [deploy/runner.env](../../deploy/runner.env).
-
-Then `chmod 600 .env ~/.jfremote/<S4>.yaml`. Both files contain secrets.
+`.env` and the generated project file contain secrets: both are mode 600.
 
 ---
 

@@ -4,14 +4,36 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import importlib.util
+import sys
+
 import pytest
+import yaml
 from monty.serialization import loadfn
 
-DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
+ROOT = Path(__file__).resolve().parents[2]
+DEPLOY = ROOT / "deploy"
+
+
+def _configure():
+    """scripts/setup/configure.py (stdlib only), which renders the @KEY@ templates."""
+    spec = importlib.util.spec_from_file_location("mpp_configure", ROOT / "scripts" / "setup" / "configure.py")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("mpp_configure", module)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _sample_site() -> dict:
+    configure = _configure()
+    site = configure.read_site(Path("/nonexistent/site.conf"))   # the defaults
+    site.update(MPP_APP="/opt/mpplatform/app", MPP_ETC="/opt/mpplatform/app/site/generated",
+                MPP_JOBS="/shared/mpplatform/jobs", MPP_VAR="/opt/mpplatform/var")
+    return site
 
 
 def _project_dict() -> dict:
-    data = loadfn(DEPLOY / "jfremote" / "mp_prod.yaml")
+    data = yaml.safe_load(_configure().project_yaml(_sample_site(), 'pa"ss:wo\\rd@x'))
     # The template uses POSIX paths; on a Windows development PC they are not "absolute".
     if Path("/scratch").anchor != "/":
         for worker in data["workers"].values():
@@ -30,7 +52,12 @@ def test_jobflow_remote_project_template_is_valid():
         assert worker.scheduler_type == "slurm"
         assert not worker.resources  # partition etc. come from SBATCH_* (job resources replace this)
     assert set(project.exec_config) == {"vasp", "cp2k", "abinit", "aims", "forcefields", "qe", "lammps"}
-    assert "aims.out" in project.exec_config["aims"].export["ATOMATE2_AIMS_CMD"]
+    for pid, ec in project.exec_config.items():   # standard and site-independent: only the program file
+        assert ec.pre_run.strip() == f'source "$MPP_ETC/programs/{pid}.sh" || exit 3'
+        assert not ec.export and not ec.modules
+    for worker in project.workers.values():
+        assert worker.pre_run.strip() == 'source "/opt/mpplatform/app/site/generated/mpp-env.sh" || exit 3'
+    assert project.queue.store["password"] == 'pa"ss:wo\\rd@x'   # YAML-escaped, read back intact
     assert not project.queue.store["database"].endswith("_dev")
 
     jobstore = project.get_jobstore()
@@ -63,8 +90,26 @@ def test_atomate2_template_is_valid(monkeypatch):
     assert pytest.approx(0.1) == Atomate2Settings().SYMPREC
 
 
-def test_pmgrc_template_keys():
-    assert set(loadfn(DEPLOY / "pmgrc.yaml")) == {"PMG_VASP_PSP_DIR", "PMG_CP2K_DATA_DIR", "AIMS_SPECIES_DIR"}
+def test_generated_pmgrc_keys_point_into_the_data_folder():
+    site = _sample_site()
+    values = yaml.safe_load(_configure().pmgrc(site))
+    assert set(values) == {"PMG_VASP_PSP_DIR", "PMG_CP2K_DATA_DIR", "AIMS_SPECIES_DIR"}
+    assert all(v.startswith(site["MPP_DATA"] + "/") for v in values.values())
+
+
+def test_generated_aims_command_writes_aims_out():
+    site = _sample_site()
+    site["AIMS_BIN"] = "/shared/sw/aims/bin"
+    assert '> aims.out"' in _configure().program_env(site, "aims")
+
+
+def test_program_exec_config_defaults_to_the_program_id():
+    from backend.apps.calculations.submission_service import program_exec_config
+
+    assert program_exec_config({"program_id": "cp2k"}) == "cp2k"
+    assert program_exec_config({"program_id": "cp2k", "execution": {"exec_config": "cp2k_gpu"}}) == "cp2k_gpu"
+    assert program_exec_config({"program_id": "cp2k", "execution": {"exec_config": ""}}) == "cp2k"
+    assert program_exec_config(None) is None
 
 
 def test_windows_backend_project_template_matches_the_runner_copy():

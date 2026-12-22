@@ -65,7 +65,7 @@ Values marked like **(H5)** refer to the rows of [deployment-variables.md](proje
 | 4 | Where may MongoDB keep its data? It needs a **local disk** on that node with backups, not `/scratch` (purged) and preferably not NFS | MongoDB on NFS is unreliable, and scratch is cleaned |
 | 5 | Partition, account, QoS, cores per node, time limit **(H5–H11)** | SLURM rejects jobs that exceed them |
 | 6 | A shared work directory visible from the compute nodes **(H4)** | Jobs run there |
-| 7 | Modules and run commands for each program, POTCAR and other data locations **(P1–P10)** | `exec_config` and `.pmgrc.yaml` |
+| 7 | Modules and run commands for each program, POTCAR and other data locations **(P1–P10)** | `<ID>_BIN`/`<ID>_MODULES` in `site/site.conf`, data in `data/` ([programs-and-data.md](programs-and-data.md)) |
 | 8 | Is there a Python 3.12 module? If not, may you install one in user space (micromamba)? | The worker environment must match the backend's Python |
 
 If the site already runs a MongoDB that is reachable from the head node, use it instead of
@@ -124,8 +124,8 @@ cd ~ && curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xv
 /opt/mpplatform/py312/bin/python3.12 -m venv /opt/mpplatform/worker-env
 ```
 
-The work directory and the worker environment must be visible from the compute nodes. The
-environment's path is used in `pre_run` (section 3.5).
+The work directory and the worker environment must be visible from the compute nodes. Their
+paths go into `site/site.conf` (`MPP_JOBS`, `MPP_WORKER_ENV`, section 3.4).
 
 ### 3.3 MongoDB on the head node
 
@@ -181,51 +181,56 @@ Skip this step if you use an existing MongoDB (question 1).
 4. Back up `jobflow_remote` regularly. It holds every calculation's results, for example
    with a nightly `mongodump` from cron.
 
-### 3.4 Program settings
+### 3.4 Site configuration: programs, data, the Runner's project file and environment
 
-These are the same as in a head-node installation. See [hpc-connection.md](hpc-connection.md)
-section 5.
+The cluster side uses the same generated configuration as every other installation
+([programs-and-data.md](programs-and-data.md)). As the service account, on the head node:
 
 ```bash
 cd /opt/mpplatform/app
-cp deploy/atomate2.yaml ~/.atomate2.yaml
-mkdir -p ~/.config && cp deploy/pmgrc.yaml ~/.config/.pmgrc.yaml
-# edit the CHANGE values: POTCAR library (PBE_54), CP2K data, FHI-aims species_defaults
+mkdir -p site && cp deploy/site.conf.example site/site.conf
+nano site/site.conf
+```
+
+Set these keys:
+
+- `MPP_MODE=cluster`, `MPP_USER`, `MPP_APP=/opt/mpplatform/app`, `MPP_ROOT=/opt/mpplatform` **(H4)**,
+  and `MPP_JOBS`, which must be on the shared file system
+- `SLURM_PARTITION` **(H5)**, `SLURM_ACCOUNT` **(H6)**, `SLURM_QOS` **(H7)**, `CORES_PER_NODE`,
+  `MAX_NODES`, `MAX_JOBS_SINGLE`/`MAX_JOBS_MULTI` **(H12)**
+- `<ID>_BIN` / `<ID>_MODULES` / `<ID>_SETUP` of the programs you offer **(P1–P8)**
+- `MONGO_HOST=localhost`, `MONGO_PORT=27017` (the MongoDB from 3.3), `MONGO_USER=mpplatform`,
+  `MONGO_AUTH_SOURCE=admin`
+
+The web services run on Windows, so there is no `.env` here. Give the MongoDB password **(M3)**
+for this one command and leave `.env` alone:
+
+```bash
+read -rs MPP_MONGO_PASSWORD && export MPP_MONGO_PASSWORD
+python3 scripts/setup/configure.py --no-env    # writes site/generated/ (project file mode 600)
+unset MPP_MONGO_PASSWORD
+python3 scripts/setup/prepare_data.py --all    # pseudopotentials etc.; --vasp-potcars <your potpaw_PBE.54>
 ```
 
 Run one small calculation per program by hand with `sbatch` first. This catches module and
 license problems before the platform is involved.
 
-### 3.5 The Runner's project file
+Then check the project and initialize the queue database. Initialize **only once**, because
+`reset` deletes queued jobs.
 
 ```bash
-mkdir -p ~/.jfremote
-cp /opt/mpplatform/app/deploy/jfremote/mp_prod.yaml ~/.jfremote/mp_prod.yaml
-chmod 600 ~/.jfremote/mp_prod.yaml
-```
-
-Edit it as described in its comments, with these values for this setup:
-- `base_dir`, `work_dir` **(H4)**, `max_jobs` **(H12)**
-- `pre_run`: `source /opt/mpplatform/worker-env/bin/activate`
-- `exec_config`: modules and commands **(P1–P8)**. Delete the programs you don't offer
-- `queue.store`: `host: localhost`, `port: 27017` (the MongoDB from 3.3), user, password, `auth_source: admin`
-
-Then check it and initialize the queue database. Initialize **only once**, because `reset`
-deletes queued jobs.
-
-```bash
-source /opt/mpplatform/worker-env/bin/activate
-export JFREMOTE_PROJECT=mp_prod
+source site/generated/runner.env    # project, SBATCH_*, worker environment
 jf project check --errors
 jf admin reset            # first time only, on the empty database
 ```
 
-### 3.6 The Runner's environment and start
+### 3.5 The Runner's environment and start
+
+`site/generated/runner.env` is the Runner's whole environment. Load it in the service account's
+login shell:
 
 ```bash
-cp /opt/mpplatform/app/deploy/runner.env ~/.mpplatform-runner.env
-# edit: SBATCH_PARTITION (H5), SBATCH_ACCOUNT (H6), SBATCH_QOS (H7), PATH to the worker env
-echo 'source ~/.mpplatform-runner.env' >> ~/.bashrc
+echo 'source /opt/mpplatform/app/site/generated/runner.env' >> ~/.bashrc
 ```
 
 SLURM must also be available in the service account's **login shell** (`~/.bashrc` or
@@ -243,14 +248,14 @@ To start everything again after a reboot, and restart the Runner if it stops, ad
 `crontab -e`:
 
 ```cron
-@reboot  $HOME/mongodb/server/bin/mongod --config $HOME/mongodb/mongod.conf; . $HOME/.mpplatform-runner.env && jf runner start
-*/15 * * * *  . $HOME/.mpplatform-runner.env && (jf runner status | grep -q "Daemon status: running" || jf runner start) >> $HOME/runner-watchdog.log 2>&1
+@reboot  $HOME/mongodb/server/bin/mongod --config $HOME/mongodb/mongod.conf; . /opt/mpplatform/app/site/generated/runner.env && jf runner start
+*/15 * * * *  . /opt/mpplatform/app/site/generated/runner.env && (jf runner status | grep -q "Daemon status: running" || jf runner start) >> $HOME/runner-watchdog.log 2>&1
 ```
 
 Never use `scripts/dev/dev_runner.py` here. It is a development tool and refuses production
 databases.
 
-### 3.7 Check the head node
+### 3.6 Check the head node
 
 ```bash
 cd /opt/mpplatform/app
@@ -334,8 +339,9 @@ Replace the `CHANGE` values:
 The `work_dir` values (`C:/not-used/...`) stay as they are. jobflow-remote requires a path
 that is absolute on Windows, but it uses only the Runner's own copy to run jobs.
 
-Keep both copies in step. If you add an `exec_config` or rename a worker on the head node, do
-the same here.
+Keep both copies in step. The head node's copy is generated
+(`site/generated/jfremote/mp_prod.yaml`) with the standard worker and exec_config names, and this
+file uses the same names. Only the MongoDB values have to match.
 
 ---
 
@@ -476,8 +482,9 @@ SLURM_MONITORING_ENABLED=false         # no SLURM commands on this PC; the clust
 ## 9. Admin settings and the first calculations
 
 In **Admin > Catalog**:
-1. For each program, set **jobflow-remote exec_config** to its name in the project files (`vasp`,
-   `cp2k`, `abinit`, `aims`, `forcefields`, `qe`, `lammps`).
+1. Leave **jobflow-remote exec_config** empty. The platform uses the program id (`vasp`, `cp2k`,
+   `abinit`, `aims`, `forcefields`, `qe`, `lammps`), which is also the exec_config's name in both
+   project files.
 2. Disable the programs that are not installed on the cluster.
 
 In **Admin > Policies**, check the walltime, node and concurrency limits against the partition.
@@ -499,7 +506,7 @@ Users in production mode see only validated properties (webapp.md 5.3).
 
 ## 10. Daily operation
 
-- **Always on (head node):** MongoDB and the Runner. Cron restarts them (section 3.6).
+- **Always on (head node):** MongoDB and the Runner. Cron restarts them (section 3.5).
 - **On the PC, while the platform is used:** the tunnel, the backend and the frontend, plus the
   local MongoDB with option A.
 - **When the PC is off,** calculations continue. Statuses are updated the next time a calculation

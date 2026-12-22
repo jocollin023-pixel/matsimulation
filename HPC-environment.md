@@ -4,6 +4,11 @@ This document describes the environment setup for the materials
 first-principles calculation platform using atomate2, jobflow-remote,
 VASP, SLURM, and MongoDB.
 
+> The current installation is scripted: [docs/setup-single-node.md](docs/setup-single-node.md),
+> [docs/setup-cluster.md](docs/setup-cluster.md) and [docs/programs-and-data.md](docs/programs-and-data.md).
+> This document is the original design background; where its file names differ (for example
+> `~/.jfremote/materials.yaml`), the generated `site/generated/` files apply.
+
 ## 1. Known environment
 
   Item                      Configuration
@@ -267,18 +272,19 @@ pip install mpi4py                             # MPI-parallel pw.x under srun
 python -c "import qepy, qepy.driver, qepy.calculator; print(qepy.__file__)"
 ```
 
-Pseudopotentials: put the SSSP libraries (UPF files) under one root, one folder per family:
+Pseudopotentials: `scripts/setup/prepare_data.py --qe` downloads SSSP 1.3.0 into the data folder,
+one folder per family (`--qe-extra` adds the PseudoDojo UPF families):
 
 ```
-/opt/qe/pseudo/SSSP_efficiency/Si.pbe-n-rrkjus_psl.1.0.0.UPF ...
-/opt/qe/pseudo/SSSP_precision/...
+<MPP_DATA>/qe/SSSP_efficiency/Si.pbe-n-rrkjus_psl.1.0.0.UPF ...
+<MPP_DATA>/qe/SSSP_precision/...
 ```
 
 A file is used for an element when its name starts with the symbol followed by `.`, `_` or
-`-` (case-insensitive). The project file's `exec_config.qe` sets `QE_PSEUDO_DIR` to the root
-(P12). It also puts the platform checkout on `PYTHONPATH`, because the workers import the QE
-jobs from it (`backend.engines.workflow` does not need Django). The administrator then sets
-the QE program's exec_config to `qe` on the Catalog admin page.
+`-` (case-insensitive). The generated `mpp-env.sh` sets `QE_PSEUDO_DIR` to `<MPP_DATA>/qe` and puts
+the platform checkout on `PYTHONPATH`, because the workers import the QE jobs from it
+(`backend.engines.workflow` does not need Django). `QE_BIN` in `site/site.conf` sets `QE_BIN_DIR`
+for the QE jobs ([docs/programs-and-data.md](docs/programs-and-data.md)).
 
 **Property engines.** Projected DOS, charge density, optics, infrared/Raman and the work function also need QE's post-processing programs (projwfc.x, pp.x, epsilon.x, ph.x, dynmat.x) from the same QE build (`QE_BIN_DIR`). Some properties need optional pseudopotential families or Python packages (phono3py, BoltzTraP2). See [docs/modeling program/qe-properties.md](docs/modeling%20program/qe-properties.md).
 

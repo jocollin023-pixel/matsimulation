@@ -296,6 +296,17 @@ def _rebuild(doc: dict):
     return report, adapter, plan
 
 
+def program_exec_config(program: dict | None) -> str | None:
+    """The jobflow-remote exec_config a program's compute jobs run with.
+
+    An administrator may name one (Admin > Catalog); otherwise it is the program's id. The standard
+    project file (deploy/jfremote/mp_prod.yaml) has one exec_config per program id, each sourcing the
+    site's generated program environment (docs/programs-and-data.md), so no catalog edit is needed.
+    """
+    program = program or {}
+    return (program.get("execution") or {}).get("exec_config") or program.get("program_id") or None
+
+
 def _build_for_queue(doc: dict):
     """(built workflow, planned stages, default exec_config, per-stage exec_config) or None when the
     stored request is no longer valid. Custom workflows (next.md D) are built from their snapshot."""
@@ -314,7 +325,7 @@ def _build_for_queue(doc: dict):
         warnings.simplefilter("ignore")
         built = adapter.build_workflow(report.request, [s.key for s in plan.stages], structure,
                                        name=doc["calculation_id"])
-    return built, plan.stages, (report.request.program.get("execution") or {}).get("exec_config") or None, {}
+    return built, plan.stages, program_exec_config(report.request.program), {}
 
 
 def _submit_to_queue(doc: dict) -> dict:

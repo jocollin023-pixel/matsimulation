@@ -91,6 +91,53 @@ class Report:
         self.add("SKIP", item, detail)
 
 
+def unquoted_exports(export: dict | None) -> list[str]:
+    """Names of exec_config exports the SLURM script would break on.
+
+    jobflow-remote writes each one as ``export NAME=value`` without quoting, so the value must be a
+    single shell word: a command with a space or a redirect needs its own quotes inside the YAML
+    string ("'srun vasp_std'"), otherwise bash fails on that line and the variable is not set.
+    """
+    import shlex
+
+    bad = []
+    for name, value in (export or {}).items():
+        try:
+            lexer = shlex.shlex(str(value), posix=True, punctuation_chars=True)
+            lexer.whitespace_split = True
+            words = list(lexer)
+        except ValueError:      # unbalanced quotes
+            words = [None, None]
+        if len(words) > 1:
+            bad.append(name)
+    return bad
+
+
+def effective_export(project, ec) -> tuple[dict, str | None]:
+    """The environment an exec_config gives a job: its ``export`` block plus whatever its ``pre_run``
+    sets after a worker's ``pre_run`` (the order of the SLURM script). The standard project file
+    (deploy/jfremote/mp_prod.yaml) sets everything in ``pre_run`` by sourcing the generated
+    site/generated/programs/<id>.sh. Returns (variables, error message or None)."""
+    env = {k: str(v) for k, v in (getattr(ec, "export", None) or {}).items()}
+    worker = next(iter(project.workers.values()), None) if project and project.workers else None
+    script = "\n".join(s for s in (getattr(worker, "pre_run", None), getattr(ec, "pre_run", None)) if s)
+    if not script:
+        return env, None
+    try:
+        # A clean baseline, so the result does not depend on the shell this check runs in.
+        base = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(Path.home()), "USER": os.environ.get("USER", ""),
+                "LANG": "C.UTF-8"}
+        out = subprocess.run(["bash", "-c", script + "\nenv -0"], capture_output=True, timeout=60, check=False,
+                             env=base)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return env, str(exc)
+    if out.returncode != 0:
+        return env, (out.stderr.decode(errors="replace").strip().splitlines() or [f"exit {out.returncode}"])[-1]
+    after = dict(i.split("=", 1) for i in out.stdout.decode(errors="replace").split("\0") if "=" in i)
+    env.update({k: v for k, v in after.items() if base.get(k) != v and k not in ("_", "SHLVL", "PWD", "OLDPWD")})
+    return env, None
+
+
 def _short(exc: BaseException, limit: int = 300) -> str:
     text = f"{type(exc).__name__}: {exc}".replace("\n", " ")
     return text[:limit]
@@ -621,6 +668,11 @@ def check_programs(r: Report, project, catalog: dict | None, worker_python: str 
         r.skip("Programs", "catalog not readable")
         return
     exec_configs = set((project.exec_config or {}).keys()) if project else set()
+    for ec_name, ec in sorted((project.exec_config or {}).items()) if project else []:
+        bad = unquoted_exports(ec.export)
+        if bad:
+            r.fail(f"exec_config {ec_name} quoting", f"not a single shell word: {', '.join(bad)}",
+                   "jobflow-remote writes `export NAME=value` unquoted; quote inside the YAML: \"'srun vasp_std'\".")
     try:
         from pymatgen.core import SETTINGS as PMG
     except Exception:  # noqa: BLE001
@@ -630,22 +682,31 @@ def check_programs(r: Report, project, catalog: dict | None, worker_python: str 
         if not prog.get("enabled"):
             r.skip(pid, "disabled in the catalog")
             continue
-        name = ((prog.get("execution") or {}).get("exec_config"))
-        if not name:
-            r.warn(f"{pid} exec_config", "not set",
-                   "Admin > Catalog: set the program's exec_config name (module loads and run command).")
-        elif project and name not in exec_configs:
-            r.fail(f"{pid} exec_config", f"'{name}' is not in the project file", "Add it under exec_config:.")
+        # Same rule as the backend (submission_service.program_exec_config): the admin's name, else the id.
+        named = (prog.get("execution") or {}).get("exec_config")
+        name = named or pid
+        ec, exp = None, {}
+        if project and name not in exec_configs:
+            r.fail(f"{pid} exec_config", f"'{name}' is not in the project file",
+                   "Render the standard project file: python3 scripts/setup/configure.py")
         else:
-            r.ok(f"{pid} exec_config", name)
+            r.ok(f"{pid} exec_config", name if named else f"{name} (program id)")
             ec = project.exec_config[name] if project and not remote else None
+            if ec is not None:
+                exp, err = effective_export(project, ec)
+                if err:
+                    r.fail(f"{pid} environment", err, "site/site.conf: set the program's <ID>_BIN, then run "
+                           "scripts/setup/configure.py (or disable the program in Admin > Catalog).")
+                    continue
             cmd_var = PROGRAM_COMMANDS.get(pid)
-            if ec is not None and cmd_var and cmd_var not in (ec.export or {}):
-                r.warn(f"{pid} command", f"{cmd_var} not exported in exec_config '{name}'",
+            if ec is not None and cmd_var and cmd_var not in exp:
+                r.warn(f"{pid} command", f"{cmd_var} not set for exec_config '{name}'",
                        "atomate2 would use its default command (no srun/mpirun).")
-            elif ec is not None and pid == "aims" and "aims.out" not in str((ec.export or {}).get(cmd_var, "")):
-                r.fail("aims command", f"{cmd_var} does not write aims.out",
-                       'atomate2 parses aims.out: use e.g. "srun aims.x > aims.out".')
+            elif ec is not None and cmd_var:
+                r.ok(f"{pid} command", exp[cmd_var])
+                if pid == "aims" and "aims.out" not in exp[cmd_var]:
+                    r.fail("aims command", f"{cmd_var} does not write aims.out",
+                           "atomate2 parses aims.out: AIMS_EXE ... > aims.out (configure.py writes it).")
         if remote:
             continue  # modules, commands and data directories live in the head node's copy
         if pid == "vasp":
@@ -664,12 +725,16 @@ def check_programs(r: Report, project, catalog: dict | None, worker_python: str 
             _data_dir(r, "FHI-aims species (AIMS_SPECIES_DIR)", PMG.get("AIMS_SPECIES_DIR"),
                       "pmg config --add AIMS_SPECIES_DIR <species_defaults dir>")
         elif pid == "abinit":
-            r.skip("ABINIT pseudopotentials", "check by hand with a test calculation")
+            root = exp.get("ABIPY_PSREPOS_ROOT") or str(Path.home() / ".abinit" / "pseudos")
+            tables = ("ONCVPSP-PBE-SR-PDv0.4", "ONCVPSP-PBEsol-SR-PDv0.4")
+            missing = [x for x in tables if not (Path(root) / x).is_dir()]
+            (r.fail if missing else r.ok)("ABINIT pseudopotentials", f"{root}" + (f": no {', '.join(missing)}" if missing else ""),
+                                          "python3 scripts/setup/prepare_data.py --abinit")
         elif pid == "lammps":
-            potentials = (ec.export or {}).get("LAMMPS_POTENTIALS") if ec is not None else None
+            potentials = exp.get("LAMMPS_POTENTIALS") if ec is not None else None
             (r.ok if potentials else r.fail)(
                 "LAMMPS potentials (LAMMPS_POTENTIALS)", potentials or "not exported",
-                "Export LAMMPS_POTENTIALS in exec_config.lammps (the potentials/ directory of LAMMPS); "
+                "Put the LAMMPS potentials/ directory in data/lammps/potentials and rerun configure.py; "
                 "check_cluster_side.py checks the files on the cluster.")
         elif pid == "forcefields":
             for model, module in FORCEFIELD_MODULES.items():

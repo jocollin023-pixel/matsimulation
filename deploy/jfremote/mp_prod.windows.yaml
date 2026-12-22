@@ -2,7 +2,8 @@
 # See docs/windows-backend.md.
 #
 # This is the backend's copy. The Runner on the head node uses its own copy,
-# deploy/jfremote/mp_prod.yaml, which has the real work_dir, pre_run, modules and commands.
+# site/generated/jfremote/mp_prod.yaml (scripts/setup/configure.py renders it from
+# deploy/jfremote/mp_prod.yaml), which has the real work_dir, pre_run and program environments.
 # Both copies must have:
 #   - the same name (mp_prod)
 #   - the same worker names (vasp_single, vasp_multi)

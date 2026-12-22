@@ -115,6 +115,8 @@ def _record(user, workflow, version, steps, material, plan, calc_id, key, awaiti
 
 def build_for_queue(doc: dict, structure):
     """submission_service hook: (built, stages, default exec_config, per-stage exec_config)."""
+    from backend.apps.calculations.submission_service import program_exec_config
+
     snapshot = doc["custom_workflow"]
     steps = snapshot["steps"]
     material = MaterialRepository().get_owned(doc["owner_id"], doc["material"]["material_id"])
@@ -127,7 +129,7 @@ def build_for_queue(doc: dict, structure):
         methods = {m["method_id"]: m for m in catalog.methods(s["program_id"])}
         method = methods.get(s.get("method_id")) or next(iter(methods.values()), {})
         method_settings[s["key"]] = method.get("program_settings") or {}
-        stage_exec[s["key"]] = (programs[s["program_id"]].get("execution") or {}).get("exec_config")
+        stage_exec[s["key"]] = program_exec_config({"program_id": s["program_id"], **programs[s["program_id"]]})
     built = build_custom_workflow(steps, structure, doc["calculation_id"], method_settings)
     return built, _plan(steps, material).stages, None, {k: v for k, v in stage_exec.items() if v}
 

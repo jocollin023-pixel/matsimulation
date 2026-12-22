@@ -1,0 +1,72 @@
+# Site configuration of the Materials Modeling Platform -- the ONE file to edit per installation.
+#
+#   cp deploy/site.conf.example site/site.conf      (the setup scripts write it for you)
+#   python3 scripts/setup/configure.py              (renders every configuration file from it)
+#
+# Shell syntax (KEY=value, no spaces around =). Values may use ${OTHER_KEY} of keys defined above.
+# Empty = not used. docs/programs-and-data.md describes every key.
+
+# ------------------------------------------------------------------ installation
+MPP_MODE=single                         # single (one node) | cluster (head node + compute nodes)
+MPP_USER=mpplatform                     # the account that runs the services and submits the jobs
+MPP_APP=/opt/mpplatform/app             # the checkout. On a cluster: on the shared file system
+MPP_ROOT=/opt/mpplatform                # platform files. On a cluster: on the shared file system
+MPP_DATA=${MPP_APP}/data                # pseudopotentials etc. (scripts/setup/prepare_data.py)
+MPP_WORKER_ENV=${MPP_ROOT}/worker-env   # Python environment the jobs run in
+MPP_JOBS=${MPP_ROOT}/jobs               # job run directories (must be shared on a cluster)
+MPP_VAR=${MPP_ROOT}/var                 # Runner files, Python Lab
+MPP_ETC=${MPP_APP}/site/generated       # generated files (configure.py); shared on a cluster
+
+# ------------------------------------------------------------------ web
+PUBLIC_HOST=                            # name or IP users type in the browser (empty: first IP)
+
+# ------------------------------------------------------------------ Slurm
+SLURM_PARTITION=batch
+SLURM_ACCOUNT=                          # empty without Slurm accounting
+SLURM_QOS=
+CORES_PER_NODE=16                       # = CPUs of the partition's nodes (sinfo -o %c)
+MAX_NODES=1                             # largest job (nodes); 1 on a single node
+MAX_WALLTIME_HOURS=48
+SINGLE_NODE_WALLTIME_HOURS=24
+MAX_JOBS_SINGLE=8                       # jobs the Runner keeps in Slurm at once (single-node worker)
+MAX_JOBS_MULTI=2                        # ... (multi-node worker)
+
+# How parallel programs are started inside a job: "srun" (Slurm with PMIx/PMI2 support in the
+# MPI library) or "mpirun" (always works for OpenMPI/Intel MPI inside an allocation).
+MPI_LAUNCHER=mpirun
+
+# ------------------------------------------------------------------ programs (built from source)
+# <ID>_BIN     directory with the executables of the build (empty: program not offered)
+# <ID>_MODULES environment modules to load first, space separated (optional)
+# <ID>_SETUP   a file to source first, e.g. the CP2K toolchain's setup or Intel's setvars.sh (optional)
+VASP_BIN=                               # vasp_std, vasp_gam, vasp_ncl
+VASP_MODULES=
+VASP_SETUP=
+QE_BIN=                                 # pw.x, projwfc.x, pp.x, ph.x, dynmat.x, epsilon.x (+ QEpy in the worker env)
+QE_MODULES=
+QE_SETUP=
+CP2K_BIN=                               # e.g. <cp2k source>/exe/local
+CP2K_EXE=cp2k.psmp
+CP2K_MODULES=
+CP2K_SETUP=
+ABINIT_BIN=                             # abinit, mrgddb, anaddb
+ABINIT_MODULES=
+ABINIT_SETUP=
+LAMMPS_BIN=
+LAMMPS_EXE=lmp
+LAMMPS_MODULES=
+LAMMPS_SETUP=
+AIMS_BIN=
+AIMS_EXE=aims.x
+AIMS_MODULES=
+AIMS_SETUP=
+FORCEFIELD_THREADS=2                    # OMP threads of an ML force-field job
+
+# ------------------------------------------------------------------ MongoDB
+# The password is read from MONGODB_URI in .env (never written here).
+MONGO_HOST=127.0.0.1
+MONGO_PORT=27017
+MONGO_USER=mpplatform
+MONGO_AUTH_SOURCE=admin
+MONGO_APP_DB=materials_platform
+MONGO_QUEUE_DB=jobflow_remote

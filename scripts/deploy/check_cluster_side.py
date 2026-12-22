@@ -52,6 +52,53 @@ def section(title: str) -> None:
     print(f"\n== {title} " + "=" * max(0, 74 - len(title)))
 
 
+def unquoted_exports(export: dict | None) -> list[str]:
+    """Names of exec_config exports the SLURM script would break on.
+
+    jobflow-remote writes each one as ``export NAME=value`` without quoting, so the value must be a
+    single shell word: a command with a space or a redirect needs its own quotes inside the YAML
+    string ("'srun vasp_std'"), otherwise bash fails on that line and the variable is not set.
+    """
+    import shlex
+
+    bad = []
+    for name, value in (export or {}).items():
+        try:
+            lexer = shlex.shlex(str(value), posix=True, punctuation_chars=True)
+            lexer.whitespace_split = True
+            words = list(lexer)
+        except ValueError:      # unbalanced quotes
+            words = [None, None]
+        if len(words) > 1:
+            bad.append(name)
+    return bad
+
+
+def effective_export(project, ec) -> tuple[dict, str | None]:
+    """The environment an exec_config gives a job: its ``export`` block plus whatever its ``pre_run``
+    sets after a worker's ``pre_run`` (the order of the SLURM script). The standard project file
+    (deploy/jfremote/mp_prod.yaml) sets everything in ``pre_run`` by sourcing the generated
+    site/generated/programs/<id>.sh. Returns (variables, error message or None)."""
+    env = {k: str(v) for k, v in (getattr(ec, "export", None) or {}).items()}
+    worker = next(iter(project.workers.values()), None) if project and project.workers else None
+    script = "\n".join(s for s in (getattr(worker, "pre_run", None), getattr(ec, "pre_run", None)) if s)
+    if not script:
+        return env, None
+    try:
+        # A clean baseline, so the result does not depend on the shell this check runs in.
+        base = {"PATH": "/usr/local/bin:/usr/bin:/bin", "HOME": str(Path.home()), "USER": os.environ.get("USER", ""),
+                "LANG": "C.UTF-8"}
+        out = subprocess.run(["bash", "-c", script + "\nenv -0"], capture_output=True, timeout=60, check=False,
+                             env=base)
+    except (OSError, subprocess.SubprocessError) as exc:
+        return env, str(exc)
+    if out.returncode != 0:
+        return env, (out.stderr.decode(errors="replace").strip().splitlines() or [f"exit {out.returncode}"])[-1]
+    after = dict(i.split("=", 1) for i in out.stdout.decode(errors="replace").split("\0") if "=" in i)
+    env.update({k: v for k, v in after.items() if base.get(k) != v and k not in ("_", "SHLVL", "PWD", "OLDPWD")})
+    return env, None
+
+
 def short(exc: BaseException, limit: int = 250) -> str:
     return f"{type(exc).__name__}: {exc}".replace("\n", " ")[:limit]
 
@@ -75,7 +122,7 @@ def check_host() -> None:
     jf = shutil.which("jf")
     mine = Path(sys.executable).parent / "jf"
     if not jf:
-        say("FAIL", "jf on PATH", "not found", f"export PATH={Path(sys.executable).parent}:$PATH (deploy/runner.env)")
+        say("FAIL", "jf on PATH", "not found", "source site/generated/runner.env (it puts the worker environment on PATH)")
     elif Path(jf).resolve() != mine.resolve():
         say("WARN", "jf on PATH", jf,
             f"Not this environment's jf ({mine}); the Runner must use the worker environment.")
@@ -150,10 +197,16 @@ def check_workers(project) -> None:
         if prog not in ec:
             say("SKIP", f"exec_config {prog}", "not defined (fine if the program is not offered)")
             continue
-        export = ec[prog].export or {}
+        export, env_err = effective_export(project, ec[prog])
+        if env_err:
+            say("FAIL", f"exec_config {prog} environment", env_err, "set <ID>_BIN in site/site.conf, run scripts/setup/configure.py")
         say("PASS", f"exec_config {prog}", f"modules: {', '.join(ec[prog].modules or []) or '-'}")
+        bad = unquoted_exports(ec[prog].export)          # the raw YAML block, not the evaluated environment
+        if bad:
+            say("FAIL", f"exec_config {prog} quoting", f"not a single shell word: {', '.join(bad)}",
+                "jobflow-remote writes `export NAME=value` unquoted; quote inside the YAML: \"'srun vasp_std'\".")
         if prog == "aims" and "aims.out" not in str(export.get("ATOMATE2_AIMS_CMD", "")):
-            say("FAIL", "aims command", "ATOMATE2_AIMS_CMD does not write aims.out", 'e.g. "srun aims.x > aims.out"')
+            say("FAIL", "aims command", "ATOMATE2_AIMS_CMD does not write aims.out", 'e.g. "\'srun aims.x > aims.out\'"')
         cmd_var = {"vasp": "ATOMATE2_VASP_CMD", "cp2k": "ATOMATE2_CP2K_CMD", "aims": "ATOMATE2_AIMS_CMD"}.get(prog)
         if cmd_var and cmd_var not in export:
             say("WARN", f"{prog} command", f"{cmd_var} not exported", "atomate2 would run its default (no srun).")
@@ -198,7 +251,7 @@ def check_runner(project) -> None:
         if value:
             say("PASS", var, value)
         elif var in ("JFREMOTE_PROJECT", "SBATCH_PARTITION"):
-            say("WARN", var, "not set in this shell", "source ~/.mpplatform-runner.env (deploy/runner.env), "
+            say("WARN", var, "not set in this shell", "source site/generated/runner.env (SLURM_* of site/site.conf), "
                 "then restart the Runner so it has it too.")
         else:
             say("SKIP", var, "not set (fine if your site does not need it)")
@@ -254,7 +307,7 @@ def check_job_settings(project) -> None:
     def data_dir(label, key, extra=None):
         value = pmg.get(key)
         if not value or not Path(value).expanduser().is_dir():
-            say("FAIL", label, f"{key}={value or '(not set)'}", "Set it in ~/.config/.pmgrc.yaml (deploy/pmgrc.yaml).")
+            say("FAIL", label, f"{key}={value or '(not set)'}", "Prepare the data (scripts/setup/prepare_data.py) and run configure.py: PMG_CONFIG_FILE -> site/generated/pmgrc.yaml.")
         elif extra and not (Path(value).expanduser() / extra).is_dir():
             say("FAIL", label, f"{Path(value) / extra} missing",
                 "atomate2 uses the PBE_54 POTCARs: pmg config -p <folder with potpaw_PBE.54> <dir>")
@@ -288,7 +341,7 @@ def check_qe(project) -> None:
         return
     import importlib.util
     section("Quantum ESPRESSO property engines")
-    export = ec["qe"].export or {}
+    export = effective_export(project, ec["qe"])[0]
     found = importlib.util.find_spec("qepy") is not None
     say("PASS" if found else "FAIL", "QEpy", "importable" if found else "not importable",
         "Build QEpy in the worker environment (HPC-environment.md, Quantum ESPRESSO).")
@@ -303,7 +356,7 @@ def check_qe(project) -> None:
     for program, used_for in QE_PROGRAMS.items():
         path = (Path(bin_dir) / program) if bin_dir and (Path(bin_dir) / program).is_file() else shutil.which(program)
         say("PASS" if path else "WARN", program, str(path) if path else f"not found (needed for {used_for})",
-            "Set QE_BIN_DIR in exec_config.qe to the bin directory of the QE build QEpy uses. This checks the "
+            "Set QE_BIN in site/site.conf to the bin directory of the QE build QEpy uses, then run configure.py. This checks the "
             "head node; compute nodes must see the same path.")
     for package, used_for in QE_PACKAGES.items():
         ok = importlib.util.find_spec(package) is not None
@@ -311,7 +364,7 @@ def check_qe(project) -> None:
             f"pip install {package.lower()} in the worker environment (only if the property is offered).")
     say("PASS" if export.get("QE_MPI_COMMAND") else "WARN", "QE_MPI_COMMAND",
         export.get("QE_MPI_COMMAND") or "not set: post-processing programs run serially",
-        "e.g. QE_MPI_COMMAND=srun in exec_config.qe")
+        "Set MPI_LAUNCHER in site/site.conf and run configure.py (programs/qe.sh sets QE_MPI_COMMAND).")
 
 
 ABINIT_PROGRAMS = {"abinit": ("ABINIT_CMD", "every ABINIT property"),
@@ -481,7 +534,7 @@ def check_lammps(project) -> None:
     import importlib.util
     import shlex
     section("LAMMPS property engines")
-    export = ec["lammps"].export or {}
+    export = effective_export(project, ec["lammps"])[0]
     try:
         from atomate2 import SETTINGS as a2
     except Exception:  # noqa: BLE001
@@ -490,11 +543,11 @@ def check_lammps(project) -> None:
     exe = (shlex.split(cmd) or ["lmp"])[0]
     path = exe if Path(exe).is_file() else shutil.which(exe)
     say("PASS" if path else "FAIL", "LAMMPS", str(path) if path else f"{exe} not found",
-        "Set ATOMATE2_LAMMPS_CMD in exec_config.lammps (e.g. 'lmp') or load the LAMMPS module. This checks the "
+        "Set LAMMPS_BIN/LAMMPS_EXE (or LAMMPS_MODULES) in site/site.conf and run configure.py. This checks the "
         "head node; compute nodes must see the same path. LAMMPS is not started here.")
     if not (export.get("ATOMATE2_LAMMPS_MPICMD") or getattr(a2, "LAMMPS_MPICMD", None)):
         say("WARN", "LAMMPS MPI launcher", "ATOMATE2_LAMMPS_MPICMD not set",
-            "Molecular dynamics and Green-Kubo runs would use one process; set it to e.g. 'srun'.")
+            "Molecular dynamics and Green-Kubo runs would use one process; set MPI_LAUNCHER in site/site.conf and run configure.py.")
     directory = str(export.get("LAMMPS_POTENTIALS") or os.environ.get("LAMMPS_POTENTIALS") or "")
     if directory and Path(directory).is_dir():
         missing = [f for f in LAMMPS_POTENTIALS if not (Path(directory) / f).is_file()]
@@ -504,8 +557,8 @@ def check_lammps(project) -> None:
             f"{directory}.")
     else:
         say("FAIL", "LAMMPS_POTENTIALS", directory or "not set",
-            "Set LAMMPS_POTENTIALS in exec_config.lammps.export to the potentials/ directory of the LAMMPS "
-            "installation.")
+            "Copy the potentials/ directory of the LAMMPS source into data/lammps/potentials (mpp-env.sh exports "
+            "LAMMPS_POTENTIALS there), or export it in LAMMPS_SETUP.")
     for package, used_for in LAMMPS_PACKAGES.items():
         ok = importlib.util.find_spec(package) is not None
         say("PASS" if ok else "WARN", package, "installed" if ok else f"missing (needed for {used_for})",
@@ -530,7 +583,7 @@ def check_vasp(project) -> None:
         return
     import importlib.util
     section("VASP property engines")
-    export = ec["vasp"].export or {}
+    export = effective_export(project, ec["vasp"])[0]
     try:
         from atomate2 import SETTINGS as a2
     except Exception:  # noqa: BLE001
@@ -541,14 +594,14 @@ def check_vasp(project) -> None:
         exe, path = _vasp_executable(cmd, default)
         say("PASS" if path else ("FAIL" if key == "VASP_CMD" else "WARN"), f"VASP ({default})",
             str(path) if path else f"{exe} not found (needed for {used_for})",
-            f"Set ATOMATE2_{key} in exec_config.vasp (e.g. 'srun {default}') or load the VASP module. This checks "
+            f"Set VASP_BIN (or VASP_MODULES) in site/site.conf and run configure.py. This checks "
             "the head node; compute nodes must see the same path. VASP is not started here.")
     checkout = str(export.get("PYTHONPATH") or "")
     found = any((Path(p) / "backend" / "engines").is_dir() for p in checkout.split(os.pathsep) if p)
     say("PASS" if found else "FAIL", "Platform checkout (PYTHONPATH)",
-        checkout or "not set in exec_config.vasp",
-        "The VASP property engines are Python jobs of this platform: set PYTHONPATH in exec_config.vasp.export "
-        "to the platform checkout (the directory that contains backend/).")
+        checkout or "not set (programs/vasp.sh failed or mpp-env.sh not sourced)",
+        "The VASP property engines are Python jobs of this platform: mpp-env.sh sets PYTHONPATH to MPP_APP; "
+        "fix the VASP environment first (see the line above), then run configure.py.")
     bader = shutil.which("bader")
     say("PASS" if bader else "WARN", "bader", bader or "not found (optional: Bader charges of pdos/charge_density)",
         "Install the Henkelman group's 'bader' program on the compute nodes' PATH to get Bader charges.")

@@ -127,8 +127,11 @@ python3.12 -m venv .venv-frontend
 cp .env.example .env   # then edit it
 ```
 
-Ubuntu (22.04/24.04 LTS) is the main platform: the step-by-step installation, from system packages to
-systemd and nginx with HTTPS, is in [docs/ubuntu-setup.md](docs/ubuntu-setup.md). Windows is supported for
+Ubuntu (22.04/24.04 LTS) is the main platform. A production installation is one script:
+[docs/setup-single-node.md](docs/setup-single-node.md) for one machine (server and Slurm node at once), or
+[docs/setup-cluster.md](docs/setup-cluster.md) for a head node with compute nodes and a shared folder. The
+step-by-step manual installation, from system packages to systemd and nginx with HTTPS, is in
+[docs/ubuntu-setup.md](docs/ubuntu-setup.md). Windows is supported for
 development and for running the backend off-cluster ([docs/windows-backend.md](docs/windows-backend.md)).
 A cluster without a scheduler gets Slurm from [docs/slurm-head-node.md](docs/slurm-head-node.md) and
 [docs/slurm-client-node.md](docs/slurm-client-node.md).
@@ -251,9 +254,13 @@ uses Dash 3.x (webapp.md 2.4). The first start takes longer while it is imported
 
 ## Run (production, head node)
 
-To connect the platform to the HPC cluster (jobflow-remote project, Runner, SLURM, program
-setup), follow [docs/hpc-connection.md](docs/hpc-connection.md). The configuration templates are in
-[deploy/](deploy/README.md). Collect the values listed in
+`scripts/setup/setup_single_node.sh` and `scripts/setup/setup_cluster.sh` install everything
+([docs/setup-single-node.md](docs/setup-single-node.md), [docs/setup-cluster.md](docs/setup-cluster.md)).
+All site values live in `site/site.conf`; `scripts/setup/configure.py` generates the jobflow-remote
+project, the program environments and the services from it, and `scripts/setup/prepare_data.py` puts the
+pseudopotentials and basis sets into `data/` ([docs/programs-and-data.md](docs/programs-and-data.md)).
+How the connection works (jobflow-remote project, Runner, SLURM) is in
+[docs/hpc-connection.md](docs/hpc-connection.md); the templates are in [deploy/](deploy/README.md). Collect the values listed in
 [docs/project overview/deployment-variables.md](docs/project%20overview/deployment-variables.md), then run
 `scripts/deploy/check_head_node.py` on the head node until it reports no failures.
 

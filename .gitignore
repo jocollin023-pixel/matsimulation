@@ -52,3 +52,8 @@ requirements/virtual-pypi/
 # Local stand-in for the private PyPI (hpc/dev/build_virtual_pypi.py); rebuilt on demand
 requirements/virtual-pypi/
 backend/jupyter/lab-extensions/node_modules/
+# Site configuration and everything rendered from it (scripts/setup/configure.py): contains the
+# MongoDB password. Template: deploy/site.conf.example
+/site/
+# Programs' data: pseudopotentials, basis sets, licensed POTCARs (scripts/setup/prepare_data.py)
+/data/

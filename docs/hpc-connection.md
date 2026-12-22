@@ -4,9 +4,11 @@ This guide connects the Materials Modeling Platform to a SLURM cluster, so that 
 calculations actually run. It is written for whoever deploys the platform on the cluster,
 usually together with the HPC administrator.
 
-**Start by collecting the values in [deployment-variables.md](project%20overview/deployment-variables.md).** The
-configuration files are ready as templates in [deploy/](../deploy/README.md). After
-each step, run the check script, which reports what is still missing:
+**Start by collecting the values in [deployment-variables.md](project%20overview/deployment-variables.md).**
+The setup scripts do most of what follows: [setup-single-node.md](setup-single-node.md) for one
+machine, [setup-cluster.md](setup-cluster.md) for a head node with compute nodes. This guide explains
+the connection and is the reference when the cluster is run by someone else. After each step, run
+the check script, which reports what is still missing:
 
 ```bash
 .venv-backend/bin/python scripts/deploy/check_head_node.py --partition <partition> --account <account>
@@ -118,25 +120,33 @@ no calculations are running.
 
 ## 5. Program setup on the cluster
 
-atomate2 finds the programs through its settings. Two files and the project file are involved:
-- **Run commands:** the project file, per program (`exec_config.<program>.export.ATOMATE2_*_CMD`,
-  section 6), next to the modules they need. Environment variables override `~/.atomate2.yaml`.
-- **Other atomate2 settings** (error handling, output storage, compression):
-  [deploy/atomate2.yaml](../deploy/atomate2.yaml), installed as `~/.atomate2.yaml`.
-- **Data directories:** [deploy/pmgrc.yaml](../deploy/pmgrc.yaml), installed as
-  `~/.config/.pmgrc.yaml` (pymatgen).
+All site-specific settings live in one file, `site/site.conf`. `scripts/setup/configure.py`
+generates everything else from it, so nothing is edited by hand in `~/.jfremote`,
+`~/.atomate2.yaml` or `~/.config/.pmgrc.yaml`. The reference is
+[programs-and-data.md](programs-and-data.md); the installation scripts are described in
+[setup-single-node.md](setup-single-node.md) and [setup-cluster.md](setup-cluster.md).
 
-The jobs read both files on the compute nodes. If the service account's home directory is not
-mounted there, put the files on the shared file system. Then set `ATOMATE2_CONFIG_FILE` and
-`PMG_CONFIG_FILE` in the workers' `pre_run` (the template has the lines, commented out).
+```bash
+cd /opt/mpplatform/app                       # as the service account
+mkdir -p site && cp deploy/site.conf.example site/site.conf     # the setup scripts write it for you
+nano site/site.conf                          # paths, partition, cores, <ID>_BIN / _MODULES / _SETUP
+python3 scripts/setup/configure.py           # renders site/generated/, updates .env
+python3 scripts/setup/prepare_data.py --all  # pseudopotentials, basis sets into data/
+```
 
-| Program | Command setting (atomate2) | Data the program needs |
-|---|---|---|
-| VASP | `ATOMATE2_VASP_CMD`, e.g. `srun vasp_std` (plus `_GAMMA_CMD` / `_NCL_CMD`) | `PMG_VASP_PSP_DIR`: the POTCAR library in pymatgen's layout. atomate2's input sets use the **PBE_54** set, so it must contain `POT_GGA_PAW_PBE_54/` (`pmg config -p <folder with potpaw_PBE.54> <target dir>`) |
-| CP2K | `ATOMATE2_CP2K_CMD`, e.g. `srun cp2k.psmp` | `PMG_CP2K_DATA_DIR`: basis sets and pseudopotentials (`pmg config --cp2k <CP2K data> <target dir>`) |
-| ABINIT | `ATOMATE2_ABINIT_CMD` (`abinit`), `ATOMATE2_ABINIT_MPIRUN_CMD` (`srun`) | Pseudopotential tables configured for abipy |
-| FHI-aims | `ATOMATE2_AIMS_CMD`, e.g. `srun aims.x > aims.out`. atomate2 runs it through bash and parses `aims.out`, so keep the redirect | `AIMS_SPECIES_DIR` (species_defaults) |
-| ML force fields | none (Python) | Model weights are downloaded on first use. If the compute nodes have no internet, run each model once on the head node to fill the cache. |
+| Program | `site.conf` | Command (generated `programs/<id>.sh`) | Data (`prepare_data.py`) |
+|---|---|---|---|
+| VASP | `VASP_BIN`, `VASP_MODULES` | `ATOMATE2_VASP_CMD="$MPP_MPI vasp_std"` (+ gam, ncl) | `--vasp-potcars <potpaw_PBE.54>` (licensed; never downloaded) |
+| Quantum ESPRESSO | `QE_BIN` + QEpy in the worker env | `QE_BIN_DIR`, `QE_MPI_COMMAND` | `--qe` (SSSP 1.3.0), `--qe-extra` (PseudoDojo UPF) |
+| CP2K | `CP2K_BIN`, `CP2K_SETUP` | `ATOMATE2_CP2K_CMD="$MPP_MPI cp2k.psmp"` | `--cp2k` (converted for pymatgen) |
+| ABINIT | `ABINIT_BIN` | `ATOMATE2_ABINIT_CMD`, `ATOMATE2_ABINIT_MPIRUN_CMD` | `--abinit` (PseudoDojo tables) |
+| FHI-aims | `AIMS_BIN` | `ATOMATE2_AIMS_CMD="$MPP_MPI aims.x > aims.out"` | species_defaults in `data/aims/species_defaults` |
+| LAMMPS | `LAMMPS_BIN` | `ATOMATE2_LAMMPS_CMD`, `ATOMATE2_LAMMPS_MPICMD` | `--lammps-potentials <src>/potentials` |
+| ML force fields | `FORCEFIELD_THREADS`; `--ml` when building the worker env | none (Python) | model weights are downloaded on first use; without internet on the compute nodes, run each model once on the head node |
+
+`$MPP_MPI` is `MPI_LAUNCHER` of `site.conf` (`mpirun` or `srun`). The generated `mpp-env.sh`
+exports the data paths (`PMG_CONFIG_FILE`, `ABIPY_PSREPOS_ROOT`, `QE_PSEUDO_DIR`, ...) and unsets
+`CP2K_DATA_DIR`, which pymatgen would otherwise prefer over the converted data.
 
 POTCAR files are never shown or downloadable in the platform (`RESULTS_FILE_DENY_PATTERNS`).
 
@@ -147,33 +157,25 @@ per code by hand in an `sbatch` script. This catches module and license problems
 
 ## 6. The jobflow-remote project
 
-The project file describes the workers, the execution settings and the databases. The
-template is [deploy/jfremote/mp_prod.yaml](../deploy/jfremote/mp_prod.yaml). Install it as the
-service account and replace the values marked `CHANGE`:
-
-```bash
-mkdir -p ~/.jfremote
-cp /opt/mpplatform/app/deploy/jfremote/mp_prod.yaml ~/.jfremote/mp_prod.yaml
-chmod 600 ~/.jfremote/mp_prod.yaml      # contains the MongoDB password
-```
-
-What it contains:
+The template [deploy/jfremote/mp_prod.yaml](../deploy/jfremote/mp_prod.yaml) is the same for
+every site. `configure.py` fills its `@KEY@` placeholders and writes
+`site/generated/jfremote/mp_prod.yaml` (mode 600, it contains the MongoDB password).
+`JOBFLOW_REMOTE_PROJECTS_FOLDER` in `.env` points there.
 
 | Part | Contents |
 |---|---|
-| `workers` | `vasp_single` and `vasp_multi` (names must match `JOBFLOW_REMOTE_WORKER_*` in `.env`): `type: local`, `scheduler_type: slurm`, a `work_dir` on the shared file system, `pre_run` activating the worker environment, `max_jobs` |
-| `exec_config` | `vasp`, `cp2k`, `abinit`, `aims`, `forcefields`, `qe`, `lammps`: modules to load and the `ATOMATE2_*_CMD` run commands. Delete the programs you don't offer |
-| `queue.store` | MongoDB connection for the queue database (credentials written once, reused by the jobstore) |
+| `workers` | `vasp_single` and `vasp_multi` (= `JOBFLOW_REMOTE_WORKER_*` in `.env`): `type: local`, `scheduler_type: slurm`, `work_dir` = `MPP_JOBS/single` or `/multi`, `max_jobs`, and `pre_run: source "<MPP_ETC>/mpp-env.sh"` (worker environment, checkout on `PYTHONPATH`, data paths) |
+| `exec_config` | one per program (`vasp`, `qe`, `cp2k`, `abinit`, `aims`, `lammps`, `forcefields`), each only `pre_run: source "$MPP_ETC/programs/<id>.sh"`. A program that is not installed makes its jobs fail at once with `mpp: <program> is not installed on this site` |
+| `queue.store` | MongoDB connection for the queue database |
 | `jobstore` | `outputs` collection, plus GridFS `outputs_blobs` as the `data` store for large results |
 
-Instead of the template you can start from `jf project generate mp_prod` and copy the parts in.
-The file name must equal `name:` and `JOBFLOW_REMOTE_PROJECT`.
-
-Check the file, then initialize the queue database. Initialize **only once**, on an empty
-database, because `reset` deletes queued jobs.
+The backend uses the exec_config named after the program unless the administrator enters another
+name. Check the project, then initialize the queue database. Initialize **only once**, on an
+empty database, because `reset` deletes queued jobs (the setup scripts do this only when the
+database is empty):
 
 ```bash
-export JFREMOTE_PROJECT=mp_prod
+source site/generated/runner.env
 jf project check --errors
 jf admin reset            # first time only
 ```
@@ -181,45 +183,33 @@ jf admin reset            # first time only
 ### What the platform requests from SLURM
 
 For each job the platform sets nodes, tasks per node and the time limit, using the
-`CLUSTER_*` settings and the admin Policies page. These become `--nodes`, `--ntasks-per-node`
-and `--time`.
+`CLUSTER_*` settings (from `site.conf`) and the admin Policies page. These become `--nodes`,
+`--ntasks-per-node` and `--time`.
 
 **Partition, account and QoS are not set per job.** Because the job's own resources replace
-the worker's `resources:` block, a partition written there is ignored. Set them as SLURM's
-input environment variables in the Runner's environment instead. `sbatch` reads them as
-defaults:
-
-```bash
-export SBATCH_PARTITION=materials
-export SBATCH_ACCOUNT=mpplatform
-export SBATCH_QOS=normal        # if your site uses QoS
-```
-
-Put these lines in the service account's `~/.bashrc` (or the Runner's service unit, see
-section 7) so that every Runner start has them. Check with a test job (section 10) that
-`squeue` shows the right partition.
+the worker's `resources:` block, a partition written there is ignored. They are set as SLURM's
+input environment variables (`SBATCH_PARTITION`, `SBATCH_ACCOUNT`, `SBATCH_QOS`) in
+`site/generated/runner.env`, from `SLURM_PARTITION`, `SLURM_ACCOUNT` and `SLURM_QOS` of
+`site.conf`. Check with a test job (section 10) that `squeue` shows the right partition.
 
 ---
 
 ## 7. Starting the Runner
 
-The Runner submits ready jobs to SLURM, watches them and stores their outputs. Its environment
-comes from [deploy/runner.env](../deploy/runner.env) (project name, `SBATCH_*`, worker
-environment on `PATH`); source it from the service account's `~/.bashrc`. Start the Runner as the
-service account:
+The Runner submits ready jobs to SLURM, watches them and stores their outputs. Its whole
+environment is `site/generated/runner.env` (project, `SBATCH_*`, worker environment). The
+`mpplatform-runner` user service (generated in `site/generated/systemd/`) sources it:
 
 ```bash
-export JFREMOTE_PROJECT=mp_prod
-export SBATCH_PARTITION=materials SBATCH_ACCOUNT=mpplatform
-jf runner start
-jf runner status          # should say "running"
+systemctl --user restart mpplatform-runner
+source site/generated/runner.env && jf runner status     # should say "running"
 ```
 
 - The Runner must keep running. If it is down, calculations stay "queued" in the platform.
   Nothing is lost: they continue when it starts again.
-- Restart it after a reboot, for example with a `@reboot` crontab entry or a systemd user
-  service that runs `jf runner start`.
-- Logs are in `<base_dir>/logs/`.
+- With linger enabled (the setup scripts do it), the service starts at boot.
+- Restart it after changing `site.conf` and running `configure.py`.
+- Logs: `journalctl --user -u mpplatform-runner` and `MPP_VAR/jfremote/mp_prod/logs/`.
 - Do **not** use `scripts/dev/dev_runner.py` on the cluster. It is a development tool and
   refuses databases that don't end in `_dev`.
 
@@ -239,14 +229,14 @@ MONGODB_APP_DB=materials_platform
 
 # jobflow-remote
 JOBFLOW_REMOTE_PROJECT=mp_prod
-JOBFLOW_REMOTE_PROJECTS_FOLDER=/home/mpplatform/.jfremote
+JOBFLOW_REMOTE_PROJECTS_FOLDER=/opt/mpplatform/app/site/generated/jfremote   # written by configure.py
 JOBFLOW_REMOTE_WORKER_SINGLE=vasp_single
 JOBFLOW_REMOTE_WORKER_MULTI=vasp_multi
 # Keep unvalidated properties out of production (both default to false there).
 # ALLOW_UNVALIDATED_SUBMISSION=false
 # CATALOG_INCLUDE_UNVALIDATED=false
 
-# Must describe the partition the platform uses (used for estimates and job sizes)
+# Must describe the partition the platform uses (configure.py writes these from site.conf)
 CLUSTER_CORES_PER_NODE=16
 CLUSTER_MAX_NODES=8
 CLUSTER_MAX_CONCURRENT_JOBS=50
@@ -296,8 +286,9 @@ at the backend.
 
 Log in as the administrator and open **Admin > Catalog**:
 
-1. For each program, set **jobflow-remote exec_config** to the name from the project file
-   (`vasp`, `cp2k`, `abinit`, `aims`, `forcefields`, `qe`, `lammps`), then click **Save program**.
+1. Leave **jobflow-remote exec_config** empty: the platform uses the program id (`vasp`, `cp2k`,
+   `abinit`, `aims`, `forcefields`, `qe`, `lammps`), which is the exec_config's name in the
+   generated project file. Enter a name only for a non-standard exec_config you added.
 2. Disable the programs that are not installed (the **Enabled** switch).
 3. Check **Credits per core-hour** and the **estimation coefficients** against the real cluster
    once you have run some calculations.
@@ -338,12 +329,12 @@ staging project, not production.
 |---|---|
 | Calculations stay **queued** | The Runner is not running (`jf runner status`), or the worker name in `.env` doesn't match the project file. |
 | Calculations go to **recovery required** right after submit | The backend cannot read the project file or reach the queue database. Check `JOBFLOW_REMOTE_*`, file permissions and MongoDB credentials. Run `jf project check --errors` as the backend's user. |
-| Jobs fail at once with "jf: command not found" | The worker's `pre_run` does not activate the worker environment on the compute node. |
-| Jobs rejected by SLURM (invalid partition or account, time limit) | Set `SBATCH_PARTITION` / `SBATCH_ACCOUNT` for the Runner (section 6). Lower the walltime and node limits on the Policies page. |
-| Program not found, or license errors in the job's `queue.err` | Wrong `modules` or command in the program's `exec_config`, or the exec_config name isn't set in Admin > Catalog. |
-| VASP fails with a POTCAR error | `PMG_VASP_PSP_DIR` missing, or the library is not in pymatgen's layout. The library must contain `POT_GGA_PAW_PBE_54/`. |
-| FHI-aims jobs fail while parsing the output | `ATOMATE2_AIMS_CMD` lacks the `> aims.out` redirect. |
-| Every job fails at once with a settings validation error | `~/.atomate2.yaml` has an unknown key or a bad value. The check script names it. |
+| Jobs fail at once with "jf: command not found" or `mpp: worker environment ... is missing` | The worker environment is not visible on the compute node (`MPP_WORKER_ENV` must be on the shared file system). |
+| Jobs fail at once with `mpp: <program> is not installed on this site` | `<ID>_BIN` is empty in `site.conf`: set it and run `configure.py`, or disable the program. |
+| Jobs rejected by SLURM (invalid partition or account, time limit) | Set `SLURM_PARTITION` / `SLURM_ACCOUNT` in `site.conf`, run `configure.py`, restart the Runner (section 6). Lower the walltime and node limits on the Policies page. |
+| Program not found, or license errors in the job's `queue.err` | Wrong `<ID>_BIN`, `<ID>_MODULES` or `<ID>_SETUP` in `site.conf`. Test with `bash -c 'source site/generated/mpp-env.sh && source site/generated/programs/<id>.sh && which <exe>'` on a compute node. |
+| VASP fails with a POTCAR error | The POTCARs are not prepared: `prepare_data.py --vasp-potcars <potpaw_PBE.54>` (creates `data/vasp/potcars/POT_GGA_PAW_PBE_54/`). |
+| Every job fails at once with a settings validation error | `deploy/atomate2.yaml` (copied to `site/generated/atomate2.yaml`) has an unknown key or a bad value. The check script names it. |
 | Cluster pages show "unavailable" | SLURM commands are not on this host or not in `SLURM_BIN_DIR`, or they time out (`SLURM_COMMAND_TIMEOUT_SECONDS`). |
 | Accounting / utilization empty | `sacct` / `sreport` need SLURM accounting (slurmdbd) enabled for your account. |
 | Files tab empty | The backend cannot read the workers' `work_dir` (permissions, or not mounted on this host), or `RESULTS_FILE_ROOTS` doesn't include it. |
