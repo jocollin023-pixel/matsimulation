@@ -55,7 +55,7 @@ run `configure.py` and the check script:
 | P8 | FHI-aims build directory and executable | `/shared/sw/aims/bin`, `aims.x` | `site.conf`: `AIMS_BIN`, `AIMS_EXE` (the command writes `aims.out` automatically) | |
 | P9 | FHI-aims species_defaults directory | from the FHI-aims distribution | copy to `data/aims/species_defaults` | |
 | P10 | Do compute nodes have internet access? (ML force-field model download) | no | if not, pre-download the models on the head node | |
-| P11 | QE build directory (the build QEpy was compiled from), modules | `/shared/sw/qe-7.2/bin` | `site.conf`: `QE_BIN`, `QE_MODULES`; QEpy in the worker env | |
+| P11 | QE build directory (pw.x and post-processing programs), modules | `/shared/sw/qe-7.2/bin` | `site.conf`: `QE_BIN`, `QE_MODULES` | |
 | P12 | QE pseudopotentials | SSSP 1.3.0 | `prepare_data.py --qe` (→ `data/qe/SSSP_*`) | |
 | P13 | LAMMPS build directory, executable, modules | `/shared/sw/lammps/build`, `lmp` | `site.conf`: `LAMMPS_BIN`, `LAMMPS_EXE`, `LAMMPS_MODULES` | |
 | P14 | LAMMPS potential files (the `potentials/` directory of the source) | `/shared/sw/lammps/potentials` | `prepare_data.py --lammps-potentials` (→ `data/lammps/potentials`) | |

@@ -11,7 +11,7 @@ import numpy as np
 import pytest
 
 from backend.engines.workflow.adapters.analysis.mechanics import pressure_gpa
-from backend.engines.workflow.adapters.qe import energetics, engine, inputs, mechanics, qepy_runner
+from backend.engines.workflow.adapters.qe import energetics, engine, inputs, mechanics, pw_runner
 from backend.engines.workflow.results.geometry import analyze
 from backend.engines.workflow.results.normalize import normalize
 
@@ -33,7 +33,7 @@ def pw(tmp_path, monkeypatch):
     for name in ("Cu_pbe_v1.2.uspp.F.UPF", "Au_ONCV_PBE-1.0.upf"):
         (lib / name).write_text("fake")
     monkeypatch.setenv(inputs.PSEUDO_ENV, str(tmp_path / "pseudo"))
-    monkeypatch.setattr(qepy_runner, "calculator", lambda input_path, log_path: EMT())
+    monkeypatch.setattr(pw_runner, "calculator", lambda input_path, log_path: EMT())
     work = tmp_path / "job"
     work.mkdir()
     monkeypatch.chdir(work)
@@ -414,12 +414,12 @@ def _nc_library(pw, *elements):
 
 
 def test_optics_from_epsilon_x(pw, monkeypatch):
-    from backend.engines.workflow.adapters.qe import optics, qepy_runner, tools
+    from backend.engines.workflow.adapters.qe import optics, pw_runner, tools
     with pytest.raises(ValueError, match="nc_pseudo_family"):
         optics.qe_optics.original(copper().as_dict(), SETTINGS)
     settings = _nc_library(pw, "Cu")
     nscf_inputs = []
-    monkeypatch.setattr(qepy_runner, "run_nscf", lambda path, log: nscf_inputs.append(path.read_text()))
+    monkeypatch.setattr(pw_runner, "run_nscf", lambda path, log: nscf_inputs.append(path.read_text()))
     e = np.linspace(0, 20, 1001)
 
     def fake_run(name, text, stem, cwd=None):

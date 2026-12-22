@@ -110,7 +110,7 @@ MAGNETIC_HINT = frozenset({"Fe", "Co", "Ni", "Mn", "Cr"})
 class QeAdapter(StagedAdapter):
     program_id = "qe"
     program_label = "Quantum ESPRESSO"
-    workflow_version = "qe-qepy/2"
+    workflow_version = "qe-pw/3"
     stage_labels = STAGE_LABELS
     stage_dependencies = STAGE_DEPENDENCIES
     stage_parameter_keys = STAGE_PARAMETERS

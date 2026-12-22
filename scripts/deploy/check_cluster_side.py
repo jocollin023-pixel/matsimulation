@@ -12,7 +12,7 @@ Only the jobflow-remote/atomate2 packages are needed (no Django, no .env). It ch
 - whether the Runner is running
 - SLURM (partition, `sbatch --test-only`)
 - the atomate2 and pymatgen settings the jobs use
-- Quantum ESPRESSO (when offered): QEpy, the pseudopotential root, the post-processing programs and the
+- Quantum ESPRESSO (when offered): pw.x, the pseudopotential root, the post-processing programs and the
   optional packages of the property engines (docs/modeling program/qe-properties.md)
 - ABINIT and CP2K (when offered): executables, data files and the optional packages of the property engines
   (docs/modeling program/abinit-properties.md, docs/modeling program/cp2k-properties.md)
@@ -328,7 +328,7 @@ def check_job_settings(project) -> None:
                 "pip install mace-torch chgnet matgl (only the models you offer)")
 
 
-QE_PROGRAMS = {"projwfc.x": "projected DOS, Löwdin charges", "pp.x": "charge density, potential, ELF, work function",
+QE_PROGRAMS = {"pw.x": "every QE property", "projwfc.x": "projected DOS, Löwdin charges", "pp.x": "charge density, potential, ELF, work function",
                "epsilon.x": "optics", "ph.x": "infrared/Raman", "dynmat.x": "infrared/Raman"}
 QE_PACKAGES = {"phonopy": "phonons, quasi-harmonic thermodynamics", "phono3py": "lattice thermal conductivity",
                "BoltzTraP2": "electronic transport"}
@@ -342,9 +342,6 @@ def check_qe(project) -> None:
     import importlib.util
     section("Quantum ESPRESSO property engines")
     export = effective_export(project, ec["qe"])[0]
-    found = importlib.util.find_spec("qepy") is not None
-    say("PASS" if found else "FAIL", "QEpy", "importable" if found else "not importable",
-        "Build QEpy in the worker environment (HPC-environment.md, Quantum ESPRESSO).")
     root = export.get("QE_PSEUDO_DIR") or os.environ.get("QE_PSEUDO_DIR")
     if not root or not Path(root).is_dir():
         say("FAIL", "QE_PSEUDO_DIR", root or "(not exported by exec_config.qe)",
@@ -356,7 +353,7 @@ def check_qe(project) -> None:
     for program, used_for in QE_PROGRAMS.items():
         path = (Path(bin_dir) / program) if bin_dir and (Path(bin_dir) / program).is_file() else shutil.which(program)
         say("PASS" if path else "WARN", program, str(path) if path else f"not found (needed for {used_for})",
-            "Set QE_BIN in site/site.conf to the bin directory of the QE build QEpy uses, then run configure.py. This checks the "
+            "Set QE_BIN in site/site.conf to the bin directory of the QE build, then run configure.py. This checks the "
             "head node; compute nodes must see the same path.")
     for package, used_for in QE_PACKAGES.items():
         ok = importlib.util.find_spec(package) is not None

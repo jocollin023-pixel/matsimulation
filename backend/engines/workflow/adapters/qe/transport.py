@@ -24,11 +24,11 @@ from backend.engines.workflow.adapters.analysis.transport import _boltztrap, bol
 
 def band_data(nscf_dir: str, efermi: float | None, spin_polarized: bool):
     """(atoms, fractional k-points, bands in eV (nbands x nk), Fermi level in eV, electrons, dosweight)."""
-    from backend.engines.workflow.adapters.qe import qepy_runner
+    from backend.engines.workflow.adapters.qe import pw_runner
     from backend.engines.workflow.adapters.qe.jobs import NSCF_LOG, electrons
 
     log = Path(nscf_dir) / NSCF_LOG
-    atoms = qepy_runner.read_log(log)
+    atoms = pw_runner.read_log(log)
     calc = atoms.calc
     kpts = np.asarray(calc.get_ibz_k_points(), dtype=float)
     spins = (0, 1) if spin_polarized else (0,)

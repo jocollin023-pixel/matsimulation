@@ -1,9 +1,9 @@
-"""jobflow jobs for Quantum ESPRESSO through QEpy (next.md C5). They run on the compute nodes.
+"""jobflow jobs for Quantum ESPRESSO (pw.x as a subprocess, see pw_runner). They run on the compute nodes.
 
 | job            | does                                                                    |
 |----------------|-------------------------------------------------------------------------|
 | qe_relax       | positions + cell relaxation: ASE BFGS on a FrechetCellFilter, pw.x SCF |
-|                | (QEpyCalculator) for every force/stress evaluation                     |
+|                | (pw_runner.PwCalculator) for every force/stress evaluation             |
 | qe_scf         | self-consistent run; keeps ``out/mp.save`` for the non-SCF stages      |
 | qe_nscf_bands  | non-SCF along the high-symmetry path -> BandStructureSymmLine           |
 | qe_nscf_dos    | non-SCF on a dense uniform mesh -> total DOS                            |
@@ -22,7 +22,7 @@ from pathlib import Path
 
 from jobflow import job
 
-from backend.engines.workflow.adapters.qe import inputs, outputs, qepy_runner
+from backend.engines.workflow.adapters.qe import inputs, outputs, pw_runner
 from backend.engines.workflow.adapters.qe.engine import atoms_of
 
 SCF_LOG = "pw_scf.out"
@@ -46,7 +46,7 @@ def _prepare(atoms, settings: dict, calculation: str, input_name: str, **kpoints
 
 def _efermi(log: Path) -> float | None:
     try:
-        calc = qepy_runner.read_log(log).calc
+        calc = pw_runner.read_log(log).calc
         value = calc.get_fermi_level()
         return None if value is None else float(value)
     except Exception:  # noqa: BLE001 - insulators without smearing report no Fermi level
@@ -85,7 +85,7 @@ def qe_relax(structure: dict, settings: dict) -> dict:
 
     atoms = atoms_of(structure)
     input_path = _prepare(atoms, settings, "scf", "pw_relax.in", kspacing=settings["kspacing"])
-    atoms.calc = qepy_runner.calculator(input_path, Path.cwd() / SCF_LOG)
+    atoms.calc = pw_runner.calculator(input_path, Path.cwd() / SCF_LOG)
     steps: list[dict] = []
 
     def record():
@@ -107,7 +107,7 @@ def qe_relax(structure: dict, settings: dict) -> dict:
 def qe_scf(structure: dict, settings: dict) -> dict:
     atoms = atoms_of(structure)
     input_path = _prepare(atoms, settings, "scf", "pw_scf.in", kspacing=settings["kspacing"])
-    atoms.calc = qepy_runner.calculator(input_path, Path.cwd() / SCF_LOG)
+    atoms.calc = pw_runner.calculator(input_path, Path.cwd() / SCF_LOG)
     energy, forces, stress = _scf_results(atoms)
     return outputs.task_document(structure=_structure(atoms), energy=energy, forces=forces, stress=stress,
                                  efermi=_efermi(Path.cwd() / SCF_LOG), dir_name=str(Path.cwd()),
@@ -130,8 +130,8 @@ def _nscf(structure: dict, settings: dict, scf_dir: str, calculation: str, **kpo
     nelec = electrons(Path(scf_dir) / SCF_LOG)
     nbnd = max(8, int(round(settings["nbnd_factor"] * nelec / 2)) + 4) if nelec else None
     input_path = _prepare(atoms, settings, calculation, f"pw_{calculation}.in", nbnd=nbnd, **kpoints)
-    qepy_runner.run_nscf(input_path, Path.cwd() / NSCF_LOG)
-    return qepy_runner.read_log(Path.cwd() / NSCF_LOG)
+    pw_runner.run_nscf(input_path, Path.cwd() / NSCF_LOG)
+    return pw_runner.read_log(Path.cwd() / NSCF_LOG)
 
 
 @job

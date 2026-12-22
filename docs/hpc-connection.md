@@ -137,7 +137,7 @@ python3 scripts/setup/prepare_data.py --all  # pseudopotentials, basis sets into
 | Program | `site.conf` | Command (generated `programs/<id>.sh`) | Data (`prepare_data.py`) |
 |---|---|---|---|
 | VASP | `VASP_BIN`, `VASP_MODULES` | `ATOMATE2_VASP_CMD="$MPP_MPI vasp_std"` (+ gam, ncl) | `--vasp-potcars <potpaw_PBE.54>` (licensed; never downloaded) |
-| Quantum ESPRESSO | `QE_BIN` + QEpy in the worker env | `QE_BIN_DIR`, `QE_MPI_COMMAND` | `--qe` (SSSP 1.3.0), `--qe-extra` (PseudoDojo UPF) |
+| Quantum ESPRESSO | `QE_BIN` (pw.x and friends) | `QE_BIN_DIR`, `QE_MPI_COMMAND` | `--qe` (SSSP 1.3.0), `--qe-extra` (PseudoDojo UPF) |
 | CP2K | `CP2K_BIN`, `CP2K_SETUP` | `ATOMATE2_CP2K_CMD="$MPP_MPI cp2k.psmp"` | `--cp2k` (converted for pymatgen) |
 | ABINIT | `ABINIT_BIN` | `ATOMATE2_ABINIT_CMD`, `ATOMATE2_ABINIT_MPIRUN_CMD` | `--abinit` (PseudoDojo tables) |
 | FHI-aims | `AIMS_BIN` | `ATOMATE2_AIMS_CMD="$MPP_MPI aims.x > aims.out"` | species_defaults in `data/aims/species_defaults` |

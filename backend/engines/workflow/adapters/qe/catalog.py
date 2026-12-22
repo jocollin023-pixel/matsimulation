@@ -1,8 +1,7 @@
-"""Default Quantum ESPRESSO catalog: pw.x through QEpy (next.md C5).
+"""Default Quantum ESPRESSO catalog: pw.x and the post-processing programs as subprocesses.
 
-The HPC administrator builds Quantum ESPRESSO with QEpy in the workflow environment and
-installs the SSSP pseudopotential libraries under ``$QE_PSEUDO_DIR`` (HPC-environment.md,
-"Quantum ESPRESSO"). Every property starts as "testing" and is validated end to end on the
+The HPC administrator builds Quantum ESPRESSO (QE_BIN in site/site.conf) and installs the SSSP
+pseudopotential libraries with scripts/setup/prepare_data.py --qe (docs/programs-and-data.md). Every property starts as "testing" and is validated end to end on the
 cluster before users see it in production. The stage costs are uncalibrated starting points;
 tune them from ``sacct`` accounting data.
 """
@@ -31,10 +30,10 @@ PROGRAM_ID = "qe"
 PROGRAM = {
     "program_id": PROGRAM_ID,
     "name": "Quantum ESPRESSO",
-    "description": "Plane-wave pseudopotential DFT (pw.x), run in-process through QEpy.",
+    "description": "Plane-wave pseudopotential DFT (pw.x).",
     "enabled": True,
     "order": 15,
-    "version_info": "Quantum ESPRESSO with QEpy and the SSSP pseudopotentials, installed on the HPC cluster "
+    "version_info": "Quantum ESPRESSO (pw.x, projwfc.x, pp.x, ph.x) and the SSSP pseudopotentials, installed on the HPC cluster "
                     "(see the HPC administrator).",
     "workflow_implementation": "qe",
     "validation_status": "testing",

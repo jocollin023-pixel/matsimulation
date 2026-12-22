@@ -286,15 +286,15 @@ def test_qe_runner_fills_placeholders():
         QE.fill({"pw.in": "{{NOPE}}"}, st.silicon().as_dict(), "/p", {"Si": "Si.upf"})
 
 
-def test_qe_step_job_with_qepy_replaced(tmp_path, pseudo_root, monkeypatch):
+def test_qe_step_job_with_pw_replaced(tmp_path, pseudo_root, monkeypatch):
     from ase.calculators.emt import EMT
 
-    from backend.engines.workflow.adapters.qe import qepy_runner
+    from backend.engines.workflow.adapters.qe import pw_runner
 
     from .test_qe_adapter import copper
     lib = pseudo_root
     (lib / "Cu.pbe.UPF").write_text("fake")
-    monkeypatch.setattr(qepy_runner, "calculator", lambda input_path, log_path: EMT())
+    monkeypatch.setattr(pw_runner, "calculator", lambda input_path, log_path: EMT())
     monkeypatch.chdir(tmp_path)
     doc = run_custom_step.original("qe", QE.template(), copper().as_dict(), {}, {"pseudo_family": "SSSP_efficiency"})
     assert "{{" not in (tmp_path / "pw.in").read_text()

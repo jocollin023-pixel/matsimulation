@@ -147,10 +147,6 @@ print_programs() {
         v="${p}_FOUND"
         if [[ -n ${!v} ]]; then info "$(printf '%-7s %s' "$p" "${!v}")"; else info "$(printf '%-7s %s' "$p" "not found")"; fi
     done
-    if [[ -n $QE_FOUND ]]; then
-        warn "QE: the platform runs pw.x through QEpy (QE built as a Python module in the worker environment);"
-        warn "    the pw.x command alone is not enough (docs/programs-and-data.md, 'Quantum ESPRESSO')"
-    fi
 }
 
 # ------------------------------------------------------------------------------------ packages

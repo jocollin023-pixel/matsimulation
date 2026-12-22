@@ -256,21 +256,13 @@ Confirm that the functional and potential family are compatible with the
 atomate2 workflow settings and the scientific protocol. Confirm license
 and access requirements with the VASP administrator.
 
-### Quantum ESPRESSO through QEpy (optional, next.md C5)
+### Quantum ESPRESSO
 
-The QE jobs (`backend/engines/workflow/adapters/qe/jobs.py`) are Python functions that run
-pw.x **in-process** through [QEpy](https://github.com/Quantum-MultiScale/QEpy). There is no
-`pw.x` command line. QEpy is Quantum ESPRESSO compiled as a Python extension, so it is built
-in the worker environment against the cluster's compiler and MPI:
-
-``` bash
-module load intel/2023.2                       # the compiler/MPI QEpy is built with (P11)
-source /opt/mpplatform/worker-env/bin/activate
-pip install mpi4py                             # MPI-parallel pw.x under srun
-# Build QE as a shared library and QEpy on top of it, following QEpy's README for the
-# matching QE version (QEpy pins a specific QE release).
-python -c "import qepy, qepy.driver, qepy.calculator; print(qepy.__file__)"
-```
+The QE jobs (`backend/engines/workflow/adapters/qe/jobs.py`) are Python functions that write a
+pw.x input file and run `$QE_MPI_COMMAND pw.x -input pw_<name>.in > pw_<name>.out` in the job's
+run directory (`adapters/qe/pw_runner.py`). Relaxations drive pw.x from ASE's BFGS optimizer,
+one pw.x run per step. Any QE build works; set `QE_BIN` in `site/site.conf` to its `bin`
+directory ([docs/programs-and-data.md](docs/programs-and-data.md)).
 
 Pseudopotentials: `scripts/setup/prepare_data.py --qe` downloads SSSP 1.3.0 into the data folder,
 one folder per family (`--qe-extra` adds the PseudoDojo UPF families):
@@ -288,12 +280,12 @@ for the QE jobs ([docs/programs-and-data.md](docs/programs-and-data.md)).
 
 **Property engines.** Projected DOS, charge density, optics, infrared/Raman and the work function also need QE's post-processing programs (projwfc.x, pp.x, epsilon.x, ph.x, dynmat.x) from the same QE build (`QE_BIN_DIR`). Some properties need optional pseudopotential families or Python packages (phono3py, BoltzTraP2). See [docs/modeling program/qe-properties.md](docs/modeling%20program/qe-properties.md).
 
-**Smoke test before enabling QE for users.** The QEpy calls are isolated in
-`adapters/qe/qepy_runner.py`. The platform's tests replace that module, so it must be checked
-here, on a compute node, inside an allocation:
+**Smoke test before enabling QE for users.** The pw.x calls are isolated in
+`adapters/qe/pw_runner.py`. The platform's tests replace pw.x with a fake program, so check
+the real one here, on a compute node, inside an allocation:
 
 ``` bash
-srun -N1 -n4 python - <<'EOF'
+salloc -N1 -n4 bash -c 'source "<MPP_ETC>/mpp-env.sh"; python -' <<'EOF'   # pw.x runs under $QE_MPI_COMMAND
 from pathlib import Path
 from pymatgen.core import Structure, Lattice
 from backend.engines.workflow.adapters.qe import inputs, jobs
@@ -305,8 +297,8 @@ EOF
 ```
 
 Then submit a Si "band structure + DOS" calculation with the Quick profile from the platform
-and check that its Results tab shows the bands and DOS. If QEpy's `Driver`/`QEpyCalculator`
-keyword names differ in your QEpy version, only `qepy_runner.py` needs adapting.
+and check that its Results tab shows the bands and DOS. The generated `pw_*.in` and `pw_*.out`
+files stay in the job's run directory.
 
 ## 8. Configure atomate2
 

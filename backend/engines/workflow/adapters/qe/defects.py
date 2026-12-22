@@ -89,8 +89,8 @@ def qe_defects(structure: dict, settings: dict) -> dict:
 
 
 def one_shot_calculator(settings: dict, name: str):
-    """ASE calculator running a fresh pw.x single point per evaluation (QEpy holds one instance per process,
-    so the NEB images cannot keep calculators of their own)."""
+    """ASE calculator running a fresh pw.x single point per evaluation (the NEB images share
+    one job directory, so each evaluation writes and runs its own input)."""
     from ase.calculators.calculator import Calculator, all_changes
 
     class OneShot(Calculator):

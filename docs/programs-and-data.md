@@ -10,7 +10,7 @@ It covers:
 1. The single site file, `site/site.conf`, and what `configure.py` generates from it.
 2. The standard jobflow-remote execution configuration (the same for every site).
 3. The programs' data folder: pseudopotentials, basis sets and potentials (`prepare_data.py`).
-4. Building VASP, Quantum ESPRESSO with QEpy, CP2K, ABINIT and LAMMPS from source.
+4. Building VASP, Quantum ESPRESSO, CP2K, ABINIT and LAMMPS from source.
 
 ## 1. One site file, generated configuration
 
@@ -112,7 +112,7 @@ Commands that each program file sets:
 | Program | Variables (with `MPI_LAUNCHER=mpirun`) |
 |---|---|
 | VASP | `ATOMATE2_VASP_CMD="mpirun vasp_std"`, `ATOMATE2_VASP_GAMMA_CMD`, `ATOMATE2_VASP_NCL_CMD` |
-| QE | `QE_BIN_DIR=<QE_BIN>`, `QE_MPI_COMMAND=mpirun` (pw.x itself runs in Python through QEpy) |
+| QE | `QE_BIN_DIR=<QE_BIN>`, `QE_MPI_COMMAND=<MPI_LAUNCHER>` (pw.x runs under it with all the job's tasks) |
 | CP2K | `ATOMATE2_CP2K_CMD="mpirun cp2k.psmp"` |
 | ABINIT | `ATOMATE2_ABINIT_CMD=abinit`, `ATOMATE2_ABINIT_MPIRUN_CMD=mpirun` |
 | LAMMPS | `ATOMATE2_LAMMPS_CMD=lmp`, `ATOMATE2_LAMMPS_MPICMD=mpirun` |
@@ -182,7 +182,7 @@ Then set `<ID>_BIN` in `site.conf` and run `configure.py`.
 
 > These recipes are starting points for Ubuntu 24.04 with the system OpenMPI. Check each program's
 > own installation guide for the version you build. Only the CP2K build was used on the test
-> machine; the VASP, QE/QEpy, ABINIT and LAMMPS recipes are untested here.
+> machine; the VASP, QE, ABINIT and LAMMPS recipes are untested here.
 
 Use the same MPI for the programs and for `MPI_LAUNCHER`. With Ubuntu's OpenMPI 4.1, both
 `mpirun` and `srun --mpi=pmix` work inside a Slurm allocation.
@@ -204,31 +204,23 @@ ls bin/                                   # vasp_std vasp_gam vasp_ncl
 Set `VASP_BIN=/shared/sw/vasp.6.4.3/bin`, then run
 `prepare_data.py --vasp-potcars <potpaw_PBE.54>`.
 
-### Quantum ESPRESSO with QEpy
+### Quantum ESPRESSO 7.2
 
-The platform runs pw.x **inside Python** through [QEpy](https://qepy.rutgers.edu/install.html). An
-installed `pw.x` alone (for example Ubuntu's `quantum-espresso` package) is not enough. QEpy needs
-**QE 7.2** built with `-fPIC` (`make all`, not only `pw`), and it compiles against that tree.
-The PyPI wheel (`pip install qepy`) is serial only. Build it from source for MPI.
+The platform runs QE's own executables (`pw.x`, and `projwfc.x`, `pp.x`, `ph.x`, `dynmat.x`,
+`epsilon.x` for some properties) as programs, under the site's MPI launcher
+(`$QE_MPI_COMMAND pw.x -input pw_scf.in > pw_scf.out`). Any QE build works; a distribution
+package (Ubuntu's `quantum-espresso`) is enough for a test machine.
 
 ```bash
-# 1. QE 7.2, position-independent, with MPI
 cd /shared/sw && git clone --depth 1 -b qe-7.2 https://gitlab.com/QEF/q-e.git qe-7.2 && cd qe-7.2
-./configure CFLAGS=-fPIC FFLAGS='-fPIC -fallow-argument-mismatch' MPIF90=mpif90 \
-    --with-scalapack=no BLAS_LIBS='-lopenblas' LAPACK_LIBS='-lopenblas'
-make all -j"$(nproc)"                  # pw.x, projwfc.x, pp.x, ph.x, dynmat.x, epsilon.x, ...
-
-# 2. QEpy, into the worker environment (MPP_WORKER_ENV)
-source /shared/mpplatform/worker-env/bin/activate
-pip install mpi4py f90wrap
-cd /shared/sw && git clone --recurse-submodules https://github.com/Quantum-MultiScale/QEpy.git
-qedir=/shared/sw/qe-7.2 python -m pip install -U ./QEpy     # absolute path; unset = QEpy builds its own QE
-cd ~ && python -c "import qepy, qepy.driver, qepy.calculator; print(qepy.__file__)"
+./configure MPIF90=mpif90 --with-scalapack=no BLAS_LIBS='-lopenblas' LAPACK_LIBS='-lopenblas'
+make pw pp ph -j"$(nproc)"             # pw.x, projwfc.x, pp.x, ph.x, dynmat.x, epsilon.x
+ls bin/pw.x bin/projwfc.x bin/ph.x
 ```
 
-Set `QE_BIN=/shared/sw/qe-7.2/bin`, then run `prepare_data.py --qe` (and `--qe-extra` if
-needed). Test with the smoke test in [HPC-environment.md](../HPC-environment.md), "Quantum ESPRESSO
-through QEpy", inside an allocation.
+Set `QE_BIN=/shared/sw/qe-7.2/bin` (or `/usr/bin` for the Ubuntu package), then run
+`prepare_data.py --qe` (and `--qe-extra` if needed). Test with the smoke test in
+[HPC-environment.md](../HPC-environment.md), "Quantum ESPRESSO", inside an allocation.
 
 ### CP2K 2024.1
 

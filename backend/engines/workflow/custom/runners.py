@@ -101,7 +101,7 @@ def _after_group(text: str):
 
 
 class QeRawRunner:
-    """pw.x input written by hand, run in-process through QEpy (see adapters/qe)."""
+    """pw.x input written by hand, run with pw.x as a subprocess (see adapters/qe/pw_runner)."""
 
     program_id = "qe"
     files = ("pw.in",)
@@ -206,7 +206,7 @@ K_POINTS automatic
 
     def run(self, files: dict[str, str], structure: dict, upstream: dict[str, str], workdir: Path,
             method_settings: dict) -> dict:
-        from backend.engines.workflow.adapters.qe import inputs, outputs, qepy_runner
+        from backend.engines.workflow.adapters.qe import inputs, outputs, pw_runner
 
         s = _structure(structure)
         directory = inputs.pseudo_dir(method_settings.get("pseudo_family", "SSSP_efficiency"))
@@ -222,16 +222,16 @@ K_POINTS automatic
         path = workdir / "pw.in"
         log = workdir / "pw.out"
         if re.search(r"calculation\s*=\s*['\"](nscf|bands)['\"]", filled["pw.in"], re.I):
-            qepy_runner.run_nscf(path, log)
-            atoms = qepy_runner.read_log(log)
+            pw_runner.run_nscf(path, log)
+            atoms = pw_runner.read_log(log)
             energy = None
         else:
             atoms = _ase(s)
-            atoms.calc = qepy_runner.calculator(path, log)
+            atoms.calc = pw_runner.calculator(path, log)
             energy = float(atoms.get_potential_energy())
         efermi = None
         with contextlib.suppress(Exception):     # the Fermi level is optional
-            efermi = float(qepy_runner.read_log(log).calc.get_fermi_level())
+            efermi = float(pw_runner.read_log(log).calc.get_fermi_level())
         return outputs.task_document(structure=structure, energy=energy, forces=None, stress=None, efermi=efermi,
                                      dir_name=str(workdir))
 

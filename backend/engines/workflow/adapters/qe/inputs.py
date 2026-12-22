@@ -1,4 +1,4 @@
-"""pw.x input preparation (next.md C5). Pure Python + ASE: no QEpy, testable anywhere.
+"""pw.x input preparation (next.md C5). Pure Python + ASE, testable anywhere.
 
 * **Pseudopotentials** come from ``$QE_PSEUDO_DIR/<family>/`` (for example the SSSP
   "efficiency" or "precision" libraries). For each element the file whose name starts with the

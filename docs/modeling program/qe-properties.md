@@ -1,14 +1,14 @@
 # Quantum ESPRESSO property engines
 
 The QE program computes material properties with **property engines**: Python jobs
-(`backend/engines/workflow/adapters/qe/`) that run pw.x through QEpy, sometimes QE's
+(`backend/engines/workflow/adapters/qe/`) that run pw.x as a program, sometimes QE's
 post-processing programs, and sometimes phonopy, phono3py or BoltzTraP2. One catalog property maps
 to one or more stages, and each stage is one jobflow job. Stages share the relaxed structure. Every
 property starts as `testing` in the catalog. Validate it on the cluster before setting it to `validated`.
 
 ## Properties
 
-| Catalog property | Stages | Engine | Results | Needs (besides QEpy) |
+| Catalog property | Stages | Engine | Results | Needs (besides pw.x) |
 |---|---|---|---|---|
 | relaxation | relax | `jobs.qe_relax` | structure, convergence, geometry (bonds, angles, coordination) | – |
 | static | static | `jobs.qe_scf` | energy, forces, stress, moments (spin-polarized) | – |
@@ -39,9 +39,9 @@ Other stages of the same calculation still finish. The catalog records the requi
 
 All of these are site decisions. The platform never guesses them.
 
-1. **QEpy and pseudopotentials**: see [HPC-environment.md](../../HPC-environment.md), "Quantum ESPRESSO".
+1. **QE and pseudopotentials**: see [HPC-environment.md](../../HPC-environment.md), "Quantum ESPRESSO".
    `QE_PSEUDO_DIR` holds one folder per family.
-2. **QE post-processing programs** from the same QE build that QEpy was compiled from. Either set
+2. **QE post-processing programs** from the same QE build as pw.x. Either set
    `QE_BIN_DIR` to its `bin` directory in `exec_config.qe`, or put them on `PATH`. `QE_MPI_COMMAND`
    (for example `srun`) runs the parallel programs under MPI. Without it they run serially.
 3. **Optional pseudopotential families** in a method's `program_settings` (Catalog admin page):
@@ -69,7 +69,7 @@ property engines" section.
 - **Defects** are neutral. Chemical potentials are those of the elemental reference phases (element-rich
   limit). Charged defects need finite-size corrections and are not computed.
 - **Migration** uses the vacancy mechanism with a nearest-neighbour hop, at most two inequivalent sites.
-  Each NEB force evaluation is a fresh pw.x run, because QEpy holds one instance per process.
+  Each NEB force evaluation is a fresh pw.x run.
 - **Surfaces**: one facet per calculation, from a fixed list. Symmetric, non-polar terminations are
   preferred, and a warning appears otherwise. No dipole correction is applied, so use enough vacuum for
   one-sided adsorbates.

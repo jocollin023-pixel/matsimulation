@@ -21,12 +21,12 @@ subscriptions) has not been started.
     - a Results browser with search and JSON/CIF/CSV export
     - import by ID from the external materials database
     - batch calculations
-    - Quantum ESPRESSO through QEpy
+    - Quantum ESPRESSO (pw.x and its post-processing programs)
   - D: custom workflows built from hand-edited QE/VASP inputs, versioned, shareable and runnable
   - E: a Tools page with a structure editor (composition, supercells, defects, export) and a
     band/DOS/phonon plotter for stored results or uploaded JSON
   - Needs the cluster before production:
-    - the QEpy calls (`backend/engines/workflow/adapters/qe/qepy_runner.py`) and the custom-step
+    - the pw.x runner (`backend/engines/workflow/adapters/qe/pw_runner.py`) and the custom-step
       runners have not been run against real QE or VASP here (tests replace them); follow the
       smoke test in [HPC-environment.md](HPC-environment.md)
     - the materials-database contract must be implemented by the database project

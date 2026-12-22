@@ -4,13 +4,12 @@ Every property engine (equation of state, elastic constants, phonons, defects, s
 sequence of pw.x calculations on different structures. This module is the one place that turns an
 ASE ``Atoms`` object plus the request's settings into a pw.x run:
 
-* :func:`pw_calculator`: writes ``pw_<name>.in`` and returns the pw.x ASE calculator (QEpy, through
-  :mod:`qepy_runner`; tests swap in a cheap ASE calculator).
+* :func:`pw_calculator`: writes ``pw_<name>.in`` and returns the pw.x ASE calculator
+  (:mod:`pw_runner`, a subprocess per evaluation; tests swap in a cheap ASE calculator).
 * :func:`single_point`: energy, forces, stress (and magnetization) of one structure.
 * :func:`relax`: positions (optionally also the cell) relaxed with ASE's BFGS, every force/stress
   from pw.x.
-* :func:`release`: QEpy keeps a single pw.x instance per process; each calculator is stopped before
-  the next structure is started.
+* :func:`release`: called after each structure (a no-op for subprocess calculators).
 
 Units follow ASE: eV, Å, eV/Å, and stress in eV/Å³ (positive = tensile, physical sign). Helpers convert
 to GPa where an engine reports pressures or elastic constants.
@@ -22,7 +21,7 @@ import re
 import warnings
 from pathlib import Path
 
-from backend.engines.workflow.adapters.qe import inputs, qepy_runner
+from backend.engines.workflow.adapters.qe import inputs, pw_runner
 
 MAX_SPECIES_LABELS = 10           # ASE names species of one element with different moments Fe, Fe1, Fe2, ...
 
@@ -89,7 +88,7 @@ def pw_calculator(atoms, settings: dict, name: str, *, calculation: str = "scf",
     Without ``kpts``/``explicit_kpoints`` the SCF k-point spacing of the settings is used."""
     path = write_input(atoms, settings, name, calculation=calculation, family=family, extra=extra,
                        kspacing=kspacing, kpts=kpts, nbnd=nbnd, explicit_kpoints=explicit_kpoints)
-    return qepy_runner.calculator(path, log_path(name))
+    return pw_runner.calculator(path, log_path(name))
 
 
 def write_input(atoms, settings: dict, name: str, *, calculation: str = "scf", family: str | None = None,
@@ -110,7 +109,7 @@ def log_path(name: str) -> Path:
 
 
 def release(calc) -> None:
-    qepy_runner.release(calc)
+    pw_runner.release(calc)
 
 
 def single_point(atoms, settings: dict, name: str, **options) -> dict:

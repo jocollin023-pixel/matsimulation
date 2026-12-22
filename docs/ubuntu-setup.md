@@ -642,7 +642,7 @@ python3.12 -m venv /opt/mpplatform/worker-env               # CHANGE to a path o
 
 Optional extras, from the comments in `worker.txt`:
 - ML force fields: `mace-torch chgnet matgl`.
-- Quantum ESPRESSO: QEpy, built against the cluster's QE and MPI.
+- Quantum ESPRESSO: pw.x and the post-processing programs, built with the cluster's MPI.
 
 Check that the versions match:
 

@@ -21,7 +21,7 @@ import numpy as np
 from jobflow import job
 
 from backend.engines.workflow.adapters.analysis.optics import ENERGY_STEP_EV, optical_constants, transitions
-from backend.engines.workflow.adapters.qe import inputs, qepy_runner, tools
+from backend.engines.workflow.adapters.qe import inputs, pw_runner, tools
 from backend.engines.workflow.adapters.qe.engine import atoms_of, log_path, single_point, write_input
 
 
@@ -57,7 +57,7 @@ def qe_optics(structure: dict, settings: dict) -> dict:
     path = write_input(atoms_of(structure), s, "opt_nscf", calculation="nscf", family=family,
                        kspacing=settings["dos_kspacing"], nbnd=nbnd,
                        extra={"system": {"nosym": True, "noinv": True}})
-    qepy_runner.run_nscf(path, log_path("opt_nscf"))
+    pw_runner.run_nscf(path, log_path("opt_nscf"))
     width, emax = float(settings["optics_broadening"]), float(settings["optics_max_energy"])
     text = tools.namelist("inputpp", {"outdir": f"./{inputs.OUTDIR}/", "prefix": inputs.PREFIX,
                                       "calculation": "eps"}) + \

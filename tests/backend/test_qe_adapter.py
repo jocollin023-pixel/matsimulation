@@ -1,7 +1,7 @@
-"""Quantum ESPRESSO through QEpy (next.md C5).
+"""Quantum ESPRESSO: pw.x runs as a subprocess (adapters/qe/pw_runner.py).
 
-QEpy needs a Quantum ESPRESSO build, which test machines don't have. Its only module
-(``qepy_runner``) is replaced here: ASE's EMT calculator stands in for pw.x in the SCF and
+Test machines have no Quantum ESPRESSO build, so the pw.x entry points of ``pw_runner`` are
+replaced here: ASE's EMT calculator stands in for pw.x in the SCF and
 relaxation jobs, and canned eigenvalues for the non-SCF runs. Everything around it (catalog,
 planning, flow wiring, inputs, pseudopotentials, output documents and their normalization) runs
 for real.
@@ -13,7 +13,7 @@ import numpy as np
 import pytest
 
 from backend.common.db import collection
-from backend.engines.workflow.adapters.qe import inputs, jobs, outputs, qepy_runner
+from backend.engines.workflow.adapters.qe import inputs, jobs, outputs, pw_runner
 from backend.engines.workflow.adapters.qe.engine import atoms_of
 from backend.engines.workflow.adapters.qe.inputs import PseudopotentialError
 from backend.engines.workflow.results.normalize import normalize
@@ -121,16 +121,16 @@ def test_band_gap_detects_metals():
     assert outputs.band_gap(crossing, 0.0) == 0.0
 
 
-# --- jobs with QEpy replaced ---------------------------------------------------------------
+# --- jobs with pw.x replaced ---------------------------------------------------------------
 
 @pytest.fixture
-def fake_qepy(monkeypatch):
+def fake_pw(monkeypatch):
     from ase.calculators.emt import EMT
-    monkeypatch.setattr(qepy_runner, "calculator", lambda input_path, log_path: EMT())
+    monkeypatch.setattr(pw_runner, "calculator", lambda input_path, log_path: EMT())
     return monkeypatch
 
 
-def test_scf_job_document(tmp_path, pseudo_root, fake_qepy, monkeypatch):
+def test_scf_job_document(tmp_path, pseudo_root, fake_pw, monkeypatch):
     monkeypatch.chdir(tmp_path)
     doc = jobs.qe_scf.original(copper().as_dict(), SETTINGS)
     assert (tmp_path / "pw_scf.in").exists()
@@ -139,7 +139,7 @@ def test_scf_job_document(tmp_path, pseudo_root, fake_qepy, monkeypatch):
     assert doc["dir_name"] == str(tmp_path) and doc["program"] == "qe"
 
 
-def test_relax_job_records_steps(tmp_path, pseudo_root, fake_qepy, monkeypatch):
+def test_relax_job_records_steps(tmp_path, pseudo_root, fake_pw, monkeypatch):
     monkeypatch.chdir(tmp_path)
     strained = copper()
     strained.apply_strain(0.03)
@@ -149,7 +149,7 @@ def test_relax_job_records_steps(tmp_path, pseudo_root, fake_qepy, monkeypatch):
     assert normalize("summary", doc)["lattice"]["a"] < strained.lattice.a
 
 
-def test_relax_that_does_not_converge_fails_readably(tmp_path, pseudo_root, fake_qepy, monkeypatch):
+def test_relax_that_does_not_converge_fails_readably(tmp_path, pseudo_root, fake_pw, monkeypatch):
     from backend.engines.workflow.error_messages import explain_failure
     from backend.engines.workflow.status import classify_failure
     monkeypatch.chdir(tmp_path)
@@ -189,8 +189,8 @@ def test_nscf_jobs(tmp_path, pseudo_root, monkeypatch):
 
     structure = st.silicon().as_dict()
     n_path = len(outputs.kpath(structure, SETTINGS["band_line_density"])[0])
-    monkeypatch.setattr(qepy_runner, "run_nscf", fake_run)
-    monkeypatch.setattr(qepy_runner, "read_log", lambda p: type("A", (), {"calc": FakeCalc(
+    monkeypatch.setattr(pw_runner, "run_nscf", fake_run)
+    monkeypatch.setattr(pw_runner, "read_log", lambda p: type("A", (), {"calc": FakeCalc(
         [[[-3.0, -1.0, 1.5, 3.0]] * max(n_path, 4)], [1.0] * max(n_path, 4))})())
     bands = jobs.qe_nscf_bands.original(structure, SETTINGS, str(scf_dir), 0.2)
     assert (work / "out" / "mp.save").is_dir()            # the SCF charge density was copied
@@ -206,6 +206,45 @@ def test_nscf_without_scf_density_fails_clearly(tmp_path, pseudo_root, monkeypat
         jobs.qe_nscf_dos.original(st.silicon().as_dict(), SETTINGS, str(tmp_path / "missing"), None)
 
 
-def test_qepy_is_never_imported_by_the_backend():
+def test_qepy_is_not_used():
     import sys
     assert "qepy" not in sys.modules
+
+
+def test_update_geometry_keeps_labels_flags_and_settings():
+    from ase.build import bulk
+
+    text = ("&CONTROL\n   calculation = 'scf'\n/\n&SYSTEM\n   ecutwfc = 30\n/\n&ELECTRONS\n/\n"
+            "ATOMIC_SPECIES\nFe 55.845 Fe.upf\nFe1 55.845 Fe.upf\n\n"
+            "K_POINTS automatic\n4 4 4  0 0 0\n\n"
+            "CELL_PARAMETERS angstrom\n2.8 0 0\n0 2.8 0\n0 0 2.8\n\n"
+            "ATOMIC_POSITIONS angstrom\nFe 0.0 0.0 0.0\nFe1 1.4 1.4 1.4 0 0 0\n")
+    atoms = bulk("Fe", "bcc", a=2.9, cubic=True)
+    atoms.positions[1] += 0.05
+    new = pw_runner.update_geometry(text, atoms)
+    assert "ecutwfc = 30" in new and "K_POINTS automatic\n4 4 4  0 0 0" in new
+    lines = new.splitlines()
+    cell = lines[lines.index("CELL_PARAMETERS angstrom") + 1:][:3]
+    assert [float(x) for x in cell[0].split()] == pytest.approx([2.9, 0, 0])
+    pos = lines[lines.index("ATOMIC_POSITIONS angstrom") + 1:][:2]
+    assert pos[0].split()[0] == "Fe" and pos[1].split()[0] == "Fe1"
+    assert pos[1].split()[4:] == ["0", "0", "0"]
+    assert float(pos[1].split()[1]) == pytest.approx(1.45 + 0.05)
+
+
+def test_pw_runner_runs_the_executable_and_reports_failures(tmp_path, monkeypatch):
+    """A stand-in pw.x script: the command line, the working directory and the failure message."""
+    fake = tmp_path / "bin" / "pw.x"
+    fake.parent.mkdir()
+    fake.write_text('#!/bin/sh\necho "args: $@ in $(pwd)"\n[ -f fail ] && exit 2\necho "   JOB DONE."\n')
+    fake.chmod(0o755)
+    monkeypatch.setenv("QE_BIN_DIR", str(fake.parent))
+    monkeypatch.setenv("QE_MPI_COMMAND", "")
+    work = tmp_path / "job"
+    work.mkdir()
+    (work / "pw_scf.in").write_text("&CONTROL\n/\n")
+    log = pw_runner.run_pw(work / "pw_scf.in", work / "pw_scf.out")
+    assert f"args: -input pw_scf.in in {work}" in log.read_text()
+    (work / "fail").write_text("")
+    with pytest.raises(RuntimeError, match="pw.x failed \\(exit code 2\\)"):
+        pw_runner.run_pw(work / "pw_scf.in", work / "pw_scf.out")
