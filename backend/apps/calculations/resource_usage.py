@@ -196,6 +196,20 @@ def invalidate() -> None:
         _cache.clear()
 
 
+MEASURED_FIELDS = ("stage", "role", "state", "test", "finished_at", "core_hours", "cpu_efficiency", "job_name")
+
+
+def calculation_records(calculation_id: str) -> list[dict]:
+    """The calculation's measured usage, one entry per job attempt, oldest first (calculation page)."""
+    out = []
+    for rec in _col().find({"calculation_id": calculation_id}, {"_id": 0}).sort("finished_at", 1):
+        m = rec.get("measured") or {}
+        out.append({**{k: rec.get(k) for k in MEASURED_FIELDS},
+                    "measured": {k: m.get(k) for k in ("elapsed_s", "cpu_s", "peak_memory_mb", "cores", "nodes",
+                                                       "source")}})
+    return out
+
+
 def failed_records(calculation_id: str) -> list[dict]:
     """The usage records of a calculation's FAILED jobs (retry looks for jobs that ran out of time)."""
     return list(_col().find({"calculation_id": calculation_id, "state": "FAILED"}, {"_id": 0}))

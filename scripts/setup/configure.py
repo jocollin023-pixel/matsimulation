@@ -372,12 +372,29 @@ server {
     client_max_body_size 32m;
     proxy_read_timeout 180s;
 
+    # Dash sends large JSON callback responses and JavaScript bundles: compress them.
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_proxied any;
+    gzip_vary on;
+    gzip_types application/json application/javascript text/javascript text/css text/plain image/svg+xml;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    # Dash component bundles and assets carry a version/fingerprint in their URL: browsers may keep them.
+    location ~ ^/(_dash-component-suites|assets)/ {
+        proxy_pass http://127.0.0.1:8050;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "public, max-age=604800" always;
+        add_header Strict-Transport-Security "max-age=31536000" always;   # add_header here drops the server's
+    }
+
     location / {
         proxy_pass http://127.0.0.1:8050;
-        proxy_set_header Host $host;
-        proxy_set_header X-Forwarded-Host $host;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
     }
 
     location /ws/ {

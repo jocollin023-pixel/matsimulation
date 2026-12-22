@@ -84,10 +84,27 @@ def _all_viewers() -> None:
         viewer(name)
 
 
+def cache_config() -> dict:
+    """Crystal Toolkit keeps viewer state between callbacks in this cache. Production runs several gunicorn
+    workers, and the next callback may reach another one, so the cache must be shared: a directory on
+    the local disk (FRONTEND_CACHE_DIR, default <tmp>/mpplatform-frontend-cache). Tests and development
+    may use the in-process cache with FRONTEND_CACHE_DIR=memory."""
+    import os
+    import tempfile
+
+    where = os.environ.get("FRONTEND_CACHE_DIR", "").strip()
+    if where == "memory":
+        return {"CACHE_TYPE": "SimpleCache", "CACHE_DEFAULT_TIMEOUT": CACHE_TIMEOUT_SECONDS}
+    where = where or os.path.join(tempfile.gettempdir(), "mpplatform-frontend-cache")
+    os.makedirs(where, mode=0o700, exist_ok=True)
+    return {"CACHE_TYPE": "FileSystemCache", "CACHE_DIR": where, "CACHE_THRESHOLD": 2000,
+            "CACHE_DEFAULT_TIMEOUT": CACHE_TIMEOUT_SECONDS}
+
+
 def install(app) -> None:
     """Register Crystal Toolkit callbacks on ``app`` (call once, after the app is created)."""
     _all_viewers()
-    cache = Cache(config={"CACHE_TYPE": "SimpleCache", "CACHE_DEFAULT_TIMEOUT": CACHE_TIMEOUT_SECONDS})
+    cache = Cache(config=cache_config())
     cache.init_app(app.server)
     for component in list(MPComponent._callbacks_to_generate):
         component.generate_callbacks(app, cache)

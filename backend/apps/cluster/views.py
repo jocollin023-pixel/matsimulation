@@ -26,7 +26,9 @@ class AdminClusterNodesView(APIView):
 
 
 class CalculationResourceUsageView(APIView):
-    """GET /api/v1/calculations/{id}/resource-usage/ - sacct accounting for the calculation's SLURM jobs."""
+    """GET /api/v1/calculations/{id}/resource-usage/ - sacct accounting for the calculation's SLURM jobs (when
+    the cluster keeps accounting) and, under ``measured``, the usage the jobs measured themselves (cgroup probe,
+    always available)."""
 
     def get(self, request, calculation_id: str):
         repo = CalculationRepository()
@@ -34,5 +36,8 @@ class CalculationResourceUsageView(APIView):
                                                                                       calculation_id)
         if doc is None:
             raise NotFound("Calculation not found.")
+        from backend.apps.calculations import resource_usage
+
         return Response({"calculation_id": calculation_id,
-                         **get_monitor().job_usage(doc.get("slurm_job_ids") or [])})
+                         **get_monitor().job_usage(doc.get("slurm_job_ids") or []),
+                         "measured": resource_usage.calculation_records(calculation_id)})

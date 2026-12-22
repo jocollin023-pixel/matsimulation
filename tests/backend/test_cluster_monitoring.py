@@ -135,5 +135,12 @@ def test_calculation_resource_usage(auth_client, col, fake_slurm):
                                   "slurm_job_ids": ["4242", "4243"]})
     body = alice.get("/api/v1/calculations/calc-1/resource-usage/").json()
     assert {j["job_id"] for j in body["jobs"]} == {"4242", "4243"} and fake_slurm["sacct"] == [["4242", "4243"]]
+    assert body["measured"] == []
+    col("resource_usage").insert_one({"key": "j:1@x", "calculation_id": "calc-1", "stage": "static",
+                                      "role": "compute", "state": "COMPLETED", "test": True, "core_hours": 0.5,
+                                      "measured": {"elapsed_s": 900, "cpu_s": 7000, "peak_memory_mb": 800,
+                                                   "cores": 8, "nodes": 1, "source": "cgroup2"}})
+    measured = alice.get("/api/v1/calculations/calc-1/resource-usage/").json()["measured"]
+    assert measured[0]["stage"] == "static" and measured[0]["measured"]["peak_memory_mb"] == 800
     bob, _ = auth_client("bob")
     assert bob.get("/api/v1/calculations/calc-1/resource-usage/").status_code == 404

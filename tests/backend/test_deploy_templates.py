@@ -135,3 +135,32 @@ def test_windows_backend_project_template_matches_the_runner_copy():
     assert project.jobstore["docs_store"]["collection_name"] == runner.jobstore["docs_store"]["collection_name"]
     assert (project.jobstore["additional_stores"]["data"]["collection_name"]
             == runner.jobstore["additional_stores"]["data"]["collection_name"])
+
+
+def test_gunicorn_configs_load_and_the_units_use_them(monkeypatch):
+    """The web units start gunicorn from deploy/gunicorn/*.conf.py; worker counts follow the machine and
+    MPP_*_WORKERS overrides them."""
+    import runpy
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parents[2]
+    for name, preload in (("backend", False), ("frontend", True)):
+        unit = (root / "deploy" / "systemd" / f"mpplatform-{name}.service").read_text()
+        assert f"-c @MPP_APP@/deploy/gunicorn/{name}.conf.py" in unit
+        conf = runpy.run_path(str(root / "deploy" / "gunicorn" / f"{name}.conf.py"))
+        assert conf["worker_class"] == "gthread" and conf["preload_app"] is preload and conf["workers"] >= 2
+        monkeypatch.setenv(f"MPP_{name.upper()}_WORKERS", "5")
+        assert runpy.run_path(str(root / "deploy" / "gunicorn" / f"{name}.conf.py"))["workers"] == 5
+
+
+def test_nginx_site_compresses_and_caches_dash_assets():
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "scripts" / "setup" / "configure.py"
+    spec = importlib.util.spec_from_file_location("mpp_configure", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    text = mod.NGINX
+    assert "gzip on;" in text and "application/json" in text
+    assert "_dash-component-suites|assets" in text and text.count("Strict-Transport-Security") == 2
