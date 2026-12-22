@@ -26,7 +26,8 @@ from backend.common.exceptions import (
     RegistrationClosed,
 )
 
-# Hash checked when the username is unknown, so response time does not reveal which usernames exist.
+# Hash checked when the username is unknown, so response time does not reveal which
+# usernames exist.
 _DUMMY_HASH = make_password("dummy-password-for-timing-equalisation")
 
 
@@ -42,9 +43,13 @@ class _PasswordCandidate:
     full_name: str
 
 
-def validate_new_password(password: str, *, username: str, full_name: str, field: str = "password") -> None:
+def validate_new_password(
+    password: str, *, username: str, full_name: str, field: str = "password"
+) -> None:
     try:
-        password_validation.validate_password(password, user=_PasswordCandidate(username, full_name))
+        password_validation.validate_password(
+            password, user=_PasswordCandidate(username, full_name)
+        )
     except DjangoValidationError as exc:
         raise ValidationError({field: list(exc.messages)}) from exc
 
@@ -55,27 +60,62 @@ class AuthService:
         self.jwt = JWTService()
         self.audit = AuditLog()
 
-    def register(self, *, username: str, password: str, full_name: str, company: str = "", position: str = "",
-                 ip: str | None = None) -> AppUser:
+    def register(
+        self,
+        *,
+        username: str,
+        password: str,
+        full_name: str,
+        company: str = "",
+        position: str = "",
+        ip: str | None = None,
+    ) -> AppUser:
         if not settings.APP_AUTH["REGISTRATION_OPEN"]:
             raise RegistrationClosed()
         validate_new_password(password, username=username, full_name=full_name)
-        user = self.users.create(username=username, password_hash=make_password(password), full_name=full_name,
-                                 company=company, position=position)
-        self.audit.record("user.registered", actor_id=user.id, target_type="user", target_id=user.id, ip=ip)
+        user = self.users.create(
+            username=username,
+            password_hash=make_password(password),
+            full_name=full_name,
+            company=company,
+            position=position,
+        )
+        self.audit.record(
+            "user.registered",
+            actor_id=user.id,
+            target_type="user",
+            target_id=user.id,
+            ip=ip,
+        )
         return user
 
-    def login(self, *, username: str, password: str, ip: str | None = None, user_agent: str = "") -> LoginResult:
+    def login(
+        self,
+        *,
+        username: str,
+        password: str,
+        ip: str | None = None,
+        user_agent: str = "",
+    ) -> LoginResult:
         user = self.users.get_by_username(username)
         if user is None:
             check_password(password, _DUMMY_HASH)
             raise InvalidCredentials()
 
-        def _upgrade_hash(raw_password: str) -> None:  # re-hash if hasher settings changed
+        # re-hash if hasher settings changed
+        def _upgrade_hash(
+            raw_password: str,
+        ) -> None:
             self.users.set_password_hash(user.id, make_password(raw_password))
 
         if not check_password(password, user.password_hash, setter=_upgrade_hash):
-            self.audit.record("auth.login_failed", actor_id=user.id, target_type="user", target_id=user.id, ip=ip)
+            self.audit.record(
+                "auth.login_failed",
+                actor_id=user.id,
+                target_type="user",
+                target_id=user.id,
+                ip=ip,
+            )
             raise InvalidCredentials()
         if not user.is_active:
             raise AccountDisabled()
@@ -99,17 +139,38 @@ class AuthService:
         from backend.apps.labhub import tokens as lab_tokens
 
         self.jwt.sessions.revoke(sid)
-        lab_tokens.revoke_for_session(sid)      # JupyterLab sessions started from this platform session
+        # JupyterLab sessions started from this platform session
+        lab_tokens.revoke_for_session(sid)
 
-    def change_password(self, user: AppUser, *, current_password: str, new_password: str, current_sid: str,
-                        ip: str | None = None) -> None:
+    def change_password(
+        self,
+        user: AppUser,
+        *,
+        current_password: str,
+        new_password: str,
+        current_sid: str,
+        ip: str | None = None,
+    ) -> None:
         if not check_password(current_password, user.password_hash):
-            raise ValidationError({"current_password": ["Current password is incorrect."]})
-        validate_new_password(new_password, username=user.username, full_name=user.full_name, field="new_password")
+            raise ValidationError(
+                {"current_password": ["Current password is incorrect."]}
+            )
+        validate_new_password(
+            new_password,
+            username=user.username,
+            full_name=user.full_name,
+            field="new_password",
+        )
         self.users.set_password_hash(user.id, make_password(new_password))
         # Sign out every other session; keep the one that made the change.
         self.jwt.sessions.revoke_all_for_user(user.id, keep_sid=current_sid)
         from backend.apps.labhub import tokens as lab_tokens
 
         lab_tokens.revoke_for_user(user.id, "password changed")
-        self.audit.record("user.password_changed", actor_id=user.id, target_type="user", target_id=user.id, ip=ip)
+        self.audit.record(
+            "user.password_changed",
+            actor_id=user.id,
+            target_type="user",
+            target_id=user.id,
+            ip=ip,
+        )

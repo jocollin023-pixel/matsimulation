@@ -1,0 +1,33 @@
+{
+ "available": [],
+ "band_gap": null,
+ "calculation_id": "calc-7c908ffafecd",
+ "efermi_ev": null,
+ "energy_ev": null,
+ "energy_per_atom_ev": null,
+ "errors": [],
+ "headline_stage": null,
+ "is_metal": null,
+ "lattice": {
+  "final": null,
+  "initial": {
+   "a": 3.867,
+   "alpha": 60.0,
+   "b": 3.867,
+   "beta": 60.0,
+   "c": 3.867,
+   "density": 2.28115,
+   "formula": "Si",
+   "gamma": 60.0,
+   "n_sites": 2,
+   "spacegroup": {
+    "number": 227,
+    "symbol": "Fd-3m"
+   },
+   "volume": 40.8891
+  }
+ },
+ "max_force_ev_per_angstrom": null,
+ "stages": {},
+ "status": "failed"
+}

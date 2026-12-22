@@ -1,0 +1,342 @@
+{
+ "calculation": {
+  "approval": null,
+  "calculation_id": "calc-1f4a067c636d",
+  "can_cancel": false,
+  "can_retry": false,
+  "cancellation_requested": true,
+  "completed_at": "2026-12-22T11:19:25.217000+00:00",
+  "completed_properties": [
+   "static"
+  ],
+  "credits": 0.9445,
+  "custom_workflow": null,
+  "diagnostics": {
+   "errors": [],
+   "failed_stage": null
+  },
+  "error_title": null,
+  "estimate": {
+   "credits": 0.9,
+   "estimated_runtime_hours": 0.06,
+   "notes": [
+    "Estimates exclude queue waiting time.",
+    "No measured jobs for these stages yet: default numbers from the catalog are used. Estimates improve automatically as calculations finish."
+   ],
+   "stages": [
+    {
+     "basis": "default",
+     "core_hours": 0.37,
+     "core_hours_per_job": 0.3704,
+     "cores": 8,
+     "depends_on": [],
+     "features": {
+      "calcs": 1.0,
+      "cutoff": 35.0,
+      "elements": 1,
+      "kpoints": 216,
+      "sites": 2,
+      "spin": false
+     },
+     "jobs": 1,
+     "key": "relax",
+     "label": "Geometry and cell optimization",
+     "memory_mb_per_job": null,
+     "nodes": 1,
+     "properties": [
+      "static"
+     ],
+     "samples": 0,
+     "walltime_hours_per_job": 0.25
+    },
+    {
+     "basis": "default",
+     "core_hours": 0.07,
+     "core_hours_per_job": 0.0741,
+     "cores": 8,
+     "depends_on": [
+      "relax"
+     ],
+     "features": {
+      "calcs": 1.0,
+      "cutoff": 35.0,
+      "elements": 1,
+      "kpoints": 216,
+      "sites": 2,
+      "spin": false
+     },
+     "jobs": 1,
+     "key": "static",
+     "label": "Static SCF",
+     "memory_mb_per_job": null,
+     "nodes": 1,
+     "properties": [
+      "static"
+     ],
+     "samples": 0,
+     "walltime_hours_per_job": 0.25
+    }
+   ],
+   "total_core_hours": 0.44
+  },
+  "history": [
+   {
+    "at": "2026-12-22T10:49:48.370000+00:00",
+    "event": "created"
+   },
+   {
+    "at": "2026-12-22T10:49:48.433000+00:00",
+    "event": "submitting"
+   },
+   {
+    "at": "2026-12-22T10:49:48.849000+00:00",
+    "event": "queued"
+   },
+   {
+    "at": "2026-12-22T11:02:50.398000+00:00",
+    "event": "status",
+    "status": "failed"
+   },
+   {
+    "at": "2026-12-22T11:02:50.415000+00:00",
+    "by": "6b21c7bbb8fa8ee8b40e924b",
+    "event": "retried",
+    "jobs": 1
+   },
+   {
+    "at": "2026-12-22T11:21:19.673000+00:00",
+    "by": "6b21c7bbb8fa8ee8b40e924b",
+    "event": "cancellation_requested"
+   },
+   {
+    "at": "2026-12-22T11:21:20.037000+00:00",
+    "event": "status",
+    "status": "completed"
+   }
+  ],
+  "is_owner": true,
+  "kind": "standard",
+  "material": {
+   "elements": [
+    "Si"
+   ],
+   "formula": "Si2",
+   "material_id": "mat-512c0b0f59794a0a",
+   "name": "Si primitive (workflow test)",
+   "reduced_formula": "Si"
+  },
+  "method": "PBE",
+  "method_id": "pbe",
+  "outcome": "success",
+  "parameters": {
+   "conv_thr": 1e-06,
+   "degauss": 0.01,
+   "ecutrho": 280.0,
+   "ecutwfc": 35.0,
+   "kspacing": 0.35,
+   "relax_first": true,
+   "relax_fmax": 0.05,
+   "relax_steps": 100,
+   "smearing": true,
+   "spin_polarized": false
+  },
+  "plan": {
+   "edges": [
+    [
+     "relax",
+     "static"
+    ]
+   ],
+   "estimate": {
+    "credits": 0.9,
+    "estimated_runtime_hours": 0.06,
+    "notes": [
+     "Estimates exclude queue waiting time.",
+     "No measured jobs for these stages yet: default numbers from the catalog are used. Estimates improve automatically as calculations finish."
+    ],
+    "stages": [
+     {
+      "basis": "default",
+      "core_hours": 0.37,
+      "core_hours_per_job": 0.3704,
+      "cores": 8,
+      "depends_on": [],
+      "features": {
+       "calcs": 1.0,
+       "cutoff": 35.0,
+       "elements": 1,
+       "kpoints": 216,
+       "sites": 2,
+       "spin": false
+      },
+      "jobs": 1,
+      "key": "relax",
+      "label": "Geometry and cell optimization",
+      "memory_mb_per_job": null,
+      "nodes": 1,
+      "properties": [
+       "static"
+      ],
+      "samples": 0,
+      "walltime_hours_per_job": 0.25
+     },
+     {
+      "basis": "default",
+      "core_hours": 0.07,
+      "core_hours_per_job": 0.0741,
+      "cores": 8,
+      "depends_on": [
+       "relax"
+      ],
+      "features": {
+       "calcs": 1.0,
+       "cutoff": 35.0,
+       "elements": 1,
+       "kpoints": 216,
+       "sites": 2,
+       "spin": false
+      },
+      "jobs": 1,
+      "key": "static",
+      "label": "Static SCF",
+      "memory_mb_per_job": null,
+      "nodes": 1,
+      "properties": [
+       "static"
+      ],
+      "samples": 0,
+      "walltime_hours_per_job": 0.25
+     }
+    ],
+    "total_core_hours": 0.44
+   },
+   "program_id": "qe",
+   "property_stages": {
+    "static": [
+     "relax",
+     "static"
+    ]
+   },
+   "stages": [
+    {
+     "core_hours": 0.37,
+     "cores": 8,
+     "depends_on": [],
+     "fingerprint": "be29f6e0e8d877d07dfec303fa9d2cdc8ae8bebeab82d98201e8adbe5172f9ab",
+     "jobs": 1,
+     "key": "relax",
+     "label": "Geometry and cell optimization",
+     "nodes": 1,
+     "position": [
+      0.0,
+      0.0
+     ],
+     "properties": [
+      "static"
+     ],
+     "reusable_from": null,
+     "shared": false,
+     "walltime_hours_per_job": 0.25
+    },
+    {
+     "core_hours": 0.07,
+     "cores": 8,
+     "depends_on": [
+      "relax"
+     ],
+     "fingerprint": "e0cc79171b634b62ca73f1387b0e9ddf38580af3cb0afcf10917c93ce6e766cd",
+     "jobs": 1,
+     "key": "static",
+     "label": "Static SCF",
+     "nodes": 1,
+     "position": [
+      1.0,
+      0.0
+     ],
+     "properties": [
+      "static"
+     ],
+     "reusable_from": null,
+     "shared": false,
+     "walltime_hours_per_job": 0.25
+    }
+   ],
+   "workflow_version": "qe-pw/3"
+  },
+  "profile_id": "quick",
+  "program": "qe",
+  "project_id": "proj-d0794aae2f0f41816",
+  "properties": [
+   "static"
+  ],
+  "readable_error": null,
+  "retry_count": 1,
+  "slurm_job_ids": [
+   "33",
+   "35"
+  ],
+  "stages": [
+   {
+    "depends_on": [],
+    "fingerprint": "be29f6e0e8d877d07dfec303fa9d2cdc8ae8bebeab82d98201e8adbe5172f9ab",
+    "jobs": [
+     {
+      "end_time": "2026-12-22T11:04:11.309000+00:00",
+      "error": null,
+      "index": 1,
+      "name": "relax",
+      "queue_state": null,
+      "slurm_job_id": "33",
+      "start_time": "2026-12-22T11:03:51.457000+00:00",
+      "state": "COMPLETED",
+      "uuid": "7c377e94-2b8f-4539-83eb-ed7399457973",
+      "worker": "vasp_single"
+     }
+    ],
+    "key": "relax",
+    "label": "Geometry and cell optimization",
+    "properties": [
+     "static"
+    ],
+    "state": "completed"
+   },
+   {
+    "depends_on": [
+     "relax"
+    ],
+    "fingerprint": "e0cc79171b634b62ca73f1387b0e9ddf38580af3cb0afcf10917c93ce6e766cd",
+    "jobs": [
+     {
+      "end_time": "2026-12-22T11:19:25.217000+00:00",
+      "error": null,
+      "index": 1,
+      "name": "static",
+      "queue_state": null,
+      "slurm_job_id": "35",
+      "start_time": "2026-12-22T11:19:13.244000+00:00",
+      "state": "COMPLETED",
+      "uuid": "09ade17c-63ed-4550-9eab-9aff1bfe2b2e",
+      "worker": "vasp_single"
+     }
+    ],
+    "key": "static",
+    "label": "Static SCF",
+    "properties": [
+     "static"
+    ],
+    "state": "completed"
+   }
+  ],
+  "started_at": "2026-12-22T11:03:51.457000+00:00",
+  "status": "completed",
+  "submission_error": null,
+  "submission_state": "submitted",
+  "submitted_at": "2026-12-22T10:49:48.370000+00:00",
+  "sync_error": null,
+  "synced_at": "2026-12-22T11:21:20.033000+00:00",
+  "updated_at": "2026-12-22T11:21:20.033000+00:00",
+  "warnings": [],
+  "workflow_id": "775ff9bc-2fa2-4311-a056-c51ff1648a42",
+  "workflow_version": "qe-pw/3"
+ }
+}

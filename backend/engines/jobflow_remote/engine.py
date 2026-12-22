@@ -1,9 +1,9 @@
 """The jobflow-remote/SLURM workflow engine (no Django imports).
 
-A thin wrapper: the real work stays in backend/integrations/jobflow_remote/gateway.py, and
-``override_gateway`` keeps working for tests because ``gateway()`` calls ``get_gateway``.
-The project name is read on every call (``project`` is a callable) so configuration
-changes behave exactly as before the engine layer existed.
+A thin wrapper: the real work stays in backend/integrations/jobflow_remote/gateway.py,
+and ``override_gateway`` keeps working for tests because ``gateway()`` calls
+``get_gateway``. The project name is read on every call (``project`` is a callable) so
+configuration changes behave exactly as before the engine layer existed.
 """
 
 from __future__ import annotations

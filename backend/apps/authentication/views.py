@@ -11,7 +11,12 @@ from rest_framework.views import APIView
 from backend.apps.authentication import serializers as s
 from backend.apps.authentication.services import AuthService
 from backend.apps.users.repository import UserRepository
-from backend.common.throttling import LoginIpThrottle, LoginUsernameThrottle, RefreshIpThrottle, RegisterIpThrottle
+from backend.common.throttling import (
+    LoginIpThrottle,
+    LoginUsernameThrottle,
+    RefreshIpThrottle,
+    RegisterIpThrottle,
+)
 
 
 def _client_ip(request) -> str | None:
@@ -49,7 +54,9 @@ class LoginView(APIView):
             ip=_client_ip(request),
             user_agent=request.META.get("HTTP_USER_AGENT", ""),
         )
-        return Response({**result.tokens.to_dict(), "user": result.user.to_public_dict()})
+        return Response(
+            {**result.tokens.to_dict(), "user": result.user.to_public_dict()}
+        )
 
 
 class RefreshView(APIView):
@@ -89,4 +96,6 @@ class ChangePasswordView(APIView):
             current_sid=request.auth.sid,
             ip=_client_ip(request),
         )
-        return Response({"detail": "Password changed. Other sessions have been signed out."})
+        return Response(
+            {"detail": "Password changed. Other sessions have been signed out."}
+        )

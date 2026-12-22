@@ -21,5 +21,6 @@ Layers, from the outside in (an arrow means "may import"):
     integrations/      MongoDB, jobflow-remote, SLURM (read-only). No Django.
 
 ``shared/`` (stdlib only, enums) may be imported by every layer and by the frontend.
-docs/project overview/architecture.md walks through a calculation from upload to results.
+docs/project overview/architecture.md walks through a calculation from upload to
+results.
 """

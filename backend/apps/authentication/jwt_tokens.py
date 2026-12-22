@@ -1,4 +1,5 @@
-"""JWT issuing and verification, bound to revocable server-side sessions (webapp.md 2.2).
+"""JWT issuing and verification, bound to revocable server-side sessions (webapp.md
+2.2).
 
 * **Access token** (``type=access``): short-lived (default 15 minutes), sent as
   ``Authorization: Bearer <jwt>``.
@@ -37,7 +38,8 @@ MAX_TOKEN_LENGTH = 4096
 
 
 class TokenError(Exception):
-    """The token is malformed, has a bad signature, has expired, or is of the wrong type."""
+    """The token is malformed, has a bad signature, has expired, or is of the wrong
+    type."""
 
 
 @dataclass(frozen=True)
@@ -61,7 +63,13 @@ def _cfg() -> dict:
     return settings.JWT
 
 
-def encode(user_id: str, sid: str, token_type: str, expires_at: datetime, jti: str | None = None) -> str:
+def encode(
+    user_id: str,
+    sid: str,
+    token_type: str,
+    expires_at: datetime,
+    jti: str | None = None,
+) -> str:
     cfg = _cfg()
     now = utc_now()
     claims = {
@@ -89,7 +97,9 @@ def decode(token: str, expected_type: str) -> dict:
             audience=cfg["AUDIENCE"],
             issuer=cfg["ISSUER"],
             leeway=cfg["LEEWAY_SECONDS"],
-            options={"require": ["exp", "iat", "iss", "aud", "sub", "sid", "jti", "type"]},
+            options={
+                "require": ["exp", "iat", "iss", "aud", "sub", "sid", "jti", "type"]
+            },
         )
     except jwt.ExpiredSignatureError as exc:
         raise TokenError("Token has expired.") from exc
@@ -104,15 +114,29 @@ class SessionRepository:
     def __init__(self) -> None:
         self.col = collection(AUTH_SESSIONS)
 
-    def create(self, user_id: str, refresh_jti: str, expires_at: datetime, *, user_agent: str = "",
-               ip: str | None = None) -> str:
+    def create(
+        self,
+        user_id: str,
+        refresh_jti: str,
+        expires_at: datetime,
+        *,
+        user_agent: str = "",
+        ip: str | None = None,
+    ) -> str:
         sid = uuid.uuid4().hex
         now = utc_now()
-        self.col.insert_one({
-            "sid": sid, "user_id": user_id, "refresh_jti": refresh_jti,
-            "created_at": now, "last_refreshed_at": None, "expires_at": expires_at,
-            "user_agent": (user_agent or "")[:256], "ip": ip,
-        })
+        self.col.insert_one(
+            {
+                "sid": sid,
+                "user_id": user_id,
+                "refresh_jti": refresh_jti,
+                "created_at": now,
+                "last_refreshed_at": None,
+                "expires_at": expires_at,
+                "user_agent": (user_agent or "")[:256],
+                "ip": ip,
+            }
+        )
         return sid
 
     def get_active(self, sid: str) -> dict | None:
@@ -122,10 +146,17 @@ class SessionRepository:
         return doc
 
     def rotate(self, sid: str, old_jti: str, new_jti: str) -> bool:
-        """Atomically replace the current refresh jti. False if ``old_jti`` is no longer current."""
+        """Atomically replace the current refresh jti. False if ``old_jti`` is no
+        longer current."""
         doc = self.col.find_one_and_update(
             {"sid": sid, "refresh_jti": old_jti},
-            {"$set": {"refresh_jti": new_jti, "previous_jti": old_jti, "last_refreshed_at": utc_now()}},
+            {
+                "$set": {
+                    "refresh_jti": new_jti,
+                    "previous_jti": old_jti,
+                    "last_refreshed_at": utc_now(),
+                }
+            },
             return_document=ReturnDocument.AFTER,
         )
         return doc is not None
@@ -146,12 +177,21 @@ class JWTService:
         self.cfg = _cfg()
 
     def _access_expiry(self, session_expires_at: datetime) -> datetime:
-        return min(utc_now() + timedelta(minutes=self.cfg["ACCESS_TTL_MINUTES"]), session_expires_at)
+        return min(
+            utc_now() + timedelta(minutes=self.cfg["ACCESS_TTL_MINUTES"]),
+            session_expires_at,
+        )
 
-    def start_session(self, user_id: str, *, user_agent: str = "", ip: str | None = None) -> TokenPair:
-        session_expires = to_mongo_precision(utc_now() + timedelta(hours=self.cfg["REFRESH_TTL_HOURS"]))
+    def start_session(
+        self, user_id: str, *, user_agent: str = "", ip: str | None = None
+    ) -> TokenPair:
+        session_expires = to_mongo_precision(
+            utc_now() + timedelta(hours=self.cfg["REFRESH_TTL_HOURS"])
+        )
         refresh_jti = uuid.uuid4().hex
-        sid = self.sessions.create(user_id, refresh_jti, session_expires, user_agent=user_agent, ip=ip)
+        sid = self.sessions.create(
+            user_id, refresh_jti, session_expires, user_agent=user_agent, ip=ip
+        )
         access_exp = self._access_expiry(session_expires)
         return TokenPair(
             access=encode(user_id, sid, ACCESS, access_exp),
@@ -161,7 +201,8 @@ class JWTService:
         )
 
     def refresh(self, refresh_token: str) -> tuple[str, TokenPair]:
-        """Return ``(user_id, new pair)``. Raises TokenError if the session is invalid or the token was replayed."""
+        """Return ``(user_id, new pair)``. Raises TokenError if the session is
+        invalid or the token was replayed."""
         claims = decode(refresh_token, REFRESH)
         session = self.sessions.get_active(claims["sid"])
         if session is None or session["user_id"] != claims["sub"]:
@@ -169,8 +210,11 @@ class JWTService:
         new_jti = uuid.uuid4().hex
         if not self.sessions.rotate(claims["sid"], claims["jti"], new_jti):
             current = self.sessions.get_active(claims["sid"])
-            if current is not None and self._is_benign_concurrent_refresh(current, claims["jti"]):
-                # Parallel requests refreshed with the same token: join the current chain.
+            if current is not None and self._is_benign_concurrent_refresh(
+                current, claims["jti"]
+            ):
+                # Parallel requests refreshed with the same token: join the current
+                # chain.
                 new_jti = current["refresh_jti"]
             else:
                 # An already-used refresh token: treat it as stolen and end the session.
@@ -181,17 +225,21 @@ class JWTService:
         return claims["sub"], TokenPair(
             access=encode(claims["sub"], claims["sid"], ACCESS, access_exp),
             access_expires_at=access_exp,
-            refresh=encode(claims["sub"], claims["sid"], REFRESH, session_expires, jti=new_jti),
+            refresh=encode(
+                claims["sub"], claims["sid"], REFRESH, session_expires, jti=new_jti
+            ),
             refresh_expires_at=session_expires,
         )
 
     def _is_benign_concurrent_refresh(self, session: dict, presented_jti: str) -> bool:
-        """The token was replaced by a refresh only moments ago (parallel browser requests)."""
+        """The token was replaced by a refresh only moments ago (parallel browser
+        requests)."""
         rotated_at = ensure_aware(session.get("last_refreshed_at"))
         return (
             session.get("previous_jti") == presented_jti
             and rotated_at is not None
-            and utc_now() - rotated_at <= timedelta(seconds=self.cfg["REFRESH_REUSE_GRACE_SECONDS"])
+            and utc_now() - rotated_at
+            <= timedelta(seconds=self.cfg["REFRESH_REUSE_GRACE_SECONDS"])
         )
 
     def verify_access(self, access_token: str) -> dict:

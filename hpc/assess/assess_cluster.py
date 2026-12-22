@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Read-only assessment of the HPC head/login node before installing JupyterHub, BatchSpawner and the Python Lab.
+"""Read-only assessment of the HPC head/login node before installing JupyterHub,
+BatchSpawner and the Python Lab.
 
 Run it on the head (or login) node as a normal user and send back the report:
 
@@ -9,10 +10,13 @@ Run it on the head (or login) node as a normal user and send back the report:
     python3 assess_cluster.py --with-srun ...       # also runs assess_node.sh in a 2-minute Slurm job (approval)
 
 It changes nothing on the system:
-* it only runs reporting commands (sinfo, scontrol show, sacctmgr show, getent, findmnt, df, ss, ...);
-* files are read only when readable by the current user; for LDAP client configuration only allow-listed,
-  non-secret keys are reported (URIs, search bases, id ranges); passwords and tokens are always redacted;
-* ``--lock-test`` creates and removes one empty file in each ``--path`` to test file locking (off by default);
+* it only runs reporting commands (sinfo, scontrol show, sacctmgr show, getent, findmnt,
+  df, ss, ...);
+* files are read only when readable by the current user; for LDAP client configuration
+  only allow-listed, non-secret keys are reported (URIs, search bases, id ranges);
+  passwords and tokens are always redacted;
+* ``--lock-test`` creates and removes one empty file in each ``--path`` to test file
+  locking (off by default);
 * ``--with-srun`` submits one tiny job (1 task, 2 minutes); off by default.
 
 Standard library only (Python 3.8+). Exit code 0 unless the script itself fails.
@@ -52,7 +56,7 @@ SECRET_RE = re.compile(r"(?i)\b([A-Za-z0-9_.-]*(?:pass(?:word|wd)?|secret|token|
 URL_CRED_RE = re.compile(r"(?i)(\b[a-z][a-z0-9+.-]*://)([^/@\s:]+):([^/@\s]+)@")
 
 
-# --- output -------------------------------------------------------------------------------------------------
+# --- output ---------------------------------------------------------------------------
 
 def scrub(text: str) -> str:
     """Redact anything that looks like a credential."""
@@ -93,7 +97,7 @@ def read_text(path: str) -> str | None:
         return None
 
 
-# --- parsers (pure; unit-tested) -----------------------------------------------------------------------------
+# --- parsers (pure; unit-tested) ------------------------------------------------------
 
 def parse_kv_line(line: str) -> dict[str, str]:
     """`scontrol show -o` style "Key=Value Key2=Value with spaces" into a dict."""
@@ -137,7 +141,8 @@ def parse_partitions(text: str) -> list[dict[str, str]]:
 
 
 def parse_ini(text: str, keys) -> dict[str, dict[str, str]]:
-    """Allow-listed keys of an INI file such as sssd.conf (everything else, secrets included, is dropped)."""
+    """Allow-listed keys of an INI file such as sssd.conf (everything else, secrets
+    included, is dropped)."""
     sections: dict[str, dict[str, str]] = {}
     current = "global"
     for raw in text.splitlines():
@@ -155,7 +160,8 @@ def parse_ini(text: str, keys) -> dict[str, dict[str, str]]:
 
 
 def parse_space_conf(text: str, keys) -> dict[str, list[str]]:
-    """Allow-listed keys of "KEY value" files (ldap.conf, nslcd.conf); bindpw and similar are never kept."""
+    """Allow-listed keys of "KEY value" files (ldap.conf, nslcd.conf); bindpw and
+    similar are never kept."""
     out: dict[str, list[str]] = {}
     for raw in text.splitlines():
         line = raw.strip()
@@ -168,7 +174,8 @@ def parse_space_conf(text: str, keys) -> dict[str, list[str]]:
 
 
 def uid_ranges(passwd_text: str) -> dict[str, object]:
-    """Counts of UIDs by range, without user names (to choose a free range for platform-created accounts)."""
+    """Counts of UIDs by range, without user names (to choose a free range for
+    platform-created accounts)."""
     uids = []
     for line in passwd_text.splitlines():
         fields = line.split(":")
@@ -215,7 +222,7 @@ def listening_ports(ss_text: str) -> list[int]:
     return sorted(ports)
 
 
-# --- checks ------------------------------------------------------------------------------------------------
+# --- checks ---------------------------------------------------------------------------
 
 def check_system() -> None:
     section("System")

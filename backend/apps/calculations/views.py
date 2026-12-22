@@ -1,8 +1,8 @@
 """Calculation endpoints: list, validate, estimate, plan, submit, detail, cancel, retry.
 
 Views stay thin: they check visibility (404 for calculations the user may not see) and
-call ``request_service`` (validation, estimates) or ``submission_service`` (everything that
-touches the workflow queue). Results and files are in ``results_views.py``.
+call ``request_service`` (validation, estimates) or ``submission_service`` (everything
+that touches the workflow queue). Results and files are in ``results_views.py``.
 """
 
 from rest_framework import status
@@ -29,13 +29,18 @@ from backend.common.throttling import SubmitThrottle, UserRateThrottle
 
 
 class CalculationListView(APIView):
-    """GET /api/v1/calculations/ - searchable, filterable, paginated; ownership enforced."""
+    """GET /api/v1/calculations/ - searchable, filterable, paginated; ownership
+    enforced."""
 
     def get(self, request):
         q = CalculationListQuerySerializer(data=request.query_params)
         q.is_valid(raise_exception=True)
         params = q.validated_data
-        scope = project_service.jobs_filter(request.user, params["project"]) if params.get("project") else None
+        scope = (
+            project_service.jobs_filter(request.user, params["project"])
+            if params.get("project")
+            else None
+        )
         items, total = CalculationRepository().list_for_user(
             request.user.id,
             scope=scope,
@@ -47,9 +52,17 @@ class CalculationListView(APIView):
         )
         return Response(
             {
-                "results": [{**calculation_summary(d), **viewer_actions(d, viewer_id=request.user.id,
-                                                                         viewer_is_admin=request.user.is_admin)}
-                            for d in items],
+                "results": [
+                    {
+                        **calculation_summary(d),
+                        **viewer_actions(
+                            d,
+                            viewer_id=request.user.id,
+                            viewer_is_admin=request.user.is_admin,
+                        ),
+                    }
+                    for d in items
+                ],
                 "count": total,
                 "page": params["page"],
                 "page_size": params["page_size"],
@@ -65,20 +78,33 @@ class CalculationDetailView(APIView):
 
     def get(self, request, calculation_id: str):
         repo = CalculationRepository()
-        doc = repo.get(calculation_id) if request.user.is_admin else repo.get_visible(request.user.id,
-                                                                                      calculation_id)
+        doc = (
+            repo.get(calculation_id)
+            if request.user.is_admin
+            else repo.get_visible(request.user.id, calculation_id)
+        )
         if doc is None:
             raise NotFound("Calculation not found.")
         doc = submission_service.sync(doc)
-        return Response({"calculation": calculation_detail(doc, viewer_id=request.user.id,
-                                                           viewer_is_admin=request.user.is_admin)})
+        return Response(
+            {
+                "calculation": calculation_detail(
+                    doc,
+                    viewer_id=request.user.id,
+                    viewer_is_admin=request.user.is_admin,
+                )
+            }
+        )
 
 
 class CalculationPlanView(APIView):
-    """POST /api/v1/calculations/plan/ -> validation report, workflow DAG, reuse candidates, estimate."""
+    """POST /api/v1/calculations/plan/ -> validation report, workflow DAG, reuse
+    candidates, estimate."""
 
     def post(self, request):
-        return Response(submission_service.plan_request(request.user.id, _request_data(request)))
+        return Response(
+            submission_service.plan_request(request.user.id, _request_data(request))
+        )
 
 
 class CalculationSubmitView(APIView):
@@ -90,26 +116,52 @@ class CalculationSubmitView(APIView):
     throttle_classes = [SubmitThrottle]
 
     def post(self, request):
-        project_id = request.data.get("project_id") if isinstance(request.data, dict) else None
-        doc, created = submission_service.submit(request.user, _request_data(request),
-                                                 request.headers.get("Idempotency-Key"), project_id=project_id)
-        body = {"calculation": calculation_detail(doc, viewer_id=request.user.id,
-                                                  viewer_is_admin=request.user.is_admin), "created": created}
-        return Response(body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+        project_id = (
+            request.data.get("project_id") if isinstance(request.data, dict) else None
+        )
+        doc, created = submission_service.submit(
+            request.user,
+            _request_data(request),
+            request.headers.get("Idempotency-Key"),
+            project_id=project_id,
+        )
+        body = {
+            "calculation": calculation_detail(
+                doc, viewer_id=request.user.id, viewer_is_admin=request.user.is_admin
+            ),
+            "created": created,
+        }
+        return Response(
+            body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK
+        )
 
 
 class CalculationCancelView(APIView):
     def post(self, request, calculation_id: str):
         doc = submission_service.cancel(request.user, calculation_id)
-        return Response({"calculation": calculation_detail(doc, viewer_id=request.user.id,
-                                                           viewer_is_admin=request.user.is_admin)})
+        return Response(
+            {
+                "calculation": calculation_detail(
+                    doc,
+                    viewer_id=request.user.id,
+                    viewer_is_admin=request.user.is_admin,
+                )
+            }
+        )
 
 
 class CalculationRetryView(APIView):
     def post(self, request, calculation_id: str):
         doc = submission_service.retry(request.user, calculation_id)
-        return Response({"calculation": calculation_detail(doc, viewer_id=request.user.id,
-                                                           viewer_is_admin=request.user.is_admin)})
+        return Response(
+            {
+                "calculation": calculation_detail(
+                    doc,
+                    viewer_id=request.user.id,
+                    viewer_is_admin=request.user.is_admin,
+                )
+            }
+        )
 
 
 def _request_data(request) -> dict:
@@ -122,63 +174,106 @@ class CalculationValidateView(APIView):
     """POST /api/v1/calculations/validate/ -> {valid, errors[], warnings[], request}."""
 
     def post(self, request):
-        return Response(validate_request(request.user.id, _request_data(request)).to_dict())
+        return Response(
+            validate_request(request.user.id, _request_data(request)).to_dict()
+        )
 
 
 class CalculationEstimateView(APIView):
-    """POST /api/v1/calculations/estimate/ -> validation report plus resources, runtime and credits."""
+    """POST /api/v1/calculations/estimate/ -> validation report plus resources,
+    runtime and credits."""
 
     def post(self, request):
         return Response(estimate_request(request.user.id, _request_data(request)))
 
 
 class CalculationShareView(APIView):
-    """GET: experts the calculation is shared with. POST/DELETE ``{"usernames": [...]}``: share/unshare."""
+    """GET: experts the calculation is shared with. POST/DELETE ``{"usernames":
+    [...]}``: share/unshare."""
 
     def _usernames(self, request):
         return request.data.get("usernames") if isinstance(request.data, dict) else None
 
     def get(self, request, calculation_id: str):
-        return Response({"shared_with": sharing_service.list_shares(request.user, calculation_id)})
+        return Response(
+            {"shared_with": sharing_service.list_shares(request.user, calculation_id)}
+        )
 
     def post(self, request, calculation_id: str):
-        return Response({"shared_with": sharing_service.share(
-            request.user, calculation_id, self._usernames(request), ip=BaseThrottle().get_ident(request))})
+        return Response(
+            {
+                "shared_with": sharing_service.share(
+                    request.user,
+                    calculation_id,
+                    self._usernames(request),
+                    ip=BaseThrottle().get_ident(request),
+                )
+            }
+        )
 
     def delete(self, request, calculation_id: str):
-        return Response({"shared_with": sharing_service.unshare(
-            request.user, calculation_id, self._usernames(request), ip=BaseThrottle().get_ident(request))})
+        return Response(
+            {
+                "shared_with": sharing_service.unshare(
+                    request.user,
+                    calculation_id,
+                    self._usernames(request),
+                    ip=BaseThrottle().get_ident(request),
+                )
+            }
+        )
 
 
-# --- batches (next.md C3) -------------------------------------------------------------------
+# --- batches (next.md C3) -------------------------------------------------------------
+
 
 def _data(request) -> dict:
     return request.data if isinstance(request.data, dict) else {}
 
 
 class BatchValidateView(APIView):
-    """POST {config, material_ids} -> per-structure validation and estimate; creates nothing."""
+    """POST {config, material_ids} -> per-structure validation and estimate; creates
+    nothing."""
 
     def post(self, request):
         data = _data(request)
-        return Response(batch_service.validate(request.user, data.get("config"), data.get("material_ids")))
+        return Response(
+            batch_service.validate(
+                request.user, data.get("config"), data.get("material_ids")
+            )
+        )
 
 
 class BatchListView(APIView):
-    """GET: the user's batches. POST {name?, config, material_ids} with an Idempotency-Key: submit a batch."""
+    """GET: the user's batches. POST {name?, config, material_ids} with an
+    Idempotency-Key: submit a batch."""
 
     def get(self, request):
         q = request.query_params
-        return Response(batch_service.list_batches(request.user, page=int(q.get("page", 1) or 1)))
+        return Response(
+            batch_service.list_batches(request.user, page=int(q.get("page", 1) or 1))
+        )
 
     def post(self, request):
-        doc, created = batch_service.submit(request.user, _data(request), request.headers.get("Idempotency-Key"))
-        body = {"batch": batch_service.batch_public(doc, request.user, with_children=True), "created": created}
-        return Response(body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)
+        doc, created = batch_service.submit(
+            request.user, _data(request), request.headers.get("Idempotency-Key")
+        )
+        body = {
+            "batch": batch_service.batch_public(doc, request.user, with_children=True),
+            "created": created,
+        }
+        return Response(
+            body, status=status.HTTP_201_CREATED if created else status.HTTP_200_OK
+        )
 
     def get_throttles(self):
-        # Submitting counts against the submission rate; listing only against the general one.
-        return [UserRateThrottle(), SubmitThrottle()] if self.request.method == "POST" else [UserRateThrottle()]
+        # Submitting counts against the submission rate; listing only against the
+        # general one.
+        return (
+            [UserRateThrottle(), SubmitThrottle()]
+            if self.request.method == "POST"
+            else [UserRateThrottle()]
+        )
 
 
 class BatchDetailView(APIView):

@@ -1,16 +1,18 @@
 """Client for the external materials database (next.md C4). No Django imports.
 
-The database is a separate project; this platform only talks to it over HTTP. The contract
-(docs/project overview/integration-contracts.md, "Materials database") is:
+The database is a separate project; this platform only talks to it over HTTP. The
+contract (docs/project overview/integration-contracts.md, "Materials database") is:
 
     GET  {base}/api/v1/structures/{id}           -> 200 {id, formula, structure, source, updated_at} | 404
     POST {base}/api/v1/structures/batch {ids}    -> 200 {results: [<same as above>], missing: [id, ...]}
 
-``structure`` is a pymatgen ``Structure.as_dict()``. Authentication is an ``X-API-Key`` header.
+``structure`` is a pymatgen ``Structure.as_dict()``. Authentication is an ``X-API-Key``
+header.
 
 The backend depends on the :class:`MaterialsDb` protocol; tests install a fake through
 :func:`override_client`. Errors are split into "not found", "unavailable" (connection,
-timeout, 5xx, not configured: try later) and "bad response" (the other side broke the contract).
+timeout, 5xx, not configured: try later) and "bad response" (the other side broke the
+contract).
 """
 
 from __future__ import annotations
@@ -72,16 +74,29 @@ def valid_id(material_id: Any) -> bool:
 
 
 def _parse(item: Any) -> DbStructure:
-    if not isinstance(item, dict) or not isinstance(item.get("structure"), dict) or not valid_id(item.get("id")):
-        raise MaterialsDbError("The materials database returned an entry without a valid id and structure.")
+    if (
+        not isinstance(item, dict)
+        or not isinstance(item.get("structure"), dict)
+        or not valid_id(item.get("id"))
+    ):
+        raise MaterialsDbError(
+            "The materials database returned an entry without a valid id and structure."
+        )
     if item["structure"].get("@class") not in (None, "Structure"):
         raise MaterialsDbError(f"Entry {item['id']} is not a crystal structure.")
-    return DbStructure(id=item["id"], formula=str(item.get("formula") or ""), structure=item["structure"],
-                       source=item.get("source"), updated_at=item.get("updated_at"))
+    return DbStructure(
+        id=item["id"],
+        formula=str(item.get("formula") or ""),
+        structure=item["structure"],
+        source=item.get("source"),
+        updated_at=item.get("updated_at"),
+    )
 
 
 class HttpMaterialsDb:
-    def __init__(self, settings: MaterialsDbSettings, session: requests.Session | None = None):
+    def __init__(
+        self, settings: MaterialsDbSettings, session: requests.Session | None = None
+    ):
         self.settings = settings
         self.session = session or self._session()
 
@@ -89,26 +104,43 @@ class HttpMaterialsDb:
     def _session() -> requests.Session:
         session = requests.Session()
         # Both calls only read, so retrying them is safe (POST batch included).
-        retry = Retry(total=2, backoff_factor=0.5, status_forcelist=(502, 503, 504),
-                      allowed_methods=frozenset({"GET", "POST"}), raise_on_status=False)
+        retry = Retry(
+            total=2,
+            backoff_factor=0.5,
+            status_forcelist=(502, 503, 504),
+            allowed_methods=frozenset({"GET", "POST"}),
+            raise_on_status=False,
+        )
         session.mount("http://", HTTPAdapter(max_retries=retry))
         session.mount("https://", HTTPAdapter(max_retries=retry))
         return session
 
     def _call(self, method: str, path: str, **kwargs) -> requests.Response:
         if not self.settings.configured:
-            raise MaterialsDbUnavailable("The materials database is not configured (MATERIALS_DB_URL).")
+            raise MaterialsDbUnavailable(
+                "The materials database is not configured (MATERIALS_DB_URL)."
+            )
         headers = {"Accept": "application/json"}
         if self.settings.api_key:
             headers["X-API-Key"] = self.settings.api_key
         url = f"{self.settings.base_url.rstrip('/')}/api/v1/{path}"
         try:
-            resp = self.session.request(method, url, headers=headers, timeout=self.settings.timeout,
-                                        verify=self.settings.verify_tls, **kwargs)
+            resp = self.session.request(
+                method,
+                url,
+                headers=headers,
+                timeout=self.settings.timeout,
+                verify=self.settings.verify_tls,
+                **kwargs,
+            )
         except requests.RequestException as exc:
-            raise MaterialsDbUnavailable(f"The materials database is unreachable: {exc.__class__.__name__}.") from exc
+            raise MaterialsDbUnavailable(
+                f"The materials database is unreachable: {exc.__class__.__name__}."
+            ) from exc
         if resp.status_code >= 500:
-            raise MaterialsDbUnavailable(f"The materials database failed (HTTP {resp.status_code}).")
+            raise MaterialsDbUnavailable(
+                f"The materials database failed (HTTP {resp.status_code})."
+            )
         if resp.status_code in (401, 403):
             raise MaterialsDbUnavailable("The materials database refused the API key.")
         return resp
@@ -118,7 +150,9 @@ class HttpMaterialsDb:
         try:
             return resp.json()
         except ValueError as exc:
-            raise MaterialsDbError("The materials database did not return JSON.") from exc
+            raise MaterialsDbError(
+                "The materials database did not return JSON."
+            ) from exc
 
     def get_structure(self, material_id: str) -> DbStructure:
         if not valid_id(material_id):
@@ -127,7 +161,10 @@ class HttpMaterialsDb:
         if resp.status_code == 404:
             raise MaterialNotFound(material_id)
         if resp.status_code != 200:
-            raise MaterialsDbError(f"Unexpected answer from the materials database (HTTP {resp.status_code}).")
+            raise MaterialsDbError(
+                "Unexpected answer from the materials database (HTTP"
+                f" {resp.status_code})."
+            )
         return _parse(self._json(resp))
 
     def get_structures(self, ids: list[str]) -> tuple[list[DbStructure], list[str]]:
@@ -136,13 +173,18 @@ class HttpMaterialsDb:
         found: list[DbStructure] = []
         missing: list[str] = list(invalid)
         for start in range(0, len(wanted), MAX_BATCH):
-            chunk = wanted[start:start + MAX_BATCH]
+            chunk = wanted[start : start + MAX_BATCH]
             resp = self._call("POST", "structures/batch", json={"ids": chunk})
             if resp.status_code != 200:
-                raise MaterialsDbError(f"Unexpected answer from the materials database (HTTP {resp.status_code}).")
+                raise MaterialsDbError(
+                    "Unexpected answer from the materials database (HTTP"
+                    f" {resp.status_code})."
+                )
             body = self._json(resp)
             if not isinstance(body, dict) or not isinstance(body.get("results"), list):
-                raise MaterialsDbError("The materials database returned a malformed batch answer.")
+                raise MaterialsDbError(
+                    "The materials database returned a malformed batch answer."
+                )
             items = [_parse(item) for item in body["results"]]
             got = {item.id for item in items}
             found.extend(item for item in items if item.id in chunk)

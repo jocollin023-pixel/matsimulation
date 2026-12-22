@@ -7,6 +7,7 @@ from frontend.components.common import login_required_notice
 
 
 def session_expired():
-    """End the local session after the API refused the token; returns the notice asking the user to log in."""
+    """End the local session after the API refused the token; returns the notice
+    asking the user to log in."""
     auth_session.logout_session()
     return login_required_notice()

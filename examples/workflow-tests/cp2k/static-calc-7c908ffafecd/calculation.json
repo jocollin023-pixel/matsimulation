@@ -1,0 +1,334 @@
+{
+ "calculation": {
+  "approval": null,
+  "calculation_id": "calc-7c908ffafecd",
+  "can_cancel": false,
+  "can_retry": false,
+  "cancellation_requested": true,
+  "completed_at": "2026-12-22T11:19:10.283000+00:00",
+  "completed_properties": [],
+  "credits": 0.9796,
+  "custom_workflow": null,
+  "diagnostics": {
+   "errors": [
+    "Traceback (most recent call last):\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/jobflow_remote/jobs/run.py\", line 81, in run_remote_job\n    response = job.run(store=store)\n               ^^^^^^^^^^^^^^^^^^^^\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/jobflow/core/job.py\", line 656, in run\n    response = function(*self.function_args, **self.function_kwargs)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/atomate2/cp2k/jobs/base.py\", line 182, in make\n    run_cp2k(**self.run_cp2k_kwargs)\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/atomate2/cp2k/run.py\", line 125, in run_cp2k\n    custodian.run()\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/custodian/custodian.py\", line 400, in run\n    self._run_job(job_n, job)\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/custodian/custodian.py\", line 538, in _run_job\n    raise ValidationError(msg, raises=True, validator=validator)\ncustodian.custodian.ValidationError: Validation failed: Cp2kOutputValidator\n"
+   ],
+   "failed_stage": "relax"
+  },
+  "error_title": "Invalid input",
+  "estimate": {
+   "credits": 1.0,
+   "estimated_runtime_hours": 0.06,
+   "notes": [
+    "Estimates exclude queue waiting time.",
+    "No measured jobs for these stages yet: default numbers from the catalog are used. Estimates improve automatically as calculations finish."
+   ],
+   "stages": [
+    {
+     "basis": "default",
+     "core_hours": 0.4,
+     "core_hours_per_job": 0.3997,
+     "cores": 8,
+     "depends_on": [],
+     "features": {
+      "calcs": 1.0,
+      "cutoff": 350.0,
+      "elements": 1,
+      "kpoints": 182,
+      "sites": 2,
+      "spin": false
+     },
+     "jobs": 1,
+     "key": "relax",
+     "label": "Geometry and cell optimization",
+     "memory_mb_per_job": null,
+     "nodes": 1,
+     "properties": [
+      "static"
+     ],
+     "samples": 0,
+     "walltime_hours_per_job": 0.25
+    },
+    {
+     "basis": "default",
+     "core_hours": 0.08,
+     "core_hours_per_job": 0.0799,
+     "cores": 8,
+     "depends_on": [
+      "relax"
+     ],
+     "features": {
+      "calcs": 1.0,
+      "cutoff": 350.0,
+      "elements": 1,
+      "kpoints": 182,
+      "sites": 2,
+      "spin": false
+     },
+     "jobs": 1,
+     "key": "static",
+     "label": "Static SCF",
+     "memory_mb_per_job": null,
+     "nodes": 1,
+     "properties": [
+      "static"
+     ],
+     "samples": 0,
+     "walltime_hours_per_job": 0.25
+    }
+   ],
+   "total_core_hours": 0.48
+  },
+  "history": [
+   {
+    "at": "2026-12-22T11:03:00.584000+00:00",
+    "event": "created"
+   },
+   {
+    "at": "2026-12-22T11:03:04.565000+00:00",
+    "event": "submitting"
+   },
+   {
+    "at": "2026-12-22T11:03:04.944000+00:00",
+    "event": "queued"
+   },
+   {
+    "at": "2026-12-22T11:21:20.045000+00:00",
+    "by": "6b21c7bbb8fa8ee8b40e924b",
+    "event": "cancellation_requested"
+   },
+   {
+    "at": "2026-12-22T11:21:20.056000+00:00",
+    "event": "status",
+    "status": "failed"
+   }
+  ],
+  "is_owner": true,
+  "kind": "standard",
+  "material": {
+   "elements": [
+    "Si"
+   ],
+   "formula": "Si2",
+   "material_id": "mat-512c0b0f59794a0a",
+   "name": "Si primitive (workflow test)",
+   "reduced_formula": "Si"
+  },
+  "method": "PBE",
+  "method_id": "pbe",
+  "outcome": "input_error",
+  "parameters": {
+   "cutoff": 350.0,
+   "eps_scf": 1e-05,
+   "kpoint_density": 30,
+   "max_force": 0.00045,
+   "rel_cutoff": 40.0,
+   "relax_first": true,
+   "relax_steps": 200,
+   "smearing": false
+  },
+  "plan": {
+   "edges": [
+    [
+     "relax",
+     "static"
+    ]
+   ],
+   "estimate": {
+    "credits": 1.0,
+    "estimated_runtime_hours": 0.06,
+    "notes": [
+     "Estimates exclude queue waiting time.",
+     "No measured jobs for these stages yet: default numbers from the catalog are used. Estimates improve automatically as calculations finish."
+    ],
+    "stages": [
+     {
+      "basis": "default",
+      "core_hours": 0.4,
+      "core_hours_per_job": 0.3997,
+      "cores": 8,
+      "depends_on": [],
+      "features": {
+       "calcs": 1.0,
+       "cutoff": 350.0,
+       "elements": 1,
+       "kpoints": 182,
+       "sites": 2,
+       "spin": false
+      },
+      "jobs": 1,
+      "key": "relax",
+      "label": "Geometry and cell optimization",
+      "memory_mb_per_job": null,
+      "nodes": 1,
+      "properties": [
+       "static"
+      ],
+      "samples": 0,
+      "walltime_hours_per_job": 0.25
+     },
+     {
+      "basis": "default",
+      "core_hours": 0.08,
+      "core_hours_per_job": 0.0799,
+      "cores": 8,
+      "depends_on": [
+       "relax"
+      ],
+      "features": {
+       "calcs": 1.0,
+       "cutoff": 350.0,
+       "elements": 1,
+       "kpoints": 182,
+       "sites": 2,
+       "spin": false
+      },
+      "jobs": 1,
+      "key": "static",
+      "label": "Static SCF",
+      "memory_mb_per_job": null,
+      "nodes": 1,
+      "properties": [
+       "static"
+      ],
+      "samples": 0,
+      "walltime_hours_per_job": 0.25
+     }
+    ],
+    "total_core_hours": 0.48
+   },
+   "program_id": "cp2k",
+   "property_stages": {
+    "static": [
+     "relax",
+     "static"
+    ]
+   },
+   "stages": [
+    {
+     "core_hours": 0.4,
+     "cores": 8,
+     "depends_on": [],
+     "fingerprint": "a1d7290714b7bf654a88a2ac397ab79258f279b80a581762adcf8cf243293ab1",
+     "jobs": 1,
+     "key": "relax",
+     "label": "Geometry and cell optimization",
+     "nodes": 1,
+     "position": [
+      0.0,
+      0.0
+     ],
+     "properties": [
+      "static"
+     ],
+     "reusable_from": null,
+     "shared": false,
+     "walltime_hours_per_job": 0.25
+    },
+    {
+     "core_hours": 0.08,
+     "cores": 8,
+     "depends_on": [
+      "relax"
+     ],
+     "fingerprint": "e75342df22e81e12dd5ce184b4e67a7b55247a2a31c48915aff5d0eccf42e339",
+     "jobs": 1,
+     "key": "static",
+     "label": "Static SCF",
+     "nodes": 1,
+     "position": [
+      1.0,
+      0.0
+     ],
+     "properties": [
+      "static"
+     ],
+     "reusable_from": null,
+     "shared": false,
+     "walltime_hours_per_job": 0.25
+    }
+   ],
+   "workflow_version": "cp2k-atomate2-0.1.7/2"
+  },
+  "profile_id": "quick",
+  "program": "cp2k",
+  "project_id": "proj-d0794aae2f0f41816",
+  "properties": [
+   "static"
+  ],
+  "readable_error": {
+   "failed_stage": "relax",
+   "hint": "The program rejected its input. Retrying will not help: correct the parameters or the structure and submit a new calculation.",
+   "outcome": "input_error",
+   "raw": "Traceback (most recent call last):\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/jobflow_remote/jobs/run.py\", line 81, in run_remote_job\n    response = job.run(store=store)\n               ^^^^^^^^^^^^^^^^^^^^\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/jobflow/core/job.py\", line 656, in run\n    response = function(*self.function_args, **self.function_kwargs)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/atomate2/cp2k/jobs/base.py\", line 182, in make\n    run_cp2k(**self.run_cp2k_kwargs)\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/atomate2/cp2k/run.py\", line 125, in run_cp2k\n    custodian.run()\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/custodian/custodian.py\", line 400, in run\n    self._run_job(job_n, job)\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/custodian/custodian.py\", line 538, in _run_job\n    raise ValidationError(msg, raises=True, validator=validator)\ncustodian.custodian.ValidationError: Validation failed: Cp2kOutputValidator\n",
+   "title": "Invalid input"
+  },
+  "retry_count": 0,
+  "slurm_job_ids": [
+   "34"
+  ],
+  "stages": [
+   {
+    "depends_on": [],
+    "fingerprint": "a1d7290714b7bf654a88a2ac397ab79258f279b80a581762adcf8cf243293ab1",
+    "jobs": [
+     {
+      "end_time": "2026-12-22T11:19:10.283000+00:00",
+      "error": "Traceback (most recent call last):\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/jobflow_remote/jobs/run.py\", line 81, in run_remote_job\n    response = job.run(store=store)\n               ^^^^^^^^^^^^^^^^^^^^\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/jobflow/core/job.py\", line 656, in run\n    response = function(*self.function_args, **self.function_kwargs)\n               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/atomate2/cp2k/jobs/base.py\", line 182, in make\n    run_cp2k(**self.run_cp2k_kwargs)\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/atomate2/cp2k/run.py\", line 125, in run_cp2k\n    custodian.run()\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/custodian/custodian.py\", line 400, in run\n    self._run_job(job_n, job)\n  File \"/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/custodian/custodian.py\", line 538, in _run_job\n    raise ValidationError(msg, raises=True, validator=validator)\ncustodian.custodian.ValidationError: Validation failed: Cp2kOutputValidator\n",
+      "index": 1,
+      "name": "relax",
+      "queue_state": null,
+      "slurm_job_id": "34",
+      "start_time": "2026-12-22T11:04:13.494000+00:00",
+      "state": "FAILED",
+      "uuid": "d24f09f7-84e9-47ab-9deb-96968cb002c7",
+      "worker": "vasp_single"
+     }
+    ],
+    "key": "relax",
+    "label": "Geometry and cell optimization",
+    "properties": [
+     "static"
+    ],
+    "state": "failed"
+   },
+   {
+    "depends_on": [
+     "relax"
+    ],
+    "fingerprint": "e75342df22e81e12dd5ce184b4e67a7b55247a2a31c48915aff5d0eccf42e339",
+    "jobs": [
+     {
+      "end_time": null,
+      "error": null,
+      "index": 1,
+      "name": "static",
+      "queue_state": null,
+      "slurm_job_id": null,
+      "start_time": null,
+      "state": "WAITING",
+      "uuid": "91202ef2-be60-4ae4-b52b-4010ae758e35",
+      "worker": "vasp_single"
+     }
+    ],
+    "key": "static",
+    "label": "Static SCF",
+    "properties": [
+     "static"
+    ],
+    "state": "queued"
+   }
+  ],
+  "started_at": "2026-12-22T11:04:13.494000+00:00",
+  "status": "failed",
+  "submission_error": null,
+  "submission_state": "submitted",
+  "submitted_at": "2026-12-22T11:03:00.584000+00:00",
+  "sync_error": null,
+  "synced_at": "2026-12-22T11:21:20.054000+00:00",
+  "updated_at": "2026-12-22T11:21:20.054000+00:00",
+  "warnings": [],
+  "workflow_id": "b1a95472-d294-40e0-a537-a05e58672cba",
+  "workflow_version": "cp2k-atomate2-0.1.7/2"
+ }
+}

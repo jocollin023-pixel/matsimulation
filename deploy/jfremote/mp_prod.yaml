@@ -1,129 +1,77 @@
-# jobflow-remote project for the Materials Modeling Platform (production, HPC head node).
+# jobflow-remote project of the Materials Modeling Platform -- TEMPLATE, rendered by
+#   scripts/setup/configure.py   (values from site/site.conf, see deploy/site.conf.example)
+# into  site/generated/jfremote/mp_prod.yaml  (mode 600: it contains the MongoDB password).
+# Do not edit the rendered file by hand; change site.conf and run configure.py again.
 #
-# Install as the service account:
-#   mkdir -p ~/.jfremote && cp deploy/jfremote/mp_prod.yaml ~/.jfremote/mp_prod.yaml
-#   chmod 600 ~/.jfremote/mp_prod.yaml          # contains the MongoDB password
-# Replace every value marked CHANGE (see docs/project overview/deployment-variables.md for the row numbers),
-# then:
-#   export JFREMOTE_PROJECT=mp_prod
-#   jf project check --errors
-#   jf admin reset                               # first time only, on an empty database
+# The file is the same on every site. Everything site-specific (paths, MPI launcher, program
+# installations, modules, data directories) lives in generated shell files that the jobs source:
 #
-# The file name (without .yaml) must equal `name` and JOBFLOW_REMOTE_PROJECT in .env.
-# The database must not end in "_dev" (reserved for development).
+#   @MPP_ETC@/mpp-env.sh          every job: worker environment, PYTHONPATH, data directories
+#   @MPP_ETC@/programs/<id>.sh    jobs of program <id>: modules/PATH and the run commands
+#
+# so the exec_config entries below never change. Their names are the catalog's program ids; a
+# program uses the entry of its own id unless an administrator names another one (Admin > Catalog).
+# docs/programs-and-data.md explains the files.
 
 name: mp_prod
-# Runner's logs, daemon and temporary files. Must be on a local or shared disk owned by the
-# service account.
-base_dir: /opt/mpplatform/jfremote/mp_prod                 # CHANGE
+# Runner's logs, daemon and temporary files (local or shared disk of the platform account).
+base_dir: @MPP_VAR@/jfremote/mp_prod
 log_level: info
 
 # ------------------------------------------------------------------------------ workers
-# The platform uses two workers for every program:
-#   single: jobs on one node (helper jobs, force fields, small DFT runs)
-#   multi:  jobs on several nodes
-# Names must match JOBFLOW_REMOTE_WORKER_SINGLE / _MULTI in .env.
-#
-# type: local = the Runner runs on this head node and calls sbatch itself.
-# Do NOT put partition/account/QoS in a `resources:` block here: every platform job brings its
-# own resources (nodes, tasks per node, time), which replace this block. Set SBATCH_PARTITION,
-# SBATCH_ACCOUNT and SBATCH_QOS in the Runner's environment instead (deploy/runner.env).
+# single: jobs on one node (helper jobs, force fields, small DFT runs); multi: several nodes.
+# Names must match JOBFLOW_REMOTE_WORKER_SINGLE / _MULTI in .env (configure.py writes both).
+# Partition, account and QOS come from SBATCH_* in the Runner's environment (runner.env), not
+# from a resources block: every platform job brings its own nodes, tasks and time.
 workers:
   vasp_single:
     type: local
     scheduler_type: slurm
-    work_dir: /scratch/mpplatform/jobs/single              # CHANGE (H4): shared with the compute nodes
-    pre_run: |
-      source /opt/mpplatform/worker-env/bin/activate
-      # Only needed if the service account's home is not visible on the compute nodes:
-      # export ATOMATE2_CONFIG_FILE=/opt/mpplatform/config/atomate2.yaml
-      # export PMG_CONFIG_FILE=/opt/mpplatform/config/pmgrc.yaml
-    max_jobs: 40                                           # CHANGE (H12): jobs in SLURM at once
+    work_dir: @MPP_JOBS@/single
+    pre_run: export MPP_JOB_START=$(date +%s); source "@MPP_ETC@/mpp-env.sh" || exit 3
+    # measured CPU time, wall time and peak memory -> mpp_usage.json (resource estimation)
+    post_run: python -m backend.engines.workflow.usage_probe || true
+    max_jobs: @MAX_JOBS_SINGLE@
     timeout_execute: 60
   vasp_multi:
     type: local
     scheduler_type: slurm
-    work_dir: /scratch/mpplatform/jobs/multi               # CHANGE (H4)
-    pre_run: |
-      source /opt/mpplatform/worker-env/bin/activate
-      # export ATOMATE2_CONFIG_FILE=/opt/mpplatform/config/atomate2.yaml
-      # export PMG_CONFIG_FILE=/opt/mpplatform/config/pmgrc.yaml
-    max_jobs: 10                                           # CHANGE (H12)
+    work_dir: @MPP_JOBS@/multi
+    pre_run: export MPP_JOB_START=$(date +%s); source "@MPP_ETC@/mpp-env.sh" || exit 3
+    # measured CPU time, wall time and peak memory -> mpp_usage.json (resource estimation)
+    post_run: python -m backend.engines.workflow.usage_probe || true
+    max_jobs: @MAX_JOBS_MULTI@
     timeout_execute: 60
 
 # ------------------------------------------------------------------------------ programs
-# One entry per program. Select the name per program in Admin > Catalog >
-# "jobflow-remote exec_config". Remove the entries for programs you don't offer.
-# The ATOMATE2_* variables override ~/.atomate2.yaml (environment variables win).
+# Standard and identical on every site. $MPP_ETC is set by the worker's pre_run above.
 exec_config:
   vasp:
-    modules: [intel/2023.2, vasp/6.4.2]                    # CHANGE (P1)
-    export:
-      ATOMATE2_VASP_CMD: "srun vasp_std"                   # CHANGE (P2)
-      ATOMATE2_VASP_GAMMA_CMD: "srun vasp_gam"             # custodian switches to it for Gamma-only k-points
-      ATOMATE2_VASP_NCL_CMD: "srun vasp_ncl"               # spin-orbit runs (atomate2 and the property engines)
-      # The VASP property engines (docs/modeling program/vasp-properties.md) are Python jobs of this platform.
-      PYTHONPATH: /opt/mpplatform/app                      # CHANGE (H3): the platform checkout
-      OMP_NUM_THREADS: 1
-  cp2k:
-    modules: [cp2k/2024.1]                                 # CHANGE (P4)
-    export:
-      ATOMATE2_CP2K_CMD: "srun cp2k.psmp"                  # CHANGE (P4)
-      OMP_NUM_THREADS: 1
-  abinit:
-    modules: [abinit/9.10]                                 # CHANGE (P6)
-    export:
-      ATOMATE2_ABINIT_CMD: "abinit"
-      ATOMATE2_ABINIT_MPIRUN_CMD: "srun"                   # atomate2 runs "<mpirun> <abinit>"
-      OMP_NUM_THREADS: 1
-  aims:
-    modules: [fhi-aims/240507]                             # CHANGE (P8)
-    export:
-      # Run through bash; atomate2 parses aims.out, so keep the redirect.
-      ATOMATE2_AIMS_CMD: "srun aims.x > aims.out"          # CHANGE (P8)
-      OMP_NUM_THREADS: 1
+    pre_run: source "$MPP_ETC/programs/vasp.sh" || exit 3
   qe:
-    # Quantum ESPRESSO through QEpy (HPC-environment.md, "Quantum ESPRESSO"). The jobs are
-    # Python functions of this platform, so the checkout must be importable on the workers.
-    modules: [intel/2023.2]                                # CHANGE (P11): MPI/compiler modules QEpy was built with
-    export:
-      QE_PSEUDO_DIR: /opt/qe/pseudo                        # CHANGE (P12): contains SSSP_efficiency/, SSSP_precision/
-      PYTHONPATH: /opt/mpplatform/app                      # CHANGE (H3): the platform checkout
-      OMP_NUM_THREADS: 1
-  forcefields:
-    export:
-      OMP_NUM_THREADS: 8
-      # Compute nodes without internet: point the model caches at a directory filled on the
-      # head node (P10), e.g.
-      # TORCH_HOME: /opt/mpplatform/models/torch
-      # XDG_CACHE_HOME: /opt/mpplatform/models/cache
+    pre_run: source "$MPP_ETC/programs/qe.sh" || exit 3
+  cp2k:
+    pre_run: source "$MPP_ETC/programs/cp2k.sh" || exit 3
+  abinit:
+    pre_run: source "$MPP_ETC/programs/abinit.sh" || exit 3
+  aims:
+    pre_run: source "$MPP_ETC/programs/aims.sh" || exit 3
   lammps:
-    # LAMMPS property engines (docs/modeling program/lammps-properties.md): Python jobs of this platform that start LAMMPS.
-    modules: [lammps/2Aug2023]                             # CHANGE (P13)
-    export:
-      ATOMATE2_LAMMPS_CMD: "lmp"                           # CHANGE (P13): the LAMMPS executable
-      ATOMATE2_LAMMPS_MPICMD: "srun"                       # CHANGE (P13): MPI launcher (molecular dynamics, Green-Kubo)
-      LAMMPS_POTENTIALS: /opt/lammps/potentials            # CHANGE (P14): directory with the potential files
-      PYTHONPATH: /opt/mpplatform/app                      # CHANGE (H3): the platform checkout
-      OMP_NUM_THREADS: 1
+    pre_run: source "$MPP_ETC/programs/lammps.sh" || exit 3
+  forcefields:
+    pre_run: source "$MPP_ETC/programs/forcefields.sh" || exit 3
 
 # ------------------------------------------------------------------------------ databases
-# Same MongoDB user for the queue and the jobstore: the credentials are written once, in
-# queue.store (anchor &mongo), and reused below with a different collection_name.
-# Compute nodes never connect to MongoDB; only the head node does.
+# One MongoDB user for the queue and the jobstore (anchor &mongo). Only the Runner's host connects.
 queue:
   store: &mongo
     type: MongoStore
-    host: mongo.cluster.local                              # CHANGE (M1)
-    port: 27017                                            # CHANGE (M1)
-    database: jobflow_remote                               # CHANGE (M7)
-    username: mpplatform                                   # CHANGE (M2)
-    password: "CHANGE_ME"                                  # CHANGE (M3)
-    auth_source: admin                                     # CHANGE (M4)
-    # With TLS (M5):
-    # mongoclient_kwargs:
-    #   tls: true
-    #   tlsCAFile: /etc/pki/mongo-ca.pem
+    host: @MONGO_HOST@
+    port: @MONGO_PORT@
+    database: @MONGO_QUEUE_DB@
+    username: @MONGO_USER@
+    password: "@MONGO_PASSWORD@"
+    auth_source: @MONGO_AUTH_SOURCE@
     collection_name: jobs
   flows_collection: flows
   auxiliary_collection: jf_auxiliary
@@ -133,8 +81,8 @@ jobstore:
     <<: *mongo
     collection_name: outputs
   additional_stores:
-    # Large outputs (band structures, DOS, phonons) go to GridFS. The platform reads them back
-    # for the Results tab, so keep the name "data".
+    # Large outputs (band structures, DOS, phonons) go to GridFS. The platform reads them back for
+    # the Results tab, so keep the name "data".
     data:
       <<: *mongo
       type: GridFSStore

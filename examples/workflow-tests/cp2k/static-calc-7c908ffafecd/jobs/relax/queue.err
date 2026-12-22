@@ -1,0 +1,10 @@
+/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/jobflow_remote/jobs/run.py:59: FutureWarning: cd is deprecated, and will be removed on 2028-01-01
+Use contextlib.chdir instead.
+  with cd(run_dir):
+/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/atomate2/cp2k/schemas/task.py:236: UserWarning: Field name "schema" in "TaskDocument" shadows an attribute in parent "StructureMetadata"
+  class TaskDocument(StructureMetadata, MoleculeMetadata):
+/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/atomate2/cp2k/schemas/task.py:236: UserWarning: Field name "schema" in "TaskDocument" shadows an attribute in parent "MoleculeMetadata"
+  class TaskDocument(StructureMetadata, MoleculeMetadata):
+/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/atomate2/cp2k/sets/base.py:335: UserWarning: As of 2022.1, kpoints not supported with OT. Defaulting to diagonalization
+  cp2k_input = DftSet(structure=structure, kpoints=kpoints, **input_settings)
+Validation failed: Cp2kOutputValidator

@@ -1,7 +1,8 @@
 # Code style of the platform (ruff: https://docs.astral.sh/ruff/). Run from the repository root:
 #   ruff check .          lint
 #   ruff check --fix .    apply the safe fixes
-line-length = 120
+# Formatting is Black's (pyproject.toml), at the same line length.
+line-length = 88
 target-version = "py312"
 # Standard-library scripts that run with a host's own python3 must stay compatible with Python 3.8.
 per-file-target-version = { "hpc/**" = "py38", "jupyter/pypi_index/**" = "py38", "scripts/deploy/publish_to_private_pypi.py" = "py38" }
@@ -28,6 +29,7 @@ ignore = [
     "C408", "C405", "SIM905",      # dict(key=value), set("Fe Co Ni".split()) and "a b".split() are fine
     "RUF100",                      # keep explanatory noqa comments even for rules not enabled here
     "RUF046",                      # int(round(x)): round() of a numpy float is not always an int
+    "E501",                        # Black owns line length; URLs and data tables may stay longer
 ]
 
 [lint.per-file-ignores]

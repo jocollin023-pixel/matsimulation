@@ -1,7 +1,7 @@
 """API routing.
 
-Core platform APIs are mounted here directly. Feature services (calculations, cluster, ...)
-come from the service registry (settings.PLATFORM_SERVICES, backend/services).
+Core platform APIs are mounted here directly. Feature services (calculations, cluster,
+...) come from the service registry (settings.PLATFORM_SERVICES, backend/services).
 """
 
 from django.urls import include, path

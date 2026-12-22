@@ -1,6 +1,8 @@
-"""Python Lab REST API. Thin views; the rules are in notebook_service. Experts and administrators only.
+"""Python Lab REST API. Thin views; the rules are in notebook_service. Experts and
+administrators only.
 
-Running cells and saving happen over the notebook's WebSocket (consumers.py); ``ticket/`` opens it.
+Running cells and saving happen over the notebook's WebSocket (consumers.py);
+``ticket/`` opens it.
 """
 
 from rest_framework import status
@@ -36,10 +38,18 @@ class NotebooksView(LabView):
 
 class NotebookView(LabView):
     def get(self, request, notebook_id: str):
-        return Response({"notebook": svc.public(svc.get_owned(request.user, notebook_id))})
+        return Response(
+            {"notebook": svc.public(svc.get_owned(request.user, notebook_id))}
+        )
 
     def put(self, request, notebook_id: str):
-        return Response({"notebook": svc.public(svc.save(request.user, notebook_id, _data(request)))})
+        return Response(
+            {
+                "notebook": svc.public(
+                    svc.save(request.user, notebook_id, _data(request))
+                )
+            }
+        )
 
     def delete(self, request, notebook_id: str):
         svc.delete(request.user, notebook_id)
@@ -47,14 +57,16 @@ class NotebookView(LabView):
 
 
 class TicketView(LabView):
-    """POST: a signed ticket (60 s) for the notebook's WebSocket, ``/ws/pylab/<notebook_id>/?ticket=``."""
+    """POST: a signed ticket (60 s) for the notebook's WebSocket,
+    ``/ws/pylab/<notebook_id>/?ticket=``."""
 
     def post(self, request, notebook_id: str):
         return Response(svc.ticket(request.user, notebook_id))
 
 
 class RestartView(LabView):
-    """POST: stop the notebook's kernel (a fresh one starts when the notebook is opened again)."""
+    """POST: stop the notebook's kernel (a fresh one starts when the notebook is
+    opened again)."""
 
     def post(self, request, notebook_id: str):
         return Response({"kernel": svc.restart(request.user, notebook_id)})
@@ -66,23 +78,34 @@ class KernelView(LabView):
 
 
 class FilesView(LabView):
-    """GET: the project's notebooks and files. POST {path, content_base64}: upload. DELETE ?path=: remove."""
+    """GET: the project's notebooks and files. POST {path, content_base64}: upload.
+    DELETE ?path=: remove."""
 
     def get(self, request, notebook_id: str):
         return Response(svc.files(request.user, notebook_id))
 
     def post(self, request, notebook_id: str):
-        return Response(svc.upload(request.user, notebook_id, _data(request)), status=status.HTTP_201_CREATED)
+        return Response(
+            svc.upload(request.user, notebook_id, _data(request)),
+            status=status.HTTP_201_CREATED,
+        )
 
     def delete(self, request, notebook_id: str):
-        return Response(svc.delete_file(request.user, notebook_id, request.query_params.get("path", "")))
+        return Response(
+            svc.delete_file(
+                request.user, notebook_id, request.query_params.get("path", "")
+            )
+        )
 
 
 class ConnectView(LabView):
-    """POST {calculation_id}: connect a completed calculation and copy its results to data/; null disconnects."""
+    """POST {calculation_id}: connect a completed calculation and copy its results to
+    data/; null disconnects."""
 
     def post(self, request, notebook_id: str):
-        doc = svc.connect(request.user, notebook_id, _data(request).get("calculation_id"))
+        doc = svc.connect(
+            request.user, notebook_id, _data(request).get("calculation_id")
+        )
         return Response({"notebook": svc.public(doc)})
 
 
@@ -97,15 +120,19 @@ class ExportView(LabView):
 class PackagesView(LabView):
     """The notebook's project environment (Package Manager).
 
-    GET: environment status and installed packages. POST {op, packages: [{name, version}]}: start ``create``,
-    ``install``, ``remove``, ``sync``, ``check`` or ``delete``; returns ``op_id`` (poll ``ops/<op_id>/``).
+    GET: environment status and installed packages. POST {op, packages: [{name,
+    version}]}: start ``create``, ``install``, ``remove``, ``sync``, ``check`` or
+    ``delete``; returns ``op_id`` (poll ``ops/<op_id>/``).
     """
 
     def get(self, request, notebook_id: str):
         return Response(packages.status(request.user, notebook_id))
 
     def post(self, request, notebook_id: str):
-        return Response(packages.start(request.user, notebook_id, _data(request)), status=status.HTTP_202_ACCEPTED)
+        return Response(
+            packages.start(request.user, notebook_id, _data(request)),
+            status=status.HTTP_202_ACCEPTED,
+        )
 
 
 class PackageOperationView(LabView):
@@ -116,7 +143,8 @@ class PackageOperationView(LabView):
 
 
 class PackageIndexView(LabView):
-    """GET ?q=&offset=&limit=: browse or search the private package index (A-Z when q is empty)."""
+    """GET ?q=&offset=&limit=: browse or search the private package index (A-Z when q
+    is empty)."""
 
     def get(self, request):
         params = request.query_params
@@ -128,7 +156,8 @@ class PackageIndexView(LabView):
 
 
 class PackageVersionsView(LabView):
-    """GET: a package's versions on the index, marked installable for the environments' Python."""
+    """GET: a package's versions on the index, marked installable for the
+    environments' Python."""
 
     def get(self, request, name: str):
         return Response(packages.versions(name))

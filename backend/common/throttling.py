@@ -34,7 +34,9 @@ class MongoRateThrottle(BaseThrottle):
     scope: str = ""
 
     def __init__(self) -> None:
-        self.num_requests, self.duration = parse_rate(api_settings.DEFAULT_THROTTLE_RATES[self.scope])
+        self.num_requests, self.duration = parse_rate(
+            api_settings.DEFAULT_THROTTLE_RATES[self.scope]
+        )
         self._wait: float | None = None
 
     def get_ident_key(self, request, view) -> str | None:  # pragma: no cover - abstract
@@ -50,13 +52,19 @@ class MongoRateThrottle(BaseThrottle):
         key = f"{self.scope}:{ident}:{window}"
         update = {
             "$inc": {"count": 1},
-            "$setOnInsert": {"expires_at": datetime.fromtimestamp(window_end + 60, tz=UTC)},
+            "$setOnInsert": {
+                "expires_at": datetime.fromtimestamp(window_end + 60, tz=UTC)
+            },
         }
         try:
-            for attempt in range(2):  # concurrent upserts on a unique key may collide once
+            # concurrent upserts on a unique key may collide once
+            for attempt in range(2):
                 try:
                     doc = collection(RATE_LIMITS).find_one_and_update(
-                        {"key": key}, update, upsert=True, return_document=ReturnDocument.AFTER
+                        {"key": key},
+                        update,
+                        upsert=True,
+                        return_document=ReturnDocument.AFTER,
                     )
                     break
                 except DuplicateKeyError:
@@ -113,7 +121,11 @@ class SubmitThrottle(MongoRateThrottle):
 
     def get_ident_key(self, request, view):
         user = request.user
-        return f"u:{user.id}" if user is not None and getattr(user, "is_authenticated", False) else None
+        return (
+            f"u:{user.id}"
+            if user is not None and getattr(user, "is_authenticated", False)
+            else None
+        )
 
 
 class RefreshIpThrottle(_IpScopedThrottle):
@@ -126,7 +138,9 @@ class LoginUsernameThrottle(MongoRateThrottle):
     scope = "auth_login_username"
 
     def get_ident_key(self, request, view):
-        username = request.data.get("username") if hasattr(request.data, "get") else None
+        username = (
+            request.data.get("username") if hasattr(request.data, "get") else None
+        )
         if not isinstance(username, str) or not username.strip():
             return None
         return "n:" + hashlib.sha256(username.strip().lower().encode()).hexdigest()
@@ -141,4 +155,8 @@ class MessageThrottle(MongoRateThrottle):
         if request.method != "POST":
             return None
         user = request.user
-        return f"u:{user.id}" if user is not None and getattr(user, "is_authenticated", False) else None
+        return (
+            f"u:{user.id}"
+            if user is not None and getattr(user, "is_authenticated", False)
+            else None
+        )

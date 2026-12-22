@@ -1,0 +1,51 @@
+[
+ {
+  "calculation_id": "calc-7c908ffafecd",
+  "core_hours": 1.999111,
+  "cpu_efficiency": 0.586,
+  "features": {
+   "calcs": 1.0,
+   "cutoff": 350.0,
+   "elements": 1,
+   "kpoints": 182,
+   "sites": 2,
+   "spin": false
+  },
+  "finished_at": "2026-12-22 11:19:10.283000+00:00",
+  "job_index": 1,
+  "job_name": "relax",
+  "job_uuid": "d24f09f7-84e9-47ab-9deb-96968cb002c7",
+  "key": "d24f09f7-84e9-47ab-9deb-96968cb002c7:1@2026-12-22T11:19:10",
+  "kind": "standard",
+  "measured": {
+   "cores": 8,
+   "cpu_s": 4220.5,
+   "elapsed_s": 899.6,
+   "nodes": 1,
+   "ntasks": 8,
+   "peak_memory_mb": 2087.8,
+   "source": "cgroup2"
+  },
+  "method_id": "pbe",
+  "owner_id": "6b21c7bbb8fa8ee8b40e924b",
+  "profile_id": "quick",
+  "program_id": "cp2k",
+  "properties": [
+   "static"
+  ],
+  "recorded_at": "2026-12-22 11:25:00.359000+00:00",
+  "requested": {
+   "cores": 8,
+   "estimate_basis": "default",
+   "estimated_core_hours": 0.3997,
+   "nodes": 1,
+   "walltime_hours": 0.25
+  },
+  "role": "compute",
+  "slurm_job_id": "34",
+  "stage": "relax",
+  "started_at": "2026-12-22 11:04:13.494000+00:00",
+  "state": "FAILED",
+  "test": true
+ }
+]

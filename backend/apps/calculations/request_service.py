@@ -1,4 +1,5 @@
-"""Calculation request validation and estimation (webapp.md 4.3 steps 1-7, 6.1 steps 3-11).
+"""Calculation request validation and estimation (webapp.md 4.3 steps 1-7, 6.1 steps
+3-11).
 
 All validation happens here, on the backend. The frontend's checks are only for
 convenience. Errors and warnings are field-addressed lists, so the submission
@@ -13,10 +14,23 @@ from django.conf import settings
 from rest_framework import serializers
 
 from backend.apps.materials.repository import MaterialRepository
-from backend.apps.modeling_programs.service import VALIDATED, CatalogService, method_supports
-from backend.engines.workflow.adapters.base import CalculationRequest, ClusterLimits, Issue, StructureFacts
+from backend.apps.modeling_programs.service import (
+    VALIDATED,
+    CatalogService,
+    method_supports,
+)
+from backend.engines.workflow.adapters.base import (
+    CalculationRequest,
+    ClusterLimits,
+    Issue,
+    StructureFacts,
+)
 from backend.engines.workflow.adapters.registry import get_adapter
-from backend.engines.workflow.parameters import resolve_defaults, schema_for, validate_parameters
+from backend.engines.workflow.parameters import (
+    resolve_defaults,
+    schema_for,
+    validate_parameters,
+)
 
 _ID = r"^[a-z0-9_\-]{1,64}$"
 
@@ -24,14 +38,18 @@ _ID = r"^[a-z0-9_\-]{1,64}$"
 class CalculationRequestSerializer(serializers.Serializer):
     material_id = serializers.RegexField(r"^[A-Za-z0-9_\-]{1,64}$")
     program_id = serializers.RegexField(_ID)
-    properties = serializers.ListField(child=serializers.RegexField(_ID), min_length=1, max_length=10)
+    properties = serializers.ListField(
+        child=serializers.RegexField(_ID), min_length=1, max_length=10
+    )
     method_id = serializers.RegexField(_ID)
     profile_id = serializers.RegexField(_ID)
     parameters = serializers.DictField(required=False, default=dict)
 
     def validate_properties(self, value):
         if len(set(value)) != len(value):
-            raise serializers.ValidationError("Each property may be selected only once.")
+            raise serializers.ValidationError(
+                "Each property may be selected only once."
+            )
         return value
 
     def validate_parameters(self, value):
@@ -41,13 +59,18 @@ class CalculationRequestSerializer(serializers.Serializer):
 
 
 def cluster_limits() -> ClusterLimits:
-    """Resource policy for estimates and checks: administrator settings over the environment defaults."""
+    """Resource policy for estimates and checks: administrator settings over the
+    environment defaults."""
     from backend.apps.administration import policies
+
     p = policies.current()
-    return ClusterLimits(cores_per_node=int(p["cores_per_node"]), max_nodes=int(p["max_nodes"]),
-                         max_concurrent_jobs=int(p["max_concurrent_jobs"]),
-                         max_walltime_hours=float(p["max_walltime_hours"]),
-                         single_node_walltime_hours=float(p["single_node_walltime_hours"]))
+    return ClusterLimits(
+        cores_per_node=int(p["cores_per_node"]),
+        max_nodes=int(p["max_nodes"]),
+        max_concurrent_jobs=int(p["max_concurrent_jobs"]),
+        max_walltime_hours=float(p["max_walltime_hours"]),
+        single_node_walltime_hours=float(p["single_node_walltime_hours"]),
+    )
 
 
 @dataclass
@@ -56,19 +79,37 @@ class ValidationReport:
     warnings: list[Issue] = field(default_factory=list)
     request: CalculationRequest | None = None
     normalized: dict | None = None
+    admin: bool = False  # the requesting user is an administrator
+    test_run: bool = (
+        False  # some property is not validated yet: recorded as a test calculation
+    )
 
     @property
     def valid(self) -> bool:
         return not self.errors and self.request is not None
 
     def to_dict(self) -> dict:
-        return {"valid": self.valid, "errors": [e.to_dict() for e in self.errors],
-                "warnings": [w.to_dict() for w in self.warnings], "request": self.normalized}
+        return {
+            "valid": self.valid,
+            "errors": [e.to_dict() for e in self.errors],
+            "warnings": [w.to_dict() for w in self.warnings],
+            "request": self.normalized,
+        }
+
+
+def is_admin(user_id: str) -> bool:
+    """Administrators may submit ``testing`` properties as test runs (validation on
+    the cluster)."""
+    from backend.apps.users.repository import UserRepository
+
+    user = UserRepository().get_by_id(user_id)
+    return bool(user and user.is_admin)
 
 
 def validate_request(user_id: str, data: dict) -> ValidationReport:
     report = ValidationReport()
-    catalog = CatalogService()
+    admin = is_admin(user_id)
+    catalog = CatalogService(include_unvalidated=True if admin else None)
     err = report.errors.append
 
     material = MaterialRepository().get_owned(user_id, data["material_id"])
@@ -86,18 +127,37 @@ def validate_request(user_id: str, data: dict) -> ValidationReport:
     properties = []
     for prop_id in data["properties"]:
         if prop_id not in visible:
-            err(Issue("properties", f"'{prop_id}' is not available for {program['name']}."))
+            err(
+                Issue(
+                    "properties", f"'{prop_id}' is not available for {program['name']}."
+                )
+            )
         else:
             properties.append(visible[prop_id])
     property_ids = [p["property_id"] for p in properties]
 
-    method = next((m for m in catalog.repo.methods(pid) if m["method_id"] == data["method_id"] and m.get("enabled")),
-                  None)
+    method = next(
+        (
+            m
+            for m in catalog.repo.methods(pid)
+            if m["method_id"] == data["method_id"] and m.get("enabled")
+        ),
+        None,
+    )
     if method is None:
         err(Issue("method_id", f"This method is not available for {program['name']}."))
     elif property_ids and not method_supports(method, property_ids):
-        unsupported = [p for p in property_ids if p not in (method.get("supported_properties") or [])]
-        err(Issue("method_id", f"{method['name']} does not support: {', '.join(unsupported)}."))
+        unsupported = [
+            p
+            for p in property_ids
+            if p not in (method.get("supported_properties") or [])
+        ]
+        err(
+            Issue(
+                "method_id",
+                f"{method['name']} does not support: {', '.join(unsupported)}.",
+            )
+        )
 
     profile = catalog.get_profile(pid, data["profile_id"])
     if profile is None:
@@ -109,10 +169,17 @@ def validate_request(user_id: str, data: dict) -> ValidationReport:
         defaults = resolve_defaults(schema, profile.get("defaults", {}))
         overrides = data.get("parameters") or {}
         if not profile.get("editable"):
-            changed = [k for k, v in overrides.items() if k not in defaults or v != defaults[k]]
+            changed = [
+                k for k, v in overrides.items() if k not in defaults or v != defaults[k]
+            ]
             if changed:
-                err(Issue("parameters", "Parameters can only be changed with the Custom profile "
-                                        f"(changed: {', '.join(sorted(changed))})."))
+                err(
+                    Issue(
+                        "parameters",
+                        "Parameters can only be changed with the Custom profile "
+                        f"(changed: {', '.join(sorted(changed))}).",
+                    )
+                )
                 overrides = {}
         result = validate_parameters(schema, defaults, overrides)
         report.errors.extend(Issue(e.field, e.message) for e in result.errors)
@@ -121,18 +188,43 @@ def validate_request(user_id: str, data: dict) -> ValidationReport:
     if report.errors:
         return report
 
-    request = CalculationRequest(program=program, properties=properties, method=method, profile=profile,
-                                 parameters=params, structure=StructureFacts.from_dict(material["facts"]))
+    request = CalculationRequest(
+        program=program,
+        properties=properties,
+        method=method,
+        profile=profile,
+        parameters=params,
+        structure=StructureFacts.from_dict(material["facts"]),
+    )
     errors, warnings = adapter.check_request(request, cluster_limits())
     report.errors.extend(errors)
     report.warnings.extend(warnings)
-    unvalidated = [p["name"] for p in properties if p.get("validation_status") != VALIDATED]
+    unvalidated = [
+        p["name"] for p in properties if p.get("validation_status") != VALIDATED
+    ]
     if unvalidated:
-        report.warnings.append(Issue("properties", "Not yet validated on this cluster: " + ", ".join(unvalidated)
-                                     + ". Submission will be enabled after validation."))
+        tail = (
+            ". It runs as a test calculation (validation run)."
+            if admin
+            else ". Submission will be enabled after validation."
+        )
+        report.warnings.append(
+            Issue(
+                "properties",
+                "Not yet validated on this cluster: " + ", ".join(unvalidated) + tail,
+            )
+        )
+    report.test_run = bool(unvalidated)
+    report.admin = admin
     report.request = request
-    report.normalized = {"material_id": material["material_id"], "program_id": pid, "properties": property_ids,
-                         "method_id": method["method_id"], "profile_id": profile["profile_id"], "parameters": params}
+    report.normalized = {
+        "material_id": material["material_id"],
+        "program_id": pid,
+        "properties": property_ids,
+        "method_id": method["method_id"],
+        "profile_id": profile["profile_id"],
+        "parameters": params,
+    }
     return report
 
 

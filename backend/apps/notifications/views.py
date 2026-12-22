@@ -1,6 +1,7 @@
 """Notification endpoints: list the user's notifications and mark them read.
 
-Notifications are created by the calculations app when a calculation reaches a final state.
+Notifications are created by the calculations app when a calculation reaches a final
+state.
 """
 
 from rest_framework import serializers
@@ -11,7 +12,9 @@ from backend.apps.notifications.repository import NotificationRepository, to_pub
 
 
 class _MarkReadSerializer(serializers.Serializer):
-    ids = serializers.ListField(child=serializers.CharField(max_length=24), max_length=200, required=False)
+    ids = serializers.ListField(
+        child=serializers.CharField(max_length=24), max_length=200, required=False
+    )
 
 
 class NotificationListView(APIView):
@@ -29,5 +32,7 @@ class NotificationMarkReadView(APIView):
     def post(self, request):
         s = _MarkReadSerializer(data=request.data)
         s.is_valid(raise_exception=True)
-        updated = NotificationRepository().mark_read(request.user.id, s.validated_data.get("ids"))
+        updated = NotificationRepository().mark_read(
+            request.user.id, s.validated_data.get("ids")
+        )
         return Response({"updated": updated})

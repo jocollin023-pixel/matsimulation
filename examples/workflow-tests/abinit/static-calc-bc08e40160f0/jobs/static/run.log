@@ -1,0 +1,1953 @@
+  ABINIT 9.10.4
+  
+-instrng: 65 lines of input have been read from file run.abi
+
+
+.Version 9.10.4 of ABINIT 
+.(MPI version, prepared for a x86_64_linux_gnu13.2 computer) 
+
+.Copyright (C) 1998-2022 ABINIT group . 
+ ABINIT comes with ABSOLUTELY NO WARRANTY.
+ It is free software, and you are welcome to redistribute it
+ under certain conditions (GNU General Public License,
+ see ~abinit/COPYING or http://www.gnu.org/copyleft/gpl.txt).
+
+ ABINIT is a project of the Universite Catholique de Louvain,
+ Corning Inc. and other collaborators, see ~abinit/doc/developers/contributors.txt .
+ Please read https://docs.abinit.org/theory/acknowledgments for suggested
+ acknowledgments of the ABINIT effort.
+ For more information, see https://www.abinit.org .
+
+.Starting date : Tue 22 Dec 2026.
+- ( at 03h58 )
+  
+- The starting date is more than 3 years after the initial release
+- of this version of ABINIT, namely Jul 2023.
+- This version of ABINIT is not supported anymore.
+- Action: please, switch to a more recent version of ABINIT.
+
+ ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+ === Build Information === 
+  Version       : 9.10.4
+  Build target  : x86_64_linux_gnu13.2
+  Build date    : 20240401
+
+ === Compiler Suite === 
+  C compiler       : gnu13.2
+  C++ compiler     : gnu13.2
+  Fortran compiler : gnu13.2
+  CFLAGS           : -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile- ...
+  CXXFLAGS         : -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile- ...
+  FCFLAGS          : -g -O2 -fno-omit-frame-pointer -mno-omit-leaf-frame-pointer -ffile- ...
+  FC_LDFLAGS       : 
+
+ === Optimizations === 
+  Debug level        : basic
+  Optimization level : standard
+  Architecture       : amd_epyc
+
+ === Multicore === 
+  Parallel build : 
+  Parallel I/O   : 
+  openMP support : 
+  GPU support    : 
+
+ === Connectors / Fallbacks === 
+  LINALG flavor  : netlib
+  FFT flavor     : goedecker
+  HDF5           : yes
+  NetCDF         : yes
+  NetCDF Fortran : yes
+  LibXC          : yes
+  Wannier90      : no
+
+ === Experimental features === 
+  Exports             : 
+  GW double-precision : 
+
+ ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
+ ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ Default optimizations:
+   --- None ---
+
+
+ ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+
+ ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ CPP options activated during the build:
+
+                    CC_GNU                   CXX_GNU                    FC_GNU
+ 
+ HAVE_FC_ALLOCATABLE_DT...             HAVE_FC_ASYNC         HAVE_FC_BACKTRACE
+ 
+  HAVE_FC_COMMAND_ARGUMENT      HAVE_FC_COMMAND_LINE        HAVE_FC_CONTIGUOUS
+ 
+           HAVE_FC_CPUTIME              HAVE_FC_EXIT             HAVE_FC_FLUSH
+ 
+             HAVE_FC_GAMMA            HAVE_FC_GETENV   HAVE_FC_IEEE_ARITHMETIC
+ 
+   HAVE_FC_IEEE_EXCEPTIONS          HAVE_FC_INT_QUAD             HAVE_FC_IOMSG
+ 
+     HAVE_FC_ISO_C_BINDING  HAVE_FC_ISO_FORTRAN_2008        HAVE_FC_LONG_LINES
+ 
+        HAVE_FC_MOVE_ALLOC  HAVE_FC_ON_THE_FLY_SHAPE           HAVE_FC_PRIVATE
+ 
+         HAVE_FC_PROTECTED           HAVE_FC_SHIFTLR         HAVE_FC_STREAM_IO
+ 
+            HAVE_FC_SYSTEM          HAVE_FORTRAN2003                 HAVE_HDF5
+ 
+        HAVE_LIBPAW_ABINIT      HAVE_LIBTETRA_ABINIT                HAVE_LIBXC
+ 
+                  HAVE_MPI                 HAVE_MPI2       HAVE_MPI_IALLGATHER
+ 
+       HAVE_MPI_IALLREDUCE        HAVE_MPI_IALLTOALL       HAVE_MPI_IALLTOALLV
+ 
+           HAVE_MPI_IBCAST         HAVE_MPI_IGATHERV        HAVE_MPI_INTEGER16
+ 
+               HAVE_MPI_IO HAVE_MPI_TYPE_CREATE_S...               HAVE_NETCDF
+ 
+       HAVE_NETCDF_FORTRAN             HAVE_OS_LINUX         HAVE_TIMER_ABINIT
+ 
+ ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+
+- input  file    -> run.abi
+- output file    -> run.abo
+- root for input  files -> indata/in
+- root for output files -> outdata/out
+
+-instrng: 65 lines of input have been read from file run.abi
+
+ For atom type 1, psp file is /home/mat/Documents/MP/data/abinit/pseudos/ONCVPSP-PBE-SR-PDv0.4/Si/Si.psp8
+  read the values zionpsp=  4.0 , pspcod=   8 , lmax=   2
+
+ inpspheads: deduce mpsang = 3, n1xccc = 2501.
+
+======================================================= 
+ invars1m : enter jdtset= 0
+
+ symlatt: the Bravais lattice is cF (face-centered cubic)
+  xred   is defined in input file
+ ingeo: takes atomic coordinates from input array xred
+
+--- !COMMENT
+src_file: m_ingeo.F90
+src_line: 890
+message: |
+    The tolerance on symmetries =   1.000E-05 is bigger than 1.0e-8.
+    In order to avoid spurious effects, the atomic coordinates have been
+    symmetrized before storing them in the dataset internal variable.
+    So, do not be surprised by the fact that your input variables (xcart, xred, ...)
+    do not correspond exactly to the ones echoed by ABINIT, the latter being used to do the calculations.
+    This is not a problem per se.
+    Still, in order to avoid this symmetrization (e.g. for specific debugging/development), decrease tolsym to 1.0e-8 or lower,
+    or (much preferred) use input primitive vectors that are accurate to better than 1.0e-8.
+    This message will only be printed once, even if there are other datasets where tolsym is bigger than 1.0e-8.
+...
+
+
+ symlatt: the Bravais lattice is cF (face-centered cubic)
+
+ symlatt: the Bravais lattice is cF (face-centered cubic)
+ symspgr: spgroup= 227  Fd -3 m   (=Oh^7)
+ symspgr: optical characteristics = isotropic
+ initocc_chkneu: initialized the occupation numbers for occopt= 3
+    spin up   values:
+ LMac pawujat is:            0
+ For input ecut=  3.000000E+01 best grid ngfft=      40      40      40
+       max ecut=  3.696440E+01
+
+ ==== FFT mesh ====
+  FFT mesh divisions ........................    40   40   40
+  Augmented FFT divisions ...................    41   41   40
+  FFT algorithm .............................   112
+  FFT cache size ............................    16
+ getmpw: optimal value of mpw= 2178
+
+ Symmetries : space group Fd -3 m (#227); Bravais cF (face-center cubic)
+
+ getdim_nloc: deduce lmnmax  =  18, lnmax  =   6,
+                      lmnmaxso=  18, lnmaxso=   6.
+memory: analysis of memory needs
+================================================================================
+ Values of the parameters that define the memory need of the present run
+     intxc =       0    ionmov =       0      iscf =       7    lmnmax =       6
+     lnmax =       6     mgfft =      40  mpssoang =       3    mqgrid =    3001
+     natom =       2  nloc_mem =       1    nspden =       2   nspinor =       1
+    nsppol =       2      nsym =      48    n1xccc =    2501    ntypat =       1
+    occopt =       3   xclevel =       2
+-    mband =          16        mffmem =           1         mkmem =           7
+       mpw =        2178          nfft =       64000          nkpt =          28
+================================================================================
+P This job should need less than                      43.328 Mbytes of memory.
+  Rough estimation (10% accuracy) of disk space for files :
+_ WF disk file :     29.779 Mbytes ; DEN or POT disk file :      0.979 Mbytes.
+================================================================================
+
+ Biggest array : f_fftgr(disk), with     15.6270 MBytes.
+ memana : allocated an array of     15.627 Mbytes, for testing purposes.
+ memana: allocated      43.328Mbytes, for testing purposes. 
+ The job will continue.
+--------------------------------------------------------------------------------
+------------- Echo of variables that govern the present computation ------------
+--------------------------------------------------------------------------------
+-
+- outvars: echo of selected default values                                      
+-   iomode0 =  0 , fftalg0 =112 , wfoptalg0 =  0
+-
+- outvars: echo of global parameters not present in the input file              
+-  max_nthreads =    0
+-
+ -outvars: echo values of preprocessed input variables --------
+ 
+ These variables are accessible in NetCDF format (outdata/out_OUT.nc)
+
+            acell      1.0000000000E+00  1.0000000000E+00  1.0000000000E+00 Bohr
+              amu      2.80855000E+01
+      chksymbreak           0
+             ecut      3.00000000E+01 Hartree
+-          fftalg         112
+              ixc          11
+              kpt      8.33333333E-02  8.33333333E-02  8.33333333E-02
+                       2.50000000E-01  8.33333333E-02  8.33333333E-02
+                       4.16666667E-01  8.33333333E-02  8.33333333E-02
+                      -4.16666667E-01  8.33333333E-02  8.33333333E-02
+                      -2.50000000E-01  8.33333333E-02  8.33333333E-02
+                      -8.33333333E-02  8.33333333E-02  8.33333333E-02
+                       2.50000000E-01  2.50000000E-01  8.33333333E-02
+                       4.16666667E-01  2.50000000E-01  8.33333333E-02
+                      -4.16666667E-01  2.50000000E-01  8.33333333E-02
+                      -2.50000000E-01  2.50000000E-01  8.33333333E-02
+                      -8.33333333E-02  2.50000000E-01  8.33333333E-02
+                       4.16666667E-01  4.16666667E-01  8.33333333E-02
+                      -4.16666667E-01  4.16666667E-01  8.33333333E-02
+                      -2.50000000E-01  4.16666667E-01  8.33333333E-02
+                      -8.33333333E-02  4.16666667E-01  8.33333333E-02
+                      -4.16666667E-01 -4.16666667E-01  8.33333333E-02
+                      -2.50000000E-01 -4.16666667E-01  8.33333333E-02
+                      -2.50000000E-01 -2.50000000E-01  8.33333333E-02
+                       2.50000000E-01  2.50000000E-01  2.50000000E-01
+                       4.16666667E-01  2.50000000E-01  2.50000000E-01
+                      -4.16666667E-01  2.50000000E-01  2.50000000E-01
+                      -2.50000000E-01  2.50000000E-01  2.50000000E-01
+                       4.16666667E-01  4.16666667E-01  2.50000000E-01
+                      -4.16666667E-01  4.16666667E-01  2.50000000E-01
+                      -2.50000000E-01  4.16666667E-01  2.50000000E-01
+                      -4.16666667E-01 -4.16666667E-01  2.50000000E-01
+                       4.16666667E-01  4.16666667E-01  4.16666667E-01
+                      -4.16666667E-01  4.16666667E-01  4.16666667E-01
+         kptrlatt        6    0    0      0    6    0      0    0    6
+          kptrlen      4.38454256E+01
+P           mkmem           7
+            natom           2
+            nband          16
+            ngfft          40      40      40
+             nkpt          28
+           nspden           2
+           nsppol           2
+             nsym          48
+           ntypat           1
+              occ      1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+           occopt           3
+            rprim      6.3285420644E+00  0.0000000000E+00  3.6537854644E+00
+                       2.1095140215E+00  5.9666066783E+00  3.6537854644E+00
+                       0.0000000000E+00  0.0000000000E+00  7.3075709289E+00
+           shiftk      5.00000000E-01  5.00000000E-01  5.00000000E-01
+          spgroup         227
+           spinat      0.0000000000E+00  0.0000000000E+00  6.0000000000E-01
+                       0.0000000000E+00  0.0000000000E+00  6.0000000000E-01
+           symrel      1  0  0   0  1  0   0  0  1      -1  0  0   0 -1  0   0  0 -1
+                       0 -1  1   0 -1  0   1 -1  0       0  1 -1   0  1  0  -1  1  0
+                      -1  0  0  -1  0  1  -1  1  0       1  0  0   1  0 -1   1 -1  0
+                       0  1 -1   1  0 -1   0  0 -1       0 -1  1  -1  0  1   0  0  1
+                      -1  0  0  -1  1  0  -1  0  1       1  0  0   1 -1  0   1  0 -1
+                       0 -1  1   1 -1  0   0 -1  0       0  1 -1  -1  1  0   0  1  0
+                       1  0  0   0  0  1   0  1  0      -1  0  0   0  0 -1   0 -1  0
+                       0  1 -1   0  0 -1   1  0 -1       0 -1  1   0  0  1  -1  0  1
+                      -1  0  1  -1  1  0  -1  0  0       1  0 -1   1 -1  0   1  0  0
+                       0 -1  0   1 -1  0   0 -1  1       0  1  0  -1  1  0   0  1 -1
+                       1  0 -1   0  0 -1   0  1 -1      -1  0  1   0  0  1   0 -1  1
+                       0  1  0   0  0  1   1  0  0       0 -1  0   0  0 -1  -1  0  0
+                       1  0 -1   0  1 -1   0  0 -1      -1  0  1   0 -1  1   0  0  1
+                       0 -1  0   0 -1  1   1 -1  0       0  1  0   0  1 -1  -1  1  0
+                      -1  0  1  -1  0  0  -1  1  0       1  0 -1   1  0  0   1 -1  0
+                       0  1  0   1  0  0   0  0  1       0 -1  0  -1  0  0   0  0 -1
+                       0  0 -1   0  1 -1   1  0 -1       0  0  1   0 -1  1  -1  0  1
+                       1 -1  0   0 -1  1   0 -1  0      -1  1  0   0  1 -1   0  1  0
+                       0  0  1   1  0  0   0  1  0       0  0 -1  -1  0  0   0 -1  0
+                      -1  1  0  -1  0  0  -1  0  1       1 -1  0   1  0  0   1  0 -1
+                       0  0  1   0  1  0   1  0  0       0  0 -1   0 -1  0  -1  0  0
+                       1 -1  0   0 -1  0   0 -1  1      -1  1  0   0  1  0   0  1 -1
+                       0  0 -1   1  0 -1   0  1 -1       0  0  1  -1  0  1   0 -1  1
+                      -1  1  0  -1  0  1  -1  0  0       1 -1  0   1  0 -1   1  0  0
+            tnons      0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+           tolvrs      1.00000000E-08
+           tsmear      3.67493222E-03 Hartree
+            typat      1  1
+              wtk        0.00926    0.02778    0.02778    0.02778    0.02778    0.02778
+                         0.02778    0.05556    0.05556    0.05556    0.05556    0.02778
+                         0.05556    0.05556    0.05556    0.02778    0.05556    0.02778
+                         0.00926    0.02778    0.02778    0.02778    0.02778    0.05556
+                         0.05556    0.02778    0.00926    0.02778
+           xangst      0.0000000000E+00  0.0000000000E+00  0.0000000000E+00
+                       1.1163067414E+00  7.8934806669E-01  1.9334999929E+00
+            xcart      0.0000000000E+00  0.0000000000E+00  0.0000000000E+00
+                       2.1095140215E+00  1.4916516696E+00  3.6537854644E+00
+             xred      0.0000000000E+00  0.0000000000E+00  0.0000000000E+00
+                       2.5000000000E-01  2.5000000000E-01  2.5000000000E-01
+            znucl       14.00000
+
+================================================================================
+
+ chkinp: Checking input parameters for consistency.
+ DATA TYPE INFORMATION: 
+ REAL:      Data type name: REAL(DP) 
+            Kind value:      8
+            Precision:      15
+            Smallest nonnegligible quantity relative to 1: 0.22204460E-015
+            Smallest positive number:                      0.22250739E-307
+            Largest representable number:                  0.17976931E+309
+ INTEGER:   Data type name: INTEGER(default) 
+            Kind value: 4
+            Bit size:   32
+            Largest representable number: 2147483647
+ LOGICAL:   Data type name: LOGICAL 
+            Kind value: 4
+ CHARACTER: Data type name: CHARACTER             Kind value: 1
+
+  ==== OpenMP parallelism is OFF ====
+ 
+  ==== Using MPI-2 specifications ==== 
+  MPI-IO support is ON
+  xmpi_tag_ub ................   2147483647
+  xmpi_bsize_ch ..............            1
+  xmpi_bsize_int .............            4
+  xmpi_bsize_sp ..............            4
+  xmpi_bsize_dp ..............            8
+  xmpi_bsize_spc .............            8
+  xmpi_bsize_dpc .............           16
+  xmpio_bsize_frm ............            4
+  xmpi_address_kind ..........            8
+  xmpi_offset_kind ...........            8
+  MPI_WTICK ..................    1.0000000000000001E-009
+
+================================================================================
+== DATASET  1 ==================================================================
+-   mpi_nproc: 8, omp_nthreads: -1 (-1 if OMP is not activated)
+
+
+--- !COMMENT
+src_file: m_xgScalapack.F90
+src_line: 235
+message: |
+    xgScalapack in auto mode
+...
+
+
+ getdim_nloc: deduce lmnmax  =  18, lnmax  =   6,
+                      lmnmaxso=  18, lnmaxso=   6.
+ Exchange-correlation functional for the present dataset will be:
+  GGA: Perdew-Burke-Ernzerhof functional - ixc=11
+ Citation for XC functional:
+  J.P.Perdew, K.Burke, M.Ernzerhof, PRL 77, 3865 (1996)
+
+ Unit cell volume ucvol=  2.7593330E+02 bohr^3
+ Angles (23,13,12)=  6.00000000E+01  6.00000000E+01  6.00000000E+01 degrees
+
+ getcut: wavevector=  0.0000  0.0000  0.0000  ngfft=  40  40  40
+         ecut(hartree)=     30.000   => boxcut(ratio)=   2.22004
+
+ getcut : COMMENT -
+  Note that boxcut > 2.2 ; recall that boxcut=Gcut(box)/Gcut(sphere) = 2
+  is sufficient for exact treatment of convolution.
+  Such a large boxcut is a waste : you could raise ecut
+  e.g. ecut=   36.964400 Hartrees makes boxcut=2
+
+- pspini: atom type   1  psp file is /home/mat/Documents/MP/data/abinit/pseudos/ONCVPSP-PBE-SR-PDv0.4/Si/Si.psp8
+- pspatm: opening atomic psp file    /home/mat/Documents/MP/data/abinit/pseudos/ONCVPSP-PBE-SR-PDv0.4/Si/Si.psp8
+- Si    ONCVPSP-3.2.3.1  r_core=   1.60303   1.72197   1.91712
+- 14.00000   4.00000    170510                znucl, zion, pspdat
+    8   11    2    4       600   0.00000      pspcod,pspxc,lmax,lloc,mmax,r2well
+    5.99000000000000    4.00000000000000    0.00000000000000   rchrg,fchrg,qchrg
+     nproj     2     2     2
+     extension_switch     1
+  valence charge (before rescaling) integrates to:    3.9532830469664955     
+  pspatm : epsatm=    9.34321699
+         --- l  ekb(1:nproj) -->
+             0    5.168965    0.829883
+             1    2.571282    0.578307
+             2   -2.427311   -0.488097
+ pspatm: atomic psp has been read  and splines computed
+
+   1.49491472E+02                                ecore*ucvol(ha*bohr**3)
+ ==== Info on pseudopotentials ====
+  Norm-conserving pseudopotentials
+  Number of pseudopotentials ..    1
+  Number of types of atoms   ..    1
+  Scalar calculation (no spin-orbit term)
+  Nonlocal part applied using Legendre polynomials
+  Max number of non-local projectors over l and type   2
+  Highest angular momentum +1 .......   3
+  Max number of (l,n)   components ..   6
+  Max number of (l,m,n) components ..   6
+
+ Pseudo-Core Charge Info: 
+   Number of radial points for pseudo-core charge .. 2501
+   XC core-correction treatment (optnlxccc) ........    1
+   Radius for pseudo-core charge for each type ..... 
+
+  - Atom type    1 has pseudo-core radius ..  5.9900
+
+ Info on the Q-grid used for form factors in spline form: 
+   Number of q-points for radial functions ffspl ..   3001
+   Number of q-points for vlspl ...................   3001
+   vloc is computed in Reciprocal Space
+   model core charge treated in real-space
+
+  XC functional for type 1 is 11
+  Pseudo valence available: yes
+
+ symatm: atom number 1 is reached starting at atom
+   1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2
+   1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2
+ symatm: atom number 2 is reached starting at atom
+   2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1
+   2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1  2  1
+ newkpt: spin channel isppol2 =     1
+ wfconv:    16 bands initialized randomly with npw=  2130, for ikpt=     1
+ wfconv:    16 bands initialized randomly with npw=  2150, for ikpt=     2
+ wfconv:    16 bands initialized randomly with npw=  2162, for ikpt=     3
+ wfconv:    16 bands initialized randomly with npw=  2161, for ikpt=     4
+ wfconv:    16 bands initialized randomly with npw=  2158, for ikpt=     5
+ wfconv:    16 bands initialized randomly with npw=  2152, for ikpt=     6
+ wfconv:    16 bands initialized randomly with npw=  2158, for ikpt=     7
+ newkpt: spin channel isppol2 =     2
+_setup2: Arith. and geom. avg. npw (full set) are    2165.380    2165.361
+ initro: for itypat=  1, take pseudo charge density from pp file
+
+================================================================================
+
+ getcut: wavevector=  0.0000  0.0000  0.0000  ngfft=  40  40  40
+         ecut(hartree)=     30.000   => boxcut(ratio)=   2.22004
+
+ getcut : COMMENT -
+  Note that boxcut > 2.2 ; recall that boxcut=Gcut(box)/Gcut(sphere) = 2
+  is sufficient for exact treatment of convolution.
+  Such a large boxcut is a waste : you could raise ecut
+  e.g. ecut=   36.964400 Hartrees makes boxcut=2
+
+
+ 1/G**2 cut-off applied in the following step : cutoff-mode = CRYSTAL
+
+ 1/G**2 cut-off applied in the following step : cutoff-mode = CRYSTAL
+
+ 1/G**2 cut-off applied in the following step : cutoff-mode = CRYSTAL
+
+ ITER STEP NUMBER     1
+ Max number of non-self-consistent loops: 2
+ newocc: new Fermi energy is       0.152939 , with nelect=      8.000000, Number of bisection calls: 41
+ newocc : inside present(stmbias) section, stmbias=     0.000000E+00
+ mkrho: echo density (plane-wave part only)
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.7750E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.6779E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.4142E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    8.2703E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0015E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.3608E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    8.5090E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    3.9985E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    5.4937E-04  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -1.0272E-04  at reduced coord.    0.3000    0.2750    0.1250
+   Integrated=    2.9856E-03
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    6.3326E-03  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -1.8470E-02  at reduced coord.    0.5000    0.5000    0.5000
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.7750E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.6779E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.4142E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    8.2703E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0015E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.3608E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    8.5090E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    3.9985E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    5.4937E-04  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -1.0272E-04  at reduced coord.    0.3000    0.2750    0.1250
+   Integrated=    2.9856E-03
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    6.3326E-03  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -1.8470E-02  at reduced coord.    0.5000    0.5000    0.5000
+
+ 1/G**2 cut-off applied in the following step : cutoff-mode = CRYSTAL
+ ETOT  1  -8.4538491127390    -8.45E+00 2.85E-02 4.39E+01 0.003
+ scprqt: <Vxc>= -3.3631637E-01 hartree
+
+ Simple mixing update:
+  residual square of the potential:    27.467613217694733
+{SCF_istep: 1 , Vnl|psi>: 1120 , wall_time: '  8.99 [s] '} <<< TIME
+
+ ITER STEP NUMBER     2
+ Max number of non-self-consistent loops: 2
+ newocc: new Fermi energy is       0.165727 , with nelect=      8.000000, Number of bisection calls: 41
+ newocc : inside present(stmbias) section, stmbias=     0.000000E+00
+ mkrho: echo density (plane-wave part only)
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4527E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5704E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2392E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8358E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.2135E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8685E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    2.7216E-04  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -5.0344E-05  at reduced coord.    0.4000    0.4000    0.4000
+   Integrated=    5.5799E-05
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    3.2583E-03  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -1.0774E-02  at reduced coord.    0.5000    0.5000    0.5000
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4527E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5704E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2392E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8358E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.2135E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8685E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    2.7216E-04  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -5.0344E-05  at reduced coord.    0.4000    0.4000    0.4000
+   Integrated=    5.5799E-05
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    3.2583E-03  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -1.0774E-02  at reduced coord.    0.5000    0.5000    0.5000
+ ETOT  2  -8.4625711380229    -8.72E-03 3.88E-03 9.14E-01 0.000
+ scprqt: <Vxc>= -3.3810005E-01 hartree
+
+ Pulay update with  1 previous iterations:
+ mixing of old trial potential: alpha(m:m-4)=   1.06     -0.589E-01
+{SCF_istep: 2 , Vnl|psi>: 1120 , wall_time: '  9.75 [s] '} <<< TIME
+
+ ITER STEP NUMBER     3
+ newocc: new Fermi energy is       0.164725 , with nelect=      8.000000, Number of bisection calls: 41
+ newocc : inside present(stmbias) section, stmbias=     0.000000E+00
+ mkrho: echo density (plane-wave part only)
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4094E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5695E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2114E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8490E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.1980E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8463E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    1.3978E-04  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -2.8371E-05  at reduced coord.    0.4000    0.3750    0.3750
+   Integrated=    2.7842E-05
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    1.6822E-03  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -5.7807E-03  at reduced coord.    0.5000    0.5000    0.5000
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4094E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5695E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2114E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8490E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.1980E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8463E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    1.3978E-04  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -2.8371E-05  at reduced coord.    0.4000    0.3750    0.3750
+   Integrated=    2.7842E-05
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    1.6822E-03  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -5.7807E-03  at reduced coord.    0.5000    0.5000    0.5000
+ ETOT  3  -8.4626174501870    -4.63E-05 5.62E-04 4.87E-02 0.000
+ scprqt: <Vxc>= -3.3843786E-01 hartree
+
+ Pulay update with  2 previous iterations:
+ mixing of old trial potential: alpha(m:m-4)=   1.23     -0.242      0.848E-02
+{SCF_istep: 3 , Vnl|psi>: 528 , wall_time: '  5.20 [s] '} <<< TIME
+
+ ITER STEP NUMBER     4
+ newocc: new Fermi energy is       0.164542 , with nelect=      8.000000, Number of bisection calls: 41
+ newocc : inside present(stmbias) section, stmbias=     0.000000E+00
+ mkrho: echo density (plane-wave part only)
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4047E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5699E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2054E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8518E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.1992E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8469E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    6.2765E-05  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -1.3680E-05  at reduced coord.    0.4000    0.3750    0.3750
+   Integrated=    1.3084E-05
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    7.5578E-04  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -2.6718E-03  at reduced coord.    0.5000    0.5000    0.5000
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4047E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5699E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2054E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8518E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.1992E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8469E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    6.2765E-05  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -1.3680E-05  at reduced coord.    0.4000    0.3750    0.3750
+   Integrated=    1.3084E-05
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    7.5578E-04  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -2.6718E-03  at reduced coord.    0.5000    0.5000    0.5000
+ ETOT  4  -8.4626196094686    -2.16E-06 4.79E-04 4.85E-03 0.000
+ scprqt: <Vxc>= -3.3850261E-01 hartree
+
+ Pulay update with  3 previous iterations:
+ mixing of old trial potential: alpha(m:m-4)=   1.55     -0.620      0.737E-01 -0.714E-05
+{SCF_istep: 4 , Vnl|psi>: 546 , wall_time: '  5.35 [s] '} <<< TIME
+
+ ITER STEP NUMBER     5
+ newocc: new Fermi energy is       0.164503 , with nelect=      8.000000, Number of bisection calls: 40
+ newocc : inside present(stmbias) section, stmbias=     0.000000E+00
+ mkrho: echo density (plane-wave part only)
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4044E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5699E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2031E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8505E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.2013E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8486E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    1.8078E-05  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=   -4.0040E-06  at reduced coord.    0.4000    0.3750    0.3750
+   Integrated=    3.7608E-06
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    2.1536E-04  at reduced coord.    0.0750    0.0750    0.7750
+)     Minimum=   -7.6847E-04  at reduced coord.    0.5000    0.5000    0.5000
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4044E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5699E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2031E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8505E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.2013E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8486E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    1.8078E-05  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=   -4.0040E-06  at reduced coord.    0.4000    0.3750    0.3750
+   Integrated=    3.7608E-06
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    2.1536E-04  at reduced coord.    0.0750    0.0750    0.7750
+)     Minimum=   -7.6847E-04  at reduced coord.    0.5000    0.5000    0.5000
+ ETOT  5  -8.4626199012595    -2.92E-07 2.76E-04 3.41E-04 0.000
+ scprqt: <Vxc>= -3.3851398E-01 hartree
+
+ Pulay update with  4 previous iterations:
+ mixing of old trial potential: alpha(m:m-4)=   1.57     -0.790      0.255     -0.312E-01  0.469E-03
+{SCF_istep: 5 , Vnl|psi>: 542 , wall_time: '  4.88 [s] '} <<< TIME
+
+ ITER STEP NUMBER     6
+ newocc: new Fermi energy is       0.164491 , with nelect=      8.000000, Number of bisection calls: 41
+ newocc : inside present(stmbias) section, stmbias=     0.000000E+00
+ mkrho: echo density (plane-wave part only)
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4043E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5699E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2023E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8495E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.2020E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8492E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    3.3602E-06  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=   -7.1794E-07  at reduced coord.    0.4000    0.4000    0.3750
+   Integrated=    7.2750E-07
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    4.0043E-05  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -1.4032E-04  at reduced coord.    0.5000    0.5000    0.5000
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4043E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5699E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2023E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8495E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.2020E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8492E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    3.3602E-06  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=   -7.1794E-07  at reduced coord.    0.4000    0.4000    0.3750
+   Integrated=    7.2750E-07
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    4.0043E-05  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -1.4032E-04  at reduced coord.    0.5000    0.5000    0.5000
+ ETOT  6  -8.4626199273946    -2.61E-08 2.90E-04 1.70E-05 0.000
+ scprqt: <Vxc>= -3.3851414E-01 hartree
+
+ Pulay update with  5 previous iterations:
+ mixing of old trial potential: alpha(m:m-4)=   1.57     -0.804      0.319     -0.981E-01  0.116E-01
+{SCF_istep: 6 , Vnl|psi>: 558 , wall_time: '  5.21 [s] '} <<< TIME
+
+ ITER STEP NUMBER     7
+ newocc: new Fermi energy is       0.164489 , with nelect=      8.000000, Number of bisection calls: 41
+ newocc : inside present(stmbias) section, stmbias=     0.000000E+00
+ mkrho: echo density (plane-wave part only)
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4044E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5699E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2022E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8494E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.2022E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8494E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    1.8633E-07  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -3.4216E-08  at reduced coord.    0.5500    0.5500    0.1000
+   Integrated=    3.2149E-08
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    2.2437E-06  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -7.4419E-06  at reduced coord.    0.5000    0.5000    0.5000
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4044E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5699E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2022E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8494E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.2022E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8494E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    1.8633E-07  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -3.4216E-08  at reduced coord.    0.5500    0.5500    0.1000
+   Integrated=    3.2149E-08
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    2.2437E-06  at reduced coord.    0.1250    0.1250    0.6250
+)     Minimum=   -7.4419E-06  at reduced coord.    0.5000    0.5000    0.5000
+ ETOT  7  -8.4626199284738    -1.08E-09 2.45E-04 1.25E-07 0.000
+ scprqt: <Vxc>= -3.3851337E-01 hartree
+
+ Pulay update with  6 previous iterations:
+ mixing of old trial potential: alpha(m:m-4)=   1.28     -0.394      0.165     -0.624E-01  0.191E-01
+{SCF_istep: 7 , Vnl|psi>: 537 , wall_time: '  5.27 [s] '} <<< TIME
+
+ ITER STEP NUMBER     8
+ newocc: new Fermi energy is       0.164490 , with nelect=      8.000000, Number of bisection calls: 42
+ newocc : inside present(stmbias) section, stmbias=     0.000000E+00
+ mkrho: echo density (plane-wave part only)
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4044E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5699E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2022E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8494E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.2022E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8494E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    0.0000E+00  at reduced coord.    0.9750    0.9750    0.9750
+)     Minimum=    0.0000E+00  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    0.0000E+00
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    1.0698E-07  at reduced coord.    0.6250    0.9500    0.9500
+)     Minimum=   -1.8375E-07  at reduced coord.    0.0000    0.0000    0.0000
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4044E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    1.5699E-03  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2022E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8494E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.2022E-02  at reduced coord.    0.1000    0.1000    0.7000
+)     Minimum=    7.8494E-04  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    0.0000E+00  at reduced coord.    0.9750    0.9750    0.9750
+)     Minimum=    0.0000E+00  at reduced coord.    0.0000    0.0000    0.0000
+   Integrated=    0.0000E+00
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    1.0698E-07  at reduced coord.    0.6250    0.9500    0.9500
+)     Minimum=   -1.8375E-07  at reduced coord.    0.0000    0.0000    0.0000
+ ETOT  8  -8.4626199284776    -3.78E-12 2.11E-04 7.29E-10 0.000
+ scprqt: <Vxc>= -3.3851330E-01 hartree
+
+ At SCF step    8       vres2   =  7.29E-10 < tolvrs=  1.00E-08 =>converged.
+ 
+ -------------------------------------------------------------------------------------------------
+ Ekinetic   = :     3.042415E+00 Ha ,    8.278831E+01 eV
+ Evext_l    = :    -2.332078E+00 Ha ,   -6.345906E+01 eV
+ Evext_nl   = :     1.148707E+00 Ha ,    3.125790E+01 eV
+ Epsp_core  = :     5.417667E-01 Ha ,    1.474222E+01 eV
+ Ehartree   = :     5.567377E-01 Ha ,    1.514960E+01 eV
+ Exc_ks     = :    -3.080211E+00 Ha ,   -8.381680E+01 eV
+ Enn        = :    -8.339934E+00 Ha ,   -2.269412E+02 eV
+ -------------------------------------------------------------------------------------------------
+ Etot       = :    -8.462597E+00 Ha ,   -2.302790E+02 eV
+ -------------------------------------------------------------------------------------------------
+
+ Cartesian components of stress tensor (hartree/bohr^3)
+  sigma(1 1)= -2.05884110E-07  sigma(3 2)=  1.09676808E-14
+  sigma(2 2)= -2.05884078E-07  sigma(3 1)=  1.55108131E-14
+  sigma(3 3)= -2.05884100E-07  sigma(2 1)= -1.09679380E-14
+
+
+ fftdatar_write: About to write data to: outdata/out_DEN with iomode: IO_MODE_FORTRAN
+ IO operation , wall:  0.00 [s] , cpu:  0.00 [s] <<< TIME
+- Creating netcdf file WITHOUT MPI-IO support: outdata/out_GSR.nc
+ Integrated electronic and magnetization densities in atomic spheres:
+ ---------------------------------------------------------------------
+ Radius=ratsph(iatom), smearing ratsm=  0.0000. Diff(up-dn)=approximate z local magnetic moment.
+ Atom    Radius    up_density   dn_density  Total(up+dn)  Diff(up-dn)
+    1   2.00000     0.883819     0.883819      1.767638    -0.000000
+    2   2.00000     0.883819     0.883819      1.767638    -0.000000
+ ---------------------------------------------------------------------
+  Sum:              1.767638     1.767639      3.535277    -0.000000
+ Total magnetization (from the atomic spheres):            -0.000000
+ Total magnetization (exact up - dn):                      -0.000000
+================================================================================
+
+ ----iterations are completed or convergence reached----
+
+
+ === Gap info ===
+  >>>> For spin  1
+   Minimum direct gap =   2.6441 [eV], located at k-point      :   0.4167  0.4167  0.4167
+   Fundamental gap    =   0.9505 [eV], Top of valence bands at :   0.0833  0.0833  0.0833
+                                       Bottom of conduction at :  -0.4167 -0.4167  0.0833
+  >>>> For spin  2
+   Minimum direct gap =   2.6441 [eV], located at k-point      :   0.4167  0.4167  0.4167
+   Fundamental gap    =   0.9505 [eV], Top of valence bands at :   0.0833  0.0833  0.0833
+                                       Bottom of conduction at :  -0.4167 -0.4167  0.0833
+ Mean square residual over all n,k,spin=   93.927E-08; max=  21.098E-05
+   0.0833  0.0833  0.0833    1  2.88507E-06 kpt; spin; max resid(k); each band:
+  7.77E-14 5.06E-14 3.95E-14 7.17E-14 1.62E-14 1.01E-14 8.21E-15 1.57E-14
+  1.26E-14 9.80E-15 7.73E-14 7.50E-14 3.30E-14 4.35E-14 6.20E-14 2.89E-06
+   0.2500  0.0833  0.0833    1  1.94221E-11 kpt; spin; max resid(k); each band:
+  7.49E-14 4.21E-14 9.40E-14 1.44E-14 2.93E-14 5.98E-15 4.20E-14 5.06E-14
+  2.21E-14 3.33E-14 9.22E-14 8.22E-14 5.32E-14 3.89E-14 1.58E-12 1.94E-11
+   0.4167  0.0833  0.0833    1  4.04484E-10 kpt; spin; max resid(k); each band:
+  7.61E-14 8.11E-14 7.97E-14 4.49E-14 4.02E-14 1.43E-14 4.42E-14 4.50E-14
+  4.15E-14 6.92E-14 7.19E-14 4.38E-14 4.28E-14 1.27E-13 6.18E-12 4.04E-10
+  -0.4167  0.0833  0.0833    1  2.97169E-07 kpt; spin; max resid(k); each band:
+  1.13E-13 7.96E-14 6.03E-14 5.85E-14 4.34E-14 3.37E-14 2.74E-14 2.05E-14
+  7.64E-14 5.47E-14 9.57E-14 3.16E-14 7.02E-14 5.04E-14 4.24E-10 2.97E-07
+  -0.2500  0.0833  0.0833    1  2.54595E-09 kpt; spin; max resid(k); each band:
+  7.41E-14 7.19E-14 8.69E-14 4.57E-14 4.34E-14 1.14E-14 4.00E-14 6.31E-14
+  5.27E-14 5.38E-14 6.37E-14 3.46E-14 3.40E-14 8.89E-14 1.05E-10 2.55E-09
+  -0.0833  0.0833  0.0833    1  2.08852E-04 kpt; spin; max resid(k); each band:
+  7.76E-14 4.03E-14 9.10E-14 4.42E-14 2.06E-14 1.93E-14 3.00E-14 3.73E-14
+  3.52E-14 1.22E-14 7.58E-14 1.03E-13 4.60E-14 7.85E-14 1.69E-12 2.09E-04
+   0.2500  0.2500  0.0833    1  4.38845E-11 kpt; spin; max resid(k); each band:
+  7.40E-14 4.10E-14 9.90E-14 1.08E-13 2.37E-14 3.39E-14 5.55E-14 4.21E-14
+  4.75E-14 1.44E-14 8.28E-14 6.56E-14 5.75E-14 6.51E-14 1.15E-11 4.39E-11
+   0.4167  0.2500  0.0833    1  1.46159E-07 kpt; spin; max resid(k); each band:
+  7.19E-14 4.73E-14 9.40E-14 8.20E-14 3.80E-14 4.68E-14 4.87E-14 5.64E-14
+  4.77E-14 6.39E-14 5.20E-14 4.81E-14 8.23E-14 1.46E-13 2.03E-13 1.46E-07
+  -0.4167  0.2500  0.0833    1  5.28508E-07 kpt; spin; max resid(k); each band:
+  6.13E-14 7.48E-14 7.34E-14 7.81E-14 4.38E-14 5.73E-14 5.30E-14 5.50E-14
+  5.07E-14 6.55E-14 6.57E-14 6.00E-14 6.27E-14 5.33E-13 1.73E-09 5.29E-07
+  -0.2500  0.2500  0.0833    1  3.44094E-07 kpt; spin; max resid(k); each band:
+  7.00E-14 7.10E-14 8.74E-14 6.99E-14 3.92E-14 4.98E-14 4.05E-14 7.17E-14
+  5.27E-14 3.43E-14 6.25E-14 7.85E-14 1.07E-13 1.41E-13 6.55E-11 3.44E-07
+  -0.0833  0.2500  0.0833    1  9.50710E-09 kpt; spin; max resid(k); each band:
+  7.44E-14 6.18E-14 9.44E-14 5.99E-14 3.91E-14 2.09E-14 4.33E-14 6.99E-14
+  5.44E-14 4.88E-14 8.01E-14 3.31E-14 6.42E-14 9.64E-14 1.10E-13 9.51E-09
+   0.4167  0.4167  0.0833    1  3.05381E-05 kpt; spin; max resid(k); each band:
+  5.75E-14 3.01E-14 9.94E-14 1.33E-13 2.48E-14 4.09E-14 4.95E-14 5.61E-14
+  1.99E-14 2.68E-14 5.05E-14 6.08E-14 1.22E-13 1.49E-13 1.62E-11 3.05E-05
+  -0.4167  0.4167  0.0833    1  5.58213E-06 kpt; spin; max resid(k); each band:
+  4.03E-14 3.84E-14 9.26E-14 1.01E-13 3.82E-14 6.35E-14 4.73E-14 2.12E-14
+  8.61E-14 6.68E-14 4.23E-14 5.96E-14 7.03E-14 2.15E-13 1.38E-12 5.58E-06
+  -0.2500  0.4167  0.0833    1  5.36091E-10 kpt; spin; max resid(k); each band:
+  5.50E-14 6.43E-14 7.78E-14 8.72E-14 4.31E-14 6.07E-14 5.55E-14 3.73E-14
+  6.88E-14 6.48E-14 1.02E-13 6.60E-14 4.45E-13 2.74E-13 1.99E-10 5.36E-10
+  -0.0833  0.4167  0.0833    1  1.14248E-09 kpt; spin; max resid(k); each band:
+  7.07E-14 7.81E-14 7.36E-14 6.97E-14 4.67E-14 4.09E-14 4.54E-14 5.35E-14
+  3.50E-14 6.80E-14 5.91E-14 7.09E-14 4.60E-14 7.61E-14 1.15E-12 1.14E-09
+  -0.4167 -0.4167  0.0833    1  2.64265E-05 kpt; spin; max resid(k); each band:
+  3.98E-14 3.36E-14 1.06E-13 1.14E-13 2.27E-14 4.41E-14 3.70E-14 3.90E-14
+  6.44E-14 8.93E-14 3.07E-14 3.19E-14 4.65E-14 4.74E-14 2.32E-11 2.64E-05
+  -0.2500 -0.4167  0.0833    1  1.14489E-11 kpt; spin; max resid(k); each band:
+  6.50E-14 3.84E-14 9.21E-14 9.82E-14 3.75E-14 5.73E-14 4.84E-14 5.41E-14
+  4.86E-14 4.60E-14 4.85E-14 5.16E-14 1.05E-13 8.35E-14 1.14E-11 3.18E-12
+  -0.2500 -0.2500  0.0833    1  1.98831E-10 kpt; spin; max resid(k); each band:
+  7.06E-14 2.99E-14 1.17E-13 1.02E-13 2.61E-14 3.45E-14 4.79E-14 5.21E-14
+  3.76E-14 1.80E-14 8.21E-14 7.60E-14 7.86E-14 1.28E-13 1.15E-11 1.99E-10
+   0.2500  0.2500  0.2500    1  1.70935E-05 kpt; spin; max resid(k); each band:
+  7.39E-14 5.36E-14 6.83E-14 6.00E-14 2.92E-14 2.50E-14 2.59E-14 3.15E-14
+  4.55E-14 4.16E-14 4.29E-14 4.59E-14 2.14E-13 1.92E-13 4.19E-13 1.71E-05
+   0.4167  0.2500  0.2500    1  8.15797E-09 kpt; spin; max resid(k); each band:
+  7.35E-14 7.55E-14 9.08E-14 3.80E-14 2.87E-14 4.59E-15 6.65E-14 4.66E-14
+  3.41E-14 5.79E-14 5.34E-14 2.45E-14 9.78E-14 1.18E-13 3.43E-12 8.16E-09
+  -0.4167  0.2500  0.2500    1  1.05548E-04 kpt; spin; max resid(k); each band:
+  6.07E-14 6.96E-14 8.16E-14 7.52E-14 3.33E-14 1.98E-14 6.55E-14 4.81E-14
+  7.55E-14 2.68E-14 7.73E-14 2.88E-13 8.90E-14 2.52E-13 1.82E-11 1.06E-04
+  -0.2500  0.2500  0.2500    1  1.47193E-07 kpt; spin; max resid(k); each band:
+  6.64E-14 6.58E-14 7.61E-14 7.75E-14 3.34E-14 7.04E-14 4.71E-14 4.67E-14
+  3.62E-14 6.92E-14 4.13E-14 7.74E-14 4.31E-14 9.02E-12 4.32E-10 1.47E-07
+   0.4167  0.4167  0.2500    1  4.05247E-07 kpt; spin; max resid(k); each band:
+  7.26E-14 7.57E-14 6.03E-14 8.79E-14 3.81E-14 4.34E-14 4.86E-14 5.89E-14
+  4.55E-14 5.38E-14 5.76E-14 4.44E-14 4.98E-14 1.60E-13 2.38E-11 4.05E-07
+  -0.4167  0.4167  0.2500    1  1.12449E-05 kpt; spin; max resid(k); each band:
+  5.88E-14 5.21E-14 8.45E-14 8.77E-14 5.49E-14 5.72E-14 5.03E-14 6.04E-14
+  4.64E-14 5.45E-14 7.10E-14 6.11E-14 1.40E-13 1.77E-13 1.74E-10 1.12E-05
+  -0.2500  0.4167  0.2500    1  7.96582E-08 kpt; spin; max resid(k); each band:
+  6.80E-14 3.76E-14 8.36E-14 9.17E-14 5.63E-14 7.15E-14 3.92E-14 4.83E-14
+  6.18E-14 6.55E-14 5.67E-14 8.49E-14 8.34E-14 3.21E-10 2.53E-09 7.97E-08
+  -0.4167 -0.4167  0.2500    1  1.04672E-10 kpt; spin; max resid(k); each band:
+  6.14E-14 4.15E-14 8.27E-14 9.47E-14 2.52E-14 7.66E-14 2.76E-14 5.09E-14
+  4.08E-14 8.71E-14 5.76E-14 4.96E-14 1.24E-13 1.60E-12 1.31E-11 1.05E-10
+   0.4167  0.4167  0.4167    1  2.44797E-12 kpt; spin; max resid(k); each band:
+  7.32E-14 8.22E-14 6.00E-14 5.26E-14 3.33E-14 2.65E-14 2.63E-14 2.87E-14
+  5.94E-14 5.11E-14 7.89E-14 5.05E-14 5.22E-14 4.84E-14 1.58E-12 2.45E-12
+  -0.4167  0.4167  0.4167    1  1.52661E-05 kpt; spin; max resid(k); each band:
+  6.10E-14 7.81E-14 7.36E-14 6.63E-14 3.90E-14 6.25E-14 3.00E-14 3.56E-14
+  4.52E-14 5.41E-14 9.44E-14 4.78E-14 7.08E-14 5.49E-14 1.76E-11 1.53E-05
+   0.0833  0.0833  0.0833    2  2.64775E-06 kpt; spin; max resid(k); each band:
+  6.19E-13 1.22E-13 5.13E-14 8.22E-14 2.05E-13 1.45E-14 1.76E-14 3.94E-13
+  7.93E-14 7.08E-14 7.24E-13 4.00E-13 1.52E-13 1.95E-13 7.50E-13 2.65E-06
+   0.2500  0.0833  0.0833    2  1.32313E-11 kpt; spin; max resid(k); each band:
+  5.87E-13 2.20E-13 2.53E-13 1.29E-14 2.95E-13 1.23E-14 2.54E-13 6.76E-13
+  1.40E-13 1.76E-13 8.32E-13 9.79E-13 3.22E-13 2.26E-13 1.68E-12 1.32E-11
+   0.4167  0.0833  0.0833    2  7.59136E-11 kpt; spin; max resid(k); each band:
+  4.70E-13 4.80E-13 2.42E-13 4.85E-14 4.97E-13 4.31E-14 3.46E-13 8.04E-13
+  6.61E-14 6.96E-13 4.40E-13 4.06E-13 1.01E-12 1.15E-13 1.83E-12 7.59E-11
+  -0.4167  0.0833  0.0833    2  2.92652E-07 kpt; spin; max resid(k); each band:
+  3.09E-13 7.52E-13 2.15E-13 7.06E-14 6.54E-13 2.47E-13 6.98E-14 7.56E-13
+  6.67E-13 6.67E-14 9.04E-13 7.28E-14 5.61E-13 4.22E-13 3.27E-10 2.93E-07
+  -0.2500  0.0833  0.0833    2  4.39065E-09 kpt; spin; max resid(k); each band:
+  5.21E-13 3.80E-13 1.22E-13 1.73E-13 5.30E-13 8.92E-14 1.28E-13 4.71E-13
+  1.43E-13 4.71E-13 7.77E-13 1.07E-12 7.76E-14 7.11E-13 2.11E-11 4.39E-09
+  -0.0833  0.0833  0.0833    2  2.10981E-04 kpt; spin; max resid(k); each band:
+  6.04E-13 1.49E-13 1.32E-13 1.00E-13 3.08E-13 1.18E-13 4.74E-14 5.17E-13
+  1.96E-13 6.59E-14 8.13E-13 6.91E-13 2.09E-13 5.53E-13 2.34E-12 2.11E-04
+   0.2500  0.2500  0.0833    2  1.38499E-11 kpt; spin; max resid(k); each band:
+  5.71E-13 1.18E-13 2.35E-13 1.71E-13 5.02E-13 4.75E-13 3.16E-13 7.71E-14
+  1.40E-13 4.86E-14 8.46E-13 5.98E-13 2.40E-13 5.96E-13 4.72E-12 1.38E-11
+   0.4167  0.2500  0.0833    2  9.04035E-08 kpt; spin; max resid(k); each band:
+  4.87E-13 1.57E-13 4.13E-13 2.03E-13 6.03E-13 5.85E-13 3.27E-13 1.98E-13
+  1.45E-13 8.43E-13 1.27E-13 7.50E-13 1.00E-12 5.91E-13 6.96E-13 9.04E-08
+  -0.4167  0.2500  0.0833    2  3.67722E-07 kpt; spin; max resid(k); each band:
+  2.04E-13 5.11E-13 4.56E-13 1.89E-13 5.91E-13 5.09E-13 1.68E-13 4.91E-13
+  4.85E-13 4.61E-13 4.70E-13 7.35E-13 3.98E-13 1.63E-12 1.77E-09 3.68E-07
+  -0.2500  0.2500  0.0833    2  3.08134E-07 kpt; spin; max resid(k); each band:
+  4.17E-13 2.79E-13 5.32E-13 1.76E-13 4.75E-13 5.08E-13 3.91E-13 3.97E-13
+  2.54E-13 4.93E-13 7.45E-13 1.16E-13 9.23E-13 4.99E-13 1.36E-11 3.08E-07
+  -0.0833  0.2500  0.0833    2  5.92444E-09 kpt; spin; max resid(k); each band:
+  5.51E-13 2.33E-13 3.35E-13 1.02E-13 4.52E-13 8.24E-14 2.33E-13 5.49E-13
+  2.40E-13 1.71E-13 7.29E-13 8.53E-13 4.10E-13 6.03E-13 6.67E-13 5.92E-09
+   0.4167  0.4167  0.0833    2  3.13062E-05 kpt; spin; max resid(k); each band:
+  3.80E-13 4.65E-14 3.28E-13 2.33E-13 7.70E-13 6.15E-13 2.18E-13 1.44E-13
+  1.55E-14 2.22E-13 6.65E-13 7.05E-14 1.43E-12 1.28E-12 1.82E-12 3.13E-05
+  -0.4167  0.4167  0.0833    2  6.27291E-06 kpt; spin; max resid(k); each band:
+  1.97E-13 9.25E-14 5.59E-13 3.02E-13 7.83E-13 7.16E-13 3.31E-13 2.07E-13
+  2.82E-13 1.73E-13 2.10E-13 4.88E-13 3.93E-13 1.07E-12 2.36E-12 6.27E-06
+  -0.2500  0.4167  0.0833    2  3.13223E-10 kpt; spin; max resid(k); each band:
+  1.72E-13 2.48E-13 4.95E-13 2.53E-13 7.01E-13 4.54E-13 2.57E-13 2.99E-13
+  2.48E-13 2.41E-13 6.59E-13 9.15E-13 1.13E-12 1.13E-12 1.03E-10 3.13E-10
+  -0.0833  0.4167  0.0833    2  4.37479E-10 kpt; spin; max resid(k); each band:
+  3.70E-13 5.08E-13 3.38E-13 1.33E-13 4.60E-13 4.41E-13 1.82E-13 5.18E-13
+  6.48E-13 4.90E-13 4.98E-13 4.21E-13 3.99E-13 9.38E-13 8.25E-13 4.37E-10
+  -0.4167 -0.4167  0.0833    2  2.59606E-05 kpt; spin; max resid(k); each band:
+  2.53E-13 9.53E-14 3.76E-13 1.80E-13 8.12E-13 8.46E-13 7.51E-14 2.50E-13
+  3.33E-13 1.23E-13 2.89E-14 5.24E-13 5.20E-14 8.90E-13 1.07E-11 2.60E-05
+  -0.2500 -0.4167  0.0833    2  2.16001E-12 kpt; spin; max resid(k); each band:
+  3.80E-13 8.71E-14 4.64E-13 3.18E-13 6.80E-13 6.17E-13 3.13E-13 1.56E-13
+  3.66E-13 9.23E-14 2.81E-13 4.06E-13 8.44E-13 1.02E-12 1.57E-12 2.16E-12
+  -0.2500 -0.2500  0.0833    2  1.45067E-10 kpt; spin; max resid(k); each band:
+  5.11E-13 5.80E-14 3.12E-13 1.71E-13 6.66E-13 7.18E-13 1.83E-13 1.09E-13
+  1.57E-13 3.05E-14 8.87E-13 8.19E-13 2.38E-13 9.52E-13 4.02E-12 1.45E-10
+   0.2500  0.2500  0.2500    2  1.19415E-05 kpt; spin; max resid(k); each band:
+  5.64E-13 3.18E-13 7.82E-14 6.80E-14 4.56E-13 7.70E-14 7.69E-14 6.19E-13
+  1.67E-13 1.56E-13 5.79E-13 9.64E-13 2.32E-13 3.80E-13 8.82E-13 1.19E-05
+   0.4167  0.2500  0.2500    2  8.04574E-09 kpt; spin; max resid(k); each band:
+  5.05E-13 3.04E-13 4.44E-13 4.87E-14 3.43E-13 1.26E-14 6.99E-13 6.86E-13
+  6.52E-14 7.98E-13 7.90E-14 8.08E-13 7.15E-13 4.02E-13 2.89E-12 8.05E-09
+  -0.4167  0.2500  0.2500    2  1.00117E-04 kpt; spin; max resid(k); each band:
+  2.74E-13 2.99E-13 4.83E-13 9.86E-14 6.33E-13 4.66E-14 6.51E-13 6.55E-13
+  1.01E-13 2.05E-13 6.70E-13 8.89E-13 7.74E-13 8.58E-13 3.29E-11 1.00E-04
+  -0.2500  0.2500  0.2500    2  1.00955E-07 kpt; spin; max resid(k); each band:
+  3.27E-13 2.98E-13 5.08E-13 1.15E-13 5.92E-13 6.59E-13 3.74E-13 9.32E-14
+  6.31E-13 8.96E-14 5.97E-14 4.20E-13 7.97E-13 2.26E-12 2.86E-11 1.01E-07
+   0.4167  0.4167  0.2500    2  5.12240E-07 kpt; spin; max resid(k); each band:
+  4.49E-13 3.79E-13 3.32E-13 1.38E-13 5.02E-13 2.86E-13 1.44E-13 5.49E-13
+  6.31E-13 1.01E-13 6.14E-13 6.14E-14 8.48E-13 1.03E-12 6.97E-12 5.12E-07
+  -0.4167  0.4167  0.2500    2  1.02479E-05 kpt; spin; max resid(k); each band:
+  2.78E-13 1.97E-13 5.75E-13 3.63E-13 5.83E-13 6.10E-13 3.91E-13 2.45E-13
+  3.16E-13 1.63E-13 6.48E-13 8.88E-13 5.95E-13 8.44E-13 1.47E-10 1.02E-05
+  -0.2500  0.4167  0.2500    2  4.99201E-08 kpt; spin; max resid(k); each band:
+  1.75E-13 1.09E-13 6.21E-13 5.04E-13 7.43E-13 8.24E-13 2.54E-13 3.91E-13
+  1.96E-13 1.13E-13 2.25E-13 5.76E-13 1.25E-12 2.23E-10 2.33E-09 4.99E-08
+  -0.4167 -0.4167  0.2500    2  1.97327E-10 kpt; spin; max resid(k); each band:
+  1.50E-13 1.98E-13 5.50E-13 1.33E-13 8.15E-13 5.19E-13 4.44E-14 4.08E-13
+  5.41E-13 1.10E-13 5.00E-14 8.97E-13 7.15E-13 8.14E-13 7.82E-12 1.97E-10
+   0.4167  0.4167  0.4167    2  1.47956E-12 kpt; spin; max resid(k); each band:
+  3.86E-13 5.88E-13 6.46E-14 5.72E-14 6.13E-13 1.13E-13 1.13E-13 4.84E-13
+  1.31E-13 9.12E-14 1.10E-12 9.28E-14 8.90E-14 7.90E-13 1.48E-12 1.33E-12
+  -0.4167  0.4167  0.4167    2  1.49465E-05 kpt; spin; max resid(k); each band:
+  2.16E-13 6.45E-13 4.61E-13 8.58E-14 5.52E-13 6.83E-13 6.72E-14 6.18E-13
+  8.85E-13 7.98E-14 6.64E-13 6.87E-14 8.58E-13 2.70E-13 5.27E-12 1.49E-05
+
+   outwf: writing wavefunctions to: outdata/out_WFK with iomode: IO_MODE_FORTRAN_MASTER
+ WFK output , wall:  0.50 [s] , cpu:  0.25 [s] <<< TIME
+ prteigrs : about to open file outdata/out_EIG
+ Fermi (or HOMO) energy (hartree) =   0.16449   Average Vxc (hartree)=  -0.33851
+ Magnetization (Bohr magneton)=  2.31407338E-10
+ Total spin up =  4.00000000E+00   Total spin down =  4.00000000E+00
+ Eigenvalues (hartree) for nkpt=  28  k points, SPIN UP:
+ kpt#   1, nband= 16, wtk=  0.00926, kpt=  0.0833  0.0833  0.0833 (reduced coord)
+  -0.27792    0.12154    0.14801    0.14801    0.24698    0.25443    0.25443    0.29328
+   0.42706    0.42706    0.45663    0.55256    0.58465    0.58465    0.73630    0.95498
+      occupation numbers for kpt#   1
+   1.00000    0.99999    0.98883    0.98883    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   2, nband= 16, wtk=  0.02778, kpt=  0.2500  0.0833  0.0833 (reduced coord)
+  -0.26068    0.04553    0.10321    0.14031    0.25011    0.26884    0.28165    0.35905
+   0.39065    0.44234    0.50264    0.55870    0.62192    0.68148    0.79707    0.81471
+      occupation numbers for kpt#   2
+   1.00000    1.00000    1.00000    0.99861    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   3, nband= 16, wtk=  0.02778, kpt=  0.4167  0.0833  0.0833 (reduced coord)
+  -0.22122   -0.05458    0.08619    0.11719    0.23142    0.28345    0.28500    0.42504
+   0.43079    0.48625    0.53361    0.61235    0.67715    0.69834    0.75448    0.79006
+      occupation numbers for kpt#   3
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   4, nband= 16, wtk=  0.02778, kpt= -0.4167  0.0833  0.0833 (reduced coord)
+  -0.19613   -0.09586    0.08850    0.10342    0.22578    0.27330    0.28889    0.44222
+   0.48331    0.53727    0.56736    0.57119    0.59868    0.65843    0.83206    0.89084
+      occupation numbers for kpt#   4
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   5, nband= 16, wtk=  0.02778, kpt= -0.2500  0.0833  0.0833 (reduced coord)
+  -0.23608   -0.02393    0.10566    0.10660    0.23519    0.27344    0.30260    0.37130
+   0.46501    0.46669    0.49208    0.62757    0.66900    0.71333    0.75717    0.77950
+      occupation numbers for kpt#   5
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   6, nband= 16, wtk=  0.02778, kpt= -0.0833  0.0833  0.0833 (reduced coord)
+  -0.26922    0.08230    0.12464    0.13118    0.23768    0.26888    0.28709    0.32766
+   0.39560    0.43956    0.48763    0.55757    0.59825    0.62797    0.78719    0.87570
+      occupation numbers for kpt#   6
+   1.00000    1.00000    0.99998    0.99988    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   7, nband= 16, wtk=  0.02778, kpt=  0.2500  0.2500  0.0833 (reduced coord)
+  -0.25195    0.03828    0.09747    0.09818    0.21668    0.29417    0.32392    0.33149
+   0.42615    0.46442    0.53549    0.58893    0.62368    0.66674    0.79260    0.80649
+      occupation numbers for kpt#   7
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   8, nband= 16, wtk=  0.05556, kpt=  0.4167  0.2500  0.0833 (reduced coord)
+  -0.21903   -0.02858    0.04983    0.08412    0.23122    0.29038    0.31868    0.37193
+   0.47543    0.55233    0.55381    0.61350    0.66163    0.70020    0.73018    0.80938
+      occupation numbers for kpt#   8
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   9, nband= 16, wtk=  0.05556, kpt= -0.4167  0.2500  0.0833 (reduced coord)
+  -0.17884   -0.09168    0.02786    0.07595    0.24022    0.29667    0.36750    0.38164
+   0.45416    0.53801    0.58150    0.60600    0.67938    0.75231    0.80206    0.83342
+      occupation numbers for kpt#   9
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  10, nband= 16, wtk=  0.05556, kpt= -0.2500  0.2500  0.0833 (reduced coord)
+  -0.20481   -0.05359    0.02656    0.09350    0.26158    0.28496    0.34561    0.36333
+   0.44494    0.50407    0.59767    0.62573    0.67217    0.71436    0.77061    0.80789
+      occupation numbers for kpt#  10
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  11, nband= 16, wtk=  0.05556, kpt= -0.0833  0.2500  0.0833 (reduced coord)
+  -0.24380    0.00812    0.07505    0.11760    0.24865    0.27952    0.31921    0.33262
+   0.42000    0.49083    0.52759    0.59057    0.64985    0.72275    0.72804    0.81369
+      occupation numbers for kpt#  11
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  12, nband= 16, wtk=  0.02778, kpt=  0.4167  0.4167  0.0833 (reduced coord)
+  -0.19326   -0.05890    0.04864    0.06087    0.18689    0.22257    0.42781    0.43031
+   0.54709    0.55308    0.59753    0.60843    0.67716    0.70569    0.72237    0.78024
+      occupation numbers for kpt#  12
+   1.00000    1.00000    1.00000    1.00000    0.00225    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  13, nband= 16, wtk=  0.05556, kpt= -0.4167  0.4167  0.0833 (reduced coord)
+  -0.15007   -0.10749    0.01831    0.04624    0.20961    0.25037    0.41153    0.46452
+   0.49076    0.55158    0.60426    0.66500    0.68949    0.73115    0.74861    0.81106
+      occupation numbers for kpt#  13
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  14, nband= 16, wtk=  0.05556, kpt= -0.2500  0.4167  0.0833 (reduced coord)
+  -0.16363   -0.09506    0.00078    0.06596    0.23196    0.33778    0.37349    0.39736
+   0.42236    0.49364    0.64662    0.66083    0.73358    0.74035    0.77710    0.78461
+      occupation numbers for kpt#  14
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  15, nband= 16, wtk=  0.05556, kpt= -0.0833  0.4167  0.0833 (reduced coord)
+  -0.20082   -0.07794    0.06035    0.09702    0.24682    0.27095    0.31872    0.39956
+   0.48400    0.50423    0.56302    0.60423    0.63777    0.72027    0.77215    0.82882
+      occupation numbers for kpt#  15
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  16, nband= 16, wtk=  0.02778, kpt= -0.4167 -0.4167  0.0833 (reduced coord)
+  -0.15332   -0.10775    0.03889    0.05305    0.18295    0.20353    0.48193    0.48483
+   0.54745    0.55088    0.60144    0.61582    0.66217    0.66690    0.77348    0.84109
+      occupation numbers for kpt#  16
+   1.00000    1.00000    1.00000    1.00000    0.00655    0.00002    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  17, nband= 16, wtk=  0.05556, kpt= -0.2500 -0.4167  0.0833 (reduced coord)
+  -0.18721   -0.06694    0.02983    0.05857    0.21715    0.26384    0.36219    0.42811
+   0.52493    0.53706    0.60831    0.62066    0.67143    0.69703    0.77367    0.77972
+      occupation numbers for kpt#  17
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  18, nband= 16, wtk=  0.02778, kpt= -0.2500 -0.2500  0.0833 (reduced coord)
+  -0.22644   -0.00927    0.06830    0.07619    0.19841    0.25572    0.37204    0.37975
+   0.48875    0.50083    0.58492    0.63818    0.64456    0.69335    0.73560    0.75939
+      occupation numbers for kpt#  18
+   1.00000    1.00000    1.00000    1.00000    0.00010    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  19, nband= 16, wtk=  0.00926, kpt=  0.2500  0.2500  0.2500 (reduced coord)
+  -0.25238    0.01012    0.12571    0.12571    0.22472    0.28121    0.28121    0.40063
+   0.41758    0.41758    0.48142    0.58344    0.68615    0.68615    0.80278    0.80372
+      occupation numbers for kpt#  19
+   1.00000    1.00000    0.99997    0.99997    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  20, nband= 16, wtk=  0.02778, kpt=  0.4167  0.2500  0.2500 (reduced coord)
+  -0.22783   -0.02413    0.04851    0.11953    0.25353    0.29911    0.30535    0.37498
+   0.38727    0.52768    0.55471    0.59711    0.65611    0.71391    0.76319    0.80358
+      occupation numbers for kpt#  20
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  21, nband= 16, wtk=  0.02778, kpt= -0.4167  0.2500  0.2500 (reduced coord)
+  -0.18528   -0.07659    0.00854    0.09108    0.22761    0.34705    0.35073    0.41308
+   0.42094    0.44049    0.61448    0.69338    0.70068    0.72561    0.74481    0.82067
+      occupation numbers for kpt#  21
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  22, nband= 16, wtk=  0.02778, kpt= -0.2500  0.2500  0.2500 (reduced coord)
+  -0.18336   -0.07948    0.02576    0.07365    0.20974    0.31606    0.36032    0.36904
+   0.52346    0.53769    0.59592    0.61282    0.62622    0.76475    0.79755    0.82669
+      occupation numbers for kpt#  22
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  23, nband= 16, wtk=  0.02778, kpt=  0.4167  0.4167  0.2500 (reduced coord)
+  -0.21252   -0.05332    0.06505    0.08717    0.22698    0.30692    0.33193    0.33778
+   0.51441    0.52536    0.54404    0.60714    0.63327    0.71601    0.77455    0.80975
+      occupation numbers for kpt#  23
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  24, nband= 16, wtk=  0.05556, kpt= -0.4167  0.4167  0.2500 (reduced coord)
+  -0.17633   -0.08092    0.01220    0.05854    0.27149    0.29075    0.32615    0.42528
+   0.44726    0.51541    0.62303    0.65565    0.69881    0.71132    0.77369    0.82586
+      occupation numbers for kpt#  24
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  25, nband= 16, wtk=  0.05556, kpt= -0.2500  0.4167  0.2500 (reduced coord)
+  -0.14631   -0.10777    0.00643    0.03446    0.26418    0.31045    0.33834    0.38908
+   0.48802    0.55679    0.60080    0.67206    0.71075    0.76903    0.78032    0.81553
+      occupation numbers for kpt#  25
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  26, nband= 16, wtk=  0.02778, kpt= -0.4167 -0.4167  0.2500 (reduced coord)
+  -0.15394   -0.10420    0.00186    0.06660    0.19975    0.30558    0.41130    0.41747
+   0.47582    0.47999    0.66712    0.67402    0.68527    0.74270    0.76903    0.78132
+      occupation numbers for kpt#  26
+   1.00000    1.00000    1.00000    1.00000    0.00007    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  27, nband= 16, wtk=  0.00926, kpt=  0.4167  0.4167  0.4167 (reduced coord)
+  -0.20940   -0.08139    0.11156    0.11156    0.20873    0.27803    0.27803    0.43905
+   0.49206    0.49206    0.52717    0.61983    0.61983    0.65217    0.78115    0.86520
+      occupation numbers for kpt#  27
+   1.00000    1.00000    1.00000    1.00000    0.00001    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  28, nband= 16, wtk=  0.02778, kpt= -0.4167  0.4167  0.4167 (reduced coord)
+  -0.18759   -0.09251    0.04496    0.09566    0.23290    0.30081    0.31412    0.44317
+   0.46397    0.47434    0.56008    0.64551    0.66524    0.68035    0.79895    0.87690
+      occupation numbers for kpt#  28
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ Eigenvalues (hartree) for nkpt=  28  k points, SPIN DOWN:
+ kpt#   1, nband= 16, wtk=  0.00926, kpt=  0.0833  0.0833  0.0833 (reduced coord)
+  -0.27792    0.12154    0.14801    0.14801    0.24698    0.25443    0.25443    0.29328
+   0.42706    0.42706    0.45663    0.55256    0.58465    0.58465    0.73630    0.95499
+      occupation numbers for kpt#   1
+   1.00000    0.99999    0.98883    0.98883    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   2, nband= 16, wtk=  0.02778, kpt=  0.2500  0.0833  0.0833 (reduced coord)
+  -0.26068    0.04553    0.10321    0.14031    0.25011    0.26884    0.28165    0.35905
+   0.39065    0.44234    0.50264    0.55870    0.62192    0.68148    0.79707    0.81471
+      occupation numbers for kpt#   2
+   1.00000    1.00000    1.00000    0.99861    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   3, nband= 16, wtk=  0.02778, kpt=  0.4167  0.0833  0.0833 (reduced coord)
+  -0.22122   -0.05458    0.08619    0.11719    0.23142    0.28345    0.28500    0.42504
+   0.43079    0.48625    0.53361    0.61235    0.67715    0.69834    0.75448    0.79006
+      occupation numbers for kpt#   3
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   4, nband= 16, wtk=  0.02778, kpt= -0.4167  0.0833  0.0833 (reduced coord)
+  -0.19613   -0.09586    0.08850    0.10342    0.22578    0.27330    0.28889    0.44222
+   0.48331    0.53727    0.56736    0.57119    0.59868    0.65843    0.83206    0.89084
+      occupation numbers for kpt#   4
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   5, nband= 16, wtk=  0.02778, kpt= -0.2500  0.0833  0.0833 (reduced coord)
+  -0.23608   -0.02393    0.10566    0.10660    0.23519    0.27344    0.30260    0.37130
+   0.46501    0.46669    0.49208    0.62757    0.66900    0.71333    0.75717    0.77950
+      occupation numbers for kpt#   5
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   6, nband= 16, wtk=  0.02778, kpt= -0.0833  0.0833  0.0833 (reduced coord)
+  -0.26922    0.08230    0.12464    0.13118    0.23768    0.26888    0.28709    0.32766
+   0.39560    0.43956    0.48763    0.55757    0.59825    0.62797    0.78719    0.87564
+      occupation numbers for kpt#   6
+   1.00000    1.00000    0.99998    0.99988    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   7, nband= 16, wtk=  0.02778, kpt=  0.2500  0.2500  0.0833 (reduced coord)
+  -0.25195    0.03828    0.09747    0.09818    0.21668    0.29417    0.32392    0.33149
+   0.42615    0.46442    0.53549    0.58893    0.62368    0.66674    0.79260    0.80649
+      occupation numbers for kpt#   7
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   8, nband= 16, wtk=  0.05556, kpt=  0.4167  0.2500  0.0833 (reduced coord)
+  -0.21903   -0.02858    0.04983    0.08412    0.23122    0.29038    0.31868    0.37193
+   0.47543    0.55233    0.55381    0.61350    0.66163    0.70020    0.73018    0.80938
+      occupation numbers for kpt#   8
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#   9, nband= 16, wtk=  0.05556, kpt= -0.4167  0.2500  0.0833 (reduced coord)
+  -0.17884   -0.09168    0.02786    0.07595    0.24022    0.29667    0.36750    0.38164
+   0.45416    0.53801    0.58150    0.60600    0.67938    0.75231    0.80206    0.83342
+      occupation numbers for kpt#   9
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  10, nband= 16, wtk=  0.05556, kpt= -0.2500  0.2500  0.0833 (reduced coord)
+  -0.20481   -0.05359    0.02656    0.09350    0.26158    0.28496    0.34561    0.36333
+   0.44494    0.50407    0.59767    0.62573    0.67217    0.71436    0.77061    0.80789
+      occupation numbers for kpt#  10
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  11, nband= 16, wtk=  0.05556, kpt= -0.0833  0.2500  0.0833 (reduced coord)
+  -0.24380    0.00812    0.07505    0.11760    0.24865    0.27952    0.31921    0.33262
+   0.42000    0.49083    0.52759    0.59057    0.64985    0.72275    0.72804    0.81369
+      occupation numbers for kpt#  11
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  12, nband= 16, wtk=  0.02778, kpt=  0.4167  0.4167  0.0833 (reduced coord)
+  -0.19326   -0.05890    0.04864    0.06087    0.18689    0.22257    0.42781    0.43031
+   0.54709    0.55308    0.59753    0.60843    0.67716    0.70569    0.72237    0.78024
+      occupation numbers for kpt#  12
+   1.00000    1.00000    1.00000    1.00000    0.00225    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  13, nband= 16, wtk=  0.05556, kpt= -0.4167  0.4167  0.0833 (reduced coord)
+  -0.15007   -0.10749    0.01831    0.04624    0.20961    0.25037    0.41153    0.46452
+   0.49076    0.55158    0.60426    0.66500    0.68949    0.73115    0.74861    0.81106
+      occupation numbers for kpt#  13
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  14, nband= 16, wtk=  0.05556, kpt= -0.2500  0.4167  0.0833 (reduced coord)
+  -0.16363   -0.09506    0.00078    0.06596    0.23196    0.33778    0.37349    0.39736
+   0.42236    0.49364    0.64662    0.66083    0.73358    0.74035    0.77710    0.78461
+      occupation numbers for kpt#  14
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  15, nband= 16, wtk=  0.05556, kpt= -0.0833  0.4167  0.0833 (reduced coord)
+  -0.20082   -0.07794    0.06035    0.09702    0.24682    0.27095    0.31872    0.39956
+   0.48400    0.50423    0.56302    0.60423    0.63777    0.72027    0.77215    0.82882
+      occupation numbers for kpt#  15
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  16, nband= 16, wtk=  0.02778, kpt= -0.4167 -0.4167  0.0833 (reduced coord)
+  -0.15332   -0.10775    0.03889    0.05305    0.18295    0.20353    0.48193    0.48483
+   0.54745    0.55088    0.60144    0.61582    0.66217    0.66690    0.77348    0.84114
+      occupation numbers for kpt#  16
+   1.00000    1.00000    1.00000    1.00000    0.00655    0.00002    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  17, nband= 16, wtk=  0.05556, kpt= -0.2500 -0.4167  0.0833 (reduced coord)
+  -0.18721   -0.06694    0.02983    0.05857    0.21715    0.26384    0.36219    0.42811
+   0.52493    0.53706    0.60831    0.62066    0.67143    0.69703    0.77367    0.77972
+      occupation numbers for kpt#  17
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  18, nband= 16, wtk=  0.02778, kpt= -0.2500 -0.2500  0.0833 (reduced coord)
+  -0.22644   -0.00927    0.06830    0.07619    0.19841    0.25572    0.37204    0.37975
+   0.48875    0.50083    0.58492    0.63818    0.64456    0.69335    0.73560    0.75939
+      occupation numbers for kpt#  18
+   1.00000    1.00000    1.00000    1.00000    0.00010    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  19, nband= 16, wtk=  0.00926, kpt=  0.2500  0.2500  0.2500 (reduced coord)
+  -0.25238    0.01012    0.12571    0.12571    0.22472    0.28121    0.28121    0.40063
+   0.41758    0.41758    0.48142    0.58344    0.68615    0.68615    0.80278    0.80381
+      occupation numbers for kpt#  19
+   1.00000    1.00000    0.99997    0.99997    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  20, nband= 16, wtk=  0.02778, kpt=  0.4167  0.2500  0.2500 (reduced coord)
+  -0.22783   -0.02413    0.04851    0.11953    0.25353    0.29911    0.30535    0.37498
+   0.38727    0.52768    0.55471    0.59711    0.65611    0.71391    0.76319    0.80358
+      occupation numbers for kpt#  20
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  21, nband= 16, wtk=  0.02778, kpt= -0.4167  0.2500  0.2500 (reduced coord)
+  -0.18528   -0.07659    0.00854    0.09108    0.22761    0.34705    0.35073    0.41308
+   0.42094    0.44049    0.61448    0.69338    0.70068    0.72561    0.74481    0.82082
+      occupation numbers for kpt#  21
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  22, nband= 16, wtk=  0.02778, kpt= -0.2500  0.2500  0.2500 (reduced coord)
+  -0.18336   -0.07948    0.02576    0.07365    0.20974    0.31606    0.36032    0.36904
+   0.52346    0.53769    0.59592    0.61282    0.62622    0.76475    0.79755    0.82669
+      occupation numbers for kpt#  22
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  23, nband= 16, wtk=  0.02778, kpt=  0.4167  0.4167  0.2500 (reduced coord)
+  -0.21252   -0.05332    0.06505    0.08717    0.22698    0.30692    0.33193    0.33778
+   0.51441    0.52536    0.54404    0.60714    0.63327    0.71601    0.77455    0.80975
+      occupation numbers for kpt#  23
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  24, nband= 16, wtk=  0.05556, kpt= -0.4167  0.4167  0.2500 (reduced coord)
+  -0.17633   -0.08092    0.01220    0.05854    0.27149    0.29075    0.32615    0.42528
+   0.44726    0.51541    0.62303    0.65565    0.69881    0.71132    0.77369    0.82586
+      occupation numbers for kpt#  24
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  25, nband= 16, wtk=  0.05556, kpt= -0.2500  0.4167  0.2500 (reduced coord)
+  -0.14631   -0.10777    0.00643    0.03446    0.26418    0.31045    0.33834    0.38908
+   0.48802    0.55679    0.60080    0.67206    0.71075    0.76903    0.78032    0.81553
+      occupation numbers for kpt#  25
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  26, nband= 16, wtk=  0.02778, kpt= -0.4167 -0.4167  0.2500 (reduced coord)
+  -0.15394   -0.10420    0.00186    0.06660    0.19975    0.30558    0.41130    0.41747
+   0.47582    0.47999    0.66712    0.67402    0.68527    0.74270    0.76903    0.78132
+      occupation numbers for kpt#  26
+   1.00000    1.00000    1.00000    1.00000    0.00007    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  27, nband= 16, wtk=  0.00926, kpt=  0.4167  0.4167  0.4167 (reduced coord)
+  -0.20940   -0.08139    0.11156    0.11156    0.20873    0.27803    0.27803    0.43905
+   0.49206    0.49206    0.52717    0.61983    0.61983    0.65217    0.78115    0.86520
+      occupation numbers for kpt#  27
+   1.00000    1.00000    1.00000    1.00000    0.00001    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ kpt#  28, nband= 16, wtk=  0.02778, kpt= -0.4167  0.4167  0.4167 (reduced coord)
+  -0.18759   -0.09251    0.04496    0.09566    0.23290    0.30081    0.31412    0.44317
+   0.46397    0.47434    0.56008    0.64551    0.66524    0.68035    0.79895    0.87689
+      occupation numbers for kpt#  28
+   1.00000    1.00000    1.00000    1.00000    0.00000    0.00000    0.00000    0.00000
+   0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000    0.00000
+ Total charge density [el/Bohr^3]
+)     Maximum=    8.4044E-02  at reduced coord.    0.1000    0.1000    0.7000
+)Next maximum=    8.4044E-02  at reduced coord.    0.1500    0.1500    0.5500
+)     Minimum=    1.5699E-03  at reduced coord.    0.0000    0.0000    0.0000
+)Next minimum=    1.5699E-03  at reduced coord.    0.2500    0.2500    0.2500
+   Integrated=    8.0000E+00
+ Spin up density      [el/Bohr^3]
+)     Maximum=    4.2022E-02  at reduced coord.    0.1000    0.1000    0.7000
+)Next maximum=    4.2022E-02  at reduced coord.    0.1500    0.1500    0.5500
+)     Minimum=    7.8494E-04  at reduced coord.    0.0000    0.0000    0.0000
+)Next minimum=    7.8494E-04  at reduced coord.    0.2500    0.2500    0.2500
+   Integrated=    4.0000E+00
+ Spin down density    [el/Bohr^3]
+)     Maximum=    4.2022E-02  at reduced coord.    0.1000    0.1000    0.7000
+)Next maximum=    4.2022E-02  at reduced coord.    0.1500    0.1500    0.5500
+)     Minimum=    7.8494E-04  at reduced coord.    0.0000    0.0000    0.0000
+)Next minimum=    7.8494E-04  at reduced coord.    0.2500    0.2500    0.2500
+   Integrated=    4.0000E+00
+ Magnetization (spin up - spin down) [el/Bohr^3]
+)     Maximum=    0.0000E+00  at reduced coord.    0.9750    0.9750    0.9750
+)Next maximum=    0.0000E+00  at reduced coord.    0.9500    0.9750    0.9750
+)     Minimum=    0.0000E+00  at reduced coord.    0.0000    0.0000    0.0000
+)Next minimum=    0.0000E+00  at reduced coord.    0.0250    0.0000    0.0000
+   Integrated=    0.0000E+00
+ Relative magnetization (=zeta, between -1 and 1)
+)     Maximum=    1.0698E-07  at reduced coord.    0.6250    0.9500    0.9500
+)Next maximum=    1.0698E-07  at reduced coord.    0.4750    0.9500    0.9500
+)     Minimum=   -1.8375E-07  at reduced coord.    0.0000    0.0000    0.0000
+)Next minimum=   -1.8375E-07  at reduced coord.    0.2500    0.2500    0.2500
+
+ Cartesian components of stress tensor (hartree/bohr^3)
+  sigma(1 1)= -2.05884110E-07  sigma(3 2)=  1.09676808E-14
+  sigma(2 2)= -2.05884078E-07  sigma(3 1)=  1.55108131E-14
+  sigma(3 3)= -2.05884100E-07  sigma(2 1)= -1.09679380E-14
+
+-Cartesian components of stress tensor (GPa)         [Pressure=  6.0573E-03 GPa]
+- sigma(1 1)= -6.05731863E-03  sigma(3 2)=  3.22680254E-10
+- sigma(2 2)= -6.05731769E-03  sigma(3 1)=  4.56343800E-10
+- sigma(3 3)= -6.05731834E-03  sigma(2 1)= -3.22687821E-10
+ dataset: 1 , wall: 53.09 [s] , cpu: 29.32 [s] <<< TIME
+
+== END DATASET(S) ==============================================================
+================================================================================
+  
+ -outvars: echo values of variables after computation  --------
+ 
+ These variables are accessible in NetCDF format (outdata/out_OUT.nc)
+
+            acell      1.0000000000E+00  1.0000000000E+00  1.0000000000E+00 Bohr
+              amu      2.80855000E+01
+      chksymbreak           0
+             ecut      3.00000000E+01 Hartree
+           etotal     -8.4626199285E+00
+            fcart      1.6487210061E-28 -5.2650016944E-29 -6.4482838229E-29
+                      -1.6487210061E-28  5.2650016944E-29  6.4482838229E-29
+-          fftalg         112
+              ixc          11
+              kpt      8.33333333E-02  8.33333333E-02  8.33333333E-02
+                       2.50000000E-01  8.33333333E-02  8.33333333E-02
+                       4.16666667E-01  8.33333333E-02  8.33333333E-02
+                      -4.16666667E-01  8.33333333E-02  8.33333333E-02
+                      -2.50000000E-01  8.33333333E-02  8.33333333E-02
+                      -8.33333333E-02  8.33333333E-02  8.33333333E-02
+                       2.50000000E-01  2.50000000E-01  8.33333333E-02
+                       4.16666667E-01  2.50000000E-01  8.33333333E-02
+                      -4.16666667E-01  2.50000000E-01  8.33333333E-02
+                      -2.50000000E-01  2.50000000E-01  8.33333333E-02
+                      -8.33333333E-02  2.50000000E-01  8.33333333E-02
+                       4.16666667E-01  4.16666667E-01  8.33333333E-02
+                      -4.16666667E-01  4.16666667E-01  8.33333333E-02
+                      -2.50000000E-01  4.16666667E-01  8.33333333E-02
+                      -8.33333333E-02  4.16666667E-01  8.33333333E-02
+                      -4.16666667E-01 -4.16666667E-01  8.33333333E-02
+                      -2.50000000E-01 -4.16666667E-01  8.33333333E-02
+                      -2.50000000E-01 -2.50000000E-01  8.33333333E-02
+                       2.50000000E-01  2.50000000E-01  2.50000000E-01
+                       4.16666667E-01  2.50000000E-01  2.50000000E-01
+                      -4.16666667E-01  2.50000000E-01  2.50000000E-01
+                      -2.50000000E-01  2.50000000E-01  2.50000000E-01
+                       4.16666667E-01  4.16666667E-01  2.50000000E-01
+                      -4.16666667E-01  4.16666667E-01  2.50000000E-01
+                      -2.50000000E-01  4.16666667E-01  2.50000000E-01
+                      -4.16666667E-01 -4.16666667E-01  2.50000000E-01
+                       4.16666667E-01  4.16666667E-01  4.16666667E-01
+                      -4.16666667E-01  4.16666667E-01  4.16666667E-01
+         kptrlatt        6    0    0      0    6    0      0    0    6
+          kptrlen      4.38454256E+01
+P           mkmem           7
+            natom           2
+            nband          16
+            ngfft          40      40      40
+             nkpt          28
+           nspden           2
+           nsppol           2
+             nsym          48
+           ntypat           1
+              occ      1.000000  0.999992  0.988830  0.988830  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  0.998614  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  0.999997  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  0.999980  0.999884  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000001  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  0.999997  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.002246  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000005  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.006548  0.000024
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000001  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000098  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  0.999974  0.999974  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  0.999995  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000004  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000068  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  0.999999  0.999999  0.000006  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  0.999992  0.988830  0.988830  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  0.998614  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  0.999997  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  0.999980  0.999884  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000001  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  0.999997  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.002246  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000005  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.006548  0.000024
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000001  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000098  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  0.999974  0.999974  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  0.999995  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000004  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000068  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  0.999999  0.999999  0.000006  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+                       1.000000  1.000000  1.000000  1.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000  0.000000  0.000000
+                       0.000000  0.000000  0.000000  0.000000
+           occopt           3
+            rprim      6.3285420644E+00  0.0000000000E+00  3.6537854644E+00
+                       2.1095140215E+00  5.9666066783E+00  3.6537854644E+00
+                       0.0000000000E+00  0.0000000000E+00  7.3075709289E+00
+           shiftk      5.00000000E-01  5.00000000E-01  5.00000000E-01
+          spgroup         227
+           spinat      0.0000000000E+00  0.0000000000E+00  6.0000000000E-01
+                       0.0000000000E+00  0.0000000000E+00  6.0000000000E-01
+           strten     -2.0588411034E-07 -2.0588407827E-07 -2.0588410044E-07
+                       1.0967680757E-14  1.5510813120E-14 -1.0967937964E-14
+           symrel      1  0  0   0  1  0   0  0  1      -1  0  0   0 -1  0   0  0 -1
+                       0 -1  1   0 -1  0   1 -1  0       0  1 -1   0  1  0  -1  1  0
+                      -1  0  0  -1  0  1  -1  1  0       1  0  0   1  0 -1   1 -1  0
+                       0  1 -1   1  0 -1   0  0 -1       0 -1  1  -1  0  1   0  0  1
+                      -1  0  0  -1  1  0  -1  0  1       1  0  0   1 -1  0   1  0 -1
+                       0 -1  1   1 -1  0   0 -1  0       0  1 -1  -1  1  0   0  1  0
+                       1  0  0   0  0  1   0  1  0      -1  0  0   0  0 -1   0 -1  0
+                       0  1 -1   0  0 -1   1  0 -1       0 -1  1   0  0  1  -1  0  1
+                      -1  0  1  -1  1  0  -1  0  0       1  0 -1   1 -1  0   1  0  0
+                       0 -1  0   1 -1  0   0 -1  1       0  1  0  -1  1  0   0  1 -1
+                       1  0 -1   0  0 -1   0  1 -1      -1  0  1   0  0  1   0 -1  1
+                       0  1  0   0  0  1   1  0  0       0 -1  0   0  0 -1  -1  0  0
+                       1  0 -1   0  1 -1   0  0 -1      -1  0  1   0 -1  1   0  0  1
+                       0 -1  0   0 -1  1   1 -1  0       0  1  0   0  1 -1  -1  1  0
+                      -1  0  1  -1  0  0  -1  1  0       1  0 -1   1  0  0   1 -1  0
+                       0  1  0   1  0  0   0  0  1       0 -1  0  -1  0  0   0  0 -1
+                       0  0 -1   0  1 -1   1  0 -1       0  0  1   0 -1  1  -1  0  1
+                       1 -1  0   0 -1  1   0 -1  0      -1  1  0   0  1 -1   0  1  0
+                       0  0  1   1  0  0   0  1  0       0  0 -1  -1  0  0   0 -1  0
+                      -1  1  0  -1  0  0  -1  0  1       1 -1  0   1  0  0   1  0 -1
+                       0  0  1   0  1  0   1  0  0       0  0 -1   0 -1  0  -1  0  0
+                       1 -1  0   0 -1  0   0 -1  1      -1  1  0   0  1  0   0  1 -1
+                       0  0 -1   1  0 -1   0  1 -1       0  0  1  -1  0  1   0 -1  1
+                      -1  1  0  -1  0  1  -1  0  0       1 -1  0   1  0 -1   1  0  0
+            tnons      0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+                       0.0000000  0.0000000  0.0000000     0.2500000  0.2500000  0.2500000
+           tolvrs      1.00000000E-08
+           tsmear      3.67493222E-03 Hartree
+            typat      1  1
+              wtk        0.00926    0.02778    0.02778    0.02778    0.02778    0.02778
+                         0.02778    0.05556    0.05556    0.05556    0.05556    0.02778
+                         0.05556    0.05556    0.05556    0.02778    0.05556    0.02778
+                         0.00926    0.02778    0.02778    0.02778    0.02778    0.05556
+                         0.05556    0.02778    0.00926    0.02778
+           xangst      0.0000000000E+00  0.0000000000E+00  0.0000000000E+00
+                       1.1163067414E+00  7.8934806669E-01  1.9334999929E+00
+            xcart      0.0000000000E+00  0.0000000000E+00  0.0000000000E+00
+                       2.1095140215E+00  1.4916516696E+00  3.6537854644E+00
+             xred      0.0000000000E+00  0.0000000000E+00  0.0000000000E+00
+                       2.5000000000E-01  2.5000000000E-01  2.5000000000E-01
+            znucl       14.00000
+
+================================================================================
+  
+ Proc.   0 individual time (sec): cpu=         29.7  wall=         53.6
+
+ Calculation completed.
+.Delivered   0 WARNINGs and   2 COMMENTs to log file.
+
+--- !FinalSummary
+program: abinit
+version: 9.10.4
+start_datetime: Tue Dec 22 03:58:30 2026
+end_datetime: Tue Dec 22 03:59:23 2026
+overall_cpu_time:         229.1
+overall_wall_time:         428.7
+exit_requested_by_user: no 
+timelimit: 0
+pseudos: 
+    Si  : 45c393525680abc7b25445b8ec62bf83
+usepaw: 0
+mpi_procs: 8
+omp_threads: 1
+num_warnings: 0
+num_comments: 2
+...

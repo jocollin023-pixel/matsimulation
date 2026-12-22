@@ -1,10 +1,11 @@
 """Point defects and migration barriers with ABINIT (compute nodes).
 
 ``abinit_defects``
-    Vacancies (every symmetry-inequivalent site), self-interstitials (largest empty spaces) and, with a dopant,
-    substitutions, dopant interstitials and dopant-vacancy complexes, in a supercell whose widths are at least
-    ``defect_min_length`` (candidate generation shared with the Quantum ESPRESSO engine). Every cell is relaxed
-    at fixed lattice, spin-polarized (defect moments). Formation energy of charge state q::
+    Vacancies (every symmetry-inequivalent site), self-interstitials (largest empty
+    spaces) and, with a dopant, substitutions, dopant interstitials and dopant-vacancy
+    complexes, in a supercell whose widths are at least ``defect_min_length`` (candidate
+    generation shared with the Quantum ESPRESSO engine). Every cell is relaxed at fixed
+    lattice, spin-polarized (defect moments). Formation energy of charge state q::
 
         E_f(q, E_F) = E(q) − E(host) − Σᵢ nᵢ μᵢ + q (E_VBM + ΔV + E_F) + E_corr(q)
 
@@ -19,11 +20,12 @@
     dopant-vacancy complexes E_b = E_f(A) + E_f(B) − E_f(AB) (positive: bound).
 
 ``abinit_migration``
-    Vacancy migration by the climbing-image nudged elastic band (ASE NEB, every image an ABINIT ground state),
-    end points relaxed with ABINIT.
+    Vacancy migration by the climbing-image nudged elastic band (ASE NEB, every image an
+    ABINIT ground state), end points relaxed with ABINIT.
 
-The analysis is program-independent: :func:`defect_study` and :func:`vacancy_migration` take a
-:class:`DefectBackend` (how to run and read one program); the analysis is :mod:`analysis.defects`.
+The analysis is program-independent: :func:`defect_study` and :func:`vacancy_migration`
+take a :class:`DefectBackend` (how to run and read one program); the analysis is
+:mod:`analysis.defects`.
 """
 
 from __future__ import annotations
@@ -39,22 +41,30 @@ from backend.engines.workflow.adapters.abinit.engine import (
     ground_state,
     relax,
 )
-from backend.engines.workflow.adapters.analysis.defects import DefectBackend, defect_study, vacancy_migration
+from backend.engines.workflow.adapters.analysis.defects import (
+    DefectBackend,
+    defect_study,
+    vacancy_migration,
+)
 
-COULOMB_EV_A = 14.399645             # e²/(4πε₀) in eV·Å
-
-
-# --- corrections -------------------------------------------------------------------------------------
-
-
-# --- formation energies versus the Fermi level --------------------------------------------------------
+COULOMB_EV_A = 14.399645  # e²/(4πε₀) in eV·Å
 
 
-# --- defect cells -----------------------------------------------------------------------------------
+# --- corrections ----------------------------------------------------------------------
+
+
+# --- formation energies versus the Fermi level ----------------------------------------
+
+
+# --- defect cells ---------------------------------------------------------------------
 
 
 def _abinit_array(result: dict, suffix: str, attribute: str, total: bool = False):
-    path = find_output(result["dir_name"], suffix, required=False) if result.get("dir_name") else None
+    path = (
+        find_output(result["dir_name"], suffix, required=False)
+        if result.get("dir_name")
+        else None
+    )
     if path is None:
         return None
     with abiopen(path) as nc:
@@ -69,12 +79,15 @@ def abinit_backend(settings: dict) -> DefectBackend:
     return DefectBackend(
         program="ABINIT",
         host=lambda cell: ground_state(cell, spin, "defect_host", extra={"prtvha": 1}),
-        relax=lambda cell, name, q: relax(cell, spin, name, charge=q, extra={"prtvha": 1}),
+        relax=lambda cell, name, q: relax(
+            cell, spin, name, charge=q, extra={"prtvha": 1}
+        ),
         single=lambda cell, name, q: ground_state(cell, spin, name, charge=q),
         hartree=lambda result: _abinit_array(result, "_VHA.nc", "vh"),
         density=lambda result: _abinit_array(result, "_DEN.nc", "density", total=True),
         field_entry=field_entry,
-        reference=lambda el: reference_energy(el, settings))
+        reference=lambda el: reference_energy(el, settings),
+    )
 
 
 @job
@@ -83,14 +96,16 @@ def abinit_defects(structure: dict, settings: dict) -> dict:
     return base_document(host, defects=defects)
 
 
-# --- migration ------------------------------------------------------------------------------------
+# --- migration ------------------------------------------------------------------------
 
 
 @job
 def abinit_migration(structure: dict, settings: dict) -> dict:
     host, migration = vacancy_migration(
-        structure, settings, lambda s, name: relax(s, settings, name),
-        lambda s, name: ground_state(s, settings, name), "ABINIT")
+        structure,
+        settings,
+        lambda s, name: relax(s, settings, name),
+        lambda s, name: ground_state(s, settings, name),
+        "ABINIT",
+    )
     return base_document(host, migration=migration)
-
-

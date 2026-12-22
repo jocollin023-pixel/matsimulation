@@ -25,7 +25,7 @@ def refresh(_n, _version, calc_id):
         client = session_client()
         calc = client.calculation(calc_id)
         usage = None
-        if calc.get("slurm_job_ids"):
+        if calc.get("slurm_job_ids") or calc.get("submitted_at"):
             try:
                 usage = client.calculation_resource_usage(calc_id)
             except ApiError:
@@ -34,7 +34,11 @@ def refresh(_n, _version, calc_id):
         return session_expired(), True
     except ApiError as exc:
         return alert(exc.message), exc.status == 404
-    return detail_view(calc, usage), calc["status"] in TERMINAL  # stop polling once terminal
+    # stop polling once terminal
+    return (
+        detail_view(calc, usage),
+        calc["status"] in TERMINAL,
+    )
 
 
 @callback(
@@ -48,16 +52,22 @@ def refresh(_n, _version, calc_id):
 )
 def act(cancel_clicks, retry_clicks, calc_id, version):
     trigger = ctx.triggered_id
-    if trigger not in ("calc-cancel", "calc-retry") or not (cancel_clicks or retry_clicks):
+    if trigger not in ("calc-cancel", "calc-retry") or not (
+        cancel_clicks or retry_clicks
+    ):
         return no_update, no_update
     try:
         client = session_client()
         if trigger == "calc-cancel":
             calc = client.cancel_calculation(calc_id)
-            message = f"Cancellation requested. Status: {calc['status'].replace('_', ' ')}."
+            message = (
+                f"Cancellation requested. Status: {calc['status'].replace('_', ' ')}."
+            )
         else:
             calc = client.retry_calculation(calc_id)
-            message = f"Failed jobs resubmitted. Status: {calc['status'].replace('_', ' ')}."
+            message = (
+                f"Failed jobs resubmitted. Status: {calc['status'].replace('_', ' ')}."
+            )
     except AuthExpired:
         return session_expired(), no_update
     except ApiError as exc:
@@ -65,16 +75,32 @@ def act(cancel_clicks, retry_clicks, calc_id, version):
     return alert(message, "info"), (version or 0) + 1
 
 
-# --- sharing with experts (next.md B1) ------------------------------------------------------
+# --- sharing with experts (next.md B1) ------------------------------------------------
+
 
 def _share_list(shares: list[dict]):
     if not shares:
         return html.Div("Not shared with anyone.", className="small text-muted")
-    return html.Ul([html.Li([html.Span(s.get("full_name") or s["username"], className="me-2"),
-                             html.Code(s["username"], className="me-2"),
-                             dbc.Button("Remove", id={"type": "share-remove", "username": s["username"]},
-                                        size="sm", color="link", className="p-0", n_clicks=0)])
-                    for s in shares], className="list-unstyled small mb-0")
+    return html.Ul(
+        [
+            html.Li(
+                [
+                    html.Span(s.get("full_name") or s["username"], className="me-2"),
+                    html.Code(s["username"], className="me-2"),
+                    dbc.Button(
+                        "Remove",
+                        id={"type": "share-remove", "username": s["username"]},
+                        size="sm",
+                        color="link",
+                        className="p-0",
+                        n_clicks=0,
+                    ),
+                ]
+            )
+            for s in shares
+        ],
+        className="list-unstyled small mb-0",
+    )
 
 
 @callback(
@@ -109,9 +135,17 @@ def change_shares(add_clicks, remove_clicks, username, calc_id):
         client = session_client()
         if trigger == "share-add":
             if not add_clicks or not (username or "").strip():
-                return no_update, alert("Enter an expert's username.", "warning"), no_update
+                return (
+                    no_update,
+                    alert("Enter an expert's username.", "warning"),
+                    no_update,
+                )
             shares = client.share_calculation(calc_id, [username.strip()])
-            return _share_list(shares), alert(f"Shared with {username.strip()}.", "success"), ""
+            return (
+                _share_list(shares),
+                alert(f"Shared with {username.strip()}.", "success"),
+                "",
+            )
         if isinstance(trigger, dict) and any(remove_clicks or []):
             shares = client.unshare_calculation(calc_id, [trigger["username"]])
             return _share_list(shares), None, no_update

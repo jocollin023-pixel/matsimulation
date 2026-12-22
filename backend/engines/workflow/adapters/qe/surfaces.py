@@ -1,8 +1,9 @@
 """Surface energy, work function and adsorption energy with pw.x (compute nodes).
 
 ``qe_surface``
-    One facet (``surface_miller``): a slab of at least ``slab_thickness`` with ``slab_vacuum`` of vacuum
-    (pymatgen SlabGenerator; a symmetric, non-polar termination is preferred), positions relaxed. ::
+    One facet (``surface_miller``): a slab of at least ``slab_thickness`` with
+    ``slab_vacuum`` of vacuum (pymatgen SlabGenerator; a symmetric, non-polar
+    termination is preferred), positions relaxed. ::
 
         γ = (E_slab − N·ε_bulk) / 2A
 
@@ -25,6 +26,7 @@ from pathlib import Path
 import numpy as np
 from jobflow import job
 
+from backend.engines.workflow.adapters.analysis.structures import as_structure
 from backend.engines.workflow.adapters.analysis.surfaces import (
     ADSORPTION_HEIGHT,
     ATOMIC_ADSORBATES,
@@ -34,37 +36,55 @@ from backend.engines.workflow.adapters.analysis.surfaces import (
     miller,
     surface_area,
 )
-from backend.engines.workflow.adapters.qe.engine import atoms_of, log_path, relax, single_point, structure_of
+from backend.engines.workflow.adapters.qe.engine import (
+    atoms_of,
+    log_path,
+    relax,
+    single_point,
+    structure_of,
+)
 
 FACETS = ("1 0 0", "1 1 0", "1 1 1", "0 0 1", "1 0 1", "2 1 0", "2 1 1")
 ADSORBATES = ("H", "O", "N", "OH", "CO", "H2O")
 
 
 def work_function(efermi: float | None, problems: list[str]) -> dict | None:
-    """Φ from pp.x's electrostatic potential (``potential.cube``) averaged over the surface planes."""
+    """Φ from pp.x's electrostatic potential (``potential.cube``) averaged over the
+    surface planes."""
     from ase.io.cube import read_cube_data
 
     from backend.engines.workflow.adapters.analysis.fields import planar_average
     from backend.engines.workflow.adapters.qe.electronic import RY_TO_EV, run_pp
+
     if efermi is None:
         problems.append("work function: the Fermi level of the slab was not found.")
         return None
     try:
         data, atoms = read_cube_data(str(run_pp("potential", 11)))
-    except Exception as exc:  # noqa: BLE001 - pp.x missing or failed: keep the surface energy
+    # pp.x missing or failed: keep the surface energy
+    except Exception as exc:  # noqa: BLE001
         problems.append(f"work function: {str(exc).splitlines()[0][:300]}")
         return None
     profile = planar_average(data * RY_TO_EV, np.asarray(atoms.cell), 2)
     vacuum = float(max(profile["value"]))
-    return {"work_function_ev": round(vacuum - efermi, 4), "vacuum_level_ev": round(vacuum, 4),
-            "fermi_ev": round(efermi, 4), "planar_potential": profile}
+    return {
+        "work_function_ev": round(vacuum - efermi, 4),
+        "vacuum_level_ev": round(vacuum, 4),
+        "fermi_ev": round(efermi, 4),
+        "planar_potential": profile,
+    }
 
 
 def adsorbate_reference(name: str, settings: dict) -> tuple[float, str]:
     from ase.build import molecule
 
     from backend.engines.workflow.adapters.analysis.structures import MOLECULES, box
-    from backend.engines.workflow.adapters.qe.energetics import GAMMA, _isolated, reference_energy
+    from backend.engines.workflow.adapters.qe.energetics import (
+        GAMMA,
+        _isolated,
+        reference_energy,
+    )
+
     if name in MOLECULES:
         mu, description = reference_energy(name, settings)
         return mu, f"½ {description}"
@@ -78,6 +98,7 @@ def adsorption(slab, e_slab: float, name: str, settings: dict) -> dict:
     from ase.build import molecule as ase_molecule
     from pymatgen.analysis.adsorption import AdsorbateSiteFinder
     from pymatgen.core import Molecule
+
     if name in ATOMIC_ADSORBATES:
         ads = Molecule([name], [[0, 0, 0]])
     else:
@@ -92,24 +113,43 @@ def adsorption(slab, e_slab: float, name: str, settings: dict) -> dict:
         if not sites.get(kind):
             continue
         s = finder.add_adsorbate(ads, sites[kind][0])
-        fixed = [i for i, site in enumerate(s) if i < len(slab) and site.coords[2] < center]
-        _, result, _ = relax(atoms_of(s.as_dict()), settings, f"ads_{kind}", fixed=fixed)
-        rows.append({"site": kind, "adsorption_energy_ev": round(result["energy"] - e_slab - e_ref, 4),
-                     "position_angstrom": [round(float(x), 3) for x in sites[kind][0]]})
+        fixed = [
+            i for i, site in enumerate(s) if i < len(slab) and site.coords[2] < center
+        ]
+        _, result, _ = relax(
+            atoms_of(s.as_dict()), settings, f"ads_{kind}", fixed=fixed
+        )
+        rows.append(
+            {
+                "site": kind,
+                "adsorption_energy_ev": round(result["energy"] - e_slab - e_ref, 4),
+                "position_angstrom": [round(float(x), 3) for x in sites[kind][0]],
+            }
+        )
     if not rows:
         raise ValueError("No adsorption site was found on the slab.")
     best = min(rows, key=lambda r: r["adsorption_energy_ev"])
-    return {"adsorbate": name, "reference": ref_text, "sites": rows, "preferred_site": best["site"],
-            "adsorption_energy_ev": best["adsorption_energy_ev"]}
+    return {
+        "adsorbate": name,
+        "reference": ref_text,
+        "sites": rows,
+        "preferred_site": best["site"],
+        "adsorption_energy_ev": best["adsorption_energy_ev"],
+    }
 
 
 @job
 def qe_surface(structure: dict, settings: dict) -> dict:
-    from pymatgen.core import Structure
 
     from backend.engines.workflow.adapters.qe.jobs import _efermi
+
     hkl = miller(settings["surface_miller"])
-    slab, problems = make_slab(structure, hkl, float(settings["slab_thickness"]), float(settings["slab_vacuum"]))
+    slab, problems = make_slab(
+        structure,
+        hkl,
+        float(settings["slab_thickness"]),
+        float(settings["slab_vacuum"]),
+    )
     oriented = slab.oriented_unit_cell
     bulk = single_point(atoms_of(oriented.as_dict()), settings, "surf_bulk")
     e_bulk = bulk["energy"] / bulk["n_atoms"]
@@ -121,18 +161,36 @@ def qe_surface(structure: dict, settings: dict) -> dict:
     single_point(relaxed, settings, "surf_scf")
     wf = work_function(_efermi(log_path("surf_scf")), problems)
     relaxed_slab = slab.copy()
-    for i, site in enumerate(Structure.from_dict(structure_of(relaxed))):
-        relaxed_slab.replace(i, site.specie, coords=site.coords, coords_are_cartesian=True)
+    for i, site in enumerate(as_structure(structure_of(relaxed))):
+        relaxed_slab.replace(
+            i, site.specie, coords=site.coords, coords_are_cartesian=True
+        )
     ads = None
     if settings.get("adsorbate"):
-        ads = adsorption(relaxed_slab, result["energy"], settings["adsorbate"], settings)
-    return {"surface": {
-        "miller": list(hkl), "n_atoms": len(slab), "area_a2": round(area, 4),
-        "thickness_angstrom": float(settings["slab_thickness"]), "vacuum_angstrom": float(settings["slab_vacuum"]),
-        "surface_energy_j_per_m2": round(gamma * EV_PER_A2_TO_J_PER_M2, 4),
-        "surface_energy_ev_per_a2": round(gamma, 6),
-        "unrelaxed_surface_energy_j_per_m2": round(gamma_unrelaxed * EV_PER_A2_TO_J_PER_M2, 4),
-        "bulk_energy_per_atom_ev": round(e_bulk, 6), "slab_energy_ev": round(result["energy"], 6),
-        "symmetric": bool(slab.is_symmetric()), "polar": bool(slab.is_polar()),
-        **(wf or {}), "adsorption": ads, "warnings": problems},
-        "structure": structure_of(relaxed), "program": "qe", "dir_name": str(Path.cwd())}
+        ads = adsorption(
+            relaxed_slab, result["energy"], settings["adsorbate"], settings
+        )
+    return {
+        "surface": {
+            "miller": list(hkl),
+            "n_atoms": len(slab),
+            "area_a2": round(area, 4),
+            "thickness_angstrom": float(settings["slab_thickness"]),
+            "vacuum_angstrom": float(settings["slab_vacuum"]),
+            "surface_energy_j_per_m2": round(gamma * EV_PER_A2_TO_J_PER_M2, 4),
+            "surface_energy_ev_per_a2": round(gamma, 6),
+            "unrelaxed_surface_energy_j_per_m2": round(
+                gamma_unrelaxed * EV_PER_A2_TO_J_PER_M2, 4
+            ),
+            "bulk_energy_per_atom_ev": round(e_bulk, 6),
+            "slab_energy_ev": round(result["energy"], 6),
+            "symmetric": bool(slab.is_symmetric()),
+            "polar": bool(slab.is_polar()),
+            **(wf or {}),
+            "adsorption": ads,
+            "warnings": problems,
+        },
+        "structure": structure_of(relaxed),
+        "program": "qe",
+        "dir_name": str(Path.cwd()),
+    }

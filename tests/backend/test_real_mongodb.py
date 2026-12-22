@@ -1,4 +1,5 @@
-"""Optional tests against a real MongoDB server (mongomock cannot prove server behaviour).
+"""Optional tests against a real MongoDB server (mongomock cannot prove server
+behaviour).
 
 Skipped unless MONGODB_TEST_URI is set, e.g.:
 
@@ -54,21 +55,43 @@ def test_server_version_and_indexes(real_db):
 
 def test_full_auth_flow_on_real_server(real_db):
     api = APIClient()
-    resp = api.post("/api/v1/auth/register/", {"username": "realuser", "password": PASSWORD,
-                                                "full_name": "Real User", "company": "Lab", "position": "PI"},
-                    format="json")
+    resp = api.post(
+        "/api/v1/auth/register/",
+        {
+            "username": "realuser",
+            "password": PASSWORD,
+            "full_name": "Real User",
+            "company": "Lab",
+            "position": "PI",
+        },
+        format="json",
+    )
     assert resp.status_code == 201, resp.json()
-    assert api.post("/api/v1/auth/register/", {"username": "RealUser", "password": PASSWORD, "full_name": "X"},
-                    format="json").status_code == 409  # unique index enforced by the server
+    # unique index enforced by the server
+    assert (
+        api.post(
+            "/api/v1/auth/register/",
+            {"username": "RealUser", "password": PASSWORD, "full_name": "X"},
+            format="json",
+        ).status_code
+        == 409
+    )
 
-    tokens = api.post("/api/v1/auth/login/", {"username": "realuser", "password": PASSWORD}, format="json").json()
+    tokens = api.post(
+        "/api/v1/auth/login/",
+        {"username": "realuser", "password": PASSWORD},
+        format="json",
+    ).json()
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {tokens['access']}")
     assert client.get("/api/v1/auth/me/").json()["user"]["company"] == "Lab"
 
-    refreshed = api.post("/api/v1/auth/refresh/", {"refresh": tokens["refresh"]}, format="json")
+    refreshed = api.post(
+        "/api/v1/auth/refresh/", {"refresh": tokens["refresh"]}, format="json"
+    )
     assert refreshed.status_code == 200
-    assert refreshed.json()["refresh_expires_at"] == tokens["refresh_expires_at"]  # ms precision round-trip
+    # ms precision round-trip
+    assert refreshed.json()["refresh_expires_at"] == tokens["refresh_expires_at"]
 
     session = real_db["app_auth_sessions"].find_one({})
     assert session["expires_at"].tzinfo is not None
@@ -82,6 +105,10 @@ def test_full_auth_flow_on_real_server(real_db):
 def test_rate_limit_counters_on_real_server(real_db):
     api = APIClient()
     for _ in range(3):
-        api.post("/api/v1/auth/login/", {"username": "nobody", "password": "x" * 12}, format="json")
+        api.post(
+            "/api/v1/auth/login/",
+            {"username": "nobody", "password": "x" * 12},
+            format="json",
+        )
     doc = real_db["app_rate_limits"].find_one({"key": {"$regex": "^auth_login:"}})
     assert doc["count"] == 3 and doc["expires_at"] > utc_now()

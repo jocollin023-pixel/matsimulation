@@ -226,6 +226,41 @@ NodeName=node[01-08] CPUs=16 Boards=1 SocketsPerBoard=1 CoresPerSocket=16 Thread
 PartitionName=batch Nodes=node[01-08] Default=YES MaxTime=48:00:00 State=UP     # CHANGE the name
 ```
 
+If you have only one node, write
+
+```ini
+# Cluster identity
+ClusterName=mat-vmware-virtual-platform
+SlurmctldHost=mat-VMware-Virtual-Platform
+SlurmUser=slurm
+# Authentication
+AuthType=auth/munge
+CredType=cred/munge
+
+# Ports
+SlurmctldPort=6817
+SlurmdPort=6818
+
+# Directories
+StateSaveLocation=/var/lib/slurm/slurmctld
+SlurmdSpoolDir=/var/lib/slurm/slurmd
+
+# Scheduling
+SchedulerType=sched/backfill
+SelectType=select/cons_tres
+SelectTypeParameters=CR_Core_Memory
+
+# Process tracking
+ProctrackType=proctrack/cgroup
+TaskPlugin=task/cgroup
+
+# Compute node
+NodeName=mat-VMware-Virtual-Platform CPUs=8 Boards=1 SocketsPerBoard=8 CoresPerSocket=1 ThreadsPerCore=1 RealMemory=5500 State=UNKNOWN
+
+# Partition
+PartitionName=debug Nodes=mat-VMware-Virtual-Platform Default=YES MaxTime=INFINITE State=UP
+```
+
 Notes on the values:
 - **`DefMemPerCPU`.** With `CR_Core_Memory`, a job that requests no memory gets `DefMemPerCPU` per core. Without
   it, such a job takes the node's whole memory and blocks the node for everyone else. 1900 MB × 16 cores fits in

@@ -9,7 +9,8 @@ This writes ``<folder>/mp_dev.yaml`` and initializes the queue database
 * This lets the backend submit flows and read their states for real.
 
 Production uses the project generated on the HPC head node (``jf project generate``,
-configured by the HPC administrator). Never run this script against a production database.
+configured by the HPC administrator). Never run this script against a production
+database.
 """
 
 from __future__ import annotations
@@ -19,7 +20,11 @@ import os
 import sys
 from pathlib import Path
 
-DEFAULT_FOLDER = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "materials_platform" / "jfremote"
+DEFAULT_FOLDER = (
+    Path(os.environ.get("LOCALAPPDATA", Path.home()))
+    / "materials_platform"
+    / "jfremote"
+)
 PROJECT = "mp_dev"
 DB = "jobflow_remote_dev"
 
@@ -65,7 +70,9 @@ jobstore:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--folder", type=Path, default=DEFAULT_FOLDER)
     parser.add_argument("--host", default="localhost")
     parser.add_argument("--port", type=int, default=27017)
@@ -77,16 +84,29 @@ def main() -> int:
     for d in (folder, base, work / "single", work / "multi"):
         d.mkdir(parents=True, exist_ok=True)
     yaml_path = folder / f"{PROJECT}.yaml"
-    yaml_path.write_text(TEMPLATE.format(project=PROJECT, base=base.as_posix(), work=work.as_posix(),
-                                         host=args.host, port=args.port, db=DB), encoding="utf-8")
+    yaml_path.write_text(
+        TEMPLATE.format(
+            project=PROJECT,
+            base=base.as_posix(),
+            work=work.as_posix(),
+            host=args.host,
+            port=args.port,
+            db=DB,
+        ),
+        encoding="utf-8",
+    )
 
     os.environ["JFREMOTE_PROJECTS_FOLDER"] = str(folder)
     os.environ["JFREMOTE_PROJECT"] = PROJECT
     from jobflow_remote import JobController  # imported after the env vars are set
 
     jc = JobController.from_project_name(PROJECT)
-    if not DB.endswith("_dev") or jc.db.name != DB:  # hard guard: development database only
-        print(f"Refusing to initialize unexpected database {jc.db.name!r}.", file=sys.stderr)
+    # hard guard: development database only
+    if not DB.endswith("_dev") or jc.db.name != DB:
+        print(
+            f"Refusing to initialize unexpected database {jc.db.name!r}.",
+            file=sys.stderr,
+        )
         return 1
     if "jf_auxiliary" not in jc.db.list_collection_names():
         jc.reset(reset_output=False, max_limit=25)

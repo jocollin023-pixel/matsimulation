@@ -1,4 +1,5 @@
-"""Workflow DAG utilities (webapp.md 6.2): ordering, cycle detection, and layout for drawing."""
+"""Workflow DAG utilities (webapp.md 6.2): ordering, cycle detection, and layout for
+drawing."""
 
 from __future__ import annotations
 
@@ -10,7 +11,8 @@ class CycleError(ValueError):
 
 
 def topological_order(nodes: dict[str, Iterable[str]]) -> list[str]:
-    """Kahn's algorithm. ``nodes`` maps node -> dependencies. Insertion order breaks ties."""
+    """Kahn's algorithm. ``nodes`` maps node -> dependencies. Insertion order breaks
+    ties."""
     deps = {n: [d for d in ds if d in nodes] for n, ds in nodes.items()}
     unknown = {d for ds in nodes.values() for d in ds} - set(nodes)
     if unknown:
@@ -30,7 +32,8 @@ def topological_order(nodes: dict[str, Iterable[str]]) -> list[str]:
 
 
 def layers(nodes: dict[str, Iterable[str]]) -> dict[str, int]:
-    """Depth of each node (longest dependency chain), used as its column when drawing."""
+    """Depth of each node (longest dependency chain), used as its column when
+    drawing."""
     depth: dict[str, int] = {}
     for n in topological_order(nodes):
         depth[n] = max((depth[d] + 1 for d in nodes[n]), default=0)

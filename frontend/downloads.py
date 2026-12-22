@@ -44,7 +44,9 @@ def init_downloads(server: Flask) -> None:
             finally:
                 upstream.close()
 
-        headers = {k: upstream.headers[k] for k in _FORWARDED_HEADERS if k in upstream.headers}
+        headers = {
+            k: upstream.headers[k] for k in _FORWARDED_HEADERS if k in upstream.headers
+        }
         headers["X-Content-Type-Options"] = "nosniff"
         headers["Cache-Control"] = "no-store"
         return Response(stream_with_context(body()), status=200, headers=headers)

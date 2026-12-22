@@ -1,4 +1,5 @@
-"""Append-only audit log (webapp.md 5.8). Entries are never updated or deleted by the application."""
+"""Append-only audit log (webapp.md 5.8). Entries are never updated or deleted by the
+application."""
 
 from __future__ import annotations
 

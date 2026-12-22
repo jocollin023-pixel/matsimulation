@@ -1,0 +1,3 @@
+/home/mat/mpplatform/worker-env/lib/python3.12/site-packages/jobflow_remote/jobs/run.py:59: FutureWarning: cd is deprecated, and will be removed on 2028-01-01
+Use contextlib.chdir instead.
+  with cd(run_dir):

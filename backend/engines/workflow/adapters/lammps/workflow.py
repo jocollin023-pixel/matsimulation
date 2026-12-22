@@ -15,16 +15,23 @@
 | defects              | ``lammps_defects``: neutral point defects and complexes (defects)     |
 | migration            | ``lammps_migration``: CI-NEB vacancy hops (defects)                   |
 
-The method's potential (pair style, file, elements) is the only method setting that reaches the input
-(``lammps_settings``); every later stage starts from the relaxed structure when the relax stage is planned.
+The method's potential (pair style, file, elements) is the only method setting that
+reaches the input (``lammps_settings``); every later stage starts from the relaxed
+structure when the relax stage is planned.
 """
 
 from __future__ import annotations
 
-from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest, WorkflowParts
+from backend.engines.workflow.adapters.base import (
+    BuiltWorkflow,
+    CalculationRequest,
+    WorkflowParts,
+)
 
 
-def build_lammps_flow(request: CalculationRequest, stage_keys: list[str], structure, name: str) -> BuiltWorkflow:
+def build_lammps_flow(
+    request: CalculationRequest, stage_keys: list[str], structure, name: str
+) -> BuiltWorkflow:
 
     from backend.engines.workflow.adapters.lammps.basic import (
         lammps_elastic,
@@ -36,22 +43,41 @@ def build_lammps_flow(request: CalculationRequest, stage_keys: list[str], struct
         lammps_static,
         lammps_surface,
     )
-    from backend.engines.workflow.adapters.lammps.defects import lammps_defects, lammps_migration
-    from backend.engines.workflow.adapters.lammps.dynamics import lammps_md, lammps_thermal_conductivity
+    from backend.engines.workflow.adapters.lammps.defects import (
+        lammps_defects,
+        lammps_migration,
+    )
+    from backend.engines.workflow.adapters.lammps.dynamics import (
+        lammps_md,
+        lammps_thermal_conductivity,
+    )
     from backend.engines.workflow.adapters.lammps.engine import lammps_settings
 
-    settings = lammps_settings(request.parameters, request.method.get("program_settings") or {})
+    settings = lammps_settings(
+        request.parameters, request.method.get("program_settings") or {}
+    )
     stages = set(stage_keys)
     parts = WorkflowParts()
 
     initial = structure.as_dict() if hasattr(structure, "as_dict") else structure
     current = initial
     if "relax" in stages:
-        current = parts.add(lammps_relax(initial, settings), "relax").output["output"]["structure"]
-    for key, engine in (("static", lammps_static), ("eos", lammps_eos), ("elastic", lammps_elastic),
-                        ("phonons", lammps_phonons), ("energetics", lammps_energetics), ("surface", lammps_surface),
-                        ("qha", lammps_qha), ("thermal_conductivity", lammps_thermal_conductivity),
-                        ("md", lammps_md), ("defects", lammps_defects), ("migration", lammps_migration)):
+        current = parts.add(lammps_relax(initial, settings), "relax").output["output"][
+            "structure"
+        ]
+    for key, engine in (
+        ("static", lammps_static),
+        ("eos", lammps_eos),
+        ("elastic", lammps_elastic),
+        ("phonons", lammps_phonons),
+        ("energetics", lammps_energetics),
+        ("surface", lammps_surface),
+        ("qha", lammps_qha),
+        ("thermal_conductivity", lammps_thermal_conductivity),
+        ("md", lammps_md),
+        ("defects", lammps_defects),
+        ("migration", lammps_migration),
+    ):
         if key in stages:
             parts.add(engine(current, settings), key)
 

@@ -1,0 +1,77 @@
+##############################################
+####                SECTION: basic
+##############################################
+ ecut 30.0
+ ngkpt 6 6 6
+ shiftk    0.5    0.5    0.5
+ nshiftk 1
+ kptopt 1
+ nsppol 2
+ nband 16
+ occopt 3
+ tolrff 0.02
+##############################################
+####                 SECTION: dev
+##############################################
+ ionmov 3
+##############################################
+####                SECTION: files
+##############################################
+ indata_prefix "indata/in"
+ outdata_prefix "outdata/out"
+ tmpdata_prefix "tmpdata/tmp"
+ pseudos "/home/mat/Documents/MP/data/abinit/pseudos/ONCVPSP-PBE-SR-PDv0.4/Si/Si.psp8"
+##############################################
+####               SECTION: gstate
+##############################################
+ spinat
+    0.0    0.0    0.6
+    0.0    0.0    0.6
+ chksymbreak 0
+ nspinor 1
+ nspden 2
+ charge 0.0
+ tsmear 0.0036749322175665 Ha
+##############################################
+####                 SECTION: rlx
+##############################################
+ optcell 2
+ ntime 80
+ tolmxf 0.0001
+ dilatmx 1.05
+ ecutsm 0.5
+##############################################
+####                  STRUCTURE
+##############################################
+ natom 2
+ ntypat 1
+ typat 1 1
+ znucl 14
+ xred
+    0.0000000000    0.0000000000    0.0000000000
+    0.2500000000    0.2500000000    0.2500000000
+ acell    1.0    1.0    1.0
+ rprim
+    6.3285420644    0.0000000000    3.6537854644
+    2.1095140215    5.9666066783    3.6537854644
+    0.0000000000    0.0000000000    7.3075709289
+
+
+#<JSON>
+#{
+#    "pseudos": [
+#        {
+#            "@module": "pymatgen.io.abinit.pseudos",
+#            "@class": "NcAbinitPseudo",
+#            "basename": "Si.psp8",
+#            "type": "NcAbinitPseudo",
+#            "symbol": "Si",
+#            "Z": 14,
+#            "Z_val": 4.0,
+#            "l_max": 2,
+#            "md5": "45c393525680abc7b25445b8ec62bf83",
+#            "filepath": "/home/mat/Documents/MP/data/abinit/pseudos/ONCVPSP-PBE-SR-PDv0.4/Si/Si.psp8"
+#        }
+#    ]
+#}
+#</JSON>

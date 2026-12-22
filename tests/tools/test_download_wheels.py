@@ -1,10 +1,13 @@
-"""scripts/deploy/download_wheels.py: both platforms share one folder, so each run counts only its own wheels."""
+"""scripts/deploy/download_wheels.py: both platforms share one folder, so each run
+counts only its own wheels."""
 
 import importlib.util
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-spec = importlib.util.spec_from_file_location("download_wheels", ROOT / "scripts" / "deploy" / "download_wheels.py")
+spec = importlib.util.spec_from_file_location(
+    "download_wheels", ROOT / "scripts" / "deploy" / "download_wheels.py"
+)
 download_wheels = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(download_wheels)
 fits = download_wheels.wheel_fits

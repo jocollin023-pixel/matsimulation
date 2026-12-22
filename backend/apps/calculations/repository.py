@@ -25,7 +25,8 @@ MAX_PAGE_SIZE = 100
 
 
 def visible_to(user_id: str) -> dict:
-    """Ownership filter: users only see calculations they own or were explicitly shared (webapp.md 4.2)."""
+    """Ownership filter: users only see calculations they own or were explicitly
+    shared (webapp.md 4.2)."""
     return {"$or": [{"owner_id": user_id}, {"shared_with": user_id}]}
 
 
@@ -53,7 +54,13 @@ class CalculationRepository:
         if search:
             pattern = re.compile(re.escape(search.strip()), re.IGNORECASE)
             clauses.append(
-                {"$or": [{"calculation_id": pattern}, {"material.formula": pattern}, {"material.name": pattern}]}
+                {
+                    "$or": [
+                        {"calculation_id": pattern},
+                        {"material.formula": pattern},
+                        {"material.name": pattern},
+                    ]
+                }
             )
         query = {"$and": clauses}
         page_size = max(1, min(page_size, MAX_PAGE_SIZE))
@@ -67,16 +74,37 @@ class CalculationRepository:
         )
         return list(cursor), total
 
-    def search(self, scope: dict, *, formula: str = "", elements: list[str] | None = None,
-               program_id: str | None = None, property_id: str | None = None, status: str | None = None,
-               owner_ids: list[str] | None = None, submitted_from=None, submitted_to=None,
-               has_results: bool = False, page: int = 1, page_size: int = 25) -> tuple[list[dict], int]:
-        """Results browser query (next.md C1). ``scope`` is the visibility filter of the viewer."""
+    def search(
+        self,
+        scope: dict,
+        *,
+        formula: str = "",
+        elements: list[str] | None = None,
+        program_id: str | None = None,
+        property_id: str | None = None,
+        status: str | None = None,
+        owner_ids: list[str] | None = None,
+        submitted_from=None,
+        submitted_to=None,
+        has_results: bool = False,
+        page: int = 1,
+        page_size: int = 25,
+    ) -> tuple[list[dict], int]:
+        """Results browser query (next.md C1). ``scope`` is the visibility filter of
+        the viewer."""
         clauses: list[dict] = [scope]
         if formula:
             pattern = re.compile(re.escape(formula.strip()), re.IGNORECASE)
-            clauses.append({"$or": [{"material.formula": pattern}, {"material.reduced_formula": pattern},
-                                    {"material.name": pattern}, {"calculation_id": pattern}]})
+            clauses.append(
+                {
+                    "$or": [
+                        {"material.formula": pattern},
+                        {"material.reduced_formula": pattern},
+                        {"material.name": pattern},
+                        {"calculation_id": pattern},
+                    ]
+                }
+            )
         if elements:
             clauses.append({"material.elements": {"$all": elements}})
         if program_id:
@@ -97,16 +125,27 @@ class CalculationRepository:
         page_size = max(1, min(page_size, MAX_PAGE_SIZE))
         page = max(1, page)
         total = self.col.count_documents(query)
-        cursor = (self.col.find(query, {"_id": 0, "plan": 0, "stages": 0, "history": 0, "request": 0})
-                  .sort([("submitted_at", DESCENDING), ("calculation_id", DESCENDING)])
-                  .skip((page - 1) * page_size).limit(page_size))
+        cursor = (
+            self.col.find(
+                query, {"_id": 0, "plan": 0, "stages": 0, "history": 0, "request": 0}
+            )
+            .sort([("submitted_at", DESCENDING), ("calculation_id", DESCENDING)])
+            .skip((page - 1) * page_size)
+            .limit(page_size)
+        )
         return list(cursor), total
 
     def get_visible(self, user_id: str, calculation_id: str) -> dict | None:
-        return self.col.find_one({"$and": [{"calculation_id": calculation_id}, visible_to(user_id)]}, {"_id": 0})
+        return self.col.find_one(
+            {"$and": [{"calculation_id": calculation_id}, visible_to(user_id)]},
+            {"_id": 0},
+        )
 
     def status_counts(self, user_id: str) -> dict[str, int]:
-        pipeline = [{"$match": visible_to(user_id)}, {"$group": {"_id": "$status", "n": {"$sum": 1}}}]
+        pipeline = [
+            {"$match": visible_to(user_id)},
+            {"$group": {"_id": "$status", "n": {"$sum": 1}}},
+        ]
         by_status = {row["_id"]: row["n"] for row in self.col.aggregate(pipeline)}
         counts = {"total": sum(by_status.values())}
         for group, statuses in DASHBOARD_STATUS_GROUPS.items():
@@ -114,11 +153,21 @@ class CalculationRepository:
         return counts
 
     def recent_activity(self, user_id: str, limit: int = 5) -> list[dict]:
-        return list(self.col.find(visible_to(user_id), {"_id": 0}).sort("updated_at", DESCENDING).limit(limit))
+        return list(
+            self.col.find(visible_to(user_id), {"_id": 0})
+            .sort("updated_at", DESCENDING)
+            .limit(limit)
+        )
 
     def recent_results(self, user_id: str, limit: int = 5) -> list[dict]:
-        query = {"$and": [visible_to(user_id), {"status": str(WorkflowStatus.COMPLETED)}]}
-        return list(self.col.find(query, {"_id": 0}).sort("completed_at", DESCENDING).limit(limit))
+        query = {
+            "$and": [visible_to(user_id), {"status": str(WorkflowStatus.COMPLETED)}]
+        }
+        return list(
+            self.col.find(query, {"_id": 0})
+            .sort("completed_at", DESCENDING)
+            .limit(limit)
+        )
 
     # --- Phase 3: submission records ---------------------------------------------
     def insert(self, doc: dict) -> None:
@@ -128,18 +177,41 @@ class CalculationRepository:
     def get(self, calculation_id: str) -> dict | None:
         return self.col.find_one({"calculation_id": calculation_id}, {"_id": 0})
 
-    def update_if(self, calculation_id: str, expected: dict, fields: dict, push: dict | None = None) -> bool:
-        """Conditional atomic update: applies only if the document still matches ``expected``."""
+    def update_if(
+        self,
+        calculation_id: str,
+        expected: dict,
+        fields: dict,
+        push: dict | None = None,
+    ) -> bool:
+        """Conditional atomic update: applies only if the document still matches
+        ``expected``."""
         update: dict = {"$set": fields}
         if push:
             update["$push"] = push
-        return self.col.update_one({"calculation_id": calculation_id, **expected}, update).modified_count == 1
+        return (
+            self.col.update_one(
+                {"calculation_id": calculation_id, **expected}, update
+            ).modified_count
+            == 1
+        )
 
     def find_completed_stage(self, owner_id: str, fingerprint: str) -> str | None:
-        doc = self.col.find_one({"owner_id": owner_id,
-                                 "stages": {"$elemMatch": {"fingerprint": fingerprint, "state": "completed"}}},
-                                {"calculation_id": 1}, sort=[("completed_at", DESCENDING)])
+        doc = self.col.find_one(
+            {
+                "owner_id": owner_id,
+                "stages": {
+                    "$elemMatch": {"fingerprint": fingerprint, "state": "completed"}
+                },
+            },
+            {"calculation_id": 1},
+            sort=[("completed_at", DESCENDING)],
+        )
         return doc["calculation_id"] if doc else None
 
     def non_terminal(self, statuses: list[str], limit: int) -> list[dict]:
-        return list(self.col.find({"status": {"$nin": statuses}}, {"_id": 0}).sort("updated_at", 1).limit(limit))
+        return list(
+            self.col.find({"status": {"$nin": statuses}}, {"_id": 0})
+            .sort("updated_at", 1)
+            .limit(limit)
+        )

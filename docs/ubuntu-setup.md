@@ -16,6 +16,15 @@ There are two kinds of installation:
 If the backend has to run on Windows, with only the jobs on the cluster, follow
 [windows-backend.md](windows-backend.md) instead.
 
+**Automated installation.** The setup scripts do the production steps of this guide (packages, MongoDB with
+authentication, Slurm, environments, configuration, data, services, nginx) in one run:
+
+- one machine that is both the server and the Slurm compute node (also a VM):
+  [setup-single-node.md](setup-single-node.md)
+- a head node with compute nodes and a shared folder: [setup-cluster.md](setup-cluster.md)
+
+This guide explains the same steps one by one, for sites that install by hand.
+
 Values marked like **(H3)** are rows of [deployment-variables.md](project%20overview/deployment-variables.md). Fill in that worksheet
 first for a production installation.
 
@@ -308,7 +317,7 @@ MONGODB_APP_DB=materials_platform
 
 # jobflow-remote (hpc-connection.md section 6)
 JOBFLOW_REMOTE_PROJECT=mp_prod
-JOBFLOW_REMOTE_PROJECTS_FOLDER=/home/mpplatform/.jfremote
+JOBFLOW_REMOTE_PROJECTS_FOLDER=/opt/mpplatform/app/site/generated/jfremote   # configure.py writes it
 
 # The partition the platform uses (H8-H12)
 CLUSTER_CORES_PER_NODE=16
@@ -357,7 +366,8 @@ HTTPS). `security.W021` (HSTS preload) is optional.
 
 ## 9. Production: systemd services
 
-The units are user units of the service account, in [deploy/systemd/](../deploy/systemd/):
+The units are user units of the service account. Their templates are in [deploy/systemd/](../deploy/systemd/), and
+`scripts/setup/configure.py` renders them with your paths into `site/generated/systemd/`:
 
 | Unit | Runs | Port |
 |---|---|---|
@@ -378,14 +388,13 @@ The units are user units of the service account, in [deploy/systemd/](../deploy/
    ```bash
    export XDG_RUNTIME_DIR=/run/user/$(id -u)
    mkdir -p ~/.config/systemd/user
-   cp /opt/mpplatform/app/deploy/systemd/mpplatform-*.service ~/.config/systemd/user/
+   cp /opt/mpplatform/app/site/generated/systemd/mpplatform-*.service ~/.config/systemd/user/
    systemctl --user daemon-reload
    systemctl --user enable --now mpplatform-backend mpplatform-frontend mpplatform-ws
    systemctl --user status mpplatform-backend
    ```
 
-   If the checkout is not in `/opt/mpplatform/app`, change `WorkingDirectory`, `EnvironmentFile` and
-   `ExecStart` in the copied units first. Leave out `mpplatform-ws` if you don't offer the Python Lab.
+   Leave out `mpplatform-ws` if you don't offer the Python Lab.
 
 3. Check the API:
 
@@ -486,8 +495,8 @@ On the head node, continue with [hpc-connection.md](hpc-connection.md):
 
 - section 4: the worker environment, on the shared file system, with the same package versions as
   `.venv-backend`
-- section 5: the program settings (`~/.atomate2.yaml`, `~/.config/.pmgrc.yaml`)
-- section 6: the jobflow-remote project file and `jf admin reset`
+- section 5: `site/site.conf`, `configure.py` and `prepare_data.py` (programs, data, generated settings)
+- section 6: the generated jobflow-remote project file and `jf admin reset`
 - section 7: the Runner. Start it with the systemd unit from section 9:
   `systemctl --user enable --now mpplatform-runner`
 - sections 9–10: the catalog settings in the admin pages, and the test calculations
@@ -633,7 +642,7 @@ python3.12 -m venv /opt/mpplatform/worker-env               # CHANGE to a path o
 
 Optional extras, from the comments in `worker.txt`:
 - ML force fields: `mace-torch chgnet matgl`.
-- Quantum ESPRESSO: QEpy, built against the cluster's QE and MPI.
+- Quantum ESPRESSO: pw.x and the post-processing programs, built with the cluster's MPI.
 
 Check that the versions match:
 
@@ -642,46 +651,40 @@ Check that the versions match:
 /opt/mpplatform/worker-env/bin/pip show pymatgen atomate2 jobflow-remote | grep -E '^(Name|Version)'
 ```
 
-The jobflow-remote project file activates this environment in the workers' `pre_run`
+The workers' `pre_run` activates this environment through the generated `mpp-env.sh`
 ([hpc-connection.md](hpc-connection.md) sections 4 and 6).
 
-### 13.2 Settings: `~/.config/.pmgrc.yaml`
+### 13.2 Settings: the generated `pmgrc.yaml`
 
 pymatgen finds the programs' data (VASP POTCARs, CP2K basis sets, FHI-aims species) through its settings file.
-The template is [deploy/pmgrc.yaml](../deploy/pmgrc.yaml). As the service account:
+`scripts/setup/configure.py` generates it as `site/generated/pmgrc.yaml`, pointing at the data folder that
+`scripts/setup/prepare_data.py` fills, and `mpp-env.sh` exports `PMG_CONFIG_FILE` for every job
+([programs-and-data.md](programs-and-data.md)):
 
-```bash
-mkdir -p ~/.config
-cp /opt/mpplatform/app/deploy/pmgrc.yaml ~/.config/.pmgrc.yaml
-nano ~/.config/.pmgrc.yaml            # set the paths; delete the programs you don't offer
-```
-
-| Key | Program | How to fill it |
+| Key | Program | Filled by |
 |---|---|---|
-| `PMG_VASP_PSP_DIR` | VASP | Convert VASP's POTCAR distribution once into pymatgen's layout: `/opt/mpplatform/worker-env/bin/pmg config -p <folder containing potpaw_PBE.54> /opt/vasp/potcars`. atomate2's input sets use the PBE_54 POTCARs, so the result must contain `POT_GGA_PAW_PBE_54/`. |
-| `PMG_CP2K_DATA_DIR` | CP2K | `pmg config --cp2k <CP2K data directory> /opt/cp2k/pmg-data` |
-| `AIMS_SPECIES_DIR` | FHI-aims | the `species_defaults` directory of your FHI-aims installation |
+| `PMG_VASP_PSP_DIR` = `data/vasp/potcars` | VASP | `prepare_data.py --vasp-potcars <potpaw_PBE.54 folder or archive>` converts your licensed POTCARs with `pmg config -p`; the result contains `POT_GGA_PAW_PBE_54/` |
+| `PMG_CP2K_DATA_DIR` = `data/cp2k/pmg` | CP2K | `prepare_data.py --cp2k [--cp2k-source <CP2K data/>]` |
+| `AIMS_SPECIES_DIR` = `data/aims/species_defaults` | FHI-aims | copy the `species_defaults` directory of your FHI-aims installation there |
 
-- POTCARs are licensed: keep them readable only by the accounts that may use VASP
-  (`chmod -R o-rwx /opt/vasp/potcars`), and never inside `RESULTS_FILE_ROOTS`. The platform never shows or
-  serves them.
-- The jobs read this file **on the compute nodes**. If the service account's home is not mounted there, put the
-  file on the shared file system and add `export PMG_CONFIG_FILE=<path>` to the workers' `pre_run`.
-- The data directories must also be on the shared file system, at the same path everywhere.
+- POTCARs are licensed: `prepare_data.py` makes them readable only by the platform account and group, they are
+  never downloaded, and the platform never shows or serves them. Keep `data/` outside `RESULTS_FILE_ROOTS`.
+- On a cluster the data folder is on the shared file system, at the same path everywhere.
 
 Check, on the head node and then on a compute node. The script goes on the shared file system so the node can
 read it:
 
 ```bash
 CHECK=/opt/mpplatform/pmg_check.py                    # CHANGE to a path on the shared file system
+source /opt/mpplatform/app/site/generated/mpp-env.sh  # PMG_CONFIG_FILE, worker env
 cat > $CHECK <<'EOF'
 from pymatgen.core import SETTINGS
 print({k: SETTINGS.get(k) for k in ("PMG_VASP_PSP_DIR", "PMG_CP2K_DATA_DIR", "AIMS_SPECIES_DIR")})
 from pymatgen.io.vasp import Potcar            # only if you offer VASP
 print(Potcar(["Si"], functional="PBE_54").symbols)
 EOF
-/opt/mpplatform/worker-env/bin/python $CHECK
-srun --partition=<H5> --account=<H6> -N1 -t 00:02:00 /opt/mpplatform/worker-env/bin/python $CHECK
+python $CHECK
+srun --partition=<H5> --account=<H6> -N1 -t 00:02:00 bash -c "source $MPP_ETC/mpp-env.sh && python $CHECK"
 ```
 
 `scripts/deploy/check_head_node.py` (section 11) checks the same settings and names a wrong key.
@@ -925,7 +928,7 @@ sudo systemctl status mongod nginx
 ### Backups
 
 - MongoDB: `materials_platform` (users, calculations, catalog) and `jobflow_remote` (queue and results).
-- `.env`, the project file `~/.jfremote/mp_prod.yaml` and `PYLAB_ROOT` (the Python Lab's notebooks and data).
+- `.env`, `site/site.conf` (everything in `site/generated/` can be regenerated) and `PYLAB_ROOT` (the Python Lab's notebooks and data).
 - JupyterHub: `/etc/mpp/` and `/var/lib/jupyterhub/jupyterhub.sqlite`
   ([lab-operations.md](project%20overview/lab-operations.md) section 9). Users' projects live in their home directories.
 

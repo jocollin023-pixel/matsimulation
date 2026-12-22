@@ -1,4 +1,5 @@
-"""Python Lab Package Manager: one environment per project from the private PyPI, used by the project's kernels."""
+"""Python Lab Package Manager: one environment per project from the private PyPI,
+used by the project's kernels."""
 
 import http.server
 import json
@@ -28,7 +29,10 @@ def no_index(monkeypatch):
 @pytest.fixture(scope="module")
 def virtual_index():
     if not (MIRROR / "simple" / "packages.json").is_file():
-        pytest.skip("virtual PyPI not built (hpc/dev/build_virtual_pypi.py + mpp_simple_index.py)")
+        pytest.skip(
+            "virtual PyPI not built (hpc/dev/build_virtual_pypi.py +"
+            " mpp_simple_index.py)"
+        )
     handler = partial(http.server.SimpleHTTPRequestHandler, directory=str(MIRROR))
     handler.log_message = lambda *a: None
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
@@ -56,7 +60,11 @@ def wait_for(client, nb_id, op_id, timeout=600) -> dict:
 
 
 def run_op(client, nb_id, op, pkgs=()) -> dict:
-    resp = client.post(f"{LAB}/notebooks/{nb_id}/packages/", {"op": op, "packages": list(pkgs)}, format="json")
+    resp = client.post(
+        f"{LAB}/notebooks/{nb_id}/packages/",
+        {"op": op, "packages": list(pkgs)},
+        format="json",
+    )
     assert resp.status_code == 202, resp.json()
     return wait_for(client, nb_id, resp.json()["op_id"])
 
@@ -65,8 +73,14 @@ def test_without_an_index_nothing_can_be_installed(expert, no_index):
     client, _ = expert
     nb = new_notebook(client)
     status = client.get(f"{LAB}/notebooks/{nb['notebook_id']}/packages/").json()
-    assert status["index_configured"] is False and status["environment"]["exists"] is False
-    resp = client.post(f"{LAB}/notebooks/{nb['notebook_id']}/packages/", {"op": "create"}, format="json")
+    assert (
+        status["index_configured"] is False and status["environment"]["exists"] is False
+    )
+    resp = client.post(
+        f"{LAB}/notebooks/{nb['notebook_id']}/packages/",
+        {"op": "create"},
+        format="json",
+    )
     assert resp.status_code == 503 and "MPP_INDEX_URL" in json.dumps(resp.json())
     assert client.get(f"{LAB}/packages/").status_code == 503
 
@@ -80,15 +94,22 @@ def test_pip_starts_without_the_backend_secrets(expert, no_index, monkeypatch):
     env = packages._environment_for(doc, user.id)
     pip_env = env._pip_env()
     assert not [k for k in pip_env if "MONGO" in k or "SECRET" in k or "JWT" in k]
-    assert pip_env["PIP_CONFIG_FILE"] and pip_env["PIP_CACHE_DIR"].startswith(str(Path(settings.PYLAB["ROOT"])))
-    # the environment lives outside the project folder (Files card, project size limit, export)
+    assert pip_env["PIP_CONFIG_FILE"] and pip_env["PIP_CACHE_DIR"].startswith(
+        str(Path(settings.PYLAB["ROOT"]))
+    )
+    # the environment lives outside the project folder (Files card, project size limit,
+    # export)
     project = Path(settings.PYLAB["ROOT"]) / "projects"
     assert not env.env.resolve().is_relative_to(project.resolve())
 
 
 def test_the_default_kernel_cannot_pip_install_into_the_backend(lab_root, jupyter):
     jupyter._write_kernelspec()
-    spec = json.loads((jupyter.home / "share" / "kernels" / KERNEL_NAME / "kernel.json").read_text(encoding="utf-8"))
+    spec = json.loads(
+        (jupyter.home / "share" / "kernels" / KERNEL_NAME / "kernel.json").read_text(
+            encoding="utf-8"
+        )
+    )
     assert spec["env"]["PIP_NO_INDEX"] == "1"
 
 
@@ -100,7 +121,10 @@ def test_project_environment_end_to_end(expert, with_index, jupyter):
     # browse and look up versions on the private index
     page = client.get(f"{LAB}/packages/", {"q": "", "offset": 0, "limit": 5}).json()
     assert page["total"] > 100 and len(page["results"]) == 5
-    assert client.get(f"{LAB}/packages/", {"q": "yaml"}).json()["results"][0]["name"] == "PyYAML"
+    assert (
+        client.get(f"{LAB}/packages/", {"q": "yaml"}).json()["results"][0]["name"]
+        == "PyYAML"
+    )
     assert client.get(f"{LAB}/packages/six/").json()["versions"][0]["version"]
     assert client.get(f"{LAB}/packages/not-on-the-index/").status_code == 400
 
@@ -110,29 +134,53 @@ def test_project_environment_end_to_end(expert, with_index, jupyter):
     rel = packages.svc.project_rel(user.id, "Package study")
     kernel = packages.kernel_name(rel)
     assert jupyter.has_kernelspec(kernel)
-    spec = json.loads((jupyter.home / "share" / "kernels" / kernel / "kernel.json").read_text(encoding="utf-8"))
-    assert spec["argv"][1] == "-I" and spec["argv"][2].endswith("launcher.py")       # same limits as the default
-    assert Path(spec["argv"][0]).resolve().is_relative_to((Path(settings.PYLAB["ROOT"]) / "envs").resolve())
+    spec = json.loads(
+        (jupyter.home / "share" / "kernels" / kernel / "kernel.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    # same limits as the default
+    assert spec["argv"][1] == "-I" and spec["argv"][2].endswith("launcher.py")
+    assert (
+        Path(spec["argv"][0])
+        .resolve()
+        .is_relative_to((Path(settings.PYLAB["ROOT"]) / "envs").resolve())
+    )
     assert "PIP_NO_INDEX" not in spec["env"] and spec["env"]["PYLAB_MEMORY_BYTES"]
 
     installed = run_op(client, nb_id, "install", [{"name": "six", "version": "1.17.0"}])
     assert installed["state"] == "done", installed["log"][-3000:]
-    assert with_index in installed["log"]                                   # the private index only
+    assert with_index in installed["log"]  # the private index only
     status = client.get(f"{LAB}/notebooks/{nb_id}/packages/").json()
-    assert any(p["name"] == "six" and p["version"] == "1.17.0" for p in status["installed"])
+    assert any(
+        p["name"] == "six" and p["version"] == "1.17.0" for p in status["installed"]
+    )
     assert status["environment"]["requirements"] == ["six==1.17.0"]
     project_dir = Path(settings.PYLAB["ROOT"]) / "projects" / rel
-    assert "six==1.17.0 --hash=sha256:" in (project_dir / "requirements.lock").read_text(encoding="utf-8")
+    assert "six==1.17.0 --hash=sha256:" in (
+        project_dir / "requirements.lock"
+    ).read_text(encoding="utf-8")
     assert not (project_dir / "envs").exists()
-    assert collection(AUDIT_LOGS).find_one({"action": "pylab.package.install", "target_id": rel})
-    assert client.post(f"{LAB}/notebooks/{nb_id}/packages/", {"op": "install", "packages": [
-        {"name": "requests", "version": "99.0"}]}, format="json").status_code == 400   # not on the index
+    assert collection(AUDIT_LOGS).find_one(
+        {"action": "pylab.package.install", "target_id": rel}
+    )
+    # not on the index
+    assert (
+        client.post(
+            f"{LAB}/notebooks/{nb_id}/packages/",
+            {"op": "install", "packages": [{"name": "requests", "version": "99.0"}]},
+            format="json",
+        ).status_code
+        == 400
+    )
 
     async def script(ws, opened):
-        where = await execute(ws, "p1", "import sys, six\nprint(sys.prefix)\nprint(six.__version__)")
+        where = await execute(
+            ws, "p1", "import sys, six\nprint(sys.prefix)\nprint(six.__version__)"
+        )
         text = "".join(o.get("text", "") for o in where["outputs"])
         assert "envs" in text and "1.17.0" in text, where
-        isolated = await execute(ws, "p2", "import pandas")                      # not in this environment
+        isolated = await execute(ws, "p2", "import pandas")  # not in this environment
         assert isolated["outputs"][0]["ename"] == "ModuleNotFoundError"
         return True
 

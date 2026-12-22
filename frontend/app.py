@@ -1,7 +1,7 @@
 """Dash application factory and development entry point.
 
-    python -m frontend.app                          # development server
-    gunicorn "frontend.app:create_app().server"     # production (from the project root)
+python -m frontend.app                          # development server
+gunicorn "frontend.app:create_app().server"     # production (from the project root)
 """
 
 from __future__ import annotations
@@ -11,8 +11,13 @@ import sys
 from pathlib import Path
 
 if __name__ == "__main__":
-    # Crystal Toolkit / pymatgen imports take ~10 s (over a minute on a cold start), so say we are alive.
-    print("Starting the frontend (loading Crystal Toolkit and pymatgen, this can take a while)...", flush=True)
+    # Crystal Toolkit / pymatgen imports take ~10 s (over a minute on a cold start), so
+    # say we are alive.
+    print(
+        "Starting the frontend (loading Crystal Toolkit and pymatgen, this can take a"
+        " while)...",
+        flush=True,
+    )
 
 import dash
 from flask import Flask
@@ -74,7 +79,8 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
 
     server = Flask(__name__)
     init_security(server, settings)
-    services.init_user_refresh(server)      # an administrator's role change applies within a minute
+    # an administrator's role change applies within a minute
+    services.init_user_refresh(server)
     init_downloads(server)
     init_lab_ws(server)
 
@@ -84,41 +90,92 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
         use_pages=True,
         pages_folder="",
         assets_folder=str(ASSETS),
-        # Served, but not added to every page: the Python Lab loads Monaco on demand (assets/vendor/monaco).
+        # Served, but not added to every page: the Python Lab loads Monaco on demand
+        # (assets/vendor/monaco).
         assets_path_ignore=["vendor"],
         title="Materials Modeling Platform",
-        suppress_callback_exceptions=True,  # page components exist only on their own page
-        serve_locally=True,                 # no CDN dependency on the head node
+        # page components exist only on their own page
+        suppress_callback_exceptions=True,
+        serve_locally=True,  # no CDN dependency on the head node
     )
     for module, path, title, layout in PAGES:
-        dash.register_page(module, path=path, title=f"{title} · Materials Modeling Platform", name=title,
-                           layout=layout)
-    dash.register_page("calculation_detail", path_template="/calculations/<calculation_id>",
-                       title="Calculation · Materials Modeling Platform", name="Calculation",
-                       layout=calculation_detail.layout)
-    dash.register_page("project_detail", path_template="/projects/<project_id>",
-                       title="Project · Materials Modeling Platform", name="Project", layout=projects.detail_layout)
-    dash.register_page("batch_detail", path_template="/batches/<batch_id>",
-                       title="Batch · Materials Modeling Platform", name="Batch", layout=batches.detail_layout)
-    dash.register_page("workflow_editor", path_template="/workflows/<workflow_id>",
-                       title="Workflow · Materials Modeling Platform", name="Workflow",
-                       layout=workflows.editor_layout)
-    dash.register_page("lab", path="/lab", title="Python Lab · Materials Modeling Platform", name="Python Lab",
-                       layout=lab.layout)
-    dash.register_page("lab_notebook", path_template="/lab/<notebook_id>",
-                       title="Python Lab · Materials Modeling Platform", name="Python Lab", layout=lab.layout)
-    dash.register_page("message_thread", path_template="/messages/<conversation_id>",
-                       title="Conversation · Materials Modeling Platform", name="Conversation",
-                       layout=messages.thread_layout)
-    # Administrator interface (webapp.md 5); the backend enforces the administrator role.
+        dash.register_page(
+            module,
+            path=path,
+            title=f"{title} · Materials Modeling Platform",
+            name=title,
+            layout=layout,
+        )
+    dash.register_page(
+        "calculation_detail",
+        path_template="/calculations/<calculation_id>",
+        title="Calculation · Materials Modeling Platform",
+        name="Calculation",
+        layout=calculation_detail.layout,
+    )
+    dash.register_page(
+        "project_detail",
+        path_template="/projects/<project_id>",
+        title="Project · Materials Modeling Platform",
+        name="Project",
+        layout=projects.detail_layout,
+    )
+    dash.register_page(
+        "batch_detail",
+        path_template="/batches/<batch_id>",
+        title="Batch · Materials Modeling Platform",
+        name="Batch",
+        layout=batches.detail_layout,
+    )
+    dash.register_page(
+        "workflow_editor",
+        path_template="/workflows/<workflow_id>",
+        title="Workflow · Materials Modeling Platform",
+        name="Workflow",
+        layout=workflows.editor_layout,
+    )
+    dash.register_page(
+        "lab",
+        path="/lab",
+        title="Python Lab · Materials Modeling Platform",
+        name="Python Lab",
+        layout=lab.layout,
+    )
+    dash.register_page(
+        "lab_notebook",
+        path_template="/lab/<notebook_id>",
+        title="Python Lab · Materials Modeling Platform",
+        name="Python Lab",
+        layout=lab.layout,
+    )
+    dash.register_page(
+        "message_thread",
+        path_template="/messages/<conversation_id>",
+        title="Conversation · Materials Modeling Platform",
+        name="Conversation",
+        layout=messages.thread_layout,
+    )
+    # Administrator interface (webapp.md 5); the backend enforces the administrator
+    # role.
     for module, path, title, layout in admin_pages.ADMIN_PAGES:
-        dash.register_page(module, path=path, title=f"{title} · Materials Modeling Platform", name=title,
-                           layout=layout)
-    dash.register_page("admin_user_detail", path_template="/admin/users/<user_id>",
-                       title="User · Materials Modeling Platform", name="User", layout=admin_pages.user_detail_layout)
+        dash.register_page(
+            module,
+            path=path,
+            title=f"{title} · Materials Modeling Platform",
+            name=title,
+            layout=layout,
+        )
+    dash.register_page(
+        "admin_user_detail",
+        path_template="/admin/users/<user_id>",
+        title="User · Materials Modeling Platform",
+        name="User",
+        layout=admin_pages.user_detail_layout,
+    )
     app.layout = serve_layout
 
     import frontend.callbacks  # noqa: F401  (registers callbacks)
+
     structure_viewer.install(app)
 
     return app
@@ -136,10 +193,15 @@ def _use_reloader(settings: FrontendSettings) -> bool:
 def main() -> None:
     settings = load_settings()
     app = create_app(settings)
-    # dev_tools_disable_version_check: the debug tools would otherwise call dash-version.plotly.com;
-    # the platform must work without internet access.
-    app.run(host=settings.host, port=settings.port, debug=settings.debug, use_reloader=_use_reloader(settings),
-            dev_tools_disable_version_check=True)
+    # dev_tools_disable_version_check: the debug tools would otherwise call
+    # dash-version.plotly.com; the platform must work without internet access.
+    app.run(
+        host=settings.host,
+        port=settings.port,
+        debug=settings.debug,
+        use_reloader=_use_reloader(settings),
+        dev_tools_disable_version_check=True,
+    )
 
 
 if __name__ == "__main__":

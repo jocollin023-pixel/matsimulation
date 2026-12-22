@@ -1,4 +1,5 @@
-"""Typed environment-variable helpers. Configuration never lives in source code (webapp.md 10)."""
+"""Typed environment-variable helpers. Configuration never lives in source code
+(webapp.md 10)."""
 
 from __future__ import annotations
 
@@ -43,7 +44,9 @@ def env_bool(name: str, default: bool) -> bool:
         return True
     if lowered in _FALSE:
         return False
-    raise ImproperlyConfigured(f"Environment variable {name} must be a boolean, got {value!r}.")
+    raise ImproperlyConfigured(
+        f"Environment variable {name} must be a boolean, got {value!r}."
+    )
 
 
 def env_int(name: str, default: int) -> int:
@@ -53,7 +56,9 @@ def env_int(name: str, default: int) -> int:
     try:
         return int(value)
     except ValueError as exc:
-        raise ImproperlyConfigured(f"Environment variable {name} must be an integer.") from exc
+        raise ImproperlyConfigured(
+            f"Environment variable {name} must be an integer."
+        ) from exc
 
 
 def env_list(name: str, default: list[str]) -> list[str]:

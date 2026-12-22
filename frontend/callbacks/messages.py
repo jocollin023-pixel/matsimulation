@@ -20,32 +20,76 @@ def _person(card: dict | None) -> str:
     return f"{name} ({ROLE_LABEL.get(card.get('role'), card.get('role'))})"
 
 
+def _conversation_item(row: dict) -> dbc.ListGroupItem:
+    unread = row.get("unread")
+    unread_badge = None
+    if unread:
+        unread_badge = dbc.Badge(unread, color="danger", className="ms-2")
+    first_line = html.Div(
+        [
+            html.Span(
+                _person(row.get("with")),
+                className="fw-semibold" if unread else "",
+            ),
+            unread_badge,
+            html.Small(
+                fmt_time(row.get("last_message_at")),
+                className="text-muted float-end",
+            ),
+        ]
+    )
+
+    calculation = None
+    if row.get("calculation_id"):
+        calculation = html.Code(row["calculation_id"], className="me-2")
+    second_line = html.Div(
+        [
+            calculation,
+            html.Small(row.get("preview") or "", className="text-muted"),
+        ]
+    )
+    return dbc.ListGroupItem(
+        [first_line, second_line],
+        href=f"/messages/{row['conversation_id']}",
+        action=True,
+    )
+
+
 def conversation_list(rows: list[dict]):
     if not rows:
         return html.Div("No conversations yet.", className="text-muted small")
-    return dbc.ListGroup([
-        dbc.ListGroupItem([
-            html.Div([html.Span(_person(r.get("with")), className="fw-semibold" if r.get("unread") else ""),
-                      dbc.Badge(r["unread"], color="danger", className="ms-2") if r.get("unread") else None,
-                      html.Small(fmt_time(r.get("last_message_at")), className="text-muted float-end")]),
-            html.Div([html.Code(r["calculation_id"], className="me-2") if r.get("calculation_id") else None,
-                      html.Small(r.get("preview") or "", className="text-muted")]),
-        ], href=f"/messages/{r['conversation_id']}", action=True)
-        for r in rows
-    ], flush=True)
+    items = [_conversation_item(row) for row in rows]
+    return dbc.ListGroup(items, flush=True)
 
 
 def message_list(rows: list[dict]):
     if not rows:
         return html.Div("No messages yet.", className="text-muted small")
-    return html.Div([
-        html.Div([
-            html.Div(m["body"], className="p-2 rounded " + ("bg-primary text-white" if m["mine"] else "bg-light"),
-                     style={"whiteSpace": "pre-wrap", "display": "inline-block", "maxWidth": "80%"}),
-            html.Div(html.Small(fmt_time(m.get("created_at")), className="text-muted")),
-        ], className="mb-2 " + ("text-end" if m["mine"] else "text-start"))
-        for m in rows
-    ])
+    return html.Div(
+        [
+            html.Div(
+                [
+                    html.Div(
+                        m["body"],
+                        className="p-2 rounded "
+                        + ("bg-primary text-white" if m["mine"] else "bg-light"),
+                        style={
+                            "whiteSpace": "pre-wrap",
+                            "display": "inline-block",
+                            "maxWidth": "80%",
+                        },
+                    ),
+                    html.Div(
+                        html.Small(
+                            fmt_time(m.get("created_at")), className="text-muted"
+                        )
+                    ),
+                ],
+                className="mb-2 " + ("text-end" if m["mine"] else "text-start"),
+            )
+            for m in rows
+        ]
+    )
 
 
 def _error(exc: Exception):
@@ -54,7 +98,8 @@ def _error(exc: Exception):
     return alert(error_message(exc))
 
 
-# --- inbox ------------------------------------------------------------------------------------------
+# --- inbox ----------------------------------------------------------------------------
+
 
 @callback(
     Output("msg-inbox-body", "children"),
@@ -95,13 +140,16 @@ def send_new(n, recipient, body, calculation_id):
     if not recipient or not (body or "").strip():
         return alert("Choose a recipient and write a message.", "warning"), no_update
     try:
-        data = session_client().start_conversation(recipient, body, calculation_id=calculation_id)
+        data = session_client().start_conversation(
+            recipient, body, calculation_id=calculation_id
+        )
     except ApiError as exc:
         return _error(exc), no_update
     return None, f"/messages/{data['conversation']['conversation_id']}"
 
 
-# --- conversation -----------------------------------------------------------------------------------
+# --- conversation ---------------------------------------------------------------------
+
 
 @callback(
     Output("msg-thread-header", "children"),
@@ -121,13 +169,31 @@ def load_thread(_n, _version, conversation_id):
     except ApiError as exc:
         return _error(exc), None
     conv = data["conversation"]
-    header = html.Div([
-        html.H4(["Conversation with ", _person(conv.get("with"))], className="mb-1"),
-        html.Div(["About calculation ", dcc.Link(html.Code(conv["calculation_id"]),
-                                                 href=f"/calculations/{conv['calculation_id']}")],
-                 className="small") if conv.get("calculation_id") else None,
-        html.Small("Older messages are not shown." if data.get("has_more") else "", className="text-muted"),
-    ])
+    header = html.Div(
+        [
+            html.H4(
+                ["Conversation with ", _person(conv.get("with"))], className="mb-1"
+            ),
+            (
+                html.Div(
+                    [
+                        "About calculation ",
+                        dcc.Link(
+                            html.Code(conv["calculation_id"]),
+                            href=f"/calculations/{conv['calculation_id']}",
+                        ),
+                    ],
+                    className="small",
+                )
+                if conv.get("calculation_id")
+                else None
+            ),
+            html.Small(
+                "Older messages are not shown." if data.get("has_more") else "",
+                className="text-muted",
+            ),
+        ]
+    )
     return header, message_list(data["results"])
 
 
@@ -153,7 +219,8 @@ def send_reply(n, body, conversation_id, version):
     return None, "", (version or 0) + 1
 
 
-# --- navbar badge -----------------------------------------------------------------------------------
+# --- navbar badge ---------------------------------------------------------------------
+
 
 @callback(
     Output("nav-unread-messages", "children"),

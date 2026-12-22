@@ -61,7 +61,8 @@ def resolve_defaults(schema: list[dict], profile_defaults: dict) -> dict[str, An
 
 
 def _coerce(spec: dict, value: Any) -> Any:
-    """Return the value converted to the spec type, or raise ValueError with a message."""
+    """Return the value converted to the spec type, or raise ValueError with a
+    message."""
     kind = spec["type"]
     if kind == "bool":
         if isinstance(value, bool):
@@ -95,9 +96,11 @@ def _coerce(spec: dict, value: Any) -> Any:
     return value
 
 
-def validate_parameters(schema: list[dict], defaults: dict[str, Any], overrides: dict[str, Any] | None
-                        ) -> ParameterResult:
-    """Merge user overrides onto defaults and validate every value against the schema."""
+def validate_parameters(
+    schema: list[dict], defaults: dict[str, Any], overrides: dict[str, Any] | None
+) -> ParameterResult:
+    """Merge user overrides onto defaults and validate every value against the
+    schema."""
     result = ParameterResult()
     overrides = overrides or {}
     if not isinstance(overrides, dict):
@@ -107,7 +110,11 @@ def validate_parameters(schema: list[dict], defaults: dict[str, Any], overrides:
     by_key = {s["key"]: s for s in schema}
     for key in overrides:
         if key not in by_key:
-            result.errors.append(ParameterError(f"parameters.{key}", "is not a supported parameter for this request"))
+            result.errors.append(
+                ParameterError(
+                    f"parameters.{key}", "is not a supported parameter for this request"
+                )
+            )
 
     for key, spec in by_key.items():
         raw = overrides.get(key, defaults.get(key))
@@ -117,7 +124,9 @@ def validate_parameters(schema: list[dict], defaults: dict[str, Any], overrides:
         try:
             result.values[key] = _coerce(spec, raw)
         except ValueError as exc:
-            result.errors.append(ParameterError(f"parameters.{key}", f"{spec.get('label', key)} {exc}"))
+            result.errors.append(
+                ParameterError(f"parameters.{key}", f"{spec.get('label', key)} {exc}")
+            )
     return result
 
 

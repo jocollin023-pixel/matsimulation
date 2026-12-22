@@ -15,7 +15,9 @@ from backend.engines.registry import get_engine
 
 class HelloTasksView(APIView):
     def post(self, request):
-        handle = get_engine(ENGINE_ID).submit(request.data if isinstance(request.data, dict) else {})
+        handle = get_engine(ENGINE_ID).submit(
+            request.data if isinstance(request.data, dict) else {}
+        )
         return Response({"handle": handle}, status=http.HTTP_201_CREATED)
 
 
@@ -26,5 +28,11 @@ class HelloTaskView(APIView):
             task = engine.status(handle)
         except KeyError:
             raise NotFound("Task not found.") from None
-        return Response({"handle": handle, "state": str(task.state), "error": task.error,
-                         "result": engine.result(handle)})
+        return Response(
+            {
+                "handle": handle,
+                "state": str(task.state),
+                "error": task.error,
+                "result": engine.result(handle),
+            }
+        )

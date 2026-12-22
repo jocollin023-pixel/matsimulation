@@ -8,6 +8,11 @@ calculations on an existing HPC cluster. The specification is in
 To understand the code, start with [docs/project overview/architecture.md](docs/project%20overview/architecture.md): the layers,
 where things are, and the life of a calculation from upload to results.
 
+- **Developer documentation** ([docs/developer/](docs/developer/README.md)): the architecture, a code
+  reference generated from every file, measured resource estimation, and production operations.
+- **User documentation** ([docs/user/](docs/user/)): using the site, DFT background, and the input
+  parameters of each program.
+
 **Status: Phases 1–4 and 6 done, plus Revision Spec v2 ([next.md](next.md)).** Phase 5 (credits and
 subscriptions) has not been started.
 
@@ -21,12 +26,12 @@ subscriptions) has not been started.
     - a Results browser with search and JSON/CIF/CSV export
     - import by ID from the external materials database
     - batch calculations
-    - Quantum ESPRESSO through QEpy
+    - Quantum ESPRESSO (pw.x and its post-processing programs)
   - D: custom workflows built from hand-edited QE/VASP inputs, versioned, shareable and runnable
   - E: a Tools page with a structure editor (composition, supercells, defects, export) and a
     band/DOS/phonon plotter for stored results or uploaded JSON
   - Needs the cluster before production:
-    - the QEpy calls (`backend/engines/workflow/adapters/qe/qepy_runner.py`) and the custom-step
+    - the pw.x runner (`backend/engines/workflow/adapters/qe/pw_runner.py`) and the custom-step
       runners have not been run against real QE or VASP here (tests replace them); follow the
       smoke test in [HPC-environment.md](HPC-environment.md)
     - the materials-database contract must be implemented by the database project
@@ -127,8 +132,11 @@ python3.12 -m venv .venv-frontend
 cp .env.example .env   # then edit it
 ```
 
-Ubuntu (22.04/24.04 LTS) is the main platform: the step-by-step installation, from system packages to
-systemd and nginx with HTTPS, is in [docs/ubuntu-setup.md](docs/ubuntu-setup.md). Windows is supported for
+Ubuntu (22.04/24.04 LTS) is the main platform. A production installation is one script:
+[docs/setup-single-node.md](docs/setup-single-node.md) for one machine (server and Slurm node at once), or
+[docs/setup-cluster.md](docs/setup-cluster.md) for a head node with compute nodes and a shared folder. The
+step-by-step manual installation, from system packages to systemd and nginx with HTTPS, is in
+[docs/ubuntu-setup.md](docs/ubuntu-setup.md). Windows is supported for
 development and for running the backend off-cluster ([docs/windows-backend.md](docs/windows-backend.md)).
 A cluster without a scheduler gets Slurm from [docs/slurm-head-node.md](docs/slurm-head-node.md) and
 [docs/slurm-client-node.md](docs/slurm-client-node.md).
@@ -251,9 +259,13 @@ uses Dash 3.x (webapp.md 2.4). The first start takes longer while it is imported
 
 ## Run (production, head node)
 
-To connect the platform to the HPC cluster (jobflow-remote project, Runner, SLURM, program
-setup), follow [docs/hpc-connection.md](docs/hpc-connection.md). The configuration templates are in
-[deploy/](deploy/README.md). Collect the values listed in
+`scripts/setup/setup_single_node.sh` and `scripts/setup/setup_cluster.sh` install everything
+([docs/setup-single-node.md](docs/setup-single-node.md), [docs/setup-cluster.md](docs/setup-cluster.md)).
+All site values live in `site/site.conf`; `scripts/setup/configure.py` generates the jobflow-remote
+project, the program environments and the services from it, and `scripts/setup/prepare_data.py` puts the
+pseudopotentials and basis sets into `data/` ([docs/programs-and-data.md](docs/programs-and-data.md)).
+How the connection works (jobflow-remote project, Runner, SLURM) is in
+[docs/hpc-connection.md](docs/hpc-connection.md); the templates are in [deploy/](deploy/README.md). Collect the values listed in
 [docs/project overview/deployment-variables.md](docs/project%20overview/deployment-variables.md), then run
 `scripts/deploy/check_head_node.py` on the head node until it reports no failures.
 
@@ -265,9 +277,12 @@ Run both services from the project root, behind the site-approved HTTPS reverse
 proxy. Set `APP_ENV=production` and provide the required secrets.
 
 ```bash
-.venv-backend/bin/gunicorn backend.config.wsgi:application -b 127.0.0.1:8000 -w 3 --timeout 60
-.venv-frontend/bin/gunicorn "frontend.app:create_app().server" -b 127.0.0.1:8050 -w 2 --timeout 60
+.venv-backend/bin/gunicorn -c deploy/gunicorn/backend.conf.py backend.config.wsgi:application
+.venv-frontend/bin/gunicorn -c deploy/gunicorn/frontend.conf.py frontend.wsgi:application
 ```
+
+The setup scripts install these as systemd user services. Worker counts and threads are sized from the
+machine; see [docs/developer/production-operations.md](docs/developer/production-operations.md).
 
 Production refuses to start unless:
 - `DJANGO_SECRET_KEY`, `JWT_SIGNING_KEY` and `MONGODB_URI` are set

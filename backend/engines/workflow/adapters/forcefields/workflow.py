@@ -1,4 +1,5 @@
-"""Build atomate2 ML force field flows from planned stages (verified against atomate2 0.1.7).
+"""Build atomate2 ML force field flows from planned stages (verified against atomate2
+0.1.7).
 
 | stage               | atomate2                                                           |
 |---------------------|--------------------------------------------------------------------|
@@ -18,7 +19,11 @@ from __future__ import annotations
 
 import warnings
 
-from backend.engines.workflow.adapters.base import BuiltWorkflow, CalculationRequest, WorkflowParts
+from backend.engines.workflow.adapters.base import (
+    BuiltWorkflow,
+    CalculationRequest,
+    WorkflowParts,
+)
 
 PHONON_DISPLACEMENT_JOB = "phonon static"
 ELASTIC_DEFORMATION_JOB = "elastic relax"
@@ -26,25 +31,44 @@ EOS_POINTS = 6
 DEFAULT_MODEL = "MACE-MP-0"
 
 
-def build_forcefield_flow(request: CalculationRequest, stage_keys: list[str], structure, name: str) -> BuiltWorkflow:
+def build_forcefield_flow(
+    request: CalculationRequest, stage_keys: list[str], structure, name: str
+) -> BuiltWorkflow:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        from atomate2.forcefields.jobs import ForceFieldRelaxMaker, ForceFieldStaticMaker
+        from atomate2.forcefields.jobs import (
+            ForceFieldRelaxMaker,
+            ForceFieldStaticMaker,
+        )
 
     params = request.parameters
-    model = (request.method.get("program_settings") or {}).get("force_field_name", DEFAULT_MODEL)
+    model = (request.method.get("program_settings") or {}).get(
+        "force_field_name", DEFAULT_MODEL
+    )
     relax_kwargs = {"fmax": params["relax_fmax"]}
     stages = set(stage_keys)
     parts = WorkflowParts()
 
     def fixed_cell_relax(job_name: str):
-        return ForceFieldRelaxMaker(name=job_name, force_field_name=model, relax_cell=False,
-                                    steps=params["relax_steps"], relax_kwargs=relax_kwargs)
+        return ForceFieldRelaxMaker(
+            name=job_name,
+            force_field_name=model,
+            relax_cell=False,
+            steps=params["relax_steps"],
+            relax_kwargs=relax_kwargs,
+        )
 
     current = structure
     if "relax" in stages:
-        relax = parts.add(ForceFieldRelaxMaker(force_field_name=model, relax_cell=True, steps=params["relax_steps"],
-                                               relax_kwargs=relax_kwargs).make(structure), "relax")
+        relax = parts.add(
+            ForceFieldRelaxMaker(
+                force_field_name=model,
+                relax_cell=True,
+                steps=params["relax_steps"],
+                relax_kwargs=relax_kwargs,
+            ).make(structure),
+            "relax",
+        )
         current = relax.output.structure
 
     if "static" in stages:
@@ -55,26 +79,39 @@ def build_forcefield_flow(request: CalculationRequest, stage_keys: list[str], st
             warnings.simplefilter("ignore")
             from atomate2.forcefields.flows.phonons import PhononMaker
         phonon_flow = PhononMaker(
-            min_length=params["phonon_min_length"], displacement=params["phonon_displacement"],
-            bulk_relax_maker=None, static_energy_maker=None, born_maker=None,
-            phonon_displacement_maker=ForceFieldStaticMaker(name=PHONON_DISPLACEMENT_JOB, force_field_name=model),
+            min_length=params["phonon_min_length"],
+            displacement=params["phonon_displacement"],
+            bulk_relax_maker=None,
+            static_energy_maker=None,
+            born_maker=None,
+            phonon_displacement_maker=ForceFieldStaticMaker(
+                name=PHONON_DISPLACEMENT_JOB, force_field_name=model
+            ),
         ).make(current)
         parts.jobs.append(phonon_flow)
         for job in phonon_flow.jobs:
-            parts.job_stages[job.uuid] = ("phonon_analysis" if job.name == "generate_frequencies_eigenvectors"
-                                          else "phonon_displacement")
+            parts.job_stages[job.uuid] = (
+                "phonon_analysis"
+                if job.name == "generate_frequencies_eigenvectors"
+                else "phonon_displacement"
+            )
         parts.dynamic_filters["phonon_displacement"] = PHONON_DISPLACEMENT_JOB
 
     if "elastic_deformation" in stages:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             from atomate2.forcefields.flows.elastic import ElasticMaker
-        elastic_flow = ElasticMaker(bulk_relax_maker=None,
-                                    elastic_relax_maker=fixed_cell_relax(ELASTIC_DEFORMATION_JOB)).make(current)
+        elastic_flow = ElasticMaker(
+            bulk_relax_maker=None,
+            elastic_relax_maker=fixed_cell_relax(ELASTIC_DEFORMATION_JOB),
+        ).make(current)
         parts.jobs.append(elastic_flow)
         for job in elastic_flow.jobs:
-            parts.job_stages[job.uuid] = ("elastic_analysis" if job.name == "fit_elastic_tensor"
-                                          else "elastic_deformation")
+            parts.job_stages[job.uuid] = (
+                "elastic_analysis"
+                if job.name == "fit_elastic_tensor"
+                else "elastic_deformation"
+            )
         parts.dynamic_filters["elastic_deformation"] = ELASTIC_DEFORMATION_JOB
 
     if "eos_deformation" in stages:
@@ -84,9 +121,13 @@ def build_forcefield_flow(request: CalculationRequest, stage_keys: list[str], st
 
             from backend.engines.workflow.adapters.staged import assign_eos_jobs
         strain = params.get("eos_max_strain", 0.05)
-        eos_flow = ForceFieldEosMaker(initial_relax_maker=None, eos_relax_maker=fixed_cell_relax("eos relax"),
-                                      static_maker=None, linear_strain=(-strain, strain),
-                                      number_of_frames=EOS_POINTS).make(current)
+        eos_flow = ForceFieldEosMaker(
+            initial_relax_maker=None,
+            eos_relax_maker=fixed_cell_relax("eos relax"),
+            static_maker=None,
+            linear_strain=(-strain, strain),
+            number_of_frames=EOS_POINTS,
+        ).make(current)
         parts.jobs.append(eos_flow)
         assign_eos_jobs(eos_flow, parts.job_stages, parts.compute_jobs)
 

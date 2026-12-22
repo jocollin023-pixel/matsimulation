@@ -1,7 +1,7 @@
 """Engine registry (no Django imports).
 
-Engines are registered as zero-argument factories, so nothing connects to a back-end until
-a service asks for it. ``override_engine`` replaces one engine in tests.
+Engines are registered as zero-argument factories, so nothing connects to a back-end
+until a service asks for it. ``override_engine`` replaces one engine in tests.
 """
 
 from __future__ import annotations
@@ -21,7 +21,9 @@ class UnknownEngine(KeyError):
     pass
 
 
-def register_engine(engine_id: str, factory: Callable[[], Engine], *, replace: bool = False) -> None:
+def register_engine(
+    engine_id: str, factory: Callable[[], Engine], *, replace: bool = False
+) -> None:
     with _lock:
         if engine_id in _factories and not replace:
             raise ValueError(f"Engine {engine_id!r} is already registered.")

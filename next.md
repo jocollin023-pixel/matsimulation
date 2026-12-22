@@ -95,13 +95,13 @@ running user Python code, others not yet defined), so generalize the flow:
 - UI: "Import by ID" (single or a list) → preview the structure → use in a calculation or a batch.
 - [NEEDS INPUT: API spec of the database project — endpoint paths, auth, response format.]
 
-### C5. Quantum ESPRESSO via QEpy
+### C5. Quantum ESPRESSO (done: pw.x as a program, QEpy dropped)
 - Add a QE adapter at `backend/workflow_engine/adapters/qe/` (`adapter.py`, `catalog.py`,
-  `workflow.py`), following the existing adapters. Use QEpy
-  (https://github.com/Quantum-MultiScale/QEpy) to drive pw.x from jobflow jobs.
+  `workflow.py`), following the existing adapters. Run pw.x
+  as a program from jobflow jobs (`pw_runner.py`).
 - Initial scope: relax, static (SCF), band structure, DOS.
 - Pseudopotential library config and worker requirements go in `requirements/worker*`. Document the
-  build of QE+QEpy on the cluster in `HPC-environment.md`.
+  build of QE on the cluster in `HPC-environment.md`.
 
 ---
 

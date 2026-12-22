@@ -21,7 +21,9 @@ load_dotenv(ROOT_DIR / ".env", override=False)
 
 APP_ENV = env_str("APP_ENV", "development")
 if APP_ENV not in {"development", "testing", "production"}:
-    raise ImproperlyConfigured("APP_ENV must be one of: development, testing, production.")
+    raise ImproperlyConfigured(
+        "APP_ENV must be one of: development, testing, production."
+    )
 IS_PRODUCTION = APP_ENV == "production"
 IS_TESTING = APP_ENV == "testing"
 
@@ -39,7 +41,9 @@ ALLOWED_HOSTS = env_list(
 )
 
 INSTALLED_APPS = [
-    "daphne",            # first: `manage.py runserver` then serves HTTP and the Python Lab's WebSockets (ASGI)
+    # first: `manage.py runserver` then serves HTTP and the Python Lab's WebSockets
+    # (ASGI)
+    "daphne",
     "channels",
     "rest_framework",
     "backend.apps.authentication",
@@ -53,7 +57,7 @@ INSTALLED_APPS = [
     "backend.apps.administration",
     "backend.apps.messaging",
     "backend.apps.workflows_custom",
-    "backend.apps.labhub",          # management command migrate_pylab
+    "backend.apps.labhub",  # management command migrate_pylab
 ]
 
 MIDDLEWARE = [
@@ -76,7 +80,9 @@ USE_TZ = True
 
 # --- MongoDB -----------------------------------------------------------------
 MONGODB = {
-    "URI": env_str("MONGODB_URI", REQUIRED if IS_PRODUCTION else "mongodb://localhost:27017"),
+    "URI": env_str(
+        "MONGODB_URI", REQUIRED if IS_PRODUCTION else "mongodb://localhost:27017"
+    ),
     "APP_DB": env_str("MONGODB_APP_DB", "materials_platform"),
     "COLLECTION_PREFIX": env_str("MONGODB_COLLECTION_PREFIX", "app_"),
     "SERVER_SELECTION_TIMEOUT_MS": env_int("MONGODB_SERVER_SELECTION_TIMEOUT_MS", 5000),
@@ -110,7 +116,11 @@ APP_AUTH = {
 JWT = {
     "SIGNING_KEY": env_str(
         "JWT_SIGNING_KEY",
-        REQUIRED if IS_PRODUCTION else "insecure-development-jwt-signing-key-change-me-0123456789",
+        (
+            REQUIRED
+            if IS_PRODUCTION
+            else "insecure-development-jwt-signing-key-change-me-0123456789"
+        ),
     ),
     "ALGORITHM": "HS256",
     "ISSUER": env_str("JWT_ISSUER", "materials-platform"),
@@ -119,7 +129,8 @@ JWT = {
     # Absolute session lifetime: refreshing never extends it beyond this.
     "REFRESH_TTL_HOURS": env_int("JWT_REFRESH_TTL_HOURS", 12),
     "LEEWAY_SECONDS": env_int("JWT_LEEWAY_SECONDS", 30),
-    # Parallel requests may refresh with the same token; accept the just-replaced one this long.
+    # Parallel requests may refresh with the same token; accept the just-replaced one
+    # this long.
     "REFRESH_REUSE_GRACE_SECONDS": env_int("JWT_REFRESH_REUSE_GRACE_SECONDS", 30),
 }
 if len(JWT["SIGNING_KEY"].encode()) < 32:
@@ -131,13 +142,15 @@ if IS_PRODUCTION and JWT["SIGNING_KEY"] == SECRET_KEY:
 MATERIALS = {
     "MAX_UPLOAD_BYTES": env_int("MATERIALS_MAX_UPLOAD_BYTES", 2 * 1024 * 1024),
     "MAX_SITES": env_int("MATERIALS_MAX_SITES", 500),
-    "MIN_INTERATOMIC_DISTANCE": float(env_str("MATERIALS_MIN_INTERATOMIC_DISTANCE", "0.5")),
+    "MIN_INTERATOMIC_DISTANCE": float(
+        env_str("MATERIALS_MIN_INTERATOMIC_DISTANCE", "0.5")
+    ),
     "SYMPREC": float(env_str("MATERIALS_SYMPREC", "0.1")),
 }
 
-# --- External materials database (next.md C4, docs/project overview/integration-contracts.md) ------
+# --- External materials database (next.md C4, docs/project overview/integration-contracts.md) ---
 MATERIALS_DB = {
-    "URL": env_str("MATERIALS_DB_URL", ""),           # empty: import by ID is switched off
+    "URL": env_str("MATERIALS_DB_URL", ""),  # empty: import by ID is switched off
     "API_KEY": env_str("MATERIALS_DB_API_KEY", ""),
     "TIMEOUT_SECONDS": float(env_str("MATERIALS_DB_TIMEOUT", "10")),
     "VERIFY_TLS": env_bool("MATERIALS_DB_VERIFY_TLS", True),
@@ -155,17 +168,20 @@ CATALOG = {
 # Application policy only; SLURM enforces the real limits. Cluster monitoring
 # (webapp.md 2.5) will later report the actual node sizes.
 CLUSTER_LIMITS = {
-    "CORES_PER_NODE": env_int("CLUSTER_CORES_PER_NODE", 16),        # 8 nodes x 16 cores x 32 GB
+    # 8 nodes x 16 cores x 32 GB
+    "CORES_PER_NODE": env_int("CLUSTER_CORES_PER_NODE", 16),
     "MAX_NODES": env_int("CLUSTER_MAX_NODES", 8),
     "MAX_CONCURRENT_JOBS": env_int("CLUSTER_MAX_CONCURRENT_JOBS", 8),
     "MAX_WALLTIME_HOURS": float(env_str("CLUSTER_MAX_WALLTIME_HOURS", "48")),
-    "SINGLE_NODE_WALLTIME_HOURS": float(env_str("CLUSTER_SINGLE_NODE_WALLTIME_HOURS", "12")),
+    "SINGLE_NODE_WALLTIME_HOURS": float(
+        env_str("CLUSTER_SINGLE_NODE_WALLTIME_HOURS", "12")
+    ),
 }
 
 # --- Workflow execution via jobflow-remote (webapp.md 2.3, 3.3) ----------------
-# The project file is generated and maintained on the HPC head node (`jf project generate`).
-# jobflow-remote reads JFREMOTE_* variables when it is imported, so they are set here,
-# before any import of jobflow_remote.
+# The project file is generated and maintained on the HPC head node (`jf project
+# generate`). jobflow-remote reads JFREMOTE_* variables when it is imported, so they are
+# set here, before any import of jobflow_remote.
 JOBFLOW_REMOTE = {
     "PROJECT": env_str("JOBFLOW_REMOTE_PROJECT", ""),
     "PROJECTS_FOLDER": env_str("JOBFLOW_REMOTE_PROJECTS_FOLDER", ""),
@@ -174,24 +190,32 @@ JOBFLOW_REMOTE = {
     "STATUS_SYNC_MIN_INTERVAL_SECONDS": env_int("STATUS_SYNC_MIN_INTERVAL_SECONDS", 30),
     "SUBMISSION_STALE_SECONDS": env_int("SUBMISSION_STALE_SECONDS", 120),
     "RECONCILE_BATCH_SIZE": env_int("RECONCILE_BATCH_SIZE", 50),
-    # Development only: allow submitting properties that are not validated on the cluster yet.
-    "ALLOW_UNVALIDATED_SUBMISSION": env_bool("ALLOW_UNVALIDATED_SUBMISSION", not IS_PRODUCTION),
+    # Development only: allow submitting properties that are not validated on the
+    # cluster yet.
+    "ALLOW_UNVALIDATED_SUBMISSION": env_bool(
+        "ALLOW_UNVALIDATED_SUBMISSION", not IS_PRODUCTION
+    ),
 }
 # --- Results and job files (webapp.md 4.4, 4.5) -----------------------------------
 RESULTS = {
-    # Job files are read only below these directories. Empty: the work_dir of every worker in
-    # the jobflow-remote project. Run directories elsewhere are never listed.
+    # Job files are read only below these directories. Empty: the work_dir of every
+    # worker in the jobflow-remote project. Run directories elsewhere are never listed.
     "FILE_ROOTS": env_list("RESULTS_FILE_ROOTS", []),
-    # Never listed or downloadable (licensed or sensitive). Shell-style patterns, case-insensitive.
-    "FILE_DENY_PATTERNS": env_list("RESULTS_FILE_DENY_PATTERNS", ["POTCAR*", "*.pem", "*.key", ".ssh*",
-                                                                 "*credentials*"]),
+    # Never listed or downloadable (licensed or sensitive). Shell-style patterns,
+    # case-insensitive.
+    "FILE_DENY_PATTERNS": env_list(
+        "RESULTS_FILE_DENY_PATTERNS",
+        ["POTCAR*", "*.pem", "*.key", ".ssh*", "*credentials*"],
+    ),
     "MAX_FILES_PER_JOB": env_int("RESULTS_MAX_FILES_PER_JOB", 500),
     "MAX_LIST_DEPTH": env_int("RESULTS_MAX_LIST_DEPTH", 3),
-    "MAX_DOWNLOAD_BYTES": env_int("RESULTS_MAX_DOWNLOAD_BYTES", 2 * 1024 ** 3),
+    "MAX_DOWNLOAD_BYTES": env_int("RESULTS_MAX_DOWNLOAD_BYTES", 2 * 1024**3),
 }
 
 if IS_PRODUCTION and JOBFLOW_REMOTE["ALLOW_UNVALIDATED_SUBMISSION"]:
-    raise ImproperlyConfigured("ALLOW_UNVALIDATED_SUBMISSION must be false in production.")
+    raise ImproperlyConfigured(
+        "ALLOW_UNVALIDATED_SUBMISSION must be false in production."
+    )
 if JOBFLOW_REMOTE["PROJECTS_FOLDER"]:
     os.environ.setdefault("JFREMOTE_PROJECTS_FOLDER", JOBFLOW_REMOTE["PROJECTS_FOLDER"])
 if JOBFLOW_REMOTE["PROJECT"]:
@@ -211,7 +235,7 @@ FEATURES = {
     "CREDITS_ENABLED": env_bool("FEATURE_CREDITS_ENABLED", False),
 }
 
-# --- Pluggable services (backend/services, docs/project overview/adding-a-service.md) ----------
+# --- Pluggable services (backend/services, docs/project overview/adding-a-service.md) ---
 # Each entry is a dotted path to a ServiceDescriptor. Order = navigation order on ties.
 PLATFORM_SERVICES = [
     "backend.apps.calculations.service.SERVICE",
@@ -224,10 +248,11 @@ PLATFORM_SERVICES = [
 ]
 
 # --- Python Lab (backend/apps/pylab; engine: backend/engines/jupyter) --------------
-# Notebooks are .ipynb files of a Jupyter Server on this host, run by IPython kernels. PYLAB_ROOT holds
-# the projects (notebooks + data), the server's private configuration and its registry; it must be
-# shared by all backend processes (one machine). Without PYLAB_JUPYTER_URL the backend starts and
-# manages the server itself; with it, it uses a server started elsewhere (same root, token required).
+# Notebooks are .ipynb files of a Jupyter Server on this host, run by IPython kernels.
+# PYLAB_ROOT holds the projects (notebooks + data), the server's private configuration
+# and its registry; it must be shared by all backend processes (one machine). Without
+# PYLAB_JUPYTER_URL the backend starts and manages the server itself; with it, it uses a
+# server started elsewhere (same root, token required).
 PYLAB = {
     "ROOT": env_str("PYLAB_ROOT", str(ROOT_DIR / "var" / "pylab")),
     "JUPYTER_URL": env_str("PYLAB_JUPYTER_URL", ""),
@@ -238,15 +263,18 @@ PYLAB = {
     "CPUS": int(env_str("PYLAB_CPUS", "2")),
     "MAX_UPLOAD_MB": int(env_str("PYLAB_MAX_UPLOAD_MB", "20")),
     "MAX_PROJECT_MB": int(env_str("PYLAB_MAX_PROJECT_MB", "500")),
-    # Package Manager: one environment per project under <ROOT>/envs, packages only from MPP_INDEX_URL.
-    # BASE_PYTHON: the interpreter the environments are made from (default: the backend's own Python 3.12).
+    # Package Manager: one environment per project under <ROOT>/envs, packages only from
+    # MPP_INDEX_URL. BASE_PYTHON: the interpreter the environments are made from
+    # (default: the backend's own Python 3.12).
     "BASE_PYTHON": env_str("PYLAB_BASE_PYTHON", ""),
     "MAX_ENV_MB": int(env_str("PYLAB_MAX_ENV_MB", "3072")),
     "PACKAGE_TIMEOUT_SECONDS": int(env_str("PYLAB_PACKAGE_TIMEOUT_SECONDS", "1200")),
 }
-# --- JupyterLab on the cluster (backend/apps/labhub, jupyter/hub; docs/project overview/lab-operations.md) ----------
-# The hub (JupyterHub + BatchSpawner) signs its calls to the platform with LAB_HUB_SECRET (HMAC-SHA256, at least
-# 32 characters; LAB_HUB_SECRET_PREVIOUS is still accepted during a rotation). Without LAB_HUB_URL and the secret
+# --- JupyterLab on the cluster (backend/apps/labhub, jupyter/hub; docs/project overview/lab-operations.md) ---
+# The hub (JupyterHub + BatchSpawner) signs its calls to the platform with
+# LAB_HUB_SECRET (HMAC-SHA256, at least
+# 32 characters; LAB_HUB_SECRET_PREVIOUS is still accepted during a rotation). Without
+# LAB_HUB_URL and the secret
 # the lab is "not configured" and every lab endpoint says so.
 LAB = {
     "HUB_URL": env_str("LAB_HUB_URL", "").rstrip("/"),
@@ -255,15 +283,18 @@ LAB = {
     "SIGNATURE_MAX_SKEW_SECONDS": env_int("LAB_SIGNATURE_MAX_SKEW_SECONDS", 60),
     "TICKET_TTL_SECONDS": env_int("LAB_TICKET_TTL_SECONDS", 60),
     "TOKEN_TTL_HOURS": env_int("LAB_TOKEN_TTL_HOURS", 12),
-    # Disabling a platform user also locks their Unix account (no SSH login, no new jobs).
+    # Disabling a platform user also locks their Unix account (no SSH login, no new
+    # jobs).
     "LOCK_ON_DISABLE": env_bool("LAB_LOCK_ON_DISABLE", True),
-    # The private PyPI's simple index (the existing http.server + mpp_simple_index.py), e.g.
-    # http://pypi-host:8080/simple/. JupyterLab sessions install packages only from it.
+    # The private PyPI's simple index (the existing http.server + mpp_simple_index.py),
+    # e.g. http://pypi-host:8080/simple/. JupyterLab sessions install packages only from
+    # it.
     "INDEX_URL": env_str("MPP_INDEX_URL", ""),
 }
-# Unix accounts are created by the platform in the site's LDAP directory (OpenLDAP / 389-DS), bound as the one
-# service account the administrators created. UIDs/GIDs come from LAB_LDAP_UID_MIN..MAX, a range reserved for
-# platform-created accounts (docs/project overview/deployment-variables.md, LD1-LD7).
+# Unix accounts are created by the platform in the site's LDAP directory (OpenLDAP /
+# 389-DS), bound as the one service account the administrators created. UIDs/GIDs come
+# from LAB_LDAP_UID_MIN..MAX, a range reserved for platform-created accounts
+# (docs/project overview/deployment-variables.md, LD1-LD7).
 LAB_LDAP = {
     "URI": env_str("LAB_LDAP_URI", ""),
     "BIND_DN": env_str("LAB_LDAP_BIND_DN", ""),
@@ -295,7 +326,8 @@ REST_FRAMEWORK = {
     "UNAUTHENTICATED_TOKEN": None,
     "DEFAULT_AUTHENTICATION_CLASSES": [
         "backend.apps.authentication.authentication.JWTAuthentication",
-        # Scoped service tokens of the users' JupyterLab servers; allowed only on an allow-list of paths.
+        # Scoped service tokens of the users' JupyterLab servers; allowed only on an
+        # allow-list of paths.
         "backend.apps.labhub.tokens.MppTokenAuthentication",
     ],
     "DEFAULT_PERMISSION_CLASSES": ["backend.common.permissions.IsAuthenticatedUser"],
@@ -336,7 +368,11 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = env_int("API_MAX_REQUEST_BYTES", 4 * 1024 * 1024)
 LOGGING = {
     "version": 1,
     "disable_existing_loggers": False,
-    "formatters": {"standard": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "standard"}},
+    "formatters": {
+        "standard": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}
+    },
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "standard"}
+    },
     "root": {"handlers": ["console"], "level": env_str("LOG_LEVEL", "INFO")},
 }

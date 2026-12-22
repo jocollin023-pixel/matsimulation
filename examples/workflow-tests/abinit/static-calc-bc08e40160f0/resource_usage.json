@@ -1,0 +1,100 @@
+[
+ {
+  "calculation_id": "calc-bc08e40160f0",
+  "core_hours": 0.140889,
+  "cpu_efficiency": 0.644,
+  "features": {
+   "calcs": 1.0,
+   "cutoff": 30.0,
+   "elements": 1,
+   "kpoints": 250,
+   "sites": 2,
+   "spin": true
+  },
+  "finished_at": "2026-12-22 10:56:20.569000+00:00",
+  "job_index": 1,
+  "job_name": "relax",
+  "job_uuid": "a8b3e255-dde3-4244-8fc1-2c15f46ea781",
+  "key": "a8b3e255-dde3-4244-8fc1-2c15f46ea781:1@2026-12-22T10:56:20",
+  "kind": "standard",
+  "measured": {
+   "cores": 8,
+   "cpu_s": 326.6,
+   "elapsed_s": 63.4,
+   "nodes": 1,
+   "ntasks": 8,
+   "peak_memory_mb": 959.6,
+   "source": "cgroup2"
+  },
+  "method_id": "pbe",
+  "owner_id": "6b21c7bbb8fa8ee8b40e924b",
+  "profile_id": "quick",
+  "program_id": "abinit",
+  "properties": [
+   "static"
+  ],
+  "recorded_at": "2026-12-22 11:25:00.366000+00:00",
+  "requested": {
+   "cores": 8,
+   "estimate_basis": "default",
+   "estimated_core_hours": 0.8119,
+   "nodes": 1,
+   "walltime_hours": 0.25
+  },
+  "role": "compute",
+  "slurm_job_id": "31",
+  "stage": "relax",
+  "started_at": "2026-12-22 10:55:19.792000+00:00",
+  "state": "COMPLETED",
+  "test": true
+ },
+ {
+  "calculation_id": "calc-bc08e40160f0",
+  "core_hours": 0.149333,
+  "cpu_efficiency": 0.449,
+  "features": {
+   "calcs": 1.0,
+   "cutoff": 30.0,
+   "elements": 1,
+   "kpoints": 250,
+   "sites": 2,
+   "spin": true
+  },
+  "finished_at": "2026-12-22 10:59:24.730000+00:00",
+  "job_index": 1,
+  "job_name": "static",
+  "job_uuid": "7ef7352e-ae92-47ed-a69f-9b452e81ad66",
+  "key": "7ef7352e-ae92-47ed-a69f-9b452e81ad66:1@2026-12-22T10:59:24",
+  "kind": "standard",
+  "measured": {
+   "cores": 8,
+   "cpu_s": 241.6,
+   "elapsed_s": 67.2,
+   "nodes": 1,
+   "ntasks": 8,
+   "peak_memory_mb": 837.4,
+   "source": "cgroup2"
+  },
+  "method_id": "pbe",
+  "owner_id": "6b21c7bbb8fa8ee8b40e924b",
+  "profile_id": "quick",
+  "program_id": "abinit",
+  "properties": [
+   "static"
+  ],
+  "recorded_at": "2026-12-22 11:25:00.367000+00:00",
+  "requested": {
+   "cores": 8,
+   "estimate_basis": "default",
+   "estimated_core_hours": 0.1949,
+   "nodes": 1,
+   "walltime_hours": 0.25
+  },
+  "role": "compute",
+  "slurm_job_id": "32",
+  "stage": "static",
+  "started_at": "2026-12-22 10:58:22.636000+00:00",
+  "state": "COMPLETED",
+  "test": true
+ }
+]

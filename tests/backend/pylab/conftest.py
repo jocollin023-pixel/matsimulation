@@ -1,4 +1,5 @@
-"""Fixtures of the Python Lab tests: one real Jupyter Server per module and an expert user."""
+"""Fixtures of the Python Lab tests: one real Jupyter Server per module and an expert
+user."""
 
 import pytest
 from django.conf import settings
@@ -19,7 +20,11 @@ def jupyter(tmp_path_factory):
 
 @pytest.fixture
 def lab_root(jupyter, monkeypatch):
-    monkeypatch.setattr(settings, "PYLAB", {**settings.PYLAB, "ROOT": str(jupyter.root), "MAX_UPLOAD_MB": 1})
+    monkeypatch.setattr(
+        settings,
+        "PYLAB",
+        {**settings.PYLAB, "ROOT": str(jupyter.root), "MAX_UPLOAD_MB": 1},
+    )
     override_engine(ENGINE_ID, jupyter)
     yield jupyter.root
     override_engine(ENGINE_ID, None)

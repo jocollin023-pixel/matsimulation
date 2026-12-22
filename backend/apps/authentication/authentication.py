@@ -1,4 +1,5 @@
-"""DRF authentication with JWT access tokens bound to MongoDB sessions (webapp.md 2.2)."""
+"""DRF authentication with JWT access tokens bound to MongoDB sessions (webapp.md
+2.2)."""
 
 from __future__ import annotations
 
@@ -32,7 +33,9 @@ class JWTAuthentication(BaseAuthentication):
             token = parts[1].decode("ascii")
             claims = JWTService().verify_access(token)
         except (UnicodeDecodeError, TokenError) as exc:
-            raise AuthenticationFailed(str(exc) if isinstance(exc, TokenError) else "Invalid token.") from exc
+            raise AuthenticationFailed(
+                str(exc) if isinstance(exc, TokenError) else "Invalid token."
+            ) from exc
 
         user = UserRepository().get_by_id(claims["sub"])
         if user is None or not user.is_active:

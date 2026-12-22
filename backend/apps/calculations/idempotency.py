@@ -22,19 +22,31 @@ TTL = timedelta(days=7)
 
 
 def request_hash(normalized_request: dict) -> str:
-    return hashlib.sha256(json.dumps(normalized_request, sort_keys=True, default=str).encode()).hexdigest()
+    return hashlib.sha256(
+        json.dumps(normalized_request, sort_keys=True, default=str).encode()
+    ).hexdigest()
 
 
 class IdempotencyRepository:
     def __init__(self) -> None:
         self.col = collection(IDEMPOTENCY_KEYS)
 
-    def reserve(self, user_id: str, key: str, req_hash: str, calculation_id: str) -> dict | None:
+    def reserve(
+        self, user_id: str, key: str, req_hash: str, calculation_id: str
+    ) -> dict | None:
         """Reserve the key. Returns None if newly reserved, else the existing record."""
         now = utc_now()
         try:
-            self.col.insert_one({"user_id": user_id, "key": key, "request_hash": req_hash,
-                                 "calculation_id": calculation_id, "created_at": now, "expires_at": now + TTL})
+            self.col.insert_one(
+                {
+                    "user_id": user_id,
+                    "key": key,
+                    "request_hash": req_hash,
+                    "calculation_id": calculation_id,
+                    "created_at": now,
+                    "expires_at": now + TTL,
+                }
+            )
             return None
         except DuplicateKeyError:
             return self.col.find_one({"user_id": user_id, "key": key}, {"_id": 0})

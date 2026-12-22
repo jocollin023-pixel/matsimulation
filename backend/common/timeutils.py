@@ -1,4 +1,5 @@
-"""UTC time helpers. All times are stored in MongoDB as UTC with millisecond precision."""
+"""UTC time helpers. All times are stored in MongoDB as UTC with millisecond
+precision."""
 
 from __future__ import annotations
 
@@ -10,7 +11,8 @@ def utc_now() -> datetime:
 
 
 def to_mongo_precision(value: datetime) -> datetime:
-    """MongoDB stores datetimes with millisecond precision; truncate so values round-trip exactly."""
+    """MongoDB stores datetimes with millisecond precision; truncate so values
+    round-trip exactly."""
     return value.replace(microsecond=(value.microsecond // 1000) * 1000)
 
 

@@ -1,8 +1,8 @@
 """Sharing a calculation with experts (next.md B1).
 
-The owner (or an administrator) shares a calculation with users who have the *expert* role.
-Experts it is shared with can view it and its results (``repository.visible_to``) but not
-cancel or retry it. Every change is audited.
+The owner (or an administrator) shares a calculation with users who have the *expert*
+role. Experts it is shared with can view it and its results (``repository.visible_to``)
+but not cancel or retry it. Every change is audited.
 """
 
 from __future__ import annotations
@@ -27,7 +27,11 @@ def _owned(user, calc_id: str) -> dict:
 
 
 def _experts(usernames) -> list:
-    if not isinstance(usernames, list) or not usernames or not all(isinstance(u, str) for u in usernames):
+    if (
+        not isinstance(usernames, list)
+        or not usernames
+        or not all(isinstance(u, str) for u in usernames)
+    ):
         raise ValidationError({"usernames": ["Give a non-empty list of usernames."]})
     repo = UserRepository()
     found, errors = [], []
@@ -36,7 +40,10 @@ def _experts(usernames) -> list:
         if user is None or not user.is_active:
             errors.append(f"No active user '{name}'.")
         elif user.role != UserRole.EXPERT:
-            errors.append(f"'{name}' is not an expert; calculations can only be shared with experts.")
+            errors.append(
+                f"'{name}' is not an expert; calculations can only be shared with"
+                " experts."
+            )
         else:
             found.append(user)
     if errors:
@@ -47,7 +54,11 @@ def _experts(usernames) -> list:
 def shared_with(doc: dict) -> list[dict]:
     repo = UserRepository()
     users = [repo.get_by_id(uid) for uid in doc.get("shared_with", [])]
-    return [{"id": u.id, "username": u.username, "full_name": u.full_name} for u in users if u is not None]
+    return [
+        {"id": u.id, "username": u.username, "full_name": u.full_name}
+        for u in users
+        if u is not None
+    ]
 
 
 def list_shares(user, calc_id: str) -> list[dict]:
@@ -60,28 +71,60 @@ def share(user, calc_id: str, usernames, *, ip: str | None = None) -> list[dict]
     current = list(doc.get("shared_with", []))
     added = [e for e in experts if e.id not in current]
     if len(current) + len(added) > MAX_SHARES:
-        raise ValidationError({"usernames": [f"A calculation can be shared with at most {MAX_SHARES} experts."]})
+        raise ValidationError(
+            {
+                "usernames": [
+                    f"A calculation can be shared with at most {MAX_SHARES} experts."
+                ]
+            }
+        )
     if added:
         repo = CalculationRepository()
-        repo.col.update_one({"calculation_id": calc_id},
-                            {"$addToSet": {"shared_with": {"$each": [e.id for e in added]}},
-                             "$set": {"updated_at": utc_now()}})
-        AuditLog().record("calculation.shared", actor_id=user.id, target_type="calculation", target_id=calc_id,
-                          details={"usernames": [e.username for e in added]}, ip=ip)
+        repo.col.update_one(
+            {"calculation_id": calc_id},
+            {
+                "$addToSet": {"shared_with": {"$each": [e.id for e in added]}},
+                "$set": {"updated_at": utc_now()},
+            },
+        )
+        AuditLog().record(
+            "calculation.shared",
+            actor_id=user.id,
+            target_type="calculation",
+            target_id=calc_id,
+            details={"usernames": [e.username for e in added]},
+            ip=ip,
+        )
     return list_shares(user, calc_id)
 
 
 def unshare(user, calc_id: str, usernames, *, ip: str | None = None) -> list[dict]:
     doc = _owned(user, calc_id)
-    if not isinstance(usernames, list) or not all(isinstance(u, str) for u in usernames):
+    if not isinstance(usernames, list) or not all(
+        isinstance(u, str) for u in usernames
+    ):
         raise ValidationError({"usernames": ["Give a list of usernames."]})
     repo = UserRepository()
-    ids = {u.id: u.username for name in usernames if (u := repo.get_by_username(name.strip().lower()))}
+    ids = {
+        u.id: u.username
+        for name in usernames
+        if (u := repo.get_by_username(name.strip().lower()))
+    }
     removed = [uid for uid in ids if uid in doc.get("shared_with", [])]
     if removed:
-        CalculationRepository().col.update_one({"calculation_id": calc_id},
-                                               {"$pull": {"shared_with": {"$in": removed}},
-                                                "$set": {"updated_at": utc_now()}})
-        AuditLog().record("calculation.unshared", actor_id=user.id, target_type="calculation", target_id=calc_id,
-                          details={"usernames": [ids[r] for r in removed]}, ip=ip)
+        CalculationRepository().col.update_one(
+            {"calculation_id": calc_id},
+            {
+                "$pull": {"shared_with": {"$in": removed}},
+                "$set": {"updated_at": utc_now()},
+            },
+        )
+        AuditLog().record(
+            "calculation.unshared",
+            actor_id=user.id,
+            target_type="calculation",
+            target_id=calc_id,
+            details={"usernames": [ids[r] for r in removed]},
+            ip=ip,
+        )
     return list_shares(user, calc_id)
