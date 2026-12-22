@@ -277,9 +277,12 @@ Run both services from the project root, behind the site-approved HTTPS reverse
 proxy. Set `APP_ENV=production` and provide the required secrets.
 
 ```bash
-.venv-backend/bin/gunicorn backend.config.wsgi:application -b 127.0.0.1:8000 -w 3 --timeout 60
-.venv-frontend/bin/gunicorn "frontend.app:create_app().server" -b 127.0.0.1:8050 -w 2 --timeout 60
+.venv-backend/bin/gunicorn -c deploy/gunicorn/backend.conf.py backend.config.wsgi:application
+.venv-frontend/bin/gunicorn -c deploy/gunicorn/frontend.conf.py frontend.wsgi:application
 ```
+
+The setup scripts install these as systemd user services. Worker counts and threads are sized from the
+machine; see [docs/developer/production-operations.md](docs/developer/production-operations.md).
 
 Production refuses to start unless:
 - `DJANGO_SECRET_KEY`, `JWT_SIGNING_KEY` and `MONGODB_URI` are set

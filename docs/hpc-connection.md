@@ -271,7 +271,7 @@ cd /opt/mpplatform/app
 .venv-backend/bin/python backend/manage.py setup_indexes
 .venv-backend/bin/python backend/manage.py seed_catalog
 .venv-backend/bin/python backend/manage.py create_admin --username admin --full-name "Site Admin"
-.venv-backend/bin/gunicorn backend.config.wsgi:application -b 127.0.0.1:8000 -w 4 --timeout 180
+.venv-backend/bin/gunicorn -c deploy/gunicorn/backend.conf.py backend.config.wsgi:application   # systemd: mpplatform-backend
 ```
 
 The longer timeout gives the first opening of a large result time to load from the jobstore.
