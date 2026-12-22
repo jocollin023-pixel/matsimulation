@@ -30,6 +30,7 @@ from backend.engines.workflow.adapters.analysis.mechanics import (
     strain_set,
 )
 from backend.engines.workflow.adapters.qe.engine import atoms_of, relax, single_point, structure_of
+from backend.engines.workflow.adapters.analysis.structures import as_structure
 
 
 def _scaled(atoms, volume_factor: float):
@@ -69,7 +70,7 @@ def qe_elastic(structure: dict, settings: dict) -> dict:
     from pymatgen.analysis.elasticity import ElasticTensor, Stress
     from pymatgen.core import Structure
 
-    s = Structure.from_dict(structure)
+    s = as_structure(structure)
     reference = single_point(atoms_of(structure), settings, "elastic_ref")
     eq_stress = Stress(np.asarray(reference["stress"]) * EV_PER_A3_TO_GPA)
     dss = strain_set(s, float(settings["elastic_strain"]))

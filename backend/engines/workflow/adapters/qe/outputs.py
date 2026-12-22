@@ -10,6 +10,7 @@ Pure Python + pymatgen: testable without QE.
 from __future__ import annotations
 
 import numpy as np
+from backend.engines.workflow.adapters.analysis.structures import as_structure
 
 DOS_POINTS = 2001
 DOS_WINDOW_EV = 12.0
@@ -63,11 +64,11 @@ def band_structure(structure: dict, kpoints_frac: list, labels: dict[str, list[f
     from pymatgen.electronic_structure.bandstructure import BandStructureSymmLine
     from pymatgen.electronic_structure.core import Spin
 
-    lattice = Structure.from_dict(structure).lattice.reciprocal_lattice
+    lattice = as_structure(structure).lattice.reciprocal_lattice
     spins = [Spin.up, Spin.down][: eigenvalues.shape[0]]
     eigen = {spin: eigenvalues[i].T for i, spin in enumerate(spins)}        # (bands, k-points)
     bs = BandStructureSymmLine(kpoints_frac, eigen, lattice, efermi, labels, coords_are_cartesian=False,
-                               structure=Structure.from_dict(structure))
+                               structure=as_structure(structure))
     return bs.as_dict()
 
 
@@ -76,7 +77,7 @@ def kpath(structure: dict, line_density: int) -> tuple[list, dict]:
     from pymatgen.core import Structure
     from pymatgen.symmetry.bandstructure import HighSymmKpath
 
-    path = HighSymmKpath(Structure.from_dict(structure), path_type="setyawan_curtarolo")
+    path = HighSymmKpath(as_structure(structure), path_type="setyawan_curtarolo")
     points, labels = path.get_kpoints(line_density=line_density, coords_are_cartesian=False)
     kpts = [list(map(float, p)) for p in points]
     marks: dict[str, list[float]] = {}

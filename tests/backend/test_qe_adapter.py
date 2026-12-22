@@ -248,3 +248,24 @@ def test_pw_runner_runs_the_executable_and_reports_failures(tmp_path, monkeypatc
     (work / "fail").write_text("")
     with pytest.raises(RuntimeError, match="pw.x failed \\(exit code 2\\)"):
         pw_runner.run_pw(work / "pw_scf.in", work / "pw_scf.out")
+
+
+def test_kspacing_grid_uses_the_2pi_convention():
+    """The platform's k-spacing includes 2π (VASP KSPACING); ASE's own kspacing does not."""
+    from ase.build import bulk
+
+    from backend.engines.workflow.adapters.qe.inputs import kspacing_grid
+
+    si = bulk("Si", "diamond", a=5.43)              # primitive fcc cell, |b_i| = 2π·0.319 ≈ 2.00 Å⁻¹
+    assert kspacing_grid(si, 0.35) == (6, 6, 6)
+    assert kspacing_grid(si, 0.25) == (9, 9, 9)
+
+
+def test_qe_atoms_accept_structure_objects():
+    """jobflow resolves a structure argument to a pymatgen Structure; the QE jobs must accept both forms."""
+    from pymatgen.core import Lattice, Structure
+
+    from backend.engines.workflow.adapters.qe.engine import atoms_of
+
+    s = Structure(Lattice.cubic(5.43), ["Si", "Si"], [[0, 0, 0], [0.25, 0.25, 0.25]])
+    assert len(atoms_of(s)) == len(atoms_of(s.as_dict())) == 2

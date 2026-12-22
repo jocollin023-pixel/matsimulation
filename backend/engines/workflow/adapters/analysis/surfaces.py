@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import numpy as np
+from backend.engines.workflow.adapters.analysis.structures import as_structure
 
 EV_PER_A2_TO_J_PER_M2 = 16.02176634
 
@@ -30,7 +31,7 @@ def make_slab(structure: dict, hkl, thickness: float, vacuum: float):
     from pymatgen.core.surface import SlabGenerator
     from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
 
-    bulk = SpacegroupAnalyzer(Structure.from_dict(structure)).get_conventional_standard_structure()
+    bulk = SpacegroupAnalyzer(as_structure(structure)).get_conventional_standard_structure()
     slabs = SlabGenerator(bulk, hkl, min_slab_size=thickness, min_vacuum_size=vacuum, center_slab=True,
                           primitive=True, lll_reduce=True).get_slabs()
     if not slabs:

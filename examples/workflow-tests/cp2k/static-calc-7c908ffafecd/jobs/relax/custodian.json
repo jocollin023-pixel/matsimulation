@@ -1,0 +1,33 @@
+[
+    {
+        "job": {
+            "@module": "custodian.cp2k.jobs",
+            "@class": "Cp2kJob",
+            "@version": "2026.10.21",
+            "cp2k_cmd": [
+                "mpirun",
+                "cp2k.psmp"
+            ],
+            "input_file": "cp2k.inp",
+            "output_file": "cp2k.out",
+            "stderr_file": "std_err.txt",
+            "suffix": "",
+            "final": true,
+            "backup": true,
+            "settings_override": [],
+            "restart": false
+        },
+        "corrections": [],
+        "handler": null,
+        "validator": {
+            "@module": "custodian.cp2k.validators",
+            "@class": "Cp2kOutputValidator",
+            "@version": "2026.10.21",
+            "output_file": "cp2k.out"
+        },
+        "max_errors": false,
+        "max_errors_per_job": false,
+        "max_errors_per_handler": false,
+        "nonzero_return_code": false
+    }
+]

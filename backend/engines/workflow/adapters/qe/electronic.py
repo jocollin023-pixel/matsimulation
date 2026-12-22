@@ -27,6 +27,7 @@ from backend.engines.workflow.adapters.analysis.fields import planar_average
 from backend.engines.workflow.adapters.analysis.units import BOHR_A
 from backend.engines.workflow.adapters.qe import inputs, outputs, tools
 from backend.engines.workflow.adapters.qe.engine import atoms_of, pseudopotential_map
+from backend.engines.workflow.adapters.analysis.structures import as_structure
 
 RY_TO_EV = 13.605693122994
 ATOM_DENSITY_RADIUS = 8.0                   # bohr: beyond this the free-atom density is negligible
@@ -65,7 +66,7 @@ def parse_pdos(structure: dict, efermi: float, directory: Path | None = None):
     from pymatgen.electronic_structure.dos import CompleteDos, Dos
 
     directory = directory or Path.cwd()
-    s = Structure.from_dict(structure)
+    s = as_structure(structure)
     total = np.loadtxt(directory / f"{inputs.PREFIX}.pdos_tot", comments="#", ndmin=2)
     energies = total[:, 0]
     spin_polarized = total.shape[1] >= 5                 # E dosup dosdw pdosup pdosdw
@@ -105,7 +106,7 @@ def parse_lowdin(log: Path, structure: dict, valences: dict[str, float | None]) 
     from pymatgen.core import Structure
 
     text = log.read_text(errors="replace")
-    s = Structure.from_dict(structure)
+    s = as_structure(structure)
     seen: dict[int, dict] = {}
     for idx, total, parts in _LOWDIN.findall(text):
         i = int(idx) - 1

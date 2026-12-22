@@ -40,6 +40,7 @@ from backend.engines.workflow.adapters.analysis.phonons import (
 )
 from backend.engines.workflow.adapters.analysis.structures import ase_atoms, primitive
 from backend.engines.workflow.adapters.qe.engine import atoms_of, relax, single_point, structure_of
+from backend.engines.workflow.adapters.analysis.structures import as_structure
 
 
 def displaced_forces(cells, settings: dict, prefix: str) -> np.ndarray:
@@ -74,7 +75,7 @@ def qe_qha(structure: dict, settings: dict) -> dict:
         atoms = atoms_of(prim.as_dict())
         atoms.set_cell(atoms.cell * factor ** (1.0 / 3.0), scale_atoms=True)
         relaxed, result, _ = relax(atoms, settings, f"qha_v{i}")
-        cell = Structure.from_dict(structure_of(relaxed))
+        cell = as_structure(structure_of(relaxed))
         phonon, _, _ = force_constants(cell, settings, prefix=f"qha_v{i}_ph", forces=displaced_forces)
         # one more temperature step than reported: phonopy's QHA drops the last one
         thermo = harmonic_thermo(phonon, t_max + 2 * T_STEP)

@@ -36,7 +36,7 @@ def primitive(structure: dict):
     from pymatgen.core import Structure
     from pymatgen.symmetry.analyzer import SpacegroupAnalyzer
 
-    s = Structure.from_dict(structure)
+    s = as_structure(structure)
     try:
         return SpacegroupAnalyzer(s, symprec=SYMPREC).get_primitive_standard_structure()
     except Exception:  # noqa: BLE001 - symmetry search failure: use the cell as given
@@ -82,7 +82,7 @@ def supercell(structure: dict, min_length: float):
     """Diagonal supercell of a structure dict with every lattice vector at least ``min_length`` Å."""
     from pymatgen.core import Structure
 
-    s = Structure.from_dict(structure)
+    s = as_structure(structure)
     sc = s.copy()
     sc.make_supercell(supercell_matrix(s, min_length))
     return sc

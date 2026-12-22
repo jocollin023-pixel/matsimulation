@@ -24,6 +24,7 @@ from jobflow import job
 
 from backend.engines.workflow.adapters.analysis.magnetism import magnetic_indices, orderings
 from backend.engines.workflow.adapters.qe.engine import MAGNETIC_START, atoms_of, single_point
+from backend.engines.workflow.adapters.analysis.structures import as_structure
 
 DIRECTIONS = {"[001]": (0.0, 0.0), "[100]": (90.0, 0.0), "[110]": (90.0, 45.0), "[111]": (54.7356, 45.0)}
 CONSTRAINT_LAMBDA = 0.5          # Ry; penalty strength of the direction constraint
@@ -42,7 +43,7 @@ def _state(result: dict, n_magnetic: int) -> dict:
 def qe_magnetic(structure: dict, settings: dict) -> dict:
     from pymatgen.core import Structure
 
-    s = Structure.from_dict(structure)
+    s = as_structure(structure)
     idx = magnetic_indices(s)
     if not idx:
         raise ValueError("The structure has no magnetic elements (transition metals, lanthanides or actinides); "
@@ -92,7 +93,7 @@ def qe_magnetic_anisotropy(structure: dict, settings: dict) -> dict:
         raise ValueError("Magnetic anisotropy needs fully relativistic pseudopotentials: an administrator must set "
                          "'fr_pseudo_family' in the method's program settings (a library in $QE_PSEUDO_DIR).")
     from pymatgen.core import Structure
-    s = Structure.from_dict(structure)
+    s = as_structure(structure)
     idx = magnetic_indices(s)
     if not idx:
         raise ValueError("The structure has no magnetic elements; there is no magnetic anisotropy to compute.")

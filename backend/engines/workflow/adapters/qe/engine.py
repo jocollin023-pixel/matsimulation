@@ -22,6 +22,7 @@ import warnings
 from pathlib import Path
 
 from backend.engines.workflow.adapters.qe import inputs, pw_runner
+from backend.engines.workflow.adapters.analysis.structures import as_structure
 
 MAX_SPECIES_LABELS = 10           # ASE names species of one element with different moments Fe, Fe1, Fe2, ...
 
@@ -32,7 +33,7 @@ def atoms_of(structure: dict):
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return AseAtomsAdaptor.get_atoms(Structure.from_dict(structure))
+        return AseAtomsAdaptor.get_atoms(as_structure(structure))
 
 
 def structure_of(atoms) -> dict:

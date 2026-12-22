@@ -35,6 +35,7 @@ from backend.engines.workflow.adapters.analysis.surfaces import (
     surface_area,
 )
 from backend.engines.workflow.adapters.qe.engine import atoms_of, log_path, relax, single_point, structure_of
+from backend.engines.workflow.adapters.analysis.structures import as_structure
 
 FACETS = ("1 0 0", "1 1 0", "1 1 1", "0 0 1", "1 0 1", "2 1 0", "2 1 1")
 ADSORBATES = ("H", "O", "N", "OH", "CO", "H2O")
@@ -121,7 +122,7 @@ def qe_surface(structure: dict, settings: dict) -> dict:
     single_point(relaxed, settings, "surf_scf")
     wf = work_function(_efermi(log_path("surf_scf")), problems)
     relaxed_slab = slab.copy()
-    for i, site in enumerate(Structure.from_dict(structure_of(relaxed))):
+    for i, site in enumerate(as_structure(structure_of(relaxed))):
         relaxed_slab.replace(i, site.specie, coords=site.coords, coords_are_cartesian=True)
     ads = None
     if settings.get("adsorbate"):

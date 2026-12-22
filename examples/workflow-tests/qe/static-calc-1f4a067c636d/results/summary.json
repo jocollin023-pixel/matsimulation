@@ -1,0 +1,260 @@
+{
+ "calculation_id": "calc-1f4a067c636d",
+ "items": [
+  {
+   "data": {
+    "bandgap_ev": null,
+    "efermi_ev": 6.44,
+    "energy_ev": -310.73126550421995,
+    "energy_per_atom_ev": -155.36563275210997,
+    "is_gap_direct": null,
+    "is_metal": null,
+    "lattice": {
+     "a": 3.867,
+     "alpha": 60.0,
+     "b": 3.867,
+     "beta": 60.0,
+     "c": 3.867,
+     "density": 2.28115,
+     "formula": "Si",
+     "gamma": 60.0,
+     "n_sites": 2,
+     "spacegroup": {
+      "number": 227,
+      "symbol": "Fd-3m"
+     },
+     "volume": 40.8891
+    },
+    "max_force_ev_per_angstrom": 6.6e-05,
+    "program": "qe",
+    "stress_kbar": [
+     [
+      -0.900283007152611,
+      -0.0029421013305640886,
+      -0.0
+     ],
+     [
+      -0.0029421013305640886,
+      -0.9076382604790212,
+      -0.0
+     ],
+     [
+      -0.0,
+      -0.0,
+      -0.9046961591484572
+     ]
+    ],
+    "structure": {
+     "@class": "Structure",
+     "@module": "pymatgen.core.structure",
+     "charge": 0.0,
+     "lattice": {
+      "a": 3.867,
+      "alpha": 59.99999999999999,
+      "b": 3.867,
+      "beta": 59.99999999999999,
+      "c": 3.867,
+      "gamma": 59.99999999999999,
+      "matrix": [
+       [
+        3.348920236434424,
+        0.0,
+        1.9335000000000004
+       ],
+       [
+        1.1163067454781415,
+        3.1573922784475164,
+        1.9335000000000004
+       ],
+       [
+        0.0,
+        0.0,
+        3.867
+       ]
+      ],
+      "pbc": [
+       true,
+       true,
+       true
+      ],
+      "volume": 40.889096881496656
+     },
+     "properties": {},
+     "sites": [
+      {
+       "abc": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "label": "Si",
+       "properties": {},
+       "species": [
+        {
+         "element": "Si",
+         "occu": 1
+        }
+       ],
+       "xyz": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "abc": [
+        0.25,
+        0.25,
+        0.24999999999999994
+       ],
+       "label": "Si",
+       "properties": {},
+       "species": [
+        {
+         "element": "Si",
+         "occu": 1
+        }
+       ],
+       "xyz": [
+        1.1163067454781415,
+        0.7893480696118791,
+        1.9335
+       ]
+      }
+     ]
+    }
+   },
+   "error": null,
+   "stage": "relax",
+   "stage_label": "Geometry and cell optimization"
+  },
+  {
+   "data": {
+    "bandgap_ev": null,
+    "efermi_ev": 6.44,
+    "energy_ev": -310.73126550421995,
+    "energy_per_atom_ev": -155.36563275210997,
+    "is_gap_direct": null,
+    "is_metal": null,
+    "lattice": {
+     "a": 3.867,
+     "alpha": 60.0,
+     "b": 3.867,
+     "beta": 60.0,
+     "c": 3.867,
+     "density": 2.28115,
+     "formula": "Si",
+     "gamma": 60.0,
+     "n_sites": 2,
+     "spacegroup": {
+      "number": 227,
+      "symbol": "Fd-3m"
+     },
+     "volume": 40.8891
+    },
+    "max_force_ev_per_angstrom": 6.6e-05,
+    "program": "qe",
+    "stress_kbar": [
+     [
+      -0.900283007152611,
+      -0.0029421013305640886,
+      -0.0
+     ],
+     [
+      -0.0029421013305640886,
+      -0.9076382604790212,
+      -0.0
+     ],
+     [
+      -0.0,
+      -0.0,
+      -0.9046961591484572
+     ]
+    ],
+    "structure": {
+     "@class": "Structure",
+     "@module": "pymatgen.core.structure",
+     "charge": 0.0,
+     "lattice": {
+      "a": 3.867,
+      "alpha": 59.99999999999999,
+      "b": 3.867,
+      "beta": 59.99999999999999,
+      "c": 3.867,
+      "gamma": 59.99999999999999,
+      "matrix": [
+       [
+        3.348920236434424,
+        0.0,
+        1.9335000000000004
+       ],
+       [
+        1.1163067454781415,
+        3.1573922784475164,
+        1.9335000000000004
+       ],
+       [
+        0.0,
+        0.0,
+        3.867
+       ]
+      ],
+      "pbc": [
+       true,
+       true,
+       true
+      ],
+      "volume": 40.889096881496656
+     },
+     "properties": {},
+     "sites": [
+      {
+       "abc": [
+        0.0,
+        0.0,
+        0.0
+       ],
+       "label": "Si",
+       "properties": {},
+       "species": [
+        {
+         "element": "Si",
+         "occu": 1
+        }
+       ],
+       "xyz": [
+        0.0,
+        0.0,
+        0.0
+       ]
+      },
+      {
+       "abc": [
+        0.25,
+        0.25,
+        0.2499999999999999
+       ],
+       "label": "Si",
+       "properties": {},
+       "species": [
+        {
+         "element": "Si",
+         "occu": 1
+        }
+       ],
+       "xyz": [
+        1.1163067454781415,
+        0.7893480696118791,
+        1.9334999999999998
+       ]
+      }
+     ]
+    }
+   },
+   "error": null,
+   "stage": "static",
+   "stage_label": "Static SCF"
+  }
+ ],
+ "kind": "summary"
+}

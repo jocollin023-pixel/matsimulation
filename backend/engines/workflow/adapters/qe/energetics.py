@@ -25,6 +25,7 @@ from jobflow import job
 from backend.engines.workflow.adapters.analysis.mechanics import EV_PER_A3_TO_GPA
 from backend.engines.workflow.adapters.analysis.structures import MOLECULES, box
 from backend.engines.workflow.adapters.qe.engine import atoms_of, relax, single_point
+from backend.engines.workflow.adapters.analysis.structures import as_structure
 
 GAMMA = (1, 1, 1)
 
@@ -109,4 +110,4 @@ def qe_energetics(structure: dict, energy: float, stress_kbar, settings: dict) -
 
 def structure_formula(structure: dict) -> str:
     from pymatgen.core import Structure
-    return Structure.from_dict(structure).composition.reduced_formula
+    return as_structure(structure).composition.reduced_formula

@@ -24,6 +24,7 @@ import re
 import shutil
 import warnings
 from pathlib import Path
+from backend.engines.workflow.adapters.analysis.structures import as_structure
 
 MAX_FILE_BYTES = 100_000
 MAX_STEP_BYTES = 400_000          # all of a step's files together (a workflow is one MongoDB document)
@@ -76,7 +77,7 @@ def _structure(structure: dict):
     from pymatgen.core import Structure
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return Structure.from_dict(structure)
+        return as_structure(structure)
 
 
 QE_STRUCTURE_CARDS = ("ATOMIC_SPECIES", "CELL_PARAMETERS", "ATOMIC_POSITIONS")

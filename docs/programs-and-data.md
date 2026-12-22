@@ -208,8 +208,11 @@ Set `VASP_BIN=/shared/sw/vasp.6.4.3/bin`, then run
 
 The platform runs QE's own executables (`pw.x`, and `projwfc.x`, `pp.x`, `ph.x`, `dynmat.x`,
 `epsilon.x` for some properties) as programs, under the site's MPI launcher
-(`$QE_MPI_COMMAND pw.x -input pw_scf.in > pw_scf.out`). Any QE build works; a distribution
-package (Ubuntu's `quantum-espresso`) is enough for a test machine.
+(`$QE_MPI_COMMAND pw.x -input pw_scf.in > pw_scf.out`). Any working QE build will do. **Do not use
+Ubuntu 24.04's `quantum-espresso` package (6.7-2build4)**: its pw.x aborts on every input with
+`*** buffer overflow detected ***`. Build from source instead. Let `configure` find FFTW: setting
+`FFT_LIBS` by hand turns its detection off, and the build then stops with
+`No fft_scalar backend selected`.
 
 ```bash
 cd /shared/sw && git clone --depth 1 -b qe-7.2 https://gitlab.com/QEF/q-e.git qe-7.2 && cd qe-7.2
@@ -218,7 +221,7 @@ make pw pp ph -j"$(nproc)"             # pw.x, projwfc.x, pp.x, ph.x, dynmat.x, 
 ls bin/pw.x bin/projwfc.x bin/ph.x
 ```
 
-Set `QE_BIN=/shared/sw/qe-7.2/bin` (or `/usr/bin` for the Ubuntu package), then run
+Set `QE_BIN=/shared/sw/qe-7.2/bin`, then run
 `prepare_data.py --qe` (and `--qe-extra` if needed). Test with the smoke test in
 [HPC-environment.md](../HPC-environment.md), "Quantum ESPRESSO", inside an allocation.
 

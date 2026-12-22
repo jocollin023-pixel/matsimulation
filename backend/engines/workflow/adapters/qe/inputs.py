@@ -121,6 +121,19 @@ def input_data(settings: dict, calculation: str, *, pseudo_directory: Path, nbnd
     }
 
 
+def kspacing_grid(atoms, kspacing: float) -> tuple[int, int, int]:
+    """Monkhorst-Pack grid for the platform's k-point spacing, VASP KSPACING convention (|b_i| includes 2π):
+    N_i = max(1, ceil(|b_i| / kspacing)). ASE's own ``kspacing`` leaves the 2π out, which would give grids
+    about six times too coarse."""
+    import math
+
+    import numpy as np
+
+    lengths = 2 * math.pi * np.linalg.norm(atoms.cell.reciprocal(), axis=1)
+    return tuple(max(1, math.ceil(b / kspacing)) if periodic else 1
+                 for b, periodic in zip(lengths, atoms.pbc))
+
+
 def write_pw_input(path: Path, atoms, data: dict, pseudos: dict[str, str], *, kspacing: float | None = None,
                    kpts=None, explicit_kpoints=None) -> Path:
     """Write a pw.x input with ASE. ``explicit_kpoints`` (fractional, weight 1) is used for band paths."""
@@ -131,7 +144,9 @@ def write_pw_input(path: Path, atoms, data: dict, pseudos: dict[str, str], *, ks
             write_espresso_in(fd, atoms, input_data=data, pseudopotentials=pseudos, kpts=None, koffset=None,
                               crystal_coordinates=False)
         else:
-            write_espresso_in(fd, atoms, input_data=data, pseudopotentials=pseudos, kspacing=kspacing, kpts=kpts)
+            if kpts is None and kspacing is not None:
+                kpts = kspacing_grid(atoms, kspacing)
+            write_espresso_in(fd, atoms, input_data=data, pseudopotentials=pseudos, kpts=kpts)
     if explicit_kpoints is not None:
         _replace_kpoints(path, explicit_kpoints)
     return path

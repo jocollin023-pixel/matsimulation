@@ -1,0 +1,17 @@
+# relax: /home/mat/mpplatform/jobs/single/d2/4f/09/d24f09f7-84e9-47ab-9deb-96968cb002c7_1
+        1009  copied   BASIS
+    51900444  skipped  CP2K-RESTART.kp
+         243  copied   POTENTIAL
+           2  copied   additional_store_data.json
+        2172  copied   cp2k.inp
+        2172  copied   cp2k.inp.orig
+       61710  copied   cp2k.out
+         924  copied   custodian.json
+       18411  skipped  jfremote_in.json
+        1434  copied   jfremote_out.json
+         254  copied   mpp_usage.json
+        1020  copied   queue.err
+         110  copied   queue.out
+           2  copied   remote_job_data.json
+         541  copied   std_err.txt
+         710  copied   submit.sh

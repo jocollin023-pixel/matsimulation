@@ -132,7 +132,7 @@ def abinit_surface(structure: dict, settings: dict) -> dict:
     gamma = (result["energy"] - len(slab) * e_bulk) / (2 * area)
     gamma_unrelaxed = (unrelaxed - len(slab) * e_bulk) / (2 * area)
     relaxed_slab = slab.copy()
-    for i, site in enumerate(Structure.from_dict(relaxed)):
+    for i, site in enumerate(as_structure(relaxed)):
         relaxed_slab.replace(i, site.specie, coords=site.coords, coords_are_cartesian=True)
     wf = work_function(relaxed_slab, settings, problems)
     ads = None
