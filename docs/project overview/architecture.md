@@ -2,6 +2,8 @@
 
 A guided tour of the code, for anyone who has to read, debug or extend it. The specification
 is [webapp.md](../../webapp.md). Deployment is covered in [hpc-connection.md](../hpc-connection.md).
+The developer documentation set (resource estimation, production operations, the per-file code
+reference) is indexed in [docs/developer/README.md](../developer/README.md).
 
 1. [The big picture](#1-the-big-picture)
 2. [Layers and the import rules](#2-layers-and-the-import-rules)
@@ -143,8 +145,12 @@ Follow one request: a user computes the band structure of silicon with VASP.
   - the program-specific checks (`adapter.check_request`)
   - cluster limits and policies
 - The estimate (`adapter.estimate`, implemented once in `adapters/staged.py`) sizes every stage
-  in nodes and walltime from the catalog's cost model. It also computes the runtime along the
-  longest dependency path.
+  in core-hours, memory, nodes and walltime. The numbers come from **measured** jobs: a model
+  fitted to the `resource_usage` records of earlier jobs of the same program and stage
+  (`engines/workflow/estimation.py`, `apps/calculations/resource_usage.py`). The catalog's cost
+  model is used only for stages that have no measurements yet. Each stage says which one it used
+  (`basis`, `samples`). It also computes the runtime along the longest dependency path. See
+  [resource-estimation.md](../developer/resource-estimation.md).
 - Errors and warnings name the field they belong to, so the wizard shows each one next to its
   step.
 
@@ -177,6 +183,9 @@ docstring first.
 
 From here, the **jobflow-remote Runner** (outside this code) submits the jobs to SLURM as their
 dependencies finish. It runs them on the compute nodes and stores their outputs in the jobstore.
+Each batch script runs the worker's `pre_run` (records the start time, sources `mpp-env.sh`), the
+job, and the `post_run` probe `python -m backend.engines.workflow.usage_probe`. The probe reads the
+Slurm job's cgroup (CPU time, peak memory) and writes `mpp_usage.json` into the run directory.
 
 ### Step 7: status
 - Opening the calculation calls `GET /api/v1/calculations/{id}/` → `submission_service.sync`.
@@ -184,6 +193,8 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
   `gateway.jobs` and maps them with `engines/workflow/status.py` (section 6).
 - It updates the record with a **conditional** update, so two concurrent requests can't move
   the status backwards or report a change twice.
+- It records the measured usage of every finished job into `app_resource_usage`
+  (`resource_usage.collect`), which feeds the estimates of later calculations.
 - On a final status it creates a notification (`app_notifications`).
 
 ### Step 8: results
@@ -275,8 +286,10 @@ dependencies finish. It runs them on the compute nodes and stores their outputs 
 - **Cancel:** `submission_service.cancel` → `gateway.stop`. jobflow-remote stops the jobs and,
   for jobs already in SLURM, runs `scancel` itself.
 - **Retry:** `submission_service.retry` → `gateway.retry_failed`. Infrastructure errors are
-  retried and failed jobs are rerun. Calculations whose outcome is `input_error` cannot be
-  retried.
+  retried and failed jobs are rerun. A job that was killed at its Slurm time limit (its measured
+  elapsed time reached 95% of the requested walltime; outcome `walltime_exceeded`) first gets
+  twice the time limit, capped at the cluster maximum (`gateway.set_time_limit`). Calculations
+  whose outcome is `input_error` cannot be retried.
 - **Reconcile** (admin): `submission_service.reconcile_all` force-syncs every unfinished
   calculation in one batch. This updates statuses nobody has looked at, and it finishes
   submissions that were left `pending`, `submitting` or `uncertain`. Every `sync` does that
@@ -298,6 +311,7 @@ through the gateway.
 | `app_modeling_programs`, `app_properties`, `app_methods`, `app_profiles` | the catalog | `seed_catalog`, Admin > Catalog |
 | `app_calculations` | request, plan, stages, submission state, flow uuid, job → stage map, status | calculations |
 | `app_results` | normalized results per job (cache) | results_service |
+| `app_resource_usage` | one record per finished job attempt: features (atoms, k-points, cutoff, spin), requested and measured resources (elapsed, CPU time, peak memory, cores), test flag | resource_usage (from `sync`) |
 | `app_idempotency_keys` | submit idempotency | calculations |
 | `app_notifications` | user notifications | calculations |
 | `app_audit_logs` | who did what: logins, uploads, submissions, admin actions | `AuditLog` (administration/audit.py), called from those features |

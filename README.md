@@ -8,6 +8,11 @@ calculations on an existing HPC cluster. The specification is in
 To understand the code, start with [docs/project overview/architecture.md](docs/project%20overview/architecture.md): the layers,
 where things are, and the life of a calculation from upload to results.
 
+- **Developer documentation** ([docs/developer/](docs/developer/README.md)): the architecture, a code
+  reference generated from every file, measured resource estimation, and production operations.
+- **User documentation** ([docs/user/](docs/user/)): using the site, DFT background, and the input
+  parameters of each program.
+
 **Status: Phases 1–4 and 6 done, plus Revision Spec v2 ([next.md](next.md)).** Phase 5 (credits and
 subscriptions) has not been started.
 
