@@ -1,5 +1,5 @@
-"""/calculations/<calculation_id> (webapp.md 4.4). Polls while the calculation is active
-(webapp.md 2.3).
+"""/jobs/<calculation_id> (webapp.md 4.4; /calculations/<id> redirects here). Polls
+while the calculation is active (webapp.md 2.3).
 
 Three tabs: Overview (status, stages, diagnostics, history), Results (normalized
 results, calculated structure, plots) and Files (job files with downloads). Results and

@@ -127,3 +127,22 @@ def test_notifications_are_per_user(two_users):
     )
     assert resp.json()["updated"] == 1
     assert alice_client.get("/api/v1/notifications/").json()["unread"] == 0
+
+
+def test_notifications_are_paged_newest_first(two_users):
+    alice_client, alice, _, _ = two_users
+    repo = NotificationRepository()
+    for i in range(25):
+        repo.create(alice.id, f"note {i}")
+
+    first = alice_client.get("/api/v1/notifications/?page_size=10").json()
+    assert first["count"] == 25 and first["page"] == 1 and first["page_size"] == 10
+    assert [n["message"] for n in first["results"]][:2] == ["note 24", "note 23"]
+
+    last = alice_client.get("/api/v1/notifications/?page=3&page_size=10").json()
+    assert [n["message"] for n in last["results"]] == [
+        f"note {i}" for i in range(4, -1, -1)
+    ]
+
+    too_big = alice_client.get("/api/v1/notifications/?page_size=1000")
+    assert too_big.status_code == 400

@@ -331,7 +331,7 @@ def test_shell_has_sidebar_theme_toggle_and_crumb(app):
             ids = re.findall(r'"id": "([^"]+)"', shell)
             assert ids.index(logout) == ids.index(toggle) + 1, (toggle, ids)
     assert page_title("/jobs") == "My jobs"
-    assert page_title("/calculations/calc-1") == "Calculation"
+    assert page_title("/jobs/calc-1") == "Job"
     assert page_title("/admin/users/u1") == "User"
 
 
@@ -352,6 +352,8 @@ def test_dashboard_compute_panel(app, fake_api):
                 {
                     "nodes_total": 8,
                     "cpus": {"allocated": 64, "total": 128},
+                    "cpu_load": {"load": 40.5, "cpus": 128, "percent": 31.6},
+                    "memory": {"total_mb": 262144, "used_mb": 65536, "percent": 25.0},
                     "queue": {"running": 3, "pending": 2},
                 },
             )
@@ -361,7 +363,29 @@ def test_dashboard_compute_panel(app, fake_api):
     with app.server.test_request_context("/"):
         auth_session.login_session(token_pair(), USER)
         body, state = dash_cb.compute_panel(0)
-        assert "64 / 128" in _render(body) and "Online" in _render(state)
+        rendered = _render(body)
+        assert "64 / 128" in rendered and "Online" in _render(state)
+        assert "40.5 on 128 cores" in rendered
+        assert "64.0 / 256.0 GB" in rendered
+
+
+def test_dashboard_compute_panel_without_usage_figures(app, fake_api):
+    """An older cached summary (no cpu_load / memory) still renders."""
+    from frontend.callbacks import dashboard as dash_cb
+
+    fake_api(
+        {
+            ("GET", "/cluster/summary/"): (
+                200,
+                {"nodes_total": 1, "cpus": {"allocated": 0, "total": 8}},
+            )
+        },
+        dash_cb,
+    )
+    with app.server.test_request_context("/"):
+        auth_session.login_session(token_pair(), USER)
+        body, _ = dash_cb.compute_panel(0)
+        assert "RAM in use" in _render(body) and "0 / 8" in _render(body)
 
 
 def test_site_needs_no_internet(client):

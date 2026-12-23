@@ -518,7 +518,7 @@ def test_submit_sends_idempotency_key_and_redirects(logged_in, fake_api):
         cb,
     )
     href, alert_ = cb.submit_calculation(1, {"material_id": "mat-1"}, "k" * 32)
-    assert href == "/calculations/calc-abc" and alert_ is None
+    assert href == "/jobs/calc-abc" and alert_ is None
     assert http.calls[0][2]["headers"]["Idempotency-Key"] == "k" * 32
 
 

@@ -105,7 +105,36 @@ def summarize_nodes(rows: list[dict]) -> dict:
             k: sum(n[f"cpus_{k}"] for n in nodes.values())
             for k in ("allocated", "idle", "other", "total")
         },
+        "cpu_load": _cpu_load(nodes.values()),
+        "memory": _memory_usage(nodes.values()),
         "partitions": sorted(partitions.values(), key=lambda p: p["partition"]),
+    }
+
+
+def _cpu_load(nodes) -> dict:
+    """Actual CPU use: the summed load average of the nodes that report one (down or
+    drained nodes report N/A), against those nodes' cores."""
+    reporting = [n for n in nodes if n["cpu_load"] is not None]
+    load = sum(n["cpu_load"] for n in reporting)
+    cpus = sum(n["cpus_total"] for n in reporting)
+    return {
+        "load": round(load, 2),
+        "cpus": cpus,
+        "percent": round(min(100.0, 100 * load / cpus), 1) if cpus else None,
+    }
+
+
+def _memory_usage(nodes) -> dict:
+    """Actual memory use (total minus the free memory slurmd reports) of the nodes
+    that report their free memory."""
+    reporting = [n for n in nodes if n["memory_mb"] and n["free_memory_mb"] is not None]
+    total = sum(n["memory_mb"] for n in reporting)
+    used = max(0, total - sum(n["free_memory_mb"] for n in reporting))
+    return {
+        "total_mb": total,
+        "used_mb": used,
+        "percent": round(100 * used / total, 1) if total else None,
+        "nodes": len(reporting),
     }
 
 

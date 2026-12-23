@@ -670,6 +670,7 @@ Django AppConfig of this app.
   - `list_for_user()`: ``scope`` narrows the list further (e.g. one project's calculations).
   - `search()`: Results browser query (next.md C1). ``scope`` is the visibility filter of
   - `update_if()`: Conditional atomic update: applies only if the document still matches
+  - `in_queue_for_user()`: The user's (owned or shared) calculations that were handed to the workflow
 
 #### `backend/apps/calculations/request_service.py`
 
@@ -852,6 +853,7 @@ Django AppConfig of this app.
 - `material_fields()`: Material identity copied onto the calculation;
 - `program_exec_config()`: The jobflow-remote exec_config a program's compute jobs run with.
 - `sync()`
+- `sync_active()`: Synchronize the user's queued and running calculations before a list or the
 - `cancel()`
 - `retry()`
 - `reconcile_all()`: Admin 'reconcile now': synchronize non-terminal calculations in one bounded
@@ -1256,7 +1258,7 @@ URL routes of this app (path → view class).
 > Notifications are created by the calculations app when a calculation reaches a final
 > state.
 
-- class `NotificationListView`
+- class `NotificationListView`: GET /api/v1/notifications/?page=&page_size= - newest first, with the total
 - class `NotificationMarkReadView`
 
 ### `backend/apps/projects/`
@@ -3879,7 +3881,7 @@ Package marker.
 > the search fields and the export work unchanged. Pure Python + pymatgen: testable
 > without QE.
 
-- `task_document()`
+- `task_document()`: The task document of one QE job. ``structure`` may be a dict or a pymatgen
 - `eigenvalue_array()`: (spins, k-points, bands) eigenvalues in eV from an ASE single-point
 - `band_gap()`: Gap between the highest level below and the lowest above the Fermi level (0
 - `band_structure()`: pymatgen ``BandStructureSymmLine`` (as a dict) from eigenvalues along an
@@ -5043,6 +5045,7 @@ Package marker.
 - `error_message()`: Human-readable message, including field-level validation errors.
 - class `ApiClient`
   - `refresh()`: Exchange the refresh token for a new pair and adopt it.
+  - `mark_notifications_read()`: Mark the given notifications read, or all of them when ``ids`` is None.
   - `import_materials()`: Import structures from the external materials database (next.md C4).
   - `bulk_materials()`: Add many structures (files, a base64 ZIP, database IDs) at once (next.md
   - `material_structure()`: pymatgen ``Structure.as_dict()`` of an uploaded material.
@@ -5062,6 +5065,7 @@ Package marker.
 > python -m frontend.app                          # development server
 > gunicorn "frontend.app:create_app().server"     # production (from the project root)
 
+- `init_legacy_redirects()`: Job pages moved from /calculations/<id> to /jobs/<id>; old links (bookmarks,
 - `create_app()`
 - `main()`
 
@@ -5180,6 +5184,10 @@ Package marker.
 > 2.3).
 
 - `refresh_summary()`
+- `show_new_notifications()`: Toasts for notifications newer than the newest one already shown. The first
+- `open_all_notifications()`
+- `load_all_notifications()`
+- `mark_all_notifications_read()`
 - `reset_page_on_filter_change()`
 - `refresh_table()`
 - `compute_panel()`: Live, aggregated cluster numbers from the read-only SLURM monitor (no per-user
@@ -5390,12 +5398,14 @@ Package marker.
 - `calculation_table()`: Calculation rows; with ``actions`` a Cancel/Retry column is added (the My jobs
 - `activity_list()`
 - `notification_list()`
+- `notification_toast()`: A new notification as a toast; it closes by itself after 10 s.
 
 #### `frontend/components/common.py`
 
 > Small building blocks used on every page: status badges, time formatting, cards,
 > alerts.
 
+- `job_url()`: Address of a calculation's page (pages/calculation_detail.py).
 - `status_badge()`: Soft tinted status pill of the design system (``.msp-status.s-<status>`` in
 - `fmt_time()`
 - `stat_card()`: Design-system stat card: label, large number, optional coloured note.
@@ -5411,6 +5421,8 @@ Package marker.
 
 - `human_size()`
 - `filter_files()`
+- `build_tree()`: Top-level folders: one per stage (in listing order), holding one folder per job
+- `file_tree()`: Stages are open; folders inside a job are closed unless ``expand_all`` (a
 - `files_view()`
 
 #### `frontend/components/landing_figures.py`
@@ -5665,8 +5677,8 @@ Package marker.
 
 #### `frontend/pages/calculation_detail.py`
 
-> /calculations/<calculation_id> (webapp.md 4.4). Polls while the calculation is active
-> (webapp.md 2.3).
+> /jobs/<calculation_id> (webapp.md 4.4; /calculations/<id> redirects here). Polls
+> while the calculation is active (webapp.md 2.3).
 >
 > Three tabs: Overview (status, stages, diagnostics, history), Results (normalized
 > results, calculated structure, plots) and Files (job files with downloads). Results and

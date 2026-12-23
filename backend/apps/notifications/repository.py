@@ -47,12 +47,16 @@ class NotificationRepository:
         )
         return str(result.inserted_id)
 
-    def list_for_user(self, user_id: str, limit: int = 20) -> list[dict]:
+    def list_for_user(self, user_id: str, limit: int = 20, skip: int = 0) -> list[dict]:
         return list(
             self.col.find({"user_id": user_id})
-            .sort("created_at", DESCENDING)
+            .sort([("created_at", DESCENDING), ("_id", DESCENDING)])
+            .skip(skip)
             .limit(limit)
         )
+
+    def count_for_user(self, user_id: str) -> int:
+        return self.col.count_documents({"user_id": user_id})
 
     def unread_count(self, user_id: str) -> int:
         return self.col.count_documents({"user_id": user_id, "read": False})

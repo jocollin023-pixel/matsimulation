@@ -249,7 +249,7 @@ def test_submission_carries_the_project(user, fake_api):
         submission.submit_calculation(1, {"material_id": "mat-1"}, "k" * 32, "proj-si")[
             0
         ]
-        == "/calculations/calc-n"
+        == "/jobs/calc-n"
     )
     assert http.calls[-1][2]["json"]["project_id"] == "proj-si"
 

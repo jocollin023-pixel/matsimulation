@@ -513,3 +513,18 @@ a:hover { text-decoration: underline; }
 [data-bs-theme="dark"] .msp-eco-item .logo-dark { display: block; }
 .msp-ecosystem .name { font-family: var(--msp-mono); font-size: 1.35rem; color: var(--msp-text); }
 @media (max-width: 575px) { .msp-ecosystem { grid-template-columns: 1fr; } }
+
+/* Dashboard notification toasts (pages/dashboard.py): top right, above the page. */
+.msp-toast-area {
+  position: fixed; top: 1rem; right: 1rem; z-index: 1080;
+  width: min(360px, calc(100vw - 2rem));
+}
+.msp-toast-area:empty { display: none; }
+
+/* Job file tree (components/files.py): stage > job > folders > files. */
+.msp-file-tree { list-style: none; margin: 0; padding-left: 1.25rem; }
+.msp-file-tree-root { padding-left: 0; }
+.msp-file-tree summary { cursor: pointer; padding: .2rem 0; }
+.msp-file { padding: .15rem .25rem; border-radius: 4px; }
+.msp-file:hover { background: var(--msp-subtle); }
+.msp-file-name { word-break: break-all; }

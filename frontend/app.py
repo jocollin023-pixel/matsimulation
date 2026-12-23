@@ -7,6 +7,7 @@ gunicorn "frontend.app:create_app().server"     # production (from the project r
 from __future__ import annotations
 
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -20,10 +21,11 @@ if __name__ == "__main__":
     )
 
 import dash
-from flask import Flask
+from flask import Flask, abort, redirect
 
 from frontend import services
 from frontend.components import structure_viewer
+from frontend.components.common import JOB_URL_PREFIX, job_url
 from frontend.config import FrontendSettings, load_settings, set_settings
 from frontend.downloads import init_downloads
 from frontend.lab_ws import init_lab_ws
@@ -52,6 +54,7 @@ from frontend.theme import register as register_plot_theme
 from frontend.user_docs import init_user_docs
 
 ASSETS = Path(__file__).resolve().parent / "assets"
+_CALCULATION_ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 # (module key, path, title, layout). Explicit registration: no folder auto-discovery.
 PAGES = [
@@ -73,6 +76,23 @@ PAGES = [
 ]
 
 
+def _job_title(calculation_id: str | None = None, **_) -> str:
+    """Browser title of a job page: the calculation id, then the site."""
+    job = f"Job {calculation_id}" if calculation_id else "Job"
+    return f"{job} · Materials Modeling Platform"
+
+
+def init_legacy_redirects(server: Flask) -> None:
+    """Job pages moved from /calculations/<id> to /jobs/<id>; old links (bookmarks,
+    messages) keep working."""
+
+    @server.get("/calculations/<calculation_id>")
+    def legacy_calculation_page(calculation_id: str):
+        if not _CALCULATION_ID.match(calculation_id):
+            abort(404)
+        return redirect(job_url(calculation_id), code=301)
+
+
 def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     settings = settings or load_settings()
     set_settings(settings)
@@ -84,6 +104,7 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
     services.init_user_refresh(server)
     init_downloads(server)
     init_user_docs(server)
+    init_legacy_redirects(server)
     init_lab_ws(server)
 
     app = dash.Dash(
@@ -110,9 +131,9 @@ def create_app(settings: FrontendSettings | None = None) -> dash.Dash:
         )
     dash.register_page(
         "calculation_detail",
-        path_template="/calculations/<calculation_id>",
-        title="Calculation · Materials Modeling Platform",
-        name="Calculation",
+        path_template=f"{JOB_URL_PREFIX}/<calculation_id>",
+        title=_job_title,
+        name="Job",
         layout=calculation_detail.layout,
     )
     dash.register_page(

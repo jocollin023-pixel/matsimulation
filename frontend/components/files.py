@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
 import dash_bootstrap_components as dbc
@@ -55,38 +56,153 @@ def filter_files(
     ]
 
 
-FILE_COLUMNS = ("File", "Stage", "Job", "Type", "Size", "Modified")
+# --- tree: stage > job (when a stage has several) > folders > files ------------------
 
 
-def _file_row(calculation_id: str, file: dict) -> html.Tr:
+@dataclass
+class _Folder:
+    folders: dict[str, _Folder] = field(default_factory=dict)
+    files: list[dict] = field(default_factory=list)
+
+    def add(self, parts: list[str], file: dict) -> None:
+        if len(parts) == 1:
+            self.files.append(file)
+            return
+        self.folders.setdefault(parts[0], _Folder()).add(parts[1:], file)
+
+    def all_files(self) -> list[dict]:
+        nested = [f for folder in self.folders.values() for f in folder.all_files()]
+        return self.files + nested
+
+
+def build_tree(files: list[dict]) -> dict[str, _Folder]:
+    """Top-level folders: one per stage (in listing order), holding one folder per job
+    when the stage ran several jobs, then the folders of the job's run directory."""
+    jobs_per_stage: dict[str, set] = {}
+    for file in files:
+        jobs_per_stage.setdefault(file.get("stage") or "other", set()).add(
+            _job_label(file)
+        )
+
+    stages: dict[str, _Folder] = {}
+    for file in files:
+        stage = file.get("stage") or "other"
+        parts = [p for p in (file.get("name") or "").split("/") if p]
+        if len(jobs_per_stage[stage]) > 1:
+            parts = [_job_label(file), *parts]
+        stages.setdefault(stage, _Folder()).add(parts or ["?"], file)
+    return stages
+
+
+def _job_label(file: dict) -> str:
+    index = file.get("job_index")
+    name = file.get("job_name") or "job"
+    return f"{name} #{index}" if index is not None else name
+
+
+def _file_line(calculation_id: str, file: dict) -> html.Li:
     category = file.get("category")
     download = html.A(
-        file["name"],
+        (file.get("name") or "").rsplit("/", 1)[-1],
         href=download_url(calculation_id, file["file_id"]),
         download=True,
-        className="font-monospace small",
+        title=f"Download {file.get('name')}",
+        className="font-monospace small msp-file-name",
     )
     category_badge = dbc.Badge(
         category,
         color=CATEGORY_COLORS.get(category, "light"),
         text_color="dark" if category in ("other", "restart") else None,
+        className="ms-2",
     )
-    return html.Tr(
+    details = html.Span(
         [
-            html.Td(download),
-            html.Td(file.get("stage", "").replace("_", " "), className="small"),
-            html.Td(html.Small(file.get("job_name"), className="text-muted")),
-            html.Td(category_badge),
-            html.Td(
-                human_size(file.get("size")),
-                className="text-end small text-nowrap",
-            ),
-            html.Td(
-                _modified(file.get("modified")),
-                className="small text-muted text-nowrap",
+            html.Span(human_size(file.get("size")), className="text-nowrap"),
+            html.Span(_modified(file.get("modified")), className="text-nowrap ms-3"),
+        ],
+        className="small text-muted ms-auto ps-3",
+    )
+    return html.Li(
+        [
+            html.Span("📄", className="me-1", **{"aria-hidden": "true"}),
+            download,
+            category_badge,
+            details,
+        ],
+        className="msp-file d-flex align-items-center",
+    )
+
+
+def _file_name(file: dict) -> str:
+    return file.get("name") or ""
+
+
+def _folder_summary(label: str, folder: _Folder) -> html.Summary:
+    contents = folder.all_files()
+    total = sum(file.get("size") or 0 for file in contents)
+    plural = "s" if len(contents) != 1 else ""
+    return html.Summary(
+        [
+            html.Span("📁", className="me-1", **{"aria-hidden": "true"}),
+            html.Span(label, className="fw-semibold"),
+            html.Span(
+                f"{len(contents)} file{plural} · {human_size(total)}",
+                className="small text-muted ms-2",
             ),
         ]
     )
+
+
+def _folder_node(
+    calculation_id: str,
+    label: str,
+    folder: _Folder,
+    *,
+    is_open: bool,
+    expand_all: bool,
+) -> html.Li:
+    details = html.Details(
+        [
+            _folder_summary(label, folder),
+            _tree_list(calculation_id, folder, expand_all=expand_all),
+        ],
+        open=is_open,
+    )
+    return html.Li(details, className="msp-folder")
+
+
+def _tree_list(calculation_id: str, folder: _Folder, *, expand_all: bool) -> html.Ul:
+    folder_nodes = [
+        _folder_node(
+            calculation_id,
+            name,
+            child,
+            is_open=expand_all,
+            expand_all=expand_all,
+        )
+        for name, child in sorted(folder.folders.items())
+    ]
+    file_lines = [
+        _file_line(calculation_id, file)
+        for file in sorted(folder.files, key=_file_name)
+    ]
+    return html.Ul([*folder_nodes, *file_lines], className="msp-file-tree")
+
+
+def file_tree(calculation_id: str, files: list[dict], *, expand_all: bool) -> html.Ul:
+    """Stages are open; folders inside a job are closed unless ``expand_all`` (a
+    filter is active, so every match is visible)."""
+    stage_nodes = [
+        _folder_node(
+            calculation_id,
+            stage.replace("_", " "),
+            folder,
+            is_open=True,
+            expand_all=expand_all,
+        )
+        for stage, folder in build_tree(files).items()
+    ]
+    return html.Ul(stage_nodes, className="msp-file-tree msp-file-tree-root")
 
 
 def files_view(calculation_id: str, listing: dict | None, categories=None, search=None):
@@ -109,21 +225,12 @@ def files_view(calculation_id: str, listing: dict | None, categories=None, searc
             message = "No files."
         return html.Div([note, html.Div(message, className="text-muted")])
 
-    rows = [_file_row(calculation_id, file) for file in files]
     total = sum(file.get("size") or 0 for file in files)
     summary = html.Div(
         f"{len(files)} files · {human_size(total)}. POTCAR files are never shown"
         " (licensed).",
         className="small text-muted mb-1",
     )
-    table = dbc.Table(
-        [
-            html.Thead(html.Tr([html.Th(column) for column in FILE_COLUMNS])),
-            html.Tbody(rows),
-        ],
-        size="sm",
-        hover=True,
-        responsive=True,
-        className="align-middle",
-    )
-    return html.Div([note, summary, table])
+    filtered = bool(categories) or bool((search or "").strip())
+    tree = file_tree(calculation_id, files, expand_all=filtered)
+    return html.Div([note, summary, tree])

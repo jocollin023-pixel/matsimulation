@@ -280,8 +280,17 @@ class ApiClient:
             params["status"] = status
         return self._request("GET", "calculations/", params=params)
 
-    def notifications(self) -> dict:
-        return self._request("GET", "notifications/")
+    def notifications(self, page: int = 1, page_size: int = 20) -> dict:
+        return self._request(
+            "GET",
+            "notifications/",
+            params={"page": page, "page_size": page_size},
+        )
+
+    def mark_notifications_read(self, ids: list[str] | None = None) -> dict:
+        """Mark the given notifications read, or all of them when ``ids`` is None."""
+        body = {} if ids is None else {"ids": ids}
+        return self._request("POST", "notifications/mark-read/", json=body)
 
     # --- materials ------------------------------------------------------------
     def upload_material(self, filename: str, content: str, name: str = "") -> dict:

@@ -15,7 +15,7 @@ from dash import ALL, Input, Output, State, callback, html, no_update
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
 from frontend.callbacks.common import session_expired
 from frontend.components import structure_viewer
-from frontend.components.common import alert
+from frontend.components.common import alert, job_url
 from frontend.components.submission import (
     estimate_view,
     material_option,
@@ -380,7 +380,7 @@ def submit_calculation(n_clicks, payload, key, project_id=None):
         return no_update, session_expired()
     except ApiError as exc:
         return no_update, alert(error_message(exc))
-    return f"/calculations/{calc['calculation_id']}", None
+    return job_url(calc["calculation_id"]), None
 
 
 @callback(

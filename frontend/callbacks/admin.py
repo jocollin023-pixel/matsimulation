@@ -11,7 +11,7 @@ from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
 from frontend.callbacks.common import session_expired
 from frontend.components.calculation_table import calculation_table
-from frontend.components.common import alert, fmt_time, status_badge
+from frontend.components.common import alert, fmt_time, job_url, status_badge
 from frontend.components.files import human_size
 from frontend.pages.admin import ROLES
 
@@ -1150,7 +1150,7 @@ def load_admin_calculations(user, program, prop, status, start, end, search, _n)
                 html.Td(
                     dcc.Link(
                         html.Code(r["calculation_id"]),
-                        href=f"/calculations/{r['calculation_id']}",
+                        href=job_url(r["calculation_id"]),
                     )
                 ),
                 html.Td(r.get("owner")),
@@ -1304,7 +1304,7 @@ def _usage_record_row(record: dict) -> html.Tr:
     return html.Tr(
         [
             html.Td(fmt_time(record.get("finished_at"))),
-            html.Td(html.A(calculation_id, href=f"/calculations/{calculation_id}")),
+            html.Td(html.A(calculation_id, href=job_url(calculation_id))),
             html.Td(f"{record.get('program_id')} / {record.get('stage') or '—'}"),
             html.Td(record.get("state")),
             html.Td(features.get("sites", "—")),
@@ -1584,7 +1584,7 @@ def queue_view(data: dict):
                 html.Td(
                     dcc.Link(
                         html.Code(j["calculation_id"]),
-                        href=f"/calculations/{j['calculation_id']}",
+                        href=job_url(j["calculation_id"]),
                     )
                     if j.get("calculation_id")
                     else ""
@@ -1704,7 +1704,7 @@ def _usage_group_table(title: str, groups: list[dict]) -> html.Div:
 def _low_efficiency_row(job: dict) -> html.Tr:
     calculation_link = dcc.Link(
         html.Code(job["calculation_id"]),
-        href=f"/calculations/{job['calculation_id']}",
+        href=job_url(job["calculation_id"]),
     )
     return html.Tr(
         [
@@ -1875,7 +1875,7 @@ def _calculation_approval_row(request: dict) -> html.Tr:
     calculation_id = request["calculation_id"]
     calculation_link = dcc.Link(
         html.Code(calculation_id),
-        href=f"/calculations/{calculation_id}",
+        href=job_url(calculation_id),
     )
     owner = [
         request.get("owner") or "—",

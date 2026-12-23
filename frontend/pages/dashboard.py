@@ -170,16 +170,82 @@ def _feed_card(header, body_id: str) -> dbc.Col:
 
 
 def _feeds_row() -> dbc.Row:
-    notifications_header = [
-        "Notifications ",
-        dbc.Badge(id="dashboard-unread", color="danger", pill=True),
-    ]
+    view_all = dbc.Button(
+        "View all",
+        id="dash-notif-open",
+        color="link",
+        size="sm",
+        n_clicks=0,
+        className="p-0",
+    )
+    notifications_header = html.Div(
+        [
+            html.Span(
+                [
+                    "Notifications ",
+                    dbc.Badge(id="dashboard-unread", color="danger", pill=True),
+                ]
+            ),
+            view_all,
+        ],
+        className="d-flex justify-content-between align-items-center",
+    )
     return dbc.Row(
         [
             _feed_card("Recent activity", "dashboard-activity"),
             _feed_card("Recent results", "dashboard-results"),
             _feed_card(notifications_header, "dashboard-notifications"),
         ]
+    )
+
+
+def _notifications_modal() -> dbc.Modal:
+    """Every notification of the user, newest first, a page at a time
+    (callbacks/dashboard.py)."""
+    mark_all = dbc.Button(
+        "Mark all as read",
+        id="dash-notif-mark-all",
+        color="outline-secondary",
+        size="sm",
+        n_clicks=0,
+    )
+    pagination = dbc.Pagination(
+        id="dash-notif-pagination",
+        max_value=1,
+        active_page=1,
+        fully_expanded=False,
+        previous_next=True,
+        className="mb-0",
+    )
+    body = dbc.ModalBody(
+        [
+            html.Div(id="dash-notif-count", className="small text-muted mb-2"),
+            dcc.Loading(html.Div(id="dash-notif-list"), delay_show=300),
+        ]
+    )
+    footer = dbc.ModalFooter(
+        [pagination, mark_all],
+        className="justify-content-between",
+    )
+    return dbc.Modal(
+        [
+            dbc.ModalHeader(dbc.ModalTitle("All notifications")),
+            body,
+            footer,
+        ],
+        id="dash-notif-modal",
+        is_open=False,
+        size="lg",
+        scrollable=True,
+    )
+
+
+def _toast_area() -> html.Div:
+    """New notifications appear here as toasts while the dashboard is open."""
+    return html.Div(
+        id="dash-toasts",
+        className="msp-toast-area",
+        **{"aria-live": "polite"},
     )
 
 
@@ -205,6 +271,13 @@ def layout(**_):
     return html.Div(
         [
             dcc.Interval(id="dashboard-refresh", interval=REFRESH_MS, n_intervals=0),
+            # newest notifications of the last refresh, and the newest one already
+            # shown (kept for the browser tab, so a revisit does not repeat toasts)
+            dcc.Store(id="dash-notif-latest"),
+            dcc.Store(id="dash-notif-seen", storage_type="session"),
+            dcc.Store(id="dash-notif-version", data=0),
+            _notifications_modal(),
+            _toast_area(),
             header,
             html.Div(id="dashboard-alert"),
             _summary_stats(),

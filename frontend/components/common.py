@@ -25,6 +25,14 @@ STATUS_COLORS = {
 }
 
 
+JOB_URL_PREFIX = "/jobs"
+
+
+def job_url(calculation_id: str) -> str:
+    """Address of a calculation's page (pages/calculation_detail.py)."""
+    return f"{JOB_URL_PREFIX}/{calculation_id}"
+
+
 def status_badge(status: str | None) -> html.Span:
     """Soft tinted status pill of the design system (``.msp-status.s-<status>`` in
     assets/10-app.css)."""

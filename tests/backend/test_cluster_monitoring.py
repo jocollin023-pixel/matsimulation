@@ -42,6 +42,14 @@ def test_sinfo_summary_counts_each_node_once():
         "down": 1,
     }
     assert summary["cpus"] == {"allocated": 48, "idle": 48, "other": 64, "total": 160}
+    # down and drained nodes report no load or free memory and are left out
+    assert summary["cpu_load"] == {"load": 47.51, "cpus": 96, "percent": 49.5}
+    assert summary["memory"] == {
+        "total_mb": 192000,
+        "used_mb": 97000,
+        "percent": 50.5,
+        "nodes": 3,
+    }
     parts = {p["partition"]: p for p in summary["partitions"]}
     assert (
         parts["cpu"]["default"]

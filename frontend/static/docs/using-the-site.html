@@ -79,7 +79,7 @@ it sits behind the <strong>Menu</strong> button.</p>
 <div class="table-wrap"><table>
 <thead><tr><th>Page</th><th>What it is for</th></tr></thead>
 <tbody>
-<tr><td><strong>Dashboard</strong></td><td>Counts of your calculations by status, recent calculations, notifications and the cluster load.</td></tr>
+<tr><td><strong>Dashboard</strong></td><td>Counts of your calculations by status, recent calculations, notifications and the cluster load: cores allocated, CPU load and RAM in use.</td></tr>
 <tr><td><strong>Projects</strong></td><td>Folders for calculations. Every calculation goes into a project (<em>Default project</em> unless you choose another one).</td></tr>
 <tr><td><strong>Submit</strong></td><td>Start a calculation (section 3).</td></tr>
 <tr><td><strong>My jobs</strong></td><td>All your calculations with filters by status and project. You can cancel or retry from the list.</td></tr>
@@ -178,15 +178,18 @@ cluster fairly; administrators can set limits per user.</p>
 <li>elastic tensor and moduli</li>
 <li>equation of state, and so on</li>
 </ul>
-<p>All of these are interactive Plotly charts. The <strong>Files</strong> tab lists the input and output files of every job
-for download, so you can check exactly what was run. <strong>Export</strong> on the calculation, or in the Results browser,
+<p>All of these are interactive Plotly charts. The <strong>Files</strong> tab shows the input and output files as a tree
+(stage, then job, then the folders of the job's run directory) for download, so you can check exactly what was
+run. Folders open with a click; when you filter by type or name, every folder opens so the matches are visible. <strong>Export</strong> on the calculation, or in the Results browser,
 gives JSON, CIF and CSV.</p>
 <h2 id="8-sharing-and-asking-for-help">8. Sharing and asking for help</h2>
 <ul>
 <li><strong>Share with experts</strong> on a calculation page gives an expert read access to it and its results.</li>
 <li><strong>Ask an expert</strong> opens a conversation about the calculation in <strong>Messages</strong>. The badge in the top bar counts
 unread messages.</li>
-<li>Notifications (for example <em>calculation completed</em> or <em>approval granted</em>) appear on the dashboard.</li>
+<li>Notifications (for example <em>calculation completed</em> or <em>approval granted</em>) appear on the dashboard. New ones
+also pop up as a toast while the dashboard is open, and <strong>View all</strong> lists every notification, a page at a
+time, with <strong>Mark all as read</strong>.</li>
 </ul>
 <h2 id="9-good-practice">9. Good practice</h2>
 <ul>

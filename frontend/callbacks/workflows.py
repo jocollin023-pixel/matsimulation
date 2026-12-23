@@ -26,7 +26,7 @@ from frontend.api_client import ApiError, AuthExpired, error_message, session_cl
 from frontend.callbacks.common import session_expired
 from frontend.callbacks.submission import decode_upload
 from frontend.components.calculation_table import calculation_table
-from frontend.components.common import alert, fmt_time
+from frontend.components.common import alert, fmt_time, job_url
 from frontend.components.submission import material_option
 from frontend.components.workflow_graph import workflow_figure
 from frontend.pages.workflows import MAX_UPLOAD_BYTES
@@ -986,7 +986,7 @@ def run(n, workflow_id, material_id, key):
             "Submitted: ",
             dcc.Link(
                 html.Code(calc["calculation_id"]),
-                href=f"/calculations/{calc['calculation_id']}",
+                href=job_url(calc["calculation_id"]),
             ),
             f" ({calc['status'].replace('_', ' ')}).",
         ],

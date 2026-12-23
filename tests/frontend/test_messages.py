@@ -127,9 +127,7 @@ def test_thread_marks_read_and_reply(logged_in, fake_api):
         cb,
     )
     header, body = cb.load_thread(0, 0, "conv-1")
-    assert "Erin Expert" in _render(header) and "/calculations/calc-1" in _render(
-        header
-    )
+    assert "Erin Expert" in _render(header) and "/jobs/calc-1" in _render(header)
     assert "Use 8x8x8." in _render(body)
     assert any(c[0] == "POST" and c[1].endswith("/read/") for c in http.calls)
     alert_, value, version = cb.send_reply(1, "Thanks!", "conv-1", 3)

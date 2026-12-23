@@ -25,7 +25,7 @@ it sits behind the **Menu** button.
 
 | Page | What it is for |
 |---|---|
-| **Dashboard** | Counts of your calculations by status, recent calculations, notifications and the cluster load. |
+| **Dashboard** | Counts of your calculations by status, recent calculations, notifications and the cluster load: cores allocated, CPU load and RAM in use. |
 | **Projects** | Folders for calculations. Every calculation goes into a project (*Default project* unless you choose another one). |
 | **Submit** | Start a calculation (section 3). |
 | **My jobs** | All your calculations with filters by status and project. You can cancel or retry from the list. |
@@ -128,8 +128,9 @@ The **Results** tab of a calculation shows what the platform extracted from the 
 - elastic tensor and moduli
 - equation of state, and so on
 
-All of these are interactive Plotly charts. The **Files** tab lists the input and output files of every job
-for download, so you can check exactly what was run. **Export** on the calculation, or in the Results browser,
+All of these are interactive Plotly charts. The **Files** tab shows the input and output files as a tree
+(stage, then job, then the folders of the job's run directory) for download, so you can check exactly what was
+run. Folders open with a click; when you filter by type or name, every folder opens so the matches are visible. **Export** on the calculation, or in the Results browser,
 gives JSON, CIF and CSV.
 
 ## 8. Sharing and asking for help
@@ -137,7 +138,9 @@ gives JSON, CIF and CSV.
 - **Share with experts** on a calculation page gives an expert read access to it and its results.
 - **Ask an expert** opens a conversation about the calculation in **Messages**. The badge in the top bar counts
   unread messages.
-- Notifications (for example *calculation completed* or *approval granted*) appear on the dashboard.
+- Notifications (for example *calculation completed* or *approval granted*) appear on the dashboard. New ones
+  also pop up as a toast while the dashboard is open, and **View all** lists every notification, a page at a
+  time, with **Mark all as read**.
 
 ## 9. Good practice
 

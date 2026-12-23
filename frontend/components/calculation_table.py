@@ -5,7 +5,7 @@ from __future__ import annotations
 import dash_bootstrap_components as dbc
 from dash import dcc, html
 
-from frontend.components.common import fmt_time, status_badge
+from frontend.components.common import fmt_time, job_url, status_badge
 
 COLUMNS = [
     "Calculation ID",
@@ -68,7 +68,7 @@ def calculation_table(rows: list[dict], *, actions: bool = False) -> html.Div:
                 html.Td(
                     dcc.Link(
                         html.Code(r.get("calculation_id") or "—"),
-                        href=f"/calculations/{r.get('calculation_id')}",
+                        href=job_url(r.get("calculation_id")),
                     )
                 ),
                 html.Td(r.get("material") or "—"),
@@ -103,7 +103,7 @@ def _activity_item(row: dict) -> dbc.ListGroupItem:
         [
             dcc.Link(
                 html.Code(calculation_id),
-                href=f"/calculations/{calculation_id}",
+                href=job_url(calculation_id),
             ),
             " ",
             html.Span(row.get("material") or ""),
@@ -130,21 +130,61 @@ def activity_list(rows: list[dict], empty: str) -> html.Div:
     return dbc.ListGroup(items, flush=True)
 
 
+KIND_LABELS = {
+    "success": "Completed",
+    "warning": "Attention",
+    "danger": "Failed",
+    "info": "Information",
+}
+
+
 def notification_list(rows: list[dict]) -> html.Div:
     if not rows:
         return html.Div("No notifications.", className="text-muted small")
     return dbc.ListGroup(
-        [
-            dbc.ListGroupItem(
-                [
-                    html.Div(
-                        n.get("message"),
-                        className="fw-semibold" if not n.get("read") else "",
-                    ),
-                    html.Small(fmt_time(n.get("created_at")), className="text-muted"),
-                ]
-            )
-            for n in rows
-        ],
+        [_notification_item(n) for n in rows],
         flush=True,
+    )
+
+
+def _notification_item(notification: dict) -> dbc.ListGroupItem:
+    message = html.Div(
+        notification.get("message"),
+        className="" if notification.get("read") else "fw-semibold",
+    )
+    details = [
+        html.Small(fmt_time(notification.get("created_at")), className="text-muted")
+    ]
+    if notification.get("calculation_id"):
+        details.append(
+            dcc.Link(
+                "Open job",
+                href=job_url(notification["calculation_id"]),
+                className="small ms-2",
+            )
+        )
+    return dbc.ListGroupItem([message, html.Div(details)])
+
+
+def notification_toast(notification: dict) -> dbc.Toast:
+    """A new notification as a toast; it closes by itself after 10 s."""
+    kind = notification.get("kind") or "info"
+    body = [html.Div(notification.get("message"))]
+    if notification.get("calculation_id"):
+        body.append(
+            dcc.Link(
+                "Open job",
+                href=job_url(notification["calculation_id"]),
+                className="small",
+            )
+        )
+    return dbc.Toast(
+        body,
+        id={"type": "dash-toast", "id": notification.get("id")},
+        header=KIND_LABELS.get(kind, "Notification"),
+        icon=kind if kind in KIND_LABELS else "info",
+        is_open=True,
+        dismissable=True,
+        duration=10_000,
+        className="mb-2",
     )

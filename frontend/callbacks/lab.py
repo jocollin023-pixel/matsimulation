@@ -26,7 +26,7 @@ from dash import (
 
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
 from frontend.callbacks.common import session_expired
-from frontend.components.common import alert
+from frontend.components.common import alert, job_url
 
 
 def _call(fn):
@@ -252,7 +252,7 @@ def render_meta(meta):
                 ),
                 dcc.Link(
                     "View result ↗",
-                    href=f"/calculations/{connected['calculation_id']}",
+                    href=job_url(connected["calculation_id"]),
                     className="d-inline-block mt-2",
                 ),
             ]

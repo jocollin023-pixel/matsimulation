@@ -8,7 +8,7 @@ from dash import Input, Output, State, callback, dcc, html, no_update
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
 from frontend.callbacks.common import session_expired
-from frontend.components.common import alert, fmt_time
+from frontend.components.common import alert, fmt_time, job_url
 
 ROLE_LABEL = {"admin": "administrator", "expert": "expert", "user": "user"}
 
@@ -180,7 +180,7 @@ def load_thread(_n, _version, conversation_id):
                         "About calculation ",
                         dcc.Link(
                             html.Code(conv["calculation_id"]),
-                            href=f"/calculations/{conv['calculation_id']}",
+                            href=job_url(conv["calculation_id"]),
                         ),
                     ],
                     className="small",
