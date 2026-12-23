@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from dash import Input, Output, State, callback, html, no_update
+from dash import ALL, Input, Output, State, callback, ctx, html, no_update
 
 from frontend import session as auth_session
 from frontend.api_client import ApiError, AuthExpired, session_client
@@ -263,3 +263,45 @@ def load_files(active, _clicks, calc_id):
 )
 def render_files(listing, categories, search, calc_id):
     return files_view(calc_id, listing, categories, search)
+
+
+@callback(
+    Output("files-delete-target", "data"),
+    Output("files-delete-confirm", "message"),
+    Output("files-delete-confirm", "displayed"),
+    Input({"type": "file-delete", "file_id": ALL}, "n_clicks"),
+    State("files-data", "data"),
+    prevent_initial_call=True,
+)
+def ask_delete_file(clicks, listing):
+    """A delete button was pressed: remember the file and ask for confirmation."""
+    trigger = ctx.triggered_id
+    if not trigger or not any(clicks or []):
+        return no_update, no_update, no_update  # buttons were just rendered
+    file_id = trigger["file_id"]
+    files = (listing or {}).get("files") or []
+    name = next((f["name"] for f in files if f["file_id"] == file_id), "this file")
+    message = f"Delete {name}? The file is removed from the run directory for good."
+    return file_id, message, True
+
+
+@callback(
+    Output("files-data", "data", allow_duplicate=True),
+    Output("files-feedback", "children"),
+    Input("files-delete-confirm", "submit_n_clicks"),
+    State("files-delete-target", "data"),
+    State("calc-id", "data"),
+    prevent_initial_call=True,
+)
+def delete_file(confirmed, file_id, calc_id):
+    if not confirmed or not file_id or not calc_id:
+        return no_update, no_update
+    client = session_client()
+    try:
+        deleted = client.delete_calculation_file(calc_id, file_id)
+        listing = client.calculation_files(calc_id)
+    except AuthExpired:
+        return no_update, session_expired()
+    except ApiError as exc:
+        return no_update, alert(exc.message, "danger")
+    return listing, alert(f"Deleted {deleted.get('deleted')}.", "success")

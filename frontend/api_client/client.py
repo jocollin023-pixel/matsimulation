@@ -541,6 +541,11 @@ class ApiClient:
             "GET", f"calculations/{calculation_id}/files/", timeout=self.RESULTS_TIMEOUT
         )
 
+    def delete_calculation_file(self, calculation_id: str, file_id: str) -> dict:
+        return self._request(
+            "DELETE", f"calculations/{calculation_id}/files/{file_id}/"
+        )
+
     def open_file_download(self, calculation_id: str, file_id: str):
         """Streaming response for one job file (caller must close it). Raises
         ApiError on failure."""

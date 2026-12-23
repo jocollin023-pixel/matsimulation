@@ -638,6 +638,7 @@ Django AppConfig of this app.
 - `file_id()`
 - `list_files()`: Files of every job of the calculation, grouped by stage order.
 - `find_file()`
+- `delete_file()`: Remove one listed file from its job's run directory. A symlink is removed as a
 - `max_download_bytes()`
 
 #### `backend/apps/calculations/idempotency.py`
@@ -758,6 +759,8 @@ Django AppConfig of this app.
 >     GET bands/, dos/                  shortcuts for results/band_structure/ and results/dos/
 >     GET files/                        job files (run directories), grouped by stage
 >     GET files/<file_id>/download/     stream one listed file
+>     DELETE files/<file_id>/           remove one listed file (owner or administrator,
+>                                       finished calculations only)
 >
 > Visibility is the same as for the calculation itself: owners (and users it is shared
 > with) and administrators; everyone else gets 404.
@@ -767,6 +770,7 @@ Django AppConfig of this app.
 - class `ResultKindView`
 - class `StructuresView`
 - class `FilesView`
+- class `FileDetailView`
 - class `FileDownloadView`
 - class `SearchView`: GET /api/v1/calculations/search/ - the results browser.
 - class `ExportOneView`: GET /api/v1/calculations/<id>/export/?as=json|cif|csv (not ?format=: DRF
@@ -5287,6 +5291,8 @@ Package marker.
 - `load_results()`
 - `load_files()`
 - `render_files()`
+- `ask_delete_file()`: A delete button was pressed: remember the file and ask for confirmation.
+- `delete_file()`
 
 #### `frontend/callbacks/results_browser.py`
 
@@ -5422,6 +5428,7 @@ Package marker.
 - `human_size()`
 - `filter_files()`
 - `build_tree()`: Top-level folders: one per stage (in listing order), holding one folder per job
+- `file_delete_id()`: Pattern-matching ID of a file's delete button.
 - `file_tree()`: Stages are open; folders inside a job are closed unless ``expand_all`` (a
 - `files_view()`
 

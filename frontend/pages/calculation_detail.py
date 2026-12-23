@@ -179,6 +179,9 @@ def _files_pane() -> html.Div:
         [
             filters,
             dcc.Store(id="files-data"),
+            dcc.Store(id="files-delete-target"),
+            dcc.ConfirmDialog(id="files-delete-confirm"),
+            html.Div(id="files-feedback", className="mb-2"),
             dcc.Loading(html.Div(id="files-body"), delay_show=400),
         ],
         id="pane-files",

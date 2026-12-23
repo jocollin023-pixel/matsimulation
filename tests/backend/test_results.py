@@ -12,7 +12,8 @@ from django.conf import settings
 
 from backend.common.db import collection
 from backend.engines.workflow.results import normalize as nz
-from backend.integrations.mongodb.collections import RESULTS
+from backend.integrations.mongodb.collections import AUDIT_LOGS, RESULTS
+from shared.enums import UserRole
 
 from . import structures as st
 from .helpers import complete_flow, detail, req, submitted, vasp_task
@@ -358,3 +359,78 @@ def test_large_files_are_refused(setup, gateway, run_dirs, monkeypatch):
         f["file_id"] for f in client.get(url).json()["files"] if f["name"] == "OUTCAR"
     )
     assert client.get(f"{url}{fid}/download/").status_code == 413
+
+
+def _listed(client, url):
+    return {f["name"]: f for f in client.get(url).json()["files"]}
+
+
+def test_owner_deletes_files_of_a_finished_calculation(
+    setup, gateway, run_dirs, auth_client, tmp_path
+):
+    client, _, mid = setup
+    calc = submitted(client, req(mid, ["static"], profile="custom", relax_first=False))
+    calc_id = calc["calculation_id"]
+    complete_flow(gateway, {"static": vasp_task(st.silicon())}, run_dir=run_dirs)
+    detail(client, calc_id)
+    url = f"/api/v1/calculations/{calc_id}/files/"
+    assert client.get(url).json()["can_delete"] is True
+    names = _listed(client, url)
+
+    resp = client.delete(f"{url}{names['OUTCAR']['file_id']}/")
+    assert resp.status_code == 200 and resp.json()["deleted"] == "OUTCAR"
+    assert not (run_dirs / "OUTCAR").exists() and (run_dirs / "INCAR").exists()
+    assert "OUTCAR" not in _listed(client, url)
+    # gone, unknown or malformed ids are 404
+    assert client.delete(f"{url}{names['OUTCAR']['file_id']}/").status_code == 404
+    assert client.delete(f"{url}{'f' * 32}/").status_code == 404
+    assert client.delete(f"{url}..%2Fx/").status_code == 404
+    audit = collection(AUDIT_LOGS).find_one({"action": "calculation.file_deleted"})
+    assert audit["details"]["file"] == "OUTCAR"
+
+    # a user it is shared with may look but not delete; strangers get 404
+    reader, _ = auth_client("erin", role=UserRole.EXPERT)
+    client.post(
+        f"/api/v1/calculations/{calc_id}/share/",
+        {"usernames": ["erin"]},
+        format="json",
+    )
+    assert reader.get(url).json()["can_delete"] is False
+    incar = names["INCAR"]["file_id"]
+    assert reader.delete(f"{url}{incar}/").status_code == 409
+    stranger, _ = auth_client("mallory")
+    assert stranger.delete(f"{url}{incar}/").status_code == 404
+    assert (run_dirs / "INCAR").exists()
+
+
+def test_deleting_a_symlinked_file_keeps_its_target(setup, gateway, run_dirs):
+    client, _, mid = setup
+    target = run_dirs / "sub" / "custodian.json"
+    link = run_dirs / "linked.json"
+    try:
+        link.symlink_to(target)
+    except OSError:
+        pytest.skip("symlinks are not available")
+    calc = submitted(client, req(mid, ["static"], profile="custom", relax_first=False))
+    complete_flow(gateway, {"static": vasp_task(st.silicon())}, run_dir=run_dirs)
+    detail(client, calc["calculation_id"])
+    url = f"/api/v1/calculations/{calc['calculation_id']}/files/"
+    fid = _listed(client, url)["linked.json"]["file_id"]
+    assert client.delete(f"{url}{fid}/").status_code == 200
+    assert not link.is_symlink() and target.exists()
+
+
+def test_files_of_a_running_calculation_cannot_be_deleted(setup, gateway, run_dirs):
+    client, _, mid = setup
+    calc = submitted(client, req(mid, ["static"], profile="custom", relax_first=False))
+    flow = gateway.only_flow()
+    gateway.set_jobs(flow, lambda j: True, "RUNNING")
+    gateway.set_output(flow, lambda j: True, {}, run_dir=run_dirs)
+    gateway.set_flow(flow, "RUNNING")
+    assert detail(client, calc["calculation_id"])["status"] == "running"
+    url = f"/api/v1/calculations/{calc['calculation_id']}/files/"
+    listing = client.get(url).json()
+    assert listing["can_delete"] is False
+    fid = next(f["file_id"] for f in listing["files"] if f["name"] == "OUTCAR")
+    assert client.delete(f"{url}{fid}/").status_code == 409
+    assert (run_dirs / "OUTCAR").exists()

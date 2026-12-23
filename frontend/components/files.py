@@ -100,7 +100,24 @@ def _job_label(file: dict) -> str:
     return f"{name} #{index}" if index is not None else name
 
 
-def _file_line(calculation_id: str, file: dict) -> html.Li:
+def file_delete_id(file_id: str) -> dict:
+    """Pattern-matching ID of a file's delete button."""
+    return {"type": "file-delete", "file_id": file_id}
+
+
+def _delete_button(file: dict) -> html.Button:
+    name = file.get("name") or ""
+    return html.Button(
+        "🗑",
+        id=file_delete_id(file["file_id"]),
+        n_clicks=0,
+        title=f"Delete {name}",
+        className="btn btn-sm btn-link text-danger ms-2 p-0 msp-file-delete",
+        **{"aria-label": f"Delete {name}"},
+    )
+
+
+def _file_line(calculation_id: str, file: dict, *, can_delete: bool) -> html.Li:
     category = file.get("category")
     download = html.A(
         (file.get("name") or "").rsplit("/", 1)[-1],
@@ -128,6 +145,7 @@ def _file_line(calculation_id: str, file: dict) -> html.Li:
             download,
             category_badge,
             details,
+            _delete_button(file) if can_delete else None,
         ],
         className="msp-file d-flex align-items-center",
     )
@@ -160,18 +178,31 @@ def _folder_node(
     *,
     is_open: bool,
     expand_all: bool,
+    can_delete: bool,
 ) -> html.Li:
+    contents = _tree_list(
+        calculation_id,
+        folder,
+        expand_all=expand_all,
+        can_delete=can_delete,
+    )
     details = html.Details(
         [
             _folder_summary(label, folder),
-            _tree_list(calculation_id, folder, expand_all=expand_all),
+            contents,
         ],
         open=is_open,
     )
     return html.Li(details, className="msp-folder")
 
 
-def _tree_list(calculation_id: str, folder: _Folder, *, expand_all: bool) -> html.Ul:
+def _tree_list(
+    calculation_id: str,
+    folder: _Folder,
+    *,
+    expand_all: bool,
+    can_delete: bool,
+) -> html.Ul:
     folder_nodes = [
         _folder_node(
             calculation_id,
@@ -179,19 +210,27 @@ def _tree_list(calculation_id: str, folder: _Folder, *, expand_all: bool) -> htm
             child,
             is_open=expand_all,
             expand_all=expand_all,
+            can_delete=can_delete,
         )
         for name, child in sorted(folder.folders.items())
     ]
     file_lines = [
-        _file_line(calculation_id, file)
+        _file_line(calculation_id, file, can_delete=can_delete)
         for file in sorted(folder.files, key=_file_name)
     ]
     return html.Ul([*folder_nodes, *file_lines], className="msp-file-tree")
 
 
-def file_tree(calculation_id: str, files: list[dict], *, expand_all: bool) -> html.Ul:
+def file_tree(
+    calculation_id: str,
+    files: list[dict],
+    *,
+    expand_all: bool,
+    can_delete: bool = False,
+) -> html.Ul:
     """Stages are open; folders inside a job are closed unless ``expand_all`` (a
-    filter is active, so every match is visible)."""
+    filter is active, so every match is visible). ``can_delete`` adds a delete button
+    to every file."""
     stage_nodes = [
         _folder_node(
             calculation_id,
@@ -199,6 +238,7 @@ def file_tree(calculation_id: str, files: list[dict], *, expand_all: bool) -> ht
             folder,
             is_open=True,
             expand_all=expand_all,
+            can_delete=can_delete,
         )
         for stage, folder in build_tree(files).items()
     ]
@@ -232,5 +272,10 @@ def files_view(calculation_id: str, listing: dict | None, categories=None, searc
         className="small text-muted mb-1",
     )
     filtered = bool(categories) or bool((search or "").strip())
-    tree = file_tree(calculation_id, files, expand_all=filtered)
+    tree = file_tree(
+        calculation_id,
+        files,
+        expand_all=filtered,
+        can_delete=bool(listing.get("can_delete")),
+    )
     return html.Div([note, summary, tree])

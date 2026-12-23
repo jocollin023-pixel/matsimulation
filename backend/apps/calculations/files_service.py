@@ -114,7 +114,8 @@ class JobFile:
     size: int
     modified: float
     category: str
-    path: Path  # server path, never serialized
+    path: Path  # server path (symlinks resolved), never serialized
+    link_path: Path  # the entry in the run directory itself, never serialized
 
     def public(self) -> dict:
         return {
@@ -248,6 +249,7 @@ def list_files(doc: dict) -> dict:
                         modified=stat.st_mtime,
                         category=category_of(relpath),
                         path=path,
+                        link_path=resolved / relpath,
                     )
                 )
     result = {"available": True, "files": files}
@@ -263,6 +265,20 @@ def list_files(doc: dict) -> dict:
 def find_file(doc: dict, wanted_id: str) -> JobFile | None:
     listing = list_files(doc)
     return next((f for f in listing["files"] if f.file_id == wanted_id), None)
+
+
+def delete_file(found: JobFile) -> None:
+    """Remove one listed file from its job's run directory. A symlink is removed as a
+    link (its target, possibly another job's file, is kept); the entry must still lie
+    inside the configured job roots."""
+    entry = found.link_path
+    roots = allowed_roots()
+    if not _inside(entry.parent.resolve(), roots):
+        raise FileNotFoundError(entry.name)
+    if entry.is_symlink() or entry.is_file():
+        entry.unlink()
+        return
+    raise FileNotFoundError(entry.name)
 
 
 def max_download_bytes() -> int:

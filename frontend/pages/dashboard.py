@@ -98,7 +98,7 @@ def _compute_card() -> dbc.Card:
             cluster_link,
         ]
     )
-    return dbc.Card(body, className="msp-ink h-100")
+    return dbc.Card(body, className="msp-ink")
 
 
 def _calculations_card() -> dbc.Card:

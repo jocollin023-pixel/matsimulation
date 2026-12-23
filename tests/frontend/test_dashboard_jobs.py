@@ -195,3 +195,54 @@ def test_files_view_renders_a_tree_with_download_links():
     # with a filter every folder is opened, so the matches are visible
     filtered = fv.files_view("calc-1", listing, None, "charge")
     assert '"open": false' not in _render(filtered)
+
+
+def test_delete_buttons_appear_only_when_files_may_be_deleted():
+    files = [_file("a", "pw_scf.in", "static")]
+    read_only = _render(fv.files_view("calc-1", {"available": True, "files": files}))
+    assert "file-delete" not in read_only
+    listing = {"available": True, "files": files, "can_delete": True}
+    rendered = _render(fv.files_view("calc-1", listing))
+    assert json.dumps(fv.file_delete_id("a" * 32)) in rendered
+    assert "Delete pw_scf.in" in rendered
+
+
+def test_deleting_a_file_asks_first_then_refreshes_the_list(app, fake_api, monkeypatch):
+    from frontend.callbacks import results as cb
+
+    file_id = "a" * 32
+    listing = {"available": True, "files": [_file("a", "pw_scf.in", "static")]}
+    http = fake_api(
+        {
+            ("DELETE", f"/calculations/calc-1/files/{file_id}/"): (
+                200,
+                {"deleted": "pw_scf.in", "stage": "static"},
+            ),
+            ("GET", "/calculations/calc-1/files/"): (
+                200,
+                {"available": True, "files": []},
+            ),
+        },
+        cb,
+    )
+    trigger = {"type": "file-delete", "file_id": file_id}
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": trigger})())
+    # freshly rendered buttons (no clicks yet) do not open the dialog
+    assert cb.ask_delete_file([0], listing) == (
+        cb.no_update,
+        cb.no_update,
+        cb.no_update,
+    )
+    target, message, displayed = cb.ask_delete_file([1], listing)
+    assert target == file_id and "pw_scf.in" in message and displayed is True
+
+    with app.server.test_request_context("/"):
+        auth_session.login_session(token_pair(), USER)
+        assert cb.delete_file(None, file_id, "calc-1") == (
+            cb.no_update,
+            cb.no_update,
+        )
+        refreshed, feedback = cb.delete_file(1, file_id, "calc-1")
+    assert refreshed == {"available": True, "files": []}
+    assert "Deleted pw_scf.in" in _render(feedback)
+    assert [call[0] for call in http.calls] == ["DELETE", "GET"]

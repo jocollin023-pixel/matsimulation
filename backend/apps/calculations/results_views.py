@@ -7,6 +7,8 @@
     GET bands/, dos/                  shortcuts for results/band_structure/ and results/dos/
     GET files/                        job files (run directories), grouped by stage
     GET files/<file_id>/download/     stream one listed file
+    DELETE files/<file_id>/           remove one listed file (owner or administrator,
+                                      finished calculations only)
 
 Visibility is the same as for the calculation itself: owners (and users it is shared
 with) and administrators; everyone else gets 404.
@@ -29,6 +31,7 @@ from backend.apps.calculations import (
     submission_service,
 )
 from backend.apps.calculations.repository import CalculationRepository
+from backend.apps.calculations.serializers import viewer_actions
 from backend.common.exceptions import FileTooLarge, NotFound
 
 
@@ -88,18 +91,59 @@ class FilesView(APIView):
                 "reason": listing.get("reason"),
                 "note": listing.get("note"),
                 "files": [f.public() for f in listing["files"]],
+                "can_delete": viewer_actions(
+                    doc,
+                    viewer_id=request.user.id,
+                    viewer_is_admin=request.user.is_admin,
+                )["can_delete_files"],
             }
         )
 
 
+def _listed_file(doc: dict, file_id: str) -> files_service.JobFile:
+    found = files_service.find_file(doc, file_id)
+    if found is None:
+        raise NotFound("File not found.")
+    return found
+
+
+def _check_file_id(file_id: str) -> None:
+    if not file_id.isalnum() or len(file_id) > 64:
+        raise NotFound("File not found.")
+
+
+class FileDetailView(APIView):
+    def delete(self, request, calculation_id: str, file_id: str):
+        _check_file_id(file_id)
+        doc = visible_calculation(request, calculation_id, sync=False)
+        actions = viewer_actions(
+            doc, viewer_id=request.user.id, viewer_is_admin=request.user.is_admin
+        )
+        if not actions["can_delete_files"]:
+            raise submission_service.ActionNotAllowed(
+                "Files can be deleted only by the owner, once the calculation"
+                " has finished."
+            )
+        found = _listed_file(doc, file_id)
+        try:
+            files_service.delete_file(found)
+        except FileNotFoundError as exc:
+            raise NotFound("File not found.") from exc
+        AuditLog().record(
+            "calculation.file_deleted",
+            actor_id=request.user.id,
+            target_type="calculation",
+            target_id=calculation_id,
+            details={"file": found.relpath, "stage": found.stage, "size": found.size},
+        )
+        return Response({"deleted": found.relpath, "stage": found.stage})
+
+
 class FileDownloadView(APIView):
     def get(self, request, calculation_id: str, file_id: str):
-        if not file_id.isalnum() or len(file_id) > 64:
-            raise NotFound("File not found.")
+        _check_file_id(file_id)
         doc = visible_calculation(request, calculation_id, sync=False)
-        found = files_service.find_file(doc, file_id)
-        if found is None:
-            raise NotFound("File not found.")
+        found = _listed_file(doc, file_id)
         if found.size > files_service.max_download_bytes():
             raise FileTooLarge()
         AuditLog().record(

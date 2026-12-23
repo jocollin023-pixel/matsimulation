@@ -153,7 +153,7 @@ a:hover { text-decoration: underline; }
                 border-radius: 50%; border: 1px solid var(--msp-border-strong); background: transparent;
                 color: var(--msp-muted); padding: 0; }
 .msp-icon-btn:hover { color: var(--msp-text); background: var(--msp-subtle); }
-.msp-content { padding: 2.25rem 2.5rem 3rem; max-width: 1400px; width: 100%; }
+.msp-content { padding: 2.25rem 2.5rem 3rem; max-width: 1400px; width: 100%; margin-inline: auto; }
 .msp-footer { margin-top: auto; padding: 1rem 2.5rem 1.5rem; display: flex; justify-content: space-between;
               font-size: .82rem; color: var(--msp-faint); }
 .msp-footer .ok::before { content: ""; display: inline-block; width: 8px; height: 8px; border-radius: 50%;
@@ -248,11 +248,9 @@ a:hover { text-decoration: underline; }
 .btn-success { --bs-btn-bg: var(--msp-green); --bs-btn-border-color: var(--msp-green);
   --bs-btn-hover-bg: #335a41; --bs-btn-hover-border-color: #335a41; --bs-btn-color: #fff; --bs-btn-hover-color: #fff;
   --bs-btn-disabled-bg: var(--msp-green); --bs-btn-disabled-border-color: var(--msp-green); }
-[data-bs-theme="dark"] .btn-success { --bs-btn-color: #10160f; --bs-btn-hover-color: #10160f; --bs-btn-hover-bg: #a7cdb1; }
 .btn-info { --bs-btn-bg: var(--msp-ink); --bs-btn-border-color: var(--msp-ink); --bs-btn-color: var(--msp-ink-text);
   --bs-btn-hover-bg: #343d35; --bs-btn-hover-border-color: #343d35; --bs-btn-hover-color: #fff;
   --bs-btn-disabled-bg: var(--msp-ink); --bs-btn-disabled-border-color: var(--msp-ink); --bs-btn-disabled-color: var(--msp-ink-muted); }
-[data-bs-theme="dark"] .btn-info { --bs-btn-bg: var(--msp-soft-green); --bs-btn-border-color: var(--msp-border-strong); }
 [class*="btn-outline-"] { --bs-btn-bg: var(--msp-surface); }
 .btn-outline-secondary, .btn-outline-dark, .btn-light, .btn-outline-primary {
   --bs-btn-color: var(--msp-text); --bs-btn-border-color: var(--msp-border-strong); --bs-btn-bg: var(--msp-surface);
@@ -495,6 +493,8 @@ a:hover { text-decoration: underline; }
 
 /* Bootstrap utility colours used inside pages, mapped onto the palette (both themes) */
 .bg-light { background-color: var(--msp-subtle) !important; color: var(--msp-muted); }
+/* Bootstrap's bg-white stays white in dark mode; use the theme's card surface. */
+.bg-white { background-color: var(--msp-surface) !important; color: var(--msp-text); }
 .border-info { border-color: var(--msp-sage) !important; }
 .border-danger { border-color: var(--msp-red) !important; }
 .text-primary { color: var(--msp-accent) !important; }

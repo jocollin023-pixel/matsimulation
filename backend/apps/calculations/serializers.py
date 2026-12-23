@@ -10,7 +10,7 @@ from rest_framework import serializers
 from backend.apps.calculations.repository import MAX_PAGE_SIZE
 from backend.common.timeutils import iso
 from backend.engines.workflow.error_messages import readable_error
-from shared.enums import WorkflowStatus
+from shared.enums import TERMINAL_STATUSES, WorkflowStatus
 
 
 class CalculationListQuerySerializer(serializers.Serializer):
@@ -115,6 +115,8 @@ def viewer_actions(doc: dict, *, viewer_id: str, viewer_is_admin: bool) -> dict:
     return {
         "is_owner": doc.get("owner_id") == viewer_id,
         "can_cancel": can_act and status in CANCELLABLE,
+        # job files may be removed once nothing runs that could still need them
+        "can_delete_files": can_act and status in TERMINAL_STATUSES,
         "can_retry": (
             can_act
             and status in RETRYABLE

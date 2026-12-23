@@ -97,6 +97,11 @@ urlpatterns = [
         "<str:calculation_id>/files/", rv.FilesView.as_view(), name="calculation-files"
     ),
     path(
+        "<str:calculation_id>/files/<str:file_id>/",
+        rv.FileDetailView.as_view(),
+        name="calculation-file-detail",
+    ),
+    path(
         "<str:calculation_id>/files/<str:file_id>/download/",
         rv.FileDownloadView.as_view(),
         name="calculation-file-download",
