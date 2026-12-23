@@ -5,6 +5,7 @@ from django.conf import settings
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from backend.apps.calculations import submission_service
 from backend.apps.calculations.repository import CalculationRepository
 from backend.apps.calculations.serializers import calculation_summary
 from backend.apps.notifications.repository import NotificationRepository, to_public
@@ -13,6 +14,8 @@ from backend.apps.notifications.repository import NotificationRepository, to_pub
 class DashboardSummaryView(APIView):
     def get(self, request):
         user_id = request.user.id
+        # queued and running calculations follow the workflow manager
+        submission_service.sync_active(user_id)
         calcs = CalculationRepository()
         notes = NotificationRepository()
         credits_enabled = settings.FEATURES["CREDITS_ENABLED"]

@@ -36,6 +36,7 @@ class CalculationListView(APIView):
         q = CalculationListQuerySerializer(data=request.query_params)
         q.is_valid(raise_exception=True)
         params = q.validated_data
+        submission_service.sync_active(request.user.id)
         scope = (
             project_service.jobs_filter(request.user, params["project"])
             if params.get("project")

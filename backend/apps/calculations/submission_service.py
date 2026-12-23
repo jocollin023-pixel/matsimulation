@@ -783,6 +783,26 @@ def sync(doc: dict, *, force: bool = False) -> dict:
     return repo.get(doc["calculation_id"])
 
 
+# Most calculations one list request synchronizes; the rest follow on later requests
+# (the least recently synchronized go first).
+SYNC_ACTIVE_LIMIT = 20
+
+
+def sync_active(user_id: str, limit: int = SYNC_ACTIVE_LIMIT) -> None:
+    """Synchronize the user's queued and running calculations before a list or the
+    dashboard is shown, so their status follows the workflow manager without opening
+    each job page. sync() skips calculations synchronized within
+    STATUS_SYNC_MIN_INTERVAL_SECONDS and never raises for an unreachable manager."""
+    repo = CalculationRepository()
+    for doc in repo.in_queue_for_user(user_id, sorted(TERMINAL), limit):
+        try:
+            sync(doc)
+        except Exception:  # noqa: BLE001 - one broken record must not hide the list
+            logger.warning(
+                "Status sync failed for %s", doc.get("calculation_id"), exc_info=True
+            )
+
+
 def _job_view(job: dict) -> dict:
     return {
         k: job.get(k)

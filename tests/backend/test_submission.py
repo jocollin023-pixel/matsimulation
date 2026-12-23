@@ -234,6 +234,26 @@ def test_resubmission_attempts_are_bounded(setup, gateway, monkeypatch):
 # --- status synchronization -----------------------------------------------------------
 
 
+def test_lists_and_dashboard_follow_running_calculations(setup, gateway, monkeypatch):
+    """A multi-property calculation shows as running on the dashboard and in the job
+    list without anyone opening its page (those views synchronize active ones)."""
+    monkeypatch.setitem(settings.JOBFLOW_REMOTE, "STATUS_SYNC_MIN_INTERVAL_SECONDS", 0)
+    client, _, mid = setup
+    calc = submitted(client, req(mid, ["band_structure", "dos"]))
+    flow = gateway.only_flow()
+    gateway.set_jobs(flow, lambda j: j.name == "relax", "COMPLETED")
+    gateway.set_jobs(flow, lambda j: j.name == "static", "RUNNING", slurm_job_id="77")
+    gateway.set_flow(flow, "RUNNING")
+
+    summary = client.get("/api/v1/dashboard/summary/").json()
+    assert summary["counts"]["running"] == 1 and summary["counts"]["queued"] == 0
+
+    listing = client.get("/api/v1/calculations/").json()["results"]
+    assert [(c["calculation_id"], c["status"]) for c in listing] == [
+        (calc["calculation_id"], "running")
+    ]
+
+
 def test_status_progression_and_completion(setup, gateway):
     client, user, mid = setup
     calc = submitted(client, req(mid, ["band_structure"]))

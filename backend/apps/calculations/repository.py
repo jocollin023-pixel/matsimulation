@@ -209,6 +209,20 @@ class CalculationRepository:
         )
         return doc["calculation_id"] if doc else None
 
+    def in_queue_for_user(
+        self, user_id: str, terminal: list[str], limit: int
+    ) -> list[dict]:
+        """The user's (owned or shared) calculations that were handed to the workflow
+        manager and have not finished, least recently synchronized first."""
+        query = {
+            "$and": [
+                visible_to(user_id),
+                {"status": {"$nin": terminal}},
+                {"submission.state": "submitted"},
+            ]
+        }
+        return list(self.col.find(query, {"_id": 0}).sort("synced_at", 1).limit(limit))
+
     def non_terminal(self, statuses: list[str], limit: int) -> list[dict]:
         return list(
             self.col.find({"status": {"$nin": statuses}}, {"_id": 0})
