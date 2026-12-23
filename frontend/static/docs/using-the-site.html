@@ -120,6 +120,11 @@ stages feed which.</li>
 <em>based on</em>. That is either a number of measured jobs or the catalog's defaults (section 6).</li>
 <li>Warnings appear here too. For example, a property that is not validated yet, or a structure too large for
 the chosen settings.</li>
+<li>If a job in the same project already finished the same geometry optimization (same structure,
+program, method and settings), the preview asks whether to reuse it. <strong>Yes</strong> starts the new job
+from that job's optimized structure and skips the optimization, which lowers the estimate;
+<strong>No</strong> optimizes again. Submission waits for your answer. The job page then says which job the
+geometry came from.</li>
 <li><strong>Submit calculation</strong> queues it. Submitting twice by accident is harmless: the second click returns the
 same calculation.</li>
 </ul></li>

@@ -8,8 +8,9 @@ The planner turns a validated request into a DAG of stages:
   their fingerprints are equal, never merely because the formula matches.
 
 Reuse is reported as *candidates* (a completed stage with an identical
-fingerprint). Execution does not skip stages yet; wiring reuse into atomate2
-inputs is a later step.
+fingerprint). A candidate geometry optimization can be reused on request: the stage
+is left out of the plan (``CalculationRequest.reused_stages``) and the workflow starts
+from the optimized structure; the plan lists it under ``reused_stages``.
 """
 
 from __future__ import annotations
@@ -72,6 +73,8 @@ class WorkflowPlan:
     stages: list[PlanStage]
     estimate: Estimate
     property_stages: dict[str, list[str]] = field(default_factory=dict)
+    # stages taken from earlier calculations: [{key, label, calculation_id}]
+    reused_stages: list[dict] = field(default_factory=list)
 
     def stage(self, key: str) -> PlanStage:
         return next(s for s in self.stages if s.key == key)
@@ -87,6 +90,7 @@ class WorkflowPlan:
             ],
             "edges": [[d, s.key] for s in self.stages for d in s.depends_on],
             "property_stages": self.property_stages,
+            "reused_stages": self.reused_stages,
             "estimate": self.estimate.to_dict(),
         }
 
@@ -104,7 +108,10 @@ def build_plan(
     *,
     structure_hash: str,
     find_reusable: Callable[[str], str | None] | None = None,
+    reused_from: dict[str, str] | None = None,
 ) -> WorkflowPlan:
+    """``reused_from`` names the calculation (stage key -> calculation id) behind each
+    of ``request.reused_stages``."""
     estimate = adapter.estimate(request, limits)
     by_key = {s.key: s for s in estimate.stages}
     order = topological_order({s.key: s.depends_on for s in estimate.stages})
@@ -113,18 +120,20 @@ def build_plan(
     stages: list[PlanStage] = []
     for key in order:
         s = by_key[key]
-        fingerprints[key] = _fingerprint(
-            {
-                "program": request.program["program_id"],
-                "workflow_version": adapter.workflow_version,
-                "structure": structure_hash,
-                "method": request.method["method_id"],
-                "method_settings": request.method.get("program_settings"),
-                "stage": key,
-                "parameters": adapter.stage_parameters(key, request.parameters),
-                "upstream": [fingerprints[d] for d in s.depends_on],
-            }
-        )
+        payload = {
+            "program": request.program["program_id"],
+            "workflow_version": adapter.workflow_version,
+            "structure": structure_hash,
+            "method": request.method["method_id"],
+            "method_settings": request.method.get("program_settings"),
+            "stage": key,
+            "parameters": adapter.stage_parameters(key, request.parameters),
+            "upstream": [fingerprints[d] for d in s.depends_on],
+        }
+        if request.reused_stages:
+            # the stage runs on a structure from an earlier calculation
+            payload["starts_from"] = request.reused_stages
+        fingerprints[key] = _fingerprint(payload)
         stages.append(
             PlanStage(
                 key=key,
@@ -152,4 +161,12 @@ def build_plan(
         stages=stages,
         estimate=estimate,
         property_stages=property_stages,
+        reused_stages=[
+            {
+                "key": key,
+                "label": getattr(adapter, "stage_labels", {}).get(key, key),
+                "calculation_id": calculation_id,
+            }
+            for key, calculation_id in (reused_from or {}).items()
+        ],
     )

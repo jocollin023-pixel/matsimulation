@@ -7,6 +7,7 @@ import dash_bootstrap_components as dbc
 from dash import dcc, html
 
 from frontend.components.common import fmt_time, status_badge
+from frontend.components.submission import reused_stages_note
 from frontend.components.workflow_graph import STATE_COLORS, workflow_figure
 
 TERMINAL = {"completed", "partially_completed", "failed", "cancelled", "rejected"}
@@ -444,7 +445,8 @@ def _workflow_card(calc: dict) -> dbc.Card:
         figure=workflow_figure(calc["plan"], stage_states, height=280),
         config={"displayModeBar": False},
     )
-    return _card("Workflow", graph)
+    reused = reused_stages_note(calc["plan"].get("reused_stages") or [])
+    return _card("Workflow", [graph, reused])
 
 
 def _job_line(job: dict) -> html.Div:

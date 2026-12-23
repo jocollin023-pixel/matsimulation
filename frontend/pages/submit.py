@@ -209,6 +209,30 @@ def _parameters_step():
     )
 
 
+def _reuse_question() -> html.Div:
+    """Asked when the project already holds an identical, completed geometry
+    optimization (filled in by the preview callback)."""
+    choice = dbc.RadioItems(
+        id="reuse-relax-choice",
+        options=[
+            {"label": "Yes, start from its optimized structure", "value": "reuse"},
+            {"label": "No, optimize the geometry again", "value": "rerun"},
+        ],
+        value=None,
+        className="small",
+    )
+    return html.Div(
+        [
+            dcc.Store(id="reuse-relax-candidate"),
+            html.Div(id="reuse-relax-question", className="mb-2"),
+            choice,
+        ],
+        id="reuse-relax-box",
+        className="msp-reuse-question mt-3",
+        hidden=True,
+    )
+
+
 def _review_step():
     estimate_button = dbc.Button(
         "Preview workflow and estimate",
@@ -256,6 +280,7 @@ def _review_step():
                 className="small text-muted mt-2",
             ),
             html.Div(id="submit-alert", className="mt-2"),
+            _reuse_question(),
             dcc.Loading(html.Div(id="estimate-result", className="mt-3")),
         ],
     )

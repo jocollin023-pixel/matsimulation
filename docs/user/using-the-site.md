@@ -65,6 +65,11 @@ The **Submit** page has seven numbered steps. Each step unlocks the next.
      *based on*. That is either a number of measured jobs or the catalog's defaults (section 6).
    - Warnings appear here too. For example, a property that is not validated yet, or a structure too large for
      the chosen settings.
+   - If a job in the same project already finished the same geometry optimization (same structure,
+     program, method and settings), the preview asks whether to reuse it. **Yes** starts the new job
+     from that job's optimized structure and skips the optimization, which lowers the estimate;
+     **No** optimizes again. Submission waits for your answer. The job page then says which job the
+     geometry came from.
    - **Submit calculation** queues it. Submitting twice by accident is harmless: the second click returns the
      same calculation.
 

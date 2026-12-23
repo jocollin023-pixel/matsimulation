@@ -47,6 +47,10 @@ class CalculationRequestSerializer(serializers.Serializer):
     method_id = serializers.RegexField(_ID)
     profile_id = serializers.RegexField(_ID)
     parameters = serializers.DictField(required=False, default=dict)
+    # an earlier calculation whose geometry optimization this one starts from
+    reuse_relax_from = serializers.RegexField(
+        r"^calc-[A-Za-z0-9]{1,40}$", required=False, allow_null=True
+    )
 
     def validate_properties(self, value):
         if len(set(value)) != len(value):
@@ -249,6 +253,8 @@ def validate_request(user_id: str, data: dict) -> ValidationReport:
         "profile_id": profile["profile_id"],
         "parameters": params,
     }
+    if data.get("reuse_relax_from"):
+        report.normalized["reuse_relax_from"] = data["reuse_relax_from"]
     return report
 
 

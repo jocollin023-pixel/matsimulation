@@ -25,6 +25,7 @@ from __future__ import annotations
 import logging
 import uuid
 import warnings
+from dataclasses import replace
 from datetime import timedelta
 
 from django.conf import settings
@@ -32,6 +33,7 @@ from rest_framework import status as http
 from rest_framework.exceptions import ValidationError
 
 from backend.apps.administration.audit import AuditLog
+from backend.apps.calculations import reuse_service
 from backend.apps.calculations.idempotency import (
     KEY_PATTERN,
     IdempotencyRepository,
@@ -39,6 +41,7 @@ from backend.apps.calculations.idempotency import (
 )
 from backend.apps.calculations.repository import CalculationRepository
 from backend.apps.calculations.request_service import cluster_limits, validate_request
+from backend.apps.calculations.reuse_service import StageReuse
 from backend.apps.materials.repository import MaterialRepository
 from backend.apps.modeling_programs.service import VALIDATED
 from backend.apps.notifications.repository import NotificationRepository
@@ -48,6 +51,7 @@ from backend.engines.jobflow_remote import ENGINE_ID as JOBFLOW_REMOTE_ENGINE
 from backend.engines.registry import get_engine
 from backend.engines.workflow.adapters.base import (
     HELPER_RESOURCES,
+    Issue,
     resource_assignments,
 )
 from backend.engines.workflow.adapters.registry import get_adapter
@@ -135,31 +139,94 @@ def _event(name: str, **details) -> dict:
 # --- planning ----------------------------------------------------------------------
 
 
-def _plan(owner_id: str, report):
+def project_scope(owner_id: str, project_id: str | None) -> dict:
+    """Jobs filter of the owner's project (their default project when ``project_id``
+    is empty or not theirs: submission rejects a foreign project anyway)."""
+    from backend.apps.projects.project_service import ensure_default
+    from backend.apps.projects.repository import ProjectRepository
+
+    repo = ProjectRepository()
+    project = repo.get_owned(owner_id, str(project_id)) if project_id else None
+    return ProjectRepository.jobs_filter(project or ensure_default(owner_id))
+
+
+def _plan(
+    owner_id: str,
+    report,
+    *,
+    scope: dict | None = None,
+    reuse: StageReuse | None = None,
+):
+    """(adapter, plan, reuse). Reuse candidates are looked for within ``scope`` (the
+    project's jobs). A request naming ``reuse_relax_from`` is checked against the
+    plan (raises ReuseNotPossible) unless the checked ``reuse`` is given (rebuilds);
+    with a reuse, the plan leaves the geometry optimization out."""
     adapter = get_adapter(report.request.program["workflow_implementation"])
     material = MaterialRepository().get_owned(
         owner_id, report.normalized["material_id"]
     )
     repo = CalculationRepository()
-    return adapter, build_plan(
-        adapter,
-        report.request,
-        cluster_limits(),
-        structure_hash=material["content_hash"],
-        find_reusable=lambda fp: repo.find_completed_stage(owner_id, fp),
-    )
+
+    def plan_for(request, reused_from=None):
+        return build_plan(
+            adapter,
+            request,
+            cluster_limits(),
+            structure_hash=material["content_hash"],
+            find_reusable=lambda fp: repo.find_completed_stage(owner_id, fp, scope),
+            reused_from=reused_from,
+        )
+
+    plan = plan_for(report.request)
+    source_id = report.normalized.get("reuse_relax_from")
+    if source_id and reuse is None:
+        reuse = reuse_service.resolve(
+            owner_id, scope or {"owner_id": owner_id}, plan, source_id
+        )
+    if reuse is not None:
+        report.request = replace(
+            report.request, reused_stages={reuse.stage: reuse.fingerprint}
+        )
+        plan = plan_for(report.request, {reuse.stage: reuse.calculation_id})
+    return adapter, plan, reuse
 
 
-def plan_request(user_id: str, data: dict) -> dict:
+def plan_request(user_id: str, data: dict, project_id: str | None = None) -> dict:
+    """Validation report, workflow plan and whether submission is allowed. The plan
+    names a reusable geometry optimization of the project (``reuse_candidate``)."""
     report = validate_request(user_id, data)
-    body = report.to_dict()
-    body["plan"] = None
-    body["submission_allowed"] = False
+    plan = None
     if report.valid:
-        _, plan = _plan(user_id, report)
-        body["plan"] = plan.to_dict()
-        body["submission_allowed"] = _submission_allowed(report)
+        try:
+            _, plan, _ = _plan(
+                user_id, report, scope=project_scope(user_id, project_id)
+            )
+        except reuse_service.ReuseNotPossible as exc:
+            report.errors.append(Issue("reuse_relax_from", str(exc)))
+    body = report.to_dict()
+    body["plan"] = plan.to_dict() if plan else None
+    body["reuse_candidate"] = _reuse_candidate(user_id, report, plan, project_id)
+    body["submission_allowed"] = bool(plan) and _submission_allowed(report)
     return body
+
+
+def _reuse_candidate(user_id, report, plan, project_id) -> dict | None:
+    """The completed geometry optimization the user may start from: the one chosen
+    (when the plan reuses it) or the newest identical one in the project."""
+    if plan is None:
+        return None
+    if plan.reused_stages:
+        reused = plan.reused_stages[0]
+        return {"calculation_id": reused["calculation_id"], "selected": True}
+    calc_id = reuse_service.candidate(plan)
+    if calc_id is None:
+        return None
+    relax = plan.stage(reuse_service.REUSABLE_STAGE)
+    return {
+        "calculation_id": calc_id,
+        "selected": False,
+        "core_hours": round(relax.core_hours, 2),
+    }
 
 
 def _submission_allowed(report) -> bool:
@@ -204,6 +271,7 @@ def submit(
     if not _submission_allowed(report):
         raise PropertyNotValidated()
     project_id = resolve_for_submit(user, project_id)
+    reuse = _checked_reuse(user, report, project_id)
 
     if check_policies and not IdempotencyRepository().col.find_one(
         {"user_id": user.id, "key": idempotency_key}
@@ -230,15 +298,30 @@ def submit(
                     idempotency_key,
                     batch_id,
                     project_id,
+                    reuse,
                 ),
                 True,
             )
         return sync(doc, force=True), False
 
     return (
-        _create_and_queue(user, report, calc_id, idempotency_key, batch_id, project_id),
+        _create_and_queue(
+            user, report, calc_id, idempotency_key, batch_id, project_id, reuse
+        ),
         True,
     )
+
+
+def _checked_reuse(user, report, project_id: str) -> StageReuse | None:
+    """The geometry optimization the request starts from (``reuse_relax_from``),
+    checked against the project's jobs; None when the request names none."""
+    if not report.normalized.get("reuse_relax_from"):
+        return None
+    try:
+        _, _, reuse = _plan(user.id, report, scope=project_scope(user.id, project_id))
+    except reuse_service.ReuseNotPossible as exc:
+        raise ValidationError({"reuse_relax_from": [str(exc)]}) from exc
+    return reuse
 
 
 def needs_approval(user) -> bool:
@@ -258,6 +341,7 @@ def _create_and_queue(
     key: str,
     batch_id: str | None = None,
     project_id: str | None = None,
+    reuse: StageReuse | None = None,
 ) -> dict:
     if needs_approval(user):
         doc = _create_record(
@@ -268,13 +352,20 @@ def _create_and_queue(
             awaiting_approval=True,
             batch_id=batch_id,
             project_id=project_id,
+            reuse=reuse,
         )
         if batch_id is None:
             _notify_admins_pending(doc)
         return doc
     return _submit_to_queue(
         _create_record(
-            user, report, calc_id, key, batch_id=batch_id, project_id=project_id
+            user,
+            report,
+            calc_id,
+            key,
+            batch_id=batch_id,
+            project_id=project_id,
+            reuse=reuse,
         )
     )
 
@@ -365,8 +456,9 @@ def _create_record(
     awaiting_approval: bool = False,
     batch_id: str | None = None,
     project_id: str | None = None,
+    reuse: StageReuse | None = None,
 ) -> dict:
-    _, plan = _plan(user.id, report)
+    _, plan, _ = _plan(user.id, report, reuse=reuse)
     material = MaterialRepository().get_owned(user.id, report.normalized["material_id"])
     now = utc_now()
     doc = {
@@ -386,6 +478,9 @@ def _create_record(
         # a run of a property that is not validated yet (resource records keep the flag)
         "is_test": report.test_run,
         "plan": plan.to_dict(),
+        # the geometry optimization taken from an earlier calculation (with its
+        # optimized structure, so rebuilds do not depend on that calculation)
+        "reuse": reuse.to_record() if reuse else None,
         "stages": [
             {
                 "key": s.key,
@@ -456,7 +551,8 @@ def _rebuild(doc: dict):
     report = validate_request(doc["owner_id"], doc["request"])
     if not report.valid:
         return None, None, None
-    adapter, plan = _plan(doc["owner_id"], report)
+    reuse = StageReuse.from_record(doc.get("reuse"))
+    adapter, plan, _ = _plan(doc["owner_id"], report, reuse=reuse)
     return report, adapter, plan
 
 
@@ -488,7 +584,10 @@ def _build_for_queue(doc: dict):
     )
     if material is None:
         return None
-    structure = Structure.from_dict(material["structure"])
+    reused = doc.get("reuse")
+    structure = Structure.from_dict(
+        reused["structure"] if reused else material["structure"]
+    )
     if doc.get("kind") == "custom":
         from backend.apps.workflows_custom import run_service
 

@@ -10,7 +10,7 @@ import base64
 import binascii
 import uuid
 
-from dash import ALL, Input, Output, State, callback, html, no_update
+from dash import ALL, Input, Output, State, callback, ctx, html, no_update
 
 from frontend.api_client import ApiError, AuthExpired, error_message, session_client
 from frontend.callbacks.common import session_expired
@@ -279,13 +279,53 @@ def _review_summary(payload: dict, body: dict) -> list[str]:
     ]
 
 
+PREVIEW_FIRST = "Preview the workflow first; then confirm the summary and submit."
+ANSWER_REUSE = (
+    "Answer the question about the optimized geometry, then confirm the summary and"
+    " submit."
+)
+
+
+def reuse_question(candidate: dict) -> html.Div:
+    """The question asked when the project already holds an identical, completed
+    geometry optimization."""
+    saving = candidate.get("core_hours")
+    saving_text = f" (about {saving:g} core-hours)" if saving else ""
+    return html.Div(
+        [
+            html.Strong("This geometry is already optimized. "),
+            html.Span(
+                [
+                    "Job ",
+                    html.A(
+                        candidate["calculation_id"],
+                        href=job_url(candidate["calculation_id"]),
+                        target="_blank",
+                        className="font-monospace",
+                    ),
+                    " in this project completed the same geometry optimization (same"
+                    " structure, program, method and settings). Start from its"
+                    f" optimized structure and skip the optimization{saving_text}?",
+                ]
+            ),
+        ],
+        className="small",
+    )
+
+
 @callback(
     Output("estimate-result", "children"),
     Output("submit-button", "disabled"),
     Output("plan-payload", "data"),
     Output("idempotency-key", "data"),
     Output("submit-hint", "children"),
+    Output("reuse-relax-box", "hidden"),
+    Output("reuse-relax-question", "children"),
+    Output("reuse-relax-choice", "value"),
+    Output("reuse-relax-candidate", "data"),
     Input("estimate-button", "n_clicks"),
+    Input("reuse-relax-choice", "value"),
+    State("reuse-relax-candidate", "data"),
     State("material-select", "value"),
     State("program-select", "value"),
     State("property-select", "data"),
@@ -294,10 +334,13 @@ def _review_summary(payload: dict, body: dict) -> list[str]:
     State("param-schema", "data"),
     State({"type": "param", "key": ALL}, "id"),
     State({"type": "param", "key": ALL}, "value"),
+    State("submit-project", "value"),
     prevent_initial_call=True,
 )
 def estimate(
     _clicks,
+    reuse_choice,
+    candidate,
     material_id,
     program_id,
     properties,
@@ -306,13 +349,22 @@ def estimate(
     schema,
     param_ids,
     param_values,
+    project_id=None,
 ):
-    blocked = (
-        True,
-        None,
-        None,
-        "Preview the workflow first; then confirm the summary and submit.",
+    """Preview the request. When the project holds an identical, completed geometry
+    optimization the user is asked whether to start from it; submission waits for
+    the answer, and the answer re-plans the request."""
+    answered = ctx.triggered_id == "reuse-relax-choice"
+    if answered and not (reuse_choice and candidate):
+        return (no_update,) * 9
+    if not answered:
+        candidate, reuse_choice = None, None
+    question = (
+        (no_update,) * 4
+        if answered
+        else (True, None, None, None)  # a new preview hides the old question
     )
+    blocked = (True, None, None, PREVIEW_FIRST)
     missing = [
         label
         for label, value in (
@@ -325,10 +377,8 @@ def estimate(
         if not value
     ]
     if missing:
-        return (
-            alert("Please select: " + ", ".join(missing) + ".", "warning"),
-            *blocked,
-        )
+        notice = alert("Please select: " + ", ".join(missing) + ".", "warning")
+        return (notice, *blocked, True, None, None, None)
     payload = {
         "material_id": material_id,
         "program_id": program_id,
@@ -337,19 +387,26 @@ def estimate(
         "profile_id": profile_id,
         "parameters": collect_parameters(schema, param_ids or [], param_values or []),
     }
+    if reuse_choice == "reuse":
+        payload["reuse_relax_from"] = candidate["calculation_id"]
+    plan_body = {**payload, "project_id": project_id} if project_id else payload
     try:
-        body = session_client().plan_calculation(payload)
+        body = session_client().plan_calculation(plan_body)
     except AuthExpired:
-        return (session_expired(), *blocked)
+        return (session_expired(), *blocked, *question)
     except ApiError as exc:
-        return (alert(error_message(exc)), *blocked)
+        return (alert(error_message(exc)), *blocked, *question)
     view = (
         plan_view(body, _review_summary(payload, body))
         if body.get("valid")
         else estimate_view(body)
     )
+    if not answered and body.get("reuse_candidate"):
+        candidate = body["reuse_candidate"]
+        asked = (False, reuse_question(candidate), None, candidate)
+        return (view, True, None, None, ANSWER_REUSE, *asked)
     if not (body.get("valid") and body.get("submission_allowed")):
-        return (view, *blocked)
+        return (view, *blocked, *question)
     # A fresh key per previewed request: re-clicking Submit for the same request is
     # idempotent.
     return (
@@ -358,6 +415,7 @@ def estimate(
         payload,
         uuid.uuid4().hex,
         "Ready to submit the previewed request.",
+        *question,
     )
 
 

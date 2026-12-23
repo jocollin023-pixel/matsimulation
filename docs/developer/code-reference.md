@@ -671,6 +671,8 @@ Django AppConfig of this app.
   - `list_for_user()`: ``scope`` narrows the list further (e.g. one project's calculations).
   - `search()`: Results browser query (next.md C1). ``scope`` is the visibility filter of
   - `update_if()`: Conditional atomic update: applies only if the document still matches
+  - `find_completed_stage()`: Newest of the owner's calculations (within ``scope``, e.g. a project's jobs
+  - `get_with_completed_stage()`: The owner's calculation, if it lies within ``scope`` and holds a completed
   - `in_queue_for_user()`: The user's (owned or shared) calculations that were handed to the workflow
 
 #### `backend/apps/calculations/request_service.py`
@@ -776,6 +778,25 @@ Django AppConfig of this app.
 - class `ExportOneView`: GET /api/v1/calculations/<id>/export/?as=json|cif|csv (not ?format=: DRF
 - class `ExportManyView`: POST /api/v1/calculations/export/ {"ids": [...], "format": "json|cif|csv"}
 
+#### `backend/apps/calculations/reuse_service.py`
+
+> Starting a calculation from the optimized geometry of an earlier one.
+>
+> Several jobs on the same material often begin with the same geometry optimization.
+> When the plan finds a completed optimization with an identical fingerprint (same
+> structure, program, workflow version, method and optimization settings) in the same
+> project, the user is asked whether to reuse it. If they agree, the request names the
+> earlier calculation (``reuse_relax_from``); the new calculation then skips the stage
+> and starts from the optimized structure.
+>
+> The structure is copied into the new calculation (``doc["reuse"]``), so retries and
+> rebuilds do not depend on the earlier calculation still existing.
+
+- class `ReuseNotPossible`: The named calculation cannot provide the stage; the message says why.
+- class `StageReuse`
+- `candidate()`: Calculation holding a completed geometry optimization identical to the plan's,
+- `resolve()`: Check that ``source_id`` (one of the owner's calculations within ``scope``)
+
 #### `backend/apps/calculations/search_service.py`
 
 > Results browser: search calculations and their headline results (next.md C1).
@@ -850,7 +871,8 @@ Django AppConfig of this app.
 - class `ActionNotAllowed`
 - class `SubmissionLimitReached`
 - class `WorkflowManagerUnavailable`
-- `plan_request()`
+- `project_scope()`: Jobs filter of the owner's project (their default project when ``project_id``
+- `plan_request()`: Validation report, workflow plan and whether submission is allowed. The plan
 - `submit()`: Validate and submit one calculation. ``batch_id`` marks it as a child of a
 - `needs_approval()`: Plain users' calculations wait for an administrator when the policy is on
 - `notify_admins()`
@@ -4665,12 +4687,13 @@ Package marker.
 >   their fingerprints are equal, never merely because the formula matches.
 >
 > Reuse is reported as *candidates* (a completed stage with an identical
-> fingerprint). Execution does not skip stages yet; wiring reuse into atomate2
-> inputs is a later step.
+> fingerprint). A candidate geometry optimization can be reused on request: the stage
+> is left out of the plan (``CalculationRequest.reused_stages``) and the workflow starts
+> from the optimized structure; the plan lists it under ``reused_stages``.
 
 - class `PlanStage`
 - class `WorkflowPlan`
-- `build_plan()`
+- `build_plan()`: ``reused_from`` names the calculation (stage key -> calculation id) behind each
 
 ### `backend/engines/workflow/results/`
 
@@ -5319,7 +5342,8 @@ Package marker.
 - `load_methods()`
 - `load_parameters()`
 - `collect_parameters()`: Typed parameter values from the form (only sent for editable profiles).
-- `estimate()`
+- `reuse_question()`: The question asked when the project already holds an identical, completed
+- `estimate()`: Preview the request. When the project holds an identical, completed geometry
 - `submit_calculation()`
 - `import_material()`: Import one structure by its materials-database ID and select it (next.md C4).
 
@@ -5543,6 +5567,7 @@ Package marker.
 - `parameter_input()`
 - `parameter_form()`
 - `issues_list()`
+- `reused_stages_note()`: Stages taken from earlier calculations instead of running again.
 - `plan_view()`: Workflow preview (webapp.md 4.3 step 7) and review summary (step 8).
 - `memory_text()`
 - `basis_badge()`: Where a stage's numbers come from: measured jobs (how many) or the catalog's

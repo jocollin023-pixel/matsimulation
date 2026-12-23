@@ -104,7 +104,11 @@ class CalculationPlanView(APIView):
 
     def post(self, request):
         return Response(
-            submission_service.plan_request(request.user.id, _request_data(request))
+            submission_service.plan_request(
+                request.user.id,
+                _request_data(request),
+                project_id=_project_id(request),
+            )
         )
 
 
@@ -117,14 +121,11 @@ class CalculationSubmitView(APIView):
     throttle_classes = [SubmitThrottle]
 
     def post(self, request):
-        project_id = (
-            request.data.get("project_id") if isinstance(request.data, dict) else None
-        )
         doc, created = submission_service.submit(
             request.user,
             _request_data(request),
             request.headers.get("Idempotency-Key"),
-            project_id=project_id,
+            project_id=_project_id(request),
         )
         body = {
             "calculation": calculation_detail(
@@ -163,6 +164,11 @@ class CalculationRetryView(APIView):
                 )
             }
         )
+
+
+def _project_id(request):
+    """The project named in the request body (validated by the services)."""
+    return request.data.get("project_id") if isinstance(request.data, dict) else None
 
 
 def _request_data(request) -> dict:

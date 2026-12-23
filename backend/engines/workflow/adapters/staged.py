@@ -210,7 +210,7 @@ class StagedAdapter(ProgramAdapter):
 
     def required_stages(self, request: CalculationRequest) -> dict[str, list[str]]:
         """Stage key -> requesting properties. Shared stages appear once (webapp.md
-        6.2)."""
+        6.2); stages reused from an earlier calculation are left out."""
         stages: dict[str, list[str]] = {}
         relax_first = bool(request.parameters.get("relax_first", True))
         for prop in request.properties:
@@ -220,6 +220,8 @@ class StagedAdapter(ProgramAdapter):
             ):
                 keys = ["relax", *keys]
             for key in keys:
+                if key in request.reused_stages:
+                    continue  # taken from an earlier calculation
                 stages.setdefault(key, []).append(prop["property_id"])
         unknown = set(stages) - set(self.stage_labels)
         if unknown:

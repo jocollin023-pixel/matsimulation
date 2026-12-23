@@ -528,3 +528,6 @@ a:hover { text-decoration: underline; }
 .msp-file { padding: .15rem .25rem; border-radius: 4px; }
 .msp-file:hover { background: var(--msp-subtle); }
 .msp-file-name { word-break: break-all; }
+/* "Reuse the optimized geometry?" in the submission review step */
+.msp-reuse-question { border: 1px solid var(--msp-border-strong); border-radius: 8px; padding: .75rem 1rem;
+                      background: var(--msp-subtle); color: var(--msp-text); }

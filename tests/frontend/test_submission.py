@@ -101,6 +101,16 @@ def logged_in(app):
         yield
 
 
+def _triggered(monkeypatch, component_id: str) -> None:
+    """Run the next callback as if ``component_id`` had fired."""
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": component_id})())
+
+
+@pytest.fixture(autouse=True)
+def preview_clicked(monkeypatch):
+    _triggered(monkeypatch, "estimate-button")
+
+
 def test_submit_page_layout(logged_in, fake_api):
     fake_api(
         {
@@ -371,7 +381,7 @@ def test_collect_parameters_types():
 
 
 def test_estimate_requires_selections(logged_in):
-    out = cb.estimate(1, None, "vasp", [], "pbe", "standard", None, [], [])
+    out = cb.estimate(1, None, None, None, "vasp", [], "pbe", "standard", None, [], [])
     assert "material" in _render(out) and "at least one property" in _render(out)
 
 
@@ -438,8 +448,10 @@ PLAN_BODY = {
 def test_preview_renders_dag_review_and_enables_submit(logged_in, fake_api):
     http = fake_api({("POST", "/calculations/plan/"): (200, PLAN_BODY)}, cb)
     ids = [{"type": "param", "key": "encut"}]
-    view, disabled, payload, key, hint = cb.estimate(
+    view, disabled, payload, key, hint, *_ = cb.estimate(
         1,
+        None,
+        None,
         "mat-1",
         "vasp",
         ["band_structure", "dos"],
@@ -461,8 +473,10 @@ def test_preview_renders_dag_review_and_enables_submit(logged_in, fake_api):
         disabled is False and payload["parameters"] == {"encut": 600} and len(key) == 32
     )
     assert http.calls[0][2]["json"]["parameters"] == {"encut": 600}
-    _, _, _, key2, _ = cb.estimate(
+    _, _, _, key2, *_ = cb.estimate(
         1,
+        None,
+        None,
         "mat-1",
         "vasp",
         ["band_structure", "dos"],
@@ -485,8 +499,8 @@ def test_preview_blocks_submit_when_not_allowed(logged_in, fake_api):
         },
         cb,
     )
-    view, disabled, payload, key, _ = cb.estimate(
-        1, "mat-1", "vasp", ["dos"], "pbe", "standard", None, [], []
+    view, disabled, payload, key, *_ = cb.estimate(
+        1, None, None, "mat-1", "vasp", ["dos"], "pbe", "standard", None, [], []
     )
     assert disabled is True and payload is None and "not yet validated" in _render(view)
 
@@ -502,9 +516,69 @@ def test_preview_renders_errors(logged_in, fake_api):
     }
     fake_api({("POST", "/calculations/plan/"): (200, body)}, cb)
     view, disabled, *_ = cb.estimate(
-        1, "mat-1", "vasp", ["dos"], "pbe", "standard", None, [], []
+        1, None, None, "mat-1", "vasp", ["dos"], "pbe", "standard", None, [], []
     )
     assert "parameters.encut" in _render(view) and disabled is True
+
+
+REQUEST = ("mat-1", "vasp", ["band_structure"], "pbe", "standard", None, [], [])
+CANDIDATE = {"calculation_id": "calc-old", "selected": False, "core_hours": 3.5}
+
+
+def test_preview_asks_whether_to_reuse_the_optimized_geometry(
+    logged_in, fake_api, monkeypatch
+):
+    asked_body = {**PLAN_BODY, "reuse_candidate": CANDIDATE}
+    reused_plan = {
+        **PLAN,
+        "edges": [],
+        "stages": [{**PLAN["stages"][1], "depends_on": []}],
+        "reused_stages": [
+            {
+                "key": "relax",
+                "label": "Geometry optimization",
+                "calculation_id": "calc-old",
+            }
+        ],
+    }
+    reused_body = {
+        **PLAN_BODY,
+        "plan": reused_plan,
+        "reuse_candidate": {"calculation_id": "calc-old", "selected": True},
+    }
+    http = fake_api({("POST", "/calculations/plan/"): (200, asked_body)}, cb)
+
+    # the preview asks first: submission waits for the answer
+    out = cb.estimate(1, None, None, *REQUEST, "proj-1")
+    view, disabled, payload, key, hint, hidden, question, choice, candidate = out
+    assert disabled is True and payload is None and "optimized geometry" in hint
+    assert hidden is False and choice is None and candidate == CANDIDATE
+    assert "calc-old" in _render(question) and "3.5 core-hours" in _render(question)
+    sent = http.calls[0][2]["json"]
+    assert "reuse_relax_from" not in sent and sent["project_id"] == "proj-1"
+
+    # "yes" re-plans with the earlier job's geometry and enables submission
+    http.routes[("POST", "/calculations/plan/")] = (200, reused_body)
+    _triggered(monkeypatch, "reuse-relax-choice")
+    out = cb.estimate(1, "reuse", CANDIDATE, *REQUEST, "proj-1")
+    view, disabled, payload, key, hint, *question_outputs = out
+    assert disabled is False and payload["reuse_relax_from"] == "calc-old"
+    assert http.calls[-1][2]["json"]["reuse_relax_from"] == "calc-old"
+    assert question_outputs == [cb.no_update] * 4  # the answer stays visible
+    assert "Starts from the optimized geometry of" in _render(view)
+
+    # "no" plans every stage
+    http.routes[("POST", "/calculations/plan/")] = (200, asked_body)
+    out = cb.estimate(1, "rerun", CANDIDATE, *REQUEST, "proj-1")
+    assert out[1] is False and "reuse_relax_from" not in out[2]
+
+
+def test_a_new_preview_hides_an_old_reuse_question(logged_in, fake_api):
+    fake_api({("POST", "/calculations/plan/"): (200, PLAN_BODY)}, cb)
+    out = cb.estimate(2, "reuse", CANDIDATE, *REQUEST)
+    disabled, payload, hidden, choice = out[1], out[2], out[5], out[7]
+    assert disabled is False and "reuse_relax_from" not in payload
+    assert hidden is True and choice is None
 
 
 def test_submit_sends_idempotency_key_and_redirects(logged_in, fake_api):

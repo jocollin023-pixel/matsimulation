@@ -7,6 +7,8 @@ from pathlib import Path
 import dash_bootstrap_components as dbc
 from dash import html
 
+from frontend.components.common import job_url
+
 CATEGORY_LABELS = {
     "structural": "Structural",
     "electronic": "Electronic",
@@ -408,6 +410,31 @@ def issues_list(issues: list[dict], color: str) -> dbc.Alert | None:
     )
 
 
+def reused_stages_note(reused: list[dict]) -> dbc.Alert | None:
+    """Stages taken from earlier calculations instead of running again."""
+    if not reused:
+        return None
+    items = []
+    for stage in reused:
+        calc_id = stage["calculation_id"]
+        link = html.A(calc_id, href=job_url(calc_id), className="font-monospace")
+        if stage["key"] == "relax":
+            items.append(
+                html.Li(
+                    [
+                        "Starts from the optimized geometry of ",
+                        link,
+                        "; the geometry optimization is skipped.",
+                    ]
+                )
+            )
+        else:
+            items.append(html.Li([f"{stage['label']} taken from ", link, "."]))
+    return dbc.Alert(
+        html.Ul(items, className="mb-0"), color="success", className="py-2 small"
+    )
+
+
 def plan_view(body: dict, payload_summary: list) -> html.Div:
     """Workflow preview (webapp.md 4.3 step 7) and review summary (step 8)."""
     from dash import dcc
@@ -452,6 +479,7 @@ def plan_view(body: dict, payload_summary: list) -> html.Div:
         if reusable
         else None
     )
+    reused_note = reused_stages_note(plan.get("reused_stages") or [])
     review = dbc.Card(
         dbc.CardBody(
             [
@@ -477,6 +505,7 @@ def plan_view(body: dict, payload_summary: list) -> html.Div:
         [
             legend,
             dcc.Graph(figure=workflow_figure(plan), config={"displayModeBar": False}),
+            reused_note,
             reuse_note,
             review,
             not_allowed,

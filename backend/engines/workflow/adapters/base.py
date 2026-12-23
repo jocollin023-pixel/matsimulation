@@ -59,6 +59,9 @@ class CalculationRequest:
     profile: dict
     parameters: dict[str, Any]
     structure: StructureFacts
+    # stage key -> fingerprint of a completed stage of an earlier calculation that
+    # this one starts from instead of running the stage again (e.g. "relax")
+    reused_stages: dict[str, str] = field(default_factory=dict)
 
     @property
     def property_ids(self) -> list[str]:

@@ -196,9 +196,14 @@ class CalculationRepository:
             == 1
         )
 
-    def find_completed_stage(self, owner_id: str, fingerprint: str) -> str | None:
+    def find_completed_stage(
+        self, owner_id: str, fingerprint: str, scope: dict | None = None
+    ) -> str | None:
+        """Newest of the owner's calculations (within ``scope``, e.g. a project's jobs
+        filter) holding a completed stage with this fingerprint."""
         doc = self.col.find_one(
             {
+                **(scope or {}),
                 "owner_id": owner_id,
                 "stages": {
                     "$elemMatch": {"fingerprint": fingerprint, "state": "completed"}
@@ -208,6 +213,23 @@ class CalculationRepository:
             sort=[("completed_at", DESCENDING)],
         )
         return doc["calculation_id"] if doc else None
+
+    def get_with_completed_stage(
+        self, owner_id: str, calculation_id: str, fingerprint: str, scope: dict
+    ) -> dict | None:
+        """The owner's calculation, if it lies within ``scope`` and holds a completed
+        stage with this fingerprint."""
+        return self.col.find_one(
+            {
+                **scope,
+                "owner_id": owner_id,
+                "calculation_id": calculation_id,
+                "stages": {
+                    "$elemMatch": {"fingerprint": fingerprint, "state": "completed"}
+                },
+            },
+            {"_id": 0},
+        )
 
     def in_queue_for_user(
         self, user_id: str, terminal: list[str], limit: int
