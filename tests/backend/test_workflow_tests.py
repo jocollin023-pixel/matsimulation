@@ -3,6 +3,8 @@ against the fake queue."""
 
 import json
 
+import pytest
+
 from shared.enums import UserRole
 
 from . import structures as st
@@ -57,3 +59,22 @@ def test_runner_reports_unknown_programs_and_invalid_requests(
     assert workflow_tests.submit(
         user, material["material_id"], "vasp", ["nosuch"]
     ).status in ("invalid", "skipped")
+
+
+def test_cluster_limits_override_is_scoped_and_validated():
+    from backend.apps.calculations.request_service import (
+        cluster_limits,
+        override_cluster_limits,
+    )
+
+    stored = cluster_limits()
+    with override_cluster_limits(cores_per_node=2, max_nodes=1):
+        inside = cluster_limits()
+        assert (inside.cores_per_node, inside.max_nodes) == (2, 1)
+        assert inside.max_walltime_hours == stored.max_walltime_hours
+    assert cluster_limits() == stored
+    with (
+        pytest.raises(ValueError, match="Unknown cluster limits"),
+        override_cluster_limits(cpus=2),
+    ):
+        pass

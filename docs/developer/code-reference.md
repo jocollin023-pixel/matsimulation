@@ -309,6 +309,7 @@ Package marker.
 >     python backend/manage.py run_workflow_tests --user admin                      # qe, abinit, cp2k: static on Si
 >     python backend/manage.py run_workflow_tests --user admin --programs qe --properties static,band_structure
 >     python backend/manage.py run_workflow_tests --user admin --programs vasp --properties all --timeout-hours 12
+>     python backend/manage.py run_workflow_tests --user admin --programs qe --cores 2   # one node, 2 cores
 >
 > The user must be an administrator to run properties that are still ``testing`` in the
 > catalog (test runs). Everything goes through the normal submission path, so the measured
@@ -681,6 +682,7 @@ Django AppConfig of this app.
 
 - class `CalculationRequestSerializer`
 - `cluster_limits()`: Resource policy for estimates and checks: administrator settings over the
+- `override_cluster_limits()`: Use other limits (ClusterLimits field names) for the code run inside, without
 - class `ValidationReport`
 - `is_admin()`: Administrators may submit ``testing`` properties as test runs (validation on
 - `validate_request()`

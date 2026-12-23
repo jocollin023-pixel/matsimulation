@@ -1,0 +1,13 @@
+{
+ "version": 1,
+ "slurm_job_id": "38",
+ "hostname": "mat-VMware-Virtual-Platform",
+ "nodes": 1,
+ "ntasks": 2,
+ "cpus_per_node": 2,
+ "elapsed_s": 8.9,
+ "end_time": 1797988144.8748915,
+ "cpu_s": 14.0,
+ "peak_memory_mb": 268.7,
+ "source": "cgroup2"
+}

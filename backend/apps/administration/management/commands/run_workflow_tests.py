@@ -4,6 +4,7 @@ program, wait, save the files.
     python backend/manage.py run_workflow_tests --user admin                      # qe, abinit, cp2k: static on Si
     python backend/manage.py run_workflow_tests --user admin --programs qe --properties static,band_structure
     python backend/manage.py run_workflow_tests --user admin --programs vasp --properties all --timeout-hours 12
+    python backend/manage.py run_workflow_tests --user admin --programs qe --cores 2   # one node, 2 cores
 
 The user must be an administrator to run properties that are still ``testing`` in the
 catalog (test runs). Everything goes through the normal submission path, so the measured
@@ -17,6 +18,7 @@ from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 
 from backend.apps.calculations import workflow_tests
+from backend.apps.calculations.request_service import override_cluster_limits
 
 
 class Command(BaseCommand):
@@ -64,6 +66,14 @@ class Command(BaseCommand):
             help="Wait per test (default: %(default)s).",
         )
         parser.add_argument(
+            "--cores",
+            type=int,
+            help=(
+                "Run every job on one node with this many cores (this run only; the"
+                " stored policy is not changed). Default: the policy's cores per node."
+            ),
+        )
+        parser.add_argument(
             "--parallel",
             action="store_true",
             help=(
@@ -83,17 +93,23 @@ class Command(BaseCommand):
                 "Note: not an administrator, so properties that are not validated are"
                 " skipped."
             )
-        cases = workflow_tests.run(
-            user,
-            [p.strip() for p in opts["programs"].split(",") if p.strip()],
-            [p.strip() for p in opts["properties"].split(",") if p.strip()],
-            out=opts["out"],
-            profile=opts["profile"],
-            structure_file=opts["structure"],
-            timeout_s=opts["timeout_hours"] * 3600,
-            parallel=opts["parallel"],
-            log=self.stdout.write,
-        )
+        limit_changes = {}
+        if opts["cores"] is not None:
+            if opts["cores"] < 1:
+                raise CommandError("--cores must be at least 1.")
+            limit_changes = {"cores_per_node": opts["cores"], "max_nodes": 1}
+        with override_cluster_limits(**limit_changes):
+            cases = workflow_tests.run(
+                user,
+                [p.strip() for p in opts["programs"].split(",") if p.strip()],
+                [p.strip() for p in opts["properties"].split(",") if p.strip()],
+                out=opts["out"],
+                profile=opts["profile"],
+                structure_file=opts["structure"],
+                timeout_s=opts["timeout_hours"] * 3600,
+                parallel=opts["parallel"],
+                log=self.stdout.write,
+            )
         failed = [c for c in cases if c.status not in ("completed",)]
         if failed:
             raise CommandError(

@@ -16,6 +16,7 @@ Run the tests again (on a deployment, as an administrator):
 ```bash
 .venv-backend/bin/python backend/manage.py run_workflow_tests --user admin                       # qe, abinit, cp2k
 .venv-backend/bin/python backend/manage.py run_workflow_tests --user admin --programs vasp --properties all
+.venv-backend/bin/python backend/manage.py run_workflow_tests --user admin --programs qe --cores 2      # 1 node, 2 cores (this run only)
 MPP_REAL_WORKFLOW_USER=admin .venv-backend/bin/python -m pytest tests/real -v                   # same, as pytest
 .venv-backend/bin/python scripts/dev/save_workflow_test.py calc-...                             # save a finished one
 ```

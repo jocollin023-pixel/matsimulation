@@ -1,0 +1,296 @@
+{
+ "available": [
+  "convergence",
+  "structure_analysis"
+ ],
+ "band_gap": null,
+ "calculation_id": "calc-d0b3d90310a1",
+ "efermi_ev": 6.4402,
+ "energy_ev": -310.73126482393536,
+ "energy_per_atom_ev": -155.36563241196768,
+ "errors": [],
+ "headline_stage": "static",
+ "is_metal": null,
+ "lattice": {
+  "final": {
+   "a": 3.86697,
+   "alpha": 60.0,
+   "b": 3.86697,
+   "beta": 60.0,
+   "c": 3.86697,
+   "density": 2.2812,
+   "formula": "Si",
+   "gamma": 60.0,
+   "n_sites": 2,
+   "spacegroup": {
+    "number": 227,
+    "symbol": "Fd-3m"
+   },
+   "volume": 40.88815
+  },
+  "initial": {
+   "a": 3.86697,
+   "alpha": 60.0,
+   "b": 3.86697,
+   "beta": 60.0,
+   "c": 3.86697,
+   "density": 2.2812,
+   "formula": "Si",
+   "gamma": 60.0,
+   "n_sites": 2,
+   "spacegroup": {
+    "number": 227,
+    "symbol": "Fd-3m"
+   },
+   "volume": 40.88815
+  }
+ },
+ "max_force_ev_per_angstrom": 6.8e-05,
+ "stages": {
+  "relax": {
+   "bandgap_ev": null,
+   "efermi_ev": 6.4402,
+   "energy_ev": -310.73126482393536,
+   "energy_per_atom_ev": -155.36563241196768,
+   "is_gap_direct": null,
+   "is_metal": null,
+   "lattice": {
+    "a": 3.86697,
+    "alpha": 60.0,
+    "b": 3.86697,
+    "beta": 60.0,
+    "c": 3.86697,
+    "density": 2.2812,
+    "formula": "Si",
+    "gamma": 60.0,
+    "n_sites": 2,
+    "spacegroup": {
+     "number": 227,
+     "symbol": "Fd-3m"
+    },
+    "volume": 40.88815
+   },
+   "max_force_ev_per_angstrom": 6.8e-05,
+   "program": "qe",
+   "stress_kbar": [
+    [
+     -0.9238198177971237,
+     0.0014710506652820443,
+     -0.0
+    ],
+    [
+     0.0014710506652820443,
+     -0.9238198177971237,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     -0.9208777164665596
+    ]
+   ],
+   "structure": {
+    "@class": "Structure",
+    "@module": "pymatgen.core.structure",
+    "charge": 0.0,
+    "lattice": {
+     "a": 3.8669700000000002,
+     "alpha": 59.99999999999999,
+     "b": 3.8669700000000002,
+     "beta": 59.99999999999999,
+     "c": 3.86697,
+     "gamma": 60.00000000000001,
+     "matrix": [
+      [
+       3.3488942556723105,
+       0.0,
+       1.9334850000000003
+      ],
+      [
+       1.1162980852241036,
+       3.1573677835500886,
+       1.9334850000000003
+      ],
+      [
+       0.0,
+       0.0,
+       3.86697
+      ]
+     ],
+     "pbc": [
+      true,
+      true,
+      true
+     ],
+     "volume": 40.88814524193886
+    },
+    "properties": {},
+    "sites": [
+     {
+      "abc": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "label": "Si",
+      "properties": {},
+      "species": [
+       {
+        "element": "Si",
+        "occu": 1
+       }
+      ],
+      "xyz": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "abc": [
+       0.25,
+       0.25,
+       0.24999999999999994
+      ],
+      "label": "Si",
+      "properties": {},
+      "species": [
+       {
+        "element": "Si",
+        "occu": 1
+       }
+      ],
+      "xyz": [
+       1.1162980852241036,
+       0.7893419458875222,
+       1.933485
+      ]
+     }
+    ]
+   }
+  },
+  "static": {
+   "bandgap_ev": null,
+   "efermi_ev": 6.4402,
+   "energy_ev": -310.73126482393536,
+   "energy_per_atom_ev": -155.36563241196768,
+   "is_gap_direct": null,
+   "is_metal": null,
+   "lattice": {
+    "a": 3.86697,
+    "alpha": 60.0,
+    "b": 3.86697,
+    "beta": 60.0,
+    "c": 3.86697,
+    "density": 2.2812,
+    "formula": "Si",
+    "gamma": 60.0,
+    "n_sites": 2,
+    "spacegroup": {
+     "number": 227,
+     "symbol": "Fd-3m"
+    },
+    "volume": 40.88815
+   },
+   "max_force_ev_per_angstrom": 6.8e-05,
+   "program": "qe",
+   "stress_kbar": [
+    [
+     -0.9238198177971237,
+     0.0014710506652820443,
+     -0.0
+    ],
+    [
+     0.0014710506652820443,
+     -0.9238198177971237,
+     -0.0
+    ],
+    [
+     -0.0,
+     -0.0,
+     -0.9208777164665596
+    ]
+   ],
+   "structure": {
+    "@class": "Structure",
+    "@module": "pymatgen.core.structure",
+    "charge": 0.0,
+    "lattice": {
+     "a": 3.8669700000000002,
+     "alpha": 59.99999999999999,
+     "b": 3.8669700000000002,
+     "beta": 59.99999999999999,
+     "c": 3.86697,
+     "gamma": 60.00000000000001,
+     "matrix": [
+      [
+       3.3488942556723105,
+       0.0,
+       1.9334850000000003
+      ],
+      [
+       1.1162980852241036,
+       3.1573677835500886,
+       1.9334850000000003
+      ],
+      [
+       0.0,
+       0.0,
+       3.86697
+      ]
+     ],
+     "pbc": [
+      true,
+      true,
+      true
+     ],
+     "volume": 40.88814524193886
+    },
+    "properties": {},
+    "sites": [
+     {
+      "abc": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "label": "Si",
+      "properties": {},
+      "species": [
+       {
+        "element": "Si",
+        "occu": 1
+       }
+      ],
+      "xyz": [
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     {
+      "abc": [
+       0.25,
+       0.25,
+       0.2499999999999999
+      ],
+      "label": "Si",
+      "properties": {},
+      "species": [
+       {
+        "element": "Si",
+        "occu": 1
+       }
+      ],
+      "xyz": [
+       1.1162980852241036,
+       0.7893419458875222,
+       1.9334849999999997
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "status": "completed"
+}

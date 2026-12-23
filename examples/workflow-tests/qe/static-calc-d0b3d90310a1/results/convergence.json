@@ -1,0 +1,22 @@
+{
+ "calculation_id": "calc-d0b3d90310a1",
+ "items": [
+  {
+   "data": {
+    "energy_ev": [
+     -310.731265
+    ],
+    "max_force_ev_per_angstrom": [
+     7e-05
+    ],
+    "step": [
+     1
+    ]
+   },
+   "error": null,
+   "stage": "relax",
+   "stage_label": "Geometry and cell optimization"
+  }
+ ],
+ "kind": "convergence"
+}

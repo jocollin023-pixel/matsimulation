@@ -1,0 +1,180 @@
+{
+ "calculation_id": "calc-d0b3d90310a1",
+ "items": [
+  {
+   "data": {
+    "angles": [
+     {
+      "count": 6,
+      "more": 0,
+      "triplet": "Si\u2013Si\u2013Si",
+      "values": [
+       109.5
+      ]
+     }
+    ],
+    "bonds": [
+     {
+      "count": 4,
+      "max": 2.368,
+      "mean": 2.368,
+      "min": 2.368,
+      "pair": "Si\u2013Si"
+     }
+    ],
+    "coordination": [
+     {
+      "cn": 4,
+      "multiplicity": 2,
+      "neighbors": "4 Si",
+      "site": 1,
+      "species": "Si",
+      "wyckoff": "2b"
+     }
+    ],
+    "formula": "Si",
+    "lattice": {
+     "a": 3.86697,
+     "alpha": 60.0,
+     "b": 3.86697,
+     "beta": 60.0,
+     "c": 3.86697,
+     "density": 2.2812,
+     "gamma": 60.0,
+     "volume": 40.8881,
+     "volume_per_atom": 20.4441
+    },
+    "n_sites": 2,
+    "sites": [
+     {
+      "cart": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "frac": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "index": 1,
+      "species": "Si",
+      "wyckoff": "2b"
+     },
+     {
+      "cart": [
+       1.1163,
+       0.78934,
+       1.93348
+      ],
+      "frac": [
+       0.25,
+       0.25,
+       0.25
+      ],
+      "index": 2,
+      "species": "Si",
+      "wyckoff": "2b"
+     }
+    ],
+    "sites_truncated": false,
+    "spacegroup": {
+     "crystal_system": "cubic",
+     "number": 227,
+     "symbol": "Fd-3m"
+    }
+   },
+   "error": null,
+   "stage": "relax",
+   "stage_label": "Geometry and cell optimization"
+  },
+  {
+   "data": {
+    "angles": [
+     {
+      "count": 6,
+      "more": 0,
+      "triplet": "Si\u2013Si\u2013Si",
+      "values": [
+       109.5
+      ]
+     }
+    ],
+    "bonds": [
+     {
+      "count": 4,
+      "max": 2.368,
+      "mean": 2.368,
+      "min": 2.368,
+      "pair": "Si\u2013Si"
+     }
+    ],
+    "coordination": [
+     {
+      "cn": 4,
+      "multiplicity": 2,
+      "neighbors": "4 Si",
+      "site": 1,
+      "species": "Si",
+      "wyckoff": "2b"
+     }
+    ],
+    "formula": "Si",
+    "lattice": {
+     "a": 3.86697,
+     "alpha": 60.0,
+     "b": 3.86697,
+     "beta": 60.0,
+     "c": 3.86697,
+     "density": 2.2812,
+     "gamma": 60.0,
+     "volume": 40.8881,
+     "volume_per_atom": 20.4441
+    },
+    "n_sites": 2,
+    "sites": [
+     {
+      "cart": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "frac": [
+       0.0,
+       0.0,
+       0.0
+      ],
+      "index": 1,
+      "species": "Si",
+      "wyckoff": "2b"
+     },
+     {
+      "cart": [
+       1.1163,
+       0.78934,
+       1.93348
+      ],
+      "frac": [
+       0.25,
+       0.25,
+       0.25
+      ],
+      "index": 2,
+      "species": "Si",
+      "wyckoff": "2b"
+     }
+    ],
+    "sites_truncated": false,
+    "spacegroup": {
+     "crystal_system": "cubic",
+     "number": 227,
+     "symbol": "Fd-3m"
+    }
+   },
+   "error": null,
+   "stage": "static",
+   "stage_label": "Static SCF"
+  }
+ ],
+ "kind": "structure_analysis"
+}

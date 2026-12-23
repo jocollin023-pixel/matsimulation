@@ -8,7 +8,10 @@ wizard can show each one next to the step it belongs to.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass, field, replace
 
 from django.conf import settings
 from rest_framework import serializers
@@ -58,19 +61,40 @@ class CalculationRequestSerializer(serializers.Serializer):
         return value
 
 
+# Changes to the limits for the current context only (override_cluster_limits).
+_LIMITS_OVERRIDE: ContextVar[dict | None] = ContextVar("limits_override", default=None)
+
+
 def cluster_limits() -> ClusterLimits:
     """Resource policy for estimates and checks: administrator settings over the
-    environment defaults."""
+    environment defaults, then any override_cluster_limits of this context."""
     from backend.apps.administration import policies
 
     p = policies.current()
-    return ClusterLimits(
+    limits = ClusterLimits(
         cores_per_node=int(p["cores_per_node"]),
         max_nodes=int(p["max_nodes"]),
         max_concurrent_jobs=int(p["max_concurrent_jobs"]),
         max_walltime_hours=float(p["max_walltime_hours"]),
         single_node_walltime_hours=float(p["single_node_walltime_hours"]),
     )
+    changes = _LIMITS_OVERRIDE.get()
+    return replace(limits, **changes) if changes else limits
+
+
+@contextmanager
+def override_cluster_limits(**changes) -> Iterator[None]:
+    """Use other limits (ClusterLimits field names) for the code run inside, without
+    touching the stored policy. Used by the workflow tests (``--cores``), so a test run
+    can use fewer cores than users' calculations."""
+    unknown = set(changes) - set(ClusterLimits.__dataclass_fields__)
+    if unknown:
+        raise ValueError(f"Unknown cluster limits: {sorted(unknown)}")
+    token = _LIMITS_OVERRIDE.set(changes)
+    try:
+        yield
+    finally:
+        _LIMITS_OVERRIDE.reset(token)
 
 
 @dataclass
