@@ -1,0 +1,149 @@
+[
+ {
+  "calculation_id": "calc-474da2e5febb",
+  "core_hours": 0.006667,
+  "cpu_efficiency": 0.679,
+  "features": {
+   "calcs": 1.0,
+   "cutoff": 35.0,
+   "elements": 1,
+   "kpoints": 216,
+   "sites": 2,
+   "spin": false
+  },
+  "finished_at": "2026-12-23 01:52:43.634000+00:00",
+  "job_index": 1,
+  "job_name": "relax",
+  "job_uuid": "92791b7b-facb-463c-9aa2-456d2dd51d52",
+  "key": "92791b7b-facb-463c-9aa2-456d2dd51d52:1@2026-12-23T01:52:43",
+  "kind": "standard",
+  "measured": {
+   "cores": 2,
+   "cpu_s": 16.3,
+   "elapsed_s": 12.0,
+   "nodes": 1,
+   "ntasks": 2,
+   "peak_memory_mb": 469.6,
+   "source": "cgroup2"
+  },
+  "method_id": "pbe",
+  "owner_id": "6b21c7bbb8fa8ee8b40e924b",
+  "profile_id": "quick",
+  "program_id": "qe",
+  "properties": [
+   "band_structure"
+  ],
+  "recorded_at": "2026-12-23 01:53:35.819000+00:00",
+  "requested": {
+   "cores": 2,
+   "estimate_basis": "measured:method",
+   "estimated_core_hours": 0.0143,
+   "nodes": 1,
+   "walltime_hours": 0.25
+  },
+  "role": "compute",
+  "slurm_job_id": "42",
+  "stage": "relax",
+  "started_at": "2026-12-23 01:52:34.956000+00:00",
+  "state": "COMPLETED",
+  "test": true
+ },
+ {
+  "calculation_id": "calc-474da2e5febb",
+  "core_hours": 0.006722,
+  "cpu_efficiency": 0.806,
+  "features": {
+   "calcs": 1.0,
+   "cutoff": 35.0,
+   "elements": 1,
+   "kpoints": 216,
+   "sites": 2,
+   "spin": false
+  },
+  "finished_at": "2026-12-23 01:54:42.749000+00:00",
+  "job_index": 1,
+  "job_name": "static",
+  "job_uuid": "155b99fc-b251-4d30-86d8-fe14f362a0d2",
+  "key": "155b99fc-b251-4d30-86d8-fe14f362a0d2:1@2026-12-23T01:54:42",
+  "kind": "standard",
+  "measured": {
+   "cores": 2,
+   "cpu_s": 19.5,
+   "elapsed_s": 12.1,
+   "nodes": 1,
+   "ntasks": 2,
+   "peak_memory_mb": 432.0,
+   "source": "cgroup2"
+  },
+  "method_id": "pbe",
+  "owner_id": "6b21c7bbb8fa8ee8b40e924b",
+  "profile_id": "quick",
+  "program_id": "qe",
+  "properties": [
+   "band_structure"
+  ],
+  "recorded_at": "2026-12-23 01:55:05.849000+00:00",
+  "requested": {
+   "cores": 2,
+   "estimate_basis": "measured:method",
+   "estimated_core_hours": 0.0098,
+   "nodes": 1,
+   "walltime_hours": 0.25
+  },
+  "role": "compute",
+  "slurm_job_id": "43",
+  "stage": "static",
+  "started_at": "2026-12-23 01:54:33.017000+00:00",
+  "state": "COMPLETED",
+  "test": true
+ },
+ {
+  "calculation_id": "calc-474da2e5febb",
+  "core_hours": 0.009278,
+  "cpu_efficiency": 0.853,
+  "features": {
+   "calcs": 1.0,
+   "cutoff": 35.0,
+   "elements": 1,
+   "kpoints": 216,
+   "sites": 2,
+   "spin": false
+  },
+  "finished_at": "2026-12-23 01:56:17.292000+00:00",
+  "job_index": 1,
+  "job_name": "nscf_line",
+  "job_uuid": "02a15165-6280-4946-86fb-6c30b1057387",
+  "key": "02a15165-6280-4946-86fb-6c30b1057387:1@2026-12-23T01:56:17",
+  "kind": "standard",
+  "measured": {
+   "cores": 2,
+   "cpu_s": 28.5,
+   "elapsed_s": 16.7,
+   "nodes": 1,
+   "ntasks": 2,
+   "peak_memory_mb": 313.1,
+   "source": "cgroup2"
+  },
+  "method_id": "pbe",
+  "owner_id": "6b21c7bbb8fa8ee8b40e924b",
+  "profile_id": "quick",
+  "program_id": "qe",
+  "properties": [
+   "band_structure"
+  ],
+  "recorded_at": "2026-12-23 01:56:35.876000+00:00",
+  "requested": {
+   "cores": 2,
+   "estimate_basis": "default",
+   "estimated_core_hours": 0.01,
+   "nodes": 1,
+   "walltime_hours": 0.25
+  },
+  "role": "compute",
+  "slurm_job_id": "44",
+  "stage": "nscf_line",
+  "started_at": "2026-12-23 01:56:03.120000+00:00",
+  "state": "COMPLETED",
+  "test": true
+ }
+]

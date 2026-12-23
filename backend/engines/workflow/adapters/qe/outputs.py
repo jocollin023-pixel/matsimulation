@@ -13,7 +13,10 @@ from __future__ import annotations
 
 import numpy as np
 
-from backend.engines.workflow.adapters.analysis.structures import as_structure
+from backend.engines.workflow.adapters.analysis.structures import (
+    as_structure,
+    structure_dict,
+)
 
 DOS_POINTS = 2001
 DOS_WINDOW_EV = 12.0
@@ -21,7 +24,7 @@ DOS_WINDOW_EV = 12.0
 
 def task_document(
     *,
-    structure: dict,
+    structure,
     energy: float | None,
     forces,
     stress,
@@ -32,6 +35,10 @@ def task_document(
     bandgap: float | None = None,
     magnetization: dict | None = None,
 ) -> dict:
+    """The task document of one QE job. ``structure`` may be a dict or a pymatgen
+    Structure: a job's input arrives as either, depending on how jobflow resolved the
+    upstream output."""
+    structure = structure_dict(structure)
     n = len(structure.get("sites") or []) or None
     is_metal = None if bandgap is None else bandgap <= 0.0
     return {

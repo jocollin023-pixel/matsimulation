@@ -186,6 +186,21 @@ def test_band_structure_and_dos_documents_normalize():
     assert len(dos["energies_ev"]) > 10 and max(dos["total"]["up"]) > 0
 
 
+def test_task_document_accepts_a_pymatgen_structure():
+    """jobflow may hand a job its upstream structure as a pymatgen object, not a dict
+    (seen in the real band structure run); the document must still hold a dict."""
+    silicon = st.silicon()
+    doc = outputs.task_document(
+        structure=silicon,
+        energy=-22.8,
+        forces=None,
+        stress=None,
+        efermi=6.0,
+    )
+    assert doc["output"]["structure"] == silicon.as_dict()
+    assert doc["output"]["energy_per_atom"] == pytest.approx(-22.8 / len(silicon))
+
+
 def test_band_gap_detects_metals():
     crossing = np.array([[[-1.0, 1.0], [0.5, 2.0]]])  # band 0 crosses the Fermi level
     assert outputs.band_gap(crossing, 0.0) == 0.0

@@ -1,0 +1,1563 @@
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+Authorization required, but no authorization protocol specified
+
+
+     Program PWSCF v.7.2 starts on 22Dec2026 at 18:56: 4 
+
+     This program is part of the open-source Quantum ESPRESSO suite
+     for quantum simulation of materials; please cite
+         "P. Giannozzi et al., J. Phys.:Condens. Matter 21 395502 (2009);
+         "P. Giannozzi et al., J. Phys.:Condens. Matter 29 465901 (2017);
+         "P. Giannozzi et al., J. Chem. Phys. 152 154105 (2020);
+          URL http://www.quantum-espresso.org", 
+     in publications or presentations arising from this work. More details at
+     http://www.quantum-espresso.org/quote
+
+     Parallel version (MPI), running on     2 processors
+
+     MPI processes distributed on     1 nodes
+     235 MiB available memory on the printing compute node when the environment starts
+
+     Reading input from pw_bands.in
+Warning: card &IONS ignored
+Warning: card / ignored
+Warning: card &CELL ignored
+Warning: card / ignored
+Warning: card &FCP ignored
+Warning: card / ignored
+Warning: card &RISM ignored
+Warning: card / ignored
+
+     Current dimensions of program PWSCF are:
+     Max number of different atomic species (ntypx) = 10
+     Max number of k-points (npk) =  40000
+     Max angular momentum in pseudopotentials (lmaxx) =  4
+
+     Atomic positions and unit cell read from directory:
+     out/mp.save/
+     Atomic positions from file used, from input discarded
+
+     Message from routine setup:
+     using ibrav=0 with symmetry is DISCOURAGED, use correct ibrav instead
+
+     R & G space division:  proc/nbgrp/npool/nimage =       2
+     Subspace diagonalization in iterative solution of the eigenvalue problem:
+     a serial algorithm will be used
+
+
+     Parallelization info
+     --------------------
+     sticks:   dense  smooth     PW     G-vecs:    dense   smooth      PW
+     Min         519     255     81                11037     3863     681
+     Max         520     256     82                11038     3864     682
+     Sum        1039     511    163                22075     7727    1363
+
+     Using Slab Decomposition
+
+
+
+     bravais-lattice index     =            0
+     lattice parameter (alat)  =       7.3075  a.u.
+     unit-cell volume          =     275.9269 (a.u.)^3
+     number of atoms/cell      =            2
+     number of atomic types    =            1
+     number of electrons       =         8.00
+     number of Kohn-Sham states=           10
+     kinetic-energy cutoff     =      35.0000  Ry
+     charge density cutoff     =     280.0000  Ry
+     Exchange-correlation= PBE
+                           (   1   4   3   4   0   0   0)
+
+     celldm(1)=   7.307514  celldm(2)=   0.000000  celldm(3)=   0.000000
+     celldm(4)=   0.000000  celldm(5)=   0.000000  celldm(6)=   0.000000
+
+     crystal axes: (cart. coord. in units of alat)
+               a(1) = (   0.866025   0.000000   0.500000 )  
+               a(2) = (   0.288675   0.816497   0.500000 )  
+               a(3) = (   0.000000   0.000000   1.000000 )  
+
+     reciprocal axes: (cart. coord. in units 2 pi/alat)
+               b(1) = (  1.154701 -0.408248  0.000000 )  
+               b(2) = (  0.000000  1.224745  0.000000 )  
+               b(3) = ( -0.577350 -0.408248  1.000000 )  
+
+
+     PseudoPot. # 1 for Si read from file:
+     /home/mat/Documents/MP/data/qe/SSSP_efficiency/Si.pbe-n-rrkjus_psl.1.0.0.UPF
+     MD5 check sum: 0b0bb1205258b0d07b9f9672cf965d36
+     Pseudo is Ultrasoft + core correction, Zval =  4.0
+     Generated using "atomic" code by A. Dal Corso  v.5.1
+     Using radial grid of 1141 points,  6 beta functions with: 
+                l(1) =   0
+                l(2) =   0
+                l(3) =   1
+                l(4) =   1
+                l(5) =   2
+                l(6) =   2
+     Q(r) pseudized with 0 coefficients 
+
+
+     atomic species   valence    mass     pseudopotential
+        Si             4.00    28.08500     Si( 1.00)
+
+      4 Sym. Ops., with inversion, found ( 2 have fractional translation)
+
+
+                                    s                        frac. trans.
+
+      isym =  1     identity                                     
+
+ cryst.   s( 1) = (     1          0          0      )
+                  (     0          1          0      )
+                  (     0          0          1      )
+
+ cart.    s( 1) = (  1.0000000  0.0000000  0.0000000 )
+                  (  0.0000000  1.0000000  0.0000000 )
+                  (  0.0000000  0.0000000  1.0000000 )
+
+
+      isym =  2     180 deg rotation - cart. axis [0,0,1]        
+
+ cryst.   s( 2) = (    -1          0          1      )    f =( -0.2500000 )
+                  (     0         -1          1      )       ( -0.2500000 )
+                  (     0          0          1      )       ( -0.2500000 )
+
+ cart.    s( 2) = ( -1.0000000  0.0000000  0.0000000 )    f =( -0.2886751 )
+                  (  0.0000000 -1.0000000  0.0000000 )       ( -0.2041241 )
+                  (  0.0000000  0.0000000  1.0000000 )       ( -0.5000000 )
+
+
+      isym =  3     inversion                                    
+
+ cryst.   s( 3) = (    -1          0          0      )    f =( -0.2500000 )
+                  (     0         -1          0      )       ( -0.2500000 )
+                  (     0          0         -1      )       ( -0.2500000 )
+
+ cart.    s( 3) = ( -1.0000000  0.0000000  0.0000000 )    f =( -0.2886751 )
+                  (  0.0000000 -1.0000000  0.0000000 )       ( -0.2041241 )
+                  (  0.0000000  0.0000000 -1.0000000 )       ( -0.5000000 )
+
+
+      isym =  4     inv. 180 deg rotation - cart. axis [0,0,1]   
+
+ cryst.   s( 4) = (     1          0         -1      )
+                  (     0          1         -1      )
+                  (     0          0         -1      )
+
+ cart.    s( 4) = (  1.0000000  0.0000000  0.0000000 )
+                  (  0.0000000  1.0000000  0.0000000 )
+                  (  0.0000000 -0.0000000 -1.0000000 )
+
+
+   Cartesian axes
+
+     site n.     atom                  positions (alat units)
+         1           Si  tau(   1) = (   0.0000000   0.0000000   0.0000000  )
+         2           Si  tau(   2) = (   0.2886751   0.2041241   0.5000000  )
+
+   Crystallographic axes
+
+     site n.     atom                  positions (cryst. coord.)
+         1           Si  tau(   1) = (  0.0000000  0.0000000  0.0000000  )
+         2           Si  tau(   2) = (  0.2500000  0.2500000  0.2500000  )
+
+     number of k points=   127  Marzari-Vanderbilt smearing, width (Ry)=  0.0100
+                       cart. coord. in units 2pi/alat
+        k(    1) = (   0.0000000   0.0000000   0.0000000), wk =   0.0157480
+        k(    2) = (   0.0160375  -0.0226805   0.0277778), wk =   0.0157480
+        k(    3) = (   0.0320750  -0.0453609   0.0555556), wk =   0.0157480
+        k(    4) = (   0.0481125  -0.0680414   0.0833333), wk =   0.0157480
+        k(    5) = (   0.0641500  -0.0907218   0.1111111), wk =   0.0157480
+        k(    6) = (   0.0801875  -0.1134023   0.1388889), wk =   0.0157480
+        k(    7) = (   0.0962250  -0.1360828   0.1666667), wk =   0.0157480
+        k(    8) = (   0.1122626  -0.1587632   0.1944444), wk =   0.0157480
+        k(    9) = (   0.1283001  -0.1814437   0.2222222), wk =   0.0157480
+        k(   10) = (   0.1443376  -0.2041241   0.2500000), wk =   0.0157480
+        k(   11) = (   0.1603751  -0.2268046   0.2777778), wk =   0.0157480
+        k(   12) = (   0.1764126  -0.2494851   0.3055556), wk =   0.0157480
+        k(   13) = (   0.1924501  -0.2721655   0.3333333), wk =   0.0157480
+        k(   14) = (   0.2084876  -0.2948460   0.3611111), wk =   0.0157480
+        k(   15) = (   0.2245251  -0.3175264   0.3888889), wk =   0.0157480
+        k(   16) = (   0.2405626  -0.3402069   0.4166667), wk =   0.0157480
+        k(   17) = (   0.2566001  -0.3628874   0.4444444), wk =   0.0157480
+        k(   18) = (   0.2726376  -0.3855678   0.4722222), wk =   0.0157480
+        k(   19) = (   0.2886751  -0.4082483   0.5000000), wk =   0.0157480
+        k(   20) = (   0.2886751  -0.4082483   0.5000000), wk =   0.0157480
+        k(   21) = (   0.2726376  -0.3855678   0.5277778), wk =   0.0157480
+        k(   22) = (   0.2566001  -0.3628874   0.5555556), wk =   0.0157480
+        k(   23) = (   0.2405626  -0.3402069   0.5833333), wk =   0.0157480
+        k(   24) = (   0.2245251  -0.3175264   0.6111111), wk =   0.0157480
+        k(   25) = (   0.2084876  -0.2948460   0.6388889), wk =   0.0157480
+        k(   26) = (   0.1924501  -0.2721655   0.6666667), wk =   0.0157480
+        k(   27) = (   0.1764126  -0.2494851   0.6944444), wk =   0.0157480
+        k(   28) = (   0.1603751  -0.2268046   0.7222222), wk =   0.0157480
+        k(   29) = (   0.1443376  -0.2041241   0.7500000), wk =   0.0157480
+        k(   30) = (   0.1443376  -0.2041241   0.7500000), wk =   0.0157480
+        k(   31) = (   0.1237179  -0.1749636   0.7500000), wk =   0.0157480
+        k(   32) = (   0.1030983  -0.1458030   0.7500000), wk =   0.0157480
+        k(   33) = (   0.0824786  -0.1166424   0.7500000), wk =   0.0157480
+        k(   34) = (   0.0618590  -0.0874818   0.7500000), wk =   0.0157480
+        k(   35) = (   0.0412393  -0.0583212   0.7500000), wk =   0.0157480
+        k(   36) = (   0.0206197  -0.0291606   0.7500000), wk =   0.0157480
+        k(   37) = (   0.0000000   0.0000000   0.7500000), wk =   0.0157480
+        k(   38) = (   0.0000000   0.0000000   0.7500000), wk =   0.0157480
+        k(   39) = (   0.0000000   0.0000000   0.7105263), wk =   0.0157480
+        k(   40) = (   0.0000000   0.0000000   0.6710526), wk =   0.0157480
+        k(   41) = (   0.0000000   0.0000000   0.6315789), wk =   0.0157480
+        k(   42) = (   0.0000000   0.0000000   0.5921053), wk =   0.0157480
+        k(   43) = (   0.0000000   0.0000000   0.5526316), wk =   0.0157480
+        k(   44) = (   0.0000000   0.0000000   0.5131579), wk =   0.0157480
+        k(   45) = (   0.0000000   0.0000000   0.4736842), wk =   0.0157480
+        k(   46) = (   0.0000000   0.0000000   0.4342105), wk =   0.0157480
+        k(   47) = (   0.0000000   0.0000000   0.3947368), wk =   0.0157480
+        k(   48) = (  -0.0000000  -0.0000000   0.3552632), wk =   0.0157480
+        k(   49) = (  -0.0000000  -0.0000000   0.3157895), wk =   0.0157480
+        k(   50) = (  -0.0000000  -0.0000000   0.2763158), wk =   0.0157480
+        k(   51) = (  -0.0000000  -0.0000000   0.2368421), wk =   0.0157480
+        k(   52) = (  -0.0000000  -0.0000000   0.1973684), wk =   0.0157480
+        k(   53) = (   0.0000000   0.0000000   0.1578947), wk =   0.0157480
+        k(   54) = (   0.0000000   0.0000000   0.1184211), wk =   0.0157480
+        k(   55) = (   0.0000000   0.0000000   0.0789474), wk =   0.0157480
+        k(   56) = (   0.0000000   0.0000000   0.0394737), wk =   0.0157480
+        k(   57) = (   0.0000000   0.0000000   0.0000000), wk =   0.0157480
+        k(   58) = (   0.0000000   0.0000000   0.0000000), wk =   0.0157480
+        k(   59) = (   0.0192450   0.0136083   0.0333333), wk =   0.0157480
+        k(   60) = (   0.0384900   0.0272166   0.0666667), wk =   0.0157480
+        k(   61) = (   0.0577350   0.0408248   0.1000000), wk =   0.0157480
+        k(   62) = (   0.0769800   0.0544331   0.1333333), wk =   0.0157480
+        k(   63) = (   0.0962250   0.0680414   0.1666667), wk =   0.0157480
+        k(   64) = (   0.1154701   0.0816497   0.2000000), wk =   0.0157480
+        k(   65) = (   0.1347151   0.0952579   0.2333333), wk =   0.0157480
+        k(   66) = (   0.1539601   0.1088662   0.2666667), wk =   0.0157480
+        k(   67) = (   0.1732051   0.1224745   0.3000000), wk =   0.0157480
+        k(   68) = (   0.1924501   0.1360828   0.3333333), wk =   0.0157480
+        k(   69) = (   0.2116951   0.1496910   0.3666667), wk =   0.0157480
+        k(   70) = (   0.2309401   0.1632993   0.4000000), wk =   0.0157480
+        k(   71) = (   0.2501851   0.1769076   0.4333333), wk =   0.0157480
+        k(   72) = (   0.2694301   0.1905159   0.4666667), wk =   0.0157480
+        k(   73) = (   0.2886751   0.2041241   0.5000000), wk =   0.0157480
+        k(   74) = (   0.2886751   0.2041241   0.5000000), wk =   0.0157480
+        k(   75) = (   0.2952359   0.1670107   0.5113636), wk =   0.0157480
+        k(   76) = (   0.3017967   0.1298972   0.5227273), wk =   0.0157480
+        k(   77) = (   0.3083575   0.0927837   0.5340909), wk =   0.0157480
+        k(   78) = (   0.3149183   0.0556702   0.5454545), wk =   0.0157480
+        k(   79) = (   0.3214791   0.0185567   0.5568182), wk =   0.0157480
+        k(   80) = (   0.3280399  -0.0185567   0.5681818), wk =   0.0157480
+        k(   81) = (   0.3346007  -0.0556702   0.5795455), wk =   0.0157480
+        k(   82) = (   0.3411615  -0.0927837   0.5909091), wk =   0.0157480
+        k(   83) = (   0.3477223  -0.1298972   0.6022727), wk =   0.0157480
+        k(   84) = (   0.3542831  -0.1670107   0.6136364), wk =   0.0157480
+        k(   85) = (   0.3608439  -0.2041241   0.6250000), wk =   0.0157480
+        k(   86) = (   0.3608439  -0.2041241   0.6250000), wk =   0.0157480
+        k(   87) = (   0.3299144  -0.2041241   0.6428571), wk =   0.0157480
+        k(   88) = (   0.2989850  -0.2041241   0.6607143), wk =   0.0157480
+        k(   89) = (   0.2680555  -0.2041241   0.6785714), wk =   0.0157480
+        k(   90) = (   0.2371260  -0.2041241   0.6964286), wk =   0.0157480
+        k(   91) = (   0.2061965  -0.2041241   0.7142857), wk =   0.0157480
+        k(   92) = (   0.1752670  -0.2041241   0.7321429), wk =   0.0157480
+        k(   93) = (   0.1443376  -0.2041241   0.7500000), wk =   0.0157480
+        k(   94) = (   0.1443376  -0.2041241   0.7500000), wk =   0.0157480
+        k(   95) = (   0.1554405  -0.1727204   0.7307692), wk =   0.0157480
+        k(   96) = (   0.1665433  -0.1413167   0.7115385), wk =   0.0157480
+        k(   97) = (   0.1776462  -0.1099130   0.6923077), wk =   0.0157480
+        k(   98) = (   0.1887491  -0.0785093   0.6730769), wk =   0.0157480
+        k(   99) = (   0.1998520  -0.0471056   0.6538462), wk =   0.0157480
+        k(  100) = (   0.2109549  -0.0157019   0.6346154), wk =   0.0157480
+        k(  101) = (   0.2220578   0.0157019   0.6153846), wk =   0.0157480
+        k(  102) = (   0.2331607   0.0471056   0.5961538), wk =   0.0157480
+        k(  103) = (   0.2442636   0.0785093   0.5769231), wk =   0.0157480
+        k(  104) = (   0.2553665   0.1099130   0.5576923), wk =   0.0157480
+        k(  105) = (   0.2664694   0.1413167   0.5384615), wk =   0.0157480
+        k(  106) = (   0.2775722   0.1727204   0.5192308), wk =   0.0157480
+        k(  107) = (   0.2886751   0.2041241   0.5000000), wk =   0.0157480
+        k(  108) = (   0.2886751   0.2041241   0.5000000), wk =   0.0157480
+        k(  109) = (   0.2624319   0.1855674   0.5227273), wk =   0.0157480
+        k(  110) = (   0.2361887   0.1670107   0.5454545), wk =   0.0157480
+        k(  111) = (   0.2099456   0.1484539   0.5681818), wk =   0.0157480
+        k(  112) = (   0.1837024   0.1298972   0.5909091), wk =   0.0157480
+        k(  113) = (   0.1574592   0.1113404   0.6136364), wk =   0.0157480
+        k(  114) = (   0.1312160   0.0927837   0.6363636), wk =   0.0157480
+        k(  115) = (   0.1049728   0.0742270   0.6590909), wk =   0.0157480
+        k(  116) = (   0.0787296   0.0556702   0.6818182), wk =   0.0157480
+        k(  117) = (   0.0524864   0.0371135   0.7045455), wk =   0.0157480
+        k(  118) = (   0.0262432   0.0185567   0.7272727), wk =   0.0157480
+        k(  119) = (   0.0000000   0.0000000   0.7500000), wk =   0.0157480
+        k(  120) = (   0.3608439  -0.2041241   0.6250000), wk =   0.0157480
+        k(  121) = (   0.3505341  -0.2332847   0.6071429), wk =   0.0157480
+        k(  122) = (   0.3402243  -0.2624453   0.5892857), wk =   0.0157480
+        k(  123) = (   0.3299144  -0.2916059   0.5714286), wk =   0.0157480
+        k(  124) = (   0.3196046  -0.3207665   0.5535714), wk =   0.0157480
+        k(  125) = (   0.3092948  -0.3499271   0.5357143), wk =   0.0157480
+        k(  126) = (   0.2989850  -0.3790877   0.5178571), wk =   0.0157480
+        k(  127) = (   0.2886751  -0.4082483   0.5000000), wk =   0.0157480
+
+                       cryst. coord.
+        k(    1) = (   0.0000000   0.0000000   0.0000000), wk =   0.0157480
+        k(    2) = (   0.0277778   0.0000000   0.0277778), wk =   0.0157480
+        k(    3) = (   0.0555556   0.0000000   0.0555556), wk =   0.0157480
+        k(    4) = (   0.0833333   0.0000000   0.0833333), wk =   0.0157480
+        k(    5) = (   0.1111111   0.0000000   0.1111111), wk =   0.0157480
+        k(    6) = (   0.1388889  -0.0000000   0.1388889), wk =   0.0157480
+        k(    7) = (   0.1666667   0.0000000   0.1666667), wk =   0.0157480
+        k(    8) = (   0.1944444   0.0000000   0.1944444), wk =   0.0157480
+        k(    9) = (   0.2222222   0.0000000   0.2222222), wk =   0.0157480
+        k(   10) = (   0.2500000  -0.0000000   0.2500000), wk =   0.0157480
+        k(   11) = (   0.2777778  -0.0000000   0.2777778), wk =   0.0157480
+        k(   12) = (   0.3055556  -0.0000000   0.3055556), wk =   0.0157480
+        k(   13) = (   0.3333333   0.0000000   0.3333333), wk =   0.0157480
+        k(   14) = (   0.3611111   0.0000000   0.3611111), wk =   0.0157480
+        k(   15) = (   0.3888889   0.0000000   0.3888889), wk =   0.0157480
+        k(   16) = (   0.4166667   0.0000000   0.4166667), wk =   0.0157480
+        k(   17) = (   0.4444444   0.0000000   0.4444444), wk =   0.0157480
+        k(   18) = (   0.4722222  -0.0000000   0.4722222), wk =   0.0157480
+        k(   19) = (   0.5000000  -0.0000000   0.5000000), wk =   0.0157480
+        k(   20) = (   0.5000000  -0.0000000   0.5000000), wk =   0.0157480
+        k(   21) = (   0.5000000   0.0277778   0.5277778), wk =   0.0157480
+        k(   22) = (   0.5000000   0.0555556   0.5555556), wk =   0.0157480
+        k(   23) = (   0.5000000   0.0833333   0.5833333), wk =   0.0157480
+        k(   24) = (   0.5000000   0.1111111   0.6111111), wk =   0.0157480
+        k(   25) = (   0.5000000   0.1388889   0.6388889), wk =   0.0157480
+        k(   26) = (   0.5000000   0.1666667   0.6666667), wk =   0.0157480
+        k(   27) = (   0.5000000   0.1944444   0.6944444), wk =   0.0157480
+        k(   28) = (   0.5000000   0.2222222   0.7222222), wk =   0.0157480
+        k(   29) = (   0.5000000   0.2500000   0.7500000), wk =   0.0157480
+        k(   30) = (   0.5000000   0.2500000   0.7500000), wk =   0.0157480
+        k(   31) = (   0.4821429   0.2678571   0.7500000), wk =   0.0157480
+        k(   32) = (   0.4642857   0.2857143   0.7500000), wk =   0.0157480
+        k(   33) = (   0.4464286   0.3035714   0.7500000), wk =   0.0157480
+        k(   34) = (   0.4285714   0.3214286   0.7500000), wk =   0.0157480
+        k(   35) = (   0.4107143   0.3392857   0.7500000), wk =   0.0157480
+        k(   36) = (   0.3928571   0.3571429   0.7500000), wk =   0.0157480
+        k(   37) = (   0.3750000   0.3750000   0.7500000), wk =   0.0157480
+        k(   38) = (   0.3750000   0.3750000   0.7500000), wk =   0.0157480
+        k(   39) = (   0.3552632   0.3552632   0.7105263), wk =   0.0157480
+        k(   40) = (   0.3355263   0.3355263   0.6710526), wk =   0.0157480
+        k(   41) = (   0.3157895   0.3157895   0.6315789), wk =   0.0157480
+        k(   42) = (   0.2960526   0.2960526   0.5921053), wk =   0.0157480
+        k(   43) = (   0.2763158   0.2763158   0.5526316), wk =   0.0157480
+        k(   44) = (   0.2565789   0.2565789   0.5131579), wk =   0.0157480
+        k(   45) = (   0.2368421   0.2368421   0.4736842), wk =   0.0157480
+        k(   46) = (   0.2171053   0.2171053   0.4342105), wk =   0.0157480
+        k(   47) = (   0.1973684   0.1973684   0.3947368), wk =   0.0157480
+        k(   48) = (   0.1776316   0.1776316   0.3552632), wk =   0.0157480
+        k(   49) = (   0.1578947   0.1578947   0.3157895), wk =   0.0157480
+        k(   50) = (   0.1381579   0.1381579   0.2763158), wk =   0.0157480
+        k(   51) = (   0.1184211   0.1184211   0.2368421), wk =   0.0157480
+        k(   52) = (   0.0986842   0.0986842   0.1973684), wk =   0.0157480
+        k(   53) = (   0.0789474   0.0789474   0.1578947), wk =   0.0157480
+        k(   54) = (   0.0592105   0.0592105   0.1184211), wk =   0.0157480
+        k(   55) = (   0.0394737   0.0394737   0.0789474), wk =   0.0157480
+        k(   56) = (   0.0197368   0.0197368   0.0394737), wk =   0.0157480
+        k(   57) = (   0.0000000   0.0000000   0.0000000), wk =   0.0157480
+        k(   58) = (   0.0000000   0.0000000   0.0000000), wk =   0.0157480
+        k(   59) = (   0.0333333   0.0333333   0.0333333), wk =   0.0157480
+        k(   60) = (   0.0666667   0.0666667   0.0666667), wk =   0.0157480
+        k(   61) = (   0.1000000   0.1000000   0.1000000), wk =   0.0157480
+        k(   62) = (   0.1333333   0.1333333   0.1333333), wk =   0.0157480
+        k(   63) = (   0.1666667   0.1666667   0.1666667), wk =   0.0157480
+        k(   64) = (   0.2000000   0.2000000   0.2000000), wk =   0.0157480
+        k(   65) = (   0.2333333   0.2333333   0.2333333), wk =   0.0157480
+        k(   66) = (   0.2666667   0.2666667   0.2666667), wk =   0.0157480
+        k(   67) = (   0.3000000   0.3000000   0.3000000), wk =   0.0157480
+        k(   68) = (   0.3333333   0.3333333   0.3333333), wk =   0.0157480
+        k(   69) = (   0.3666667   0.3666667   0.3666667), wk =   0.0157480
+        k(   70) = (   0.4000000   0.4000000   0.4000000), wk =   0.0157480
+        k(   71) = (   0.4333333   0.4333333   0.4333333), wk =   0.0157480
+        k(   72) = (   0.4666667   0.4666667   0.4666667), wk =   0.0157480
+        k(   73) = (   0.5000000   0.5000000   0.5000000), wk =   0.0157480
+        k(   74) = (   0.5000000   0.5000000   0.5000000), wk =   0.0157480
+        k(   75) = (   0.5113636   0.4772727   0.5113636), wk =   0.0157480
+        k(   76) = (   0.5227273   0.4545455   0.5227273), wk =   0.0157480
+        k(   77) = (   0.5340909   0.4318182   0.5340909), wk =   0.0157480
+        k(   78) = (   0.5454545   0.4090909   0.5454545), wk =   0.0157480
+        k(   79) = (   0.5568182   0.3863636   0.5568182), wk =   0.0157480
+        k(   80) = (   0.5681818   0.3636364   0.5681818), wk =   0.0157480
+        k(   81) = (   0.5795455   0.3409091   0.5795455), wk =   0.0157480
+        k(   82) = (   0.5909091   0.3181818   0.5909091), wk =   0.0157480
+        k(   83) = (   0.6022727   0.2954545   0.6022727), wk =   0.0157480
+        k(   84) = (   0.6136364   0.2727273   0.6136364), wk =   0.0157480
+        k(   85) = (   0.6250000   0.2500000   0.6250000), wk =   0.0157480
+        k(   86) = (   0.6250000   0.2500000   0.6250000), wk =   0.0157480
+        k(   87) = (   0.6071429   0.2500000   0.6428571), wk =   0.0157480
+        k(   88) = (   0.5892857   0.2500000   0.6607143), wk =   0.0157480
+        k(   89) = (   0.5714286   0.2500000   0.6785714), wk =   0.0157480
+        k(   90) = (   0.5535714   0.2500000   0.6964286), wk =   0.0157480
+        k(   91) = (   0.5357143   0.2500000   0.7142857), wk =   0.0157480
+        k(   92) = (   0.5178571   0.2500000   0.7321429), wk =   0.0157480
+        k(   93) = (   0.5000000   0.2500000   0.7500000), wk =   0.0157480
+        k(   94) = (   0.5000000   0.2500000   0.7500000), wk =   0.0157480
+        k(   95) = (   0.5000000   0.2692308   0.7307692), wk =   0.0157480
+        k(   96) = (   0.5000000   0.2884615   0.7115385), wk =   0.0157480
+        k(   97) = (   0.5000000   0.3076923   0.6923077), wk =   0.0157480
+        k(   98) = (   0.5000000   0.3269231   0.6730769), wk =   0.0157480
+        k(   99) = (   0.5000000   0.3461538   0.6538462), wk =   0.0157480
+        k(  100) = (   0.5000000   0.3653846   0.6346154), wk =   0.0157480
+        k(  101) = (   0.5000000   0.3846154   0.6153846), wk =   0.0157480
+        k(  102) = (   0.5000000   0.4038462   0.5961538), wk =   0.0157480
+        k(  103) = (   0.5000000   0.4230769   0.5769231), wk =   0.0157480
+        k(  104) = (   0.5000000   0.4423077   0.5576923), wk =   0.0157480
+        k(  105) = (   0.5000000   0.4615385   0.5384615), wk =   0.0157480
+        k(  106) = (   0.5000000   0.4807692   0.5192308), wk =   0.0157480
+        k(  107) = (   0.5000000   0.5000000   0.5000000), wk =   0.0157480
+        k(  108) = (   0.5000000   0.5000000   0.5000000), wk =   0.0157480
+        k(  109) = (   0.4886364   0.4886364   0.5227273), wk =   0.0157480
+        k(  110) = (   0.4772727   0.4772727   0.5454545), wk =   0.0157480
+        k(  111) = (   0.4659091   0.4659091   0.5681818), wk =   0.0157480
+        k(  112) = (   0.4545455   0.4545455   0.5909091), wk =   0.0157480
+        k(  113) = (   0.4431818   0.4431818   0.6136364), wk =   0.0157480
+        k(  114) = (   0.4318182   0.4318182   0.6363636), wk =   0.0157480
+        k(  115) = (   0.4204545   0.4204545   0.6590909), wk =   0.0157480
+        k(  116) = (   0.4090909   0.4090909   0.6818182), wk =   0.0157480
+        k(  117) = (   0.3977273   0.3977273   0.7045455), wk =   0.0157480
+        k(  118) = (   0.3863636   0.3863636   0.7272727), wk =   0.0157480
+        k(  119) = (   0.3750000   0.3750000   0.7500000), wk =   0.0157480
+        k(  120) = (   0.6250000   0.2500000   0.6250000), wk =   0.0157480
+        k(  121) = (   0.6071429   0.2142857   0.6071429), wk =   0.0157480
+        k(  122) = (   0.5892857   0.1785714   0.5892857), wk =   0.0157480
+        k(  123) = (   0.5714286   0.1428571   0.5714286), wk =   0.0157480
+        k(  124) = (   0.5535714   0.1071429   0.5535714), wk =   0.0157480
+        k(  125) = (   0.5357143   0.0714286   0.5357143), wk =   0.0157480
+        k(  126) = (   0.5178571   0.0357143   0.5178571), wk =   0.0157480
+        k(  127) = (   0.5000000  -0.0000000   0.5000000), wk =   0.0157480
+
+     Dense  grid:    22075 G-vectors     FFT dimensions: (  40,  40,  40)
+
+     Smooth grid:     7727 G-vectors     FFT dimensions: (  32,  32,  32)
+
+     Dynamical RAM for                 wfc:       0.07 MB
+
+     Dynamical RAM for     wfc (w. buffer):       0.07 MB
+
+     Dynamical RAM for           str. fact:       0.17 MB
+
+     Dynamical RAM for           local pot:       0.00 MB
+
+     Dynamical RAM for          nlocal pot:       0.26 MB
+
+     Dynamical RAM for                qrad:       1.34 MB
+
+     Dynamical RAM for          rho,v,vnew:       1.24 MB
+
+     Dynamical RAM for           G-vectors:       0.66 MB
+
+     Dynamical RAM for          h,s,v(r/c):       0.02 MB
+
+     Dynamical RAM for          <psi|beta>:       0.01 MB
+
+     Dynamical RAM for                 psi:       0.15 MB
+
+     Dynamical RAM for                hpsi:       0.15 MB
+
+     Dynamical RAM for                spsi:       0.15 MB
+
+     Dynamical RAM for      wfcinit/wfcrot:       0.15 MB
+
+     Dynamical RAM for           addusdens:      31.66 MB
+
+     Estimated static dynamical RAM per process >       5.31 MB
+
+     Estimated max dynamical RAM per process >      36.97 MB
+
+     Estimated total dynamical RAM >      73.94 MB
+
+     The potential is recalculated from file :
+     out/mp.save/charge-density
+
+     Starting wfcs are    8 randomized atomic wfcs +    2 random wfcs
+
+     Band Structure Calculation
+     Davidson diagonalization with overlap
+
+     Computing kpt #:     1  of   127
+     total cpu time spent up to now is        0.8 secs
+
+     Computing kpt #:     2  of   127
+     total cpu time spent up to now is        1.0 secs
+
+     Computing kpt #:     3  of   127
+     total cpu time spent up to now is        1.1 secs
+
+     Computing kpt #:     4  of   127
+     total cpu time spent up to now is        1.1 secs
+
+     Computing kpt #:     5  of   127
+     total cpu time spent up to now is        1.2 secs
+
+     Computing kpt #:     6  of   127
+     total cpu time spent up to now is        1.3 secs
+
+     Computing kpt #:     7  of   127
+     total cpu time spent up to now is        1.4 secs
+
+     Computing kpt #:     8  of   127
+     total cpu time spent up to now is        1.4 secs
+
+     Computing kpt #:     9  of   127
+     total cpu time spent up to now is        1.5 secs
+
+     Computing kpt #:    10  of   127
+     total cpu time spent up to now is        1.6 secs
+
+     Computing kpt #:    11  of   127
+     total cpu time spent up to now is        1.7 secs
+
+     Computing kpt #:    12  of   127
+     total cpu time spent up to now is        1.7 secs
+
+     Computing kpt #:    13  of   127
+     total cpu time spent up to now is        1.8 secs
+
+     Computing kpt #:    14  of   127
+     total cpu time spent up to now is        1.9 secs
+
+     Computing kpt #:    15  of   127
+     total cpu time spent up to now is        2.0 secs
+
+     Computing kpt #:    16  of   127
+     total cpu time spent up to now is        2.1 secs
+
+     Computing kpt #:    17  of   127
+     total cpu time spent up to now is        2.2 secs
+
+     Computing kpt #:    18  of   127
+     total cpu time spent up to now is        2.3 secs
+
+     Computing kpt #:    19  of   127
+     total cpu time spent up to now is        2.3 secs
+
+     Computing kpt #:    20  of   127
+     total cpu time spent up to now is        2.4 secs
+
+     Computing kpt #:    21  of   127
+     total cpu time spent up to now is        2.5 secs
+
+     Computing kpt #:    22  of   127
+     total cpu time spent up to now is        2.6 secs
+
+     Computing kpt #:    23  of   127
+     total cpu time spent up to now is        2.6 secs
+
+     Computing kpt #:    24  of   127
+     total cpu time spent up to now is        2.7 secs
+
+     Computing kpt #:    25  of   127
+     total cpu time spent up to now is        2.8 secs
+
+     Computing kpt #:    26  of   127
+     total cpu time spent up to now is        2.9 secs
+
+     Computing kpt #:    27  of   127
+     total cpu time spent up to now is        3.1 secs
+
+     Computing kpt #:    28  of   127
+     total cpu time spent up to now is        3.2 secs
+
+     Computing kpt #:    29  of   127
+     total cpu time spent up to now is        3.4 secs
+
+     Computing kpt #:    30  of   127
+     total cpu time spent up to now is        3.6 secs
+
+     Computing kpt #:    31  of   127
+     total cpu time spent up to now is        3.7 secs
+
+     Computing kpt #:    32  of   127
+     total cpu time spent up to now is        3.8 secs
+
+     Computing kpt #:    33  of   127
+     total cpu time spent up to now is        4.0 secs
+
+     Computing kpt #:    34  of   127
+     total cpu time spent up to now is        4.0 secs
+
+     Computing kpt #:    35  of   127
+     total cpu time spent up to now is        4.1 secs
+
+     Computing kpt #:    36  of   127
+     total cpu time spent up to now is        4.2 secs
+
+     Computing kpt #:    37  of   127
+     total cpu time spent up to now is        4.3 secs
+
+     Computing kpt #:    38  of   127
+     total cpu time spent up to now is        4.4 secs
+
+     Computing kpt #:    39  of   127
+     total cpu time spent up to now is        4.5 secs
+
+     Computing kpt #:    40  of   127
+     total cpu time spent up to now is        4.6 secs
+
+     Computing kpt #:    41  of   127
+     total cpu time spent up to now is        4.7 secs
+
+     Computing kpt #:    42  of   127
+     total cpu time spent up to now is        4.7 secs
+
+     Computing kpt #:    43  of   127
+     total cpu time spent up to now is        4.8 secs
+
+     Computing kpt #:    44  of   127
+     total cpu time spent up to now is        4.9 secs
+
+     Computing kpt #:    45  of   127
+     total cpu time spent up to now is        5.0 secs
+
+     Computing kpt #:    46  of   127
+     total cpu time spent up to now is        5.1 secs
+
+     Computing kpt #:    47  of   127
+     total cpu time spent up to now is        5.2 secs
+
+     Computing kpt #:    48  of   127
+     total cpu time spent up to now is        5.3 secs
+
+     Computing kpt #:    49  of   127
+     total cpu time spent up to now is        5.3 secs
+
+     Computing kpt #:    50  of   127
+     total cpu time spent up to now is        5.4 secs
+
+     Computing kpt #:    51  of   127
+     total cpu time spent up to now is        5.5 secs
+
+     Computing kpt #:    52  of   127
+     total cpu time spent up to now is        5.6 secs
+
+     Computing kpt #:    53  of   127
+     total cpu time spent up to now is        5.7 secs
+
+     Computing kpt #:    54  of   127
+     total cpu time spent up to now is        5.8 secs
+
+     Computing kpt #:    55  of   127
+     total cpu time spent up to now is        5.8 secs
+
+     Computing kpt #:    56  of   127
+     total cpu time spent up to now is        6.0 secs
+
+     Computing kpt #:    57  of   127
+     total cpu time spent up to now is        6.0 secs
+
+     Computing kpt #:    58  of   127
+     total cpu time spent up to now is        6.1 secs
+
+     Computing kpt #:    59  of   127
+     total cpu time spent up to now is        6.1 secs
+
+     Computing kpt #:    60  of   127
+     total cpu time spent up to now is        6.2 secs
+
+     Computing kpt #:    61  of   127
+     total cpu time spent up to now is        6.3 secs
+
+     Computing kpt #:    62  of   127
+     total cpu time spent up to now is        6.3 secs
+
+     Computing kpt #:    63  of   127
+     total cpu time spent up to now is        6.4 secs
+
+     Computing kpt #:    64  of   127
+     total cpu time spent up to now is        6.5 secs
+
+     Computing kpt #:    65  of   127
+     total cpu time spent up to now is        6.5 secs
+
+     Computing kpt #:    66  of   127
+     total cpu time spent up to now is        6.6 secs
+
+     Computing kpt #:    67  of   127
+     total cpu time spent up to now is        6.7 secs
+
+     Computing kpt #:    68  of   127
+     total cpu time spent up to now is        6.8 secs
+
+     Computing kpt #:    69  of   127
+     total cpu time spent up to now is        6.9 secs
+
+     Computing kpt #:    70  of   127
+     total cpu time spent up to now is        6.9 secs
+
+     Computing kpt #:    71  of   127
+     total cpu time spent up to now is        7.1 secs
+
+     Computing kpt #:    72  of   127
+     total cpu time spent up to now is        7.2 secs
+
+     Computing kpt #:    73  of   127
+     total cpu time spent up to now is        7.3 secs
+
+     Computing kpt #:    74  of   127
+     total cpu time spent up to now is        7.3 secs
+
+     Computing kpt #:    75  of   127
+     total cpu time spent up to now is        7.4 secs
+
+     Computing kpt #:    76  of   127
+     total cpu time spent up to now is        7.5 secs
+
+     Computing kpt #:    77  of   127
+     total cpu time spent up to now is        7.6 secs
+
+     Computing kpt #:    78  of   127
+     total cpu time spent up to now is        7.7 secs
+
+     Computing kpt #:    79  of   127
+     total cpu time spent up to now is        7.8 secs
+
+     Computing kpt #:    80  of   127
+     total cpu time spent up to now is        7.9 secs
+
+     Computing kpt #:    81  of   127
+     total cpu time spent up to now is        7.9 secs
+
+     Computing kpt #:    82  of   127
+     total cpu time spent up to now is        8.0 secs
+
+     Computing kpt #:    83  of   127
+     total cpu time spent up to now is        8.1 secs
+
+     Computing kpt #:    84  of   127
+     total cpu time spent up to now is        8.2 secs
+
+     Computing kpt #:    85  of   127
+     total cpu time spent up to now is        8.3 secs
+
+     Computing kpt #:    86  of   127
+     total cpu time spent up to now is        8.4 secs
+
+     Computing kpt #:    87  of   127
+     total cpu time spent up to now is        8.6 secs
+
+     Computing kpt #:    88  of   127
+     total cpu time spent up to now is        8.8 secs
+
+     Computing kpt #:    89  of   127
+     total cpu time spent up to now is        8.9 secs
+
+     Computing kpt #:    90  of   127
+     total cpu time spent up to now is        9.0 secs
+
+     Computing kpt #:    91  of   127
+     total cpu time spent up to now is        9.1 secs
+
+     Computing kpt #:    92  of   127
+     total cpu time spent up to now is        9.2 secs
+
+     Computing kpt #:    93  of   127
+     total cpu time spent up to now is        9.3 secs
+
+     Computing kpt #:    94  of   127
+     total cpu time spent up to now is        9.4 secs
+
+     Computing kpt #:    95  of   127
+     total cpu time spent up to now is        9.5 secs
+
+     Computing kpt #:    96  of   127
+     total cpu time spent up to now is        9.6 secs
+
+     Computing kpt #:    97  of   127
+     total cpu time spent up to now is        9.7 secs
+
+     Computing kpt #:    98  of   127
+     total cpu time spent up to now is        9.9 secs
+
+     Computing kpt #:    99  of   127
+     total cpu time spent up to now is       10.0 secs
+
+     Computing kpt #:   100  of   127
+     total cpu time spent up to now is       10.2 secs
+
+     Computing kpt #:   101  of   127
+     total cpu time spent up to now is       10.3 secs
+
+     Computing kpt #:   102  of   127
+     total cpu time spent up to now is       10.4 secs
+
+     Computing kpt #:   103  of   127
+     total cpu time spent up to now is       10.5 secs
+
+     Computing kpt #:   104  of   127
+     total cpu time spent up to now is       10.6 secs
+
+     Computing kpt #:   105  of   127
+     total cpu time spent up to now is       10.7 secs
+
+     Computing kpt #:   106  of   127
+     total cpu time spent up to now is       10.8 secs
+
+     Computing kpt #:   107  of   127
+     total cpu time spent up to now is       10.8 secs
+
+     Computing kpt #:   108  of   127
+     total cpu time spent up to now is       10.9 secs
+
+     Computing kpt #:   109  of   127
+     total cpu time spent up to now is       11.0 secs
+
+     Computing kpt #:   110  of   127
+     total cpu time spent up to now is       11.1 secs
+
+     Computing kpt #:   111  of   127
+     total cpu time spent up to now is       11.2 secs
+
+     Computing kpt #:   112  of   127
+     total cpu time spent up to now is       11.2 secs
+
+     Computing kpt #:   113  of   127
+     total cpu time spent up to now is       11.3 secs
+
+     Computing kpt #:   114  of   127
+     total cpu time spent up to now is       11.4 secs
+
+     Computing kpt #:   115  of   127
+     total cpu time spent up to now is       11.5 secs
+
+     Computing kpt #:   116  of   127
+     total cpu time spent up to now is       11.6 secs
+
+     Computing kpt #:   117  of   127
+     total cpu time spent up to now is       11.6 secs
+
+     Computing kpt #:   118  of   127
+     total cpu time spent up to now is       11.7 secs
+
+     Computing kpt #:   119  of   127
+     total cpu time spent up to now is       11.8 secs
+
+     Computing kpt #:   120  of   127
+     total cpu time spent up to now is       11.8 secs
+
+     Computing kpt #:   121  of   127
+     total cpu time spent up to now is       11.9 secs
+
+     Computing kpt #:   122  of   127
+     total cpu time spent up to now is       12.0 secs
+
+     Computing kpt #:   123  of   127
+     total cpu time spent up to now is       12.1 secs
+
+     Computing kpt #:   124  of   127
+     total cpu time spent up to now is       12.1 secs
+
+     Computing kpt #:   125  of   127
+     total cpu time spent up to now is       12.2 secs
+
+     Computing kpt #:   126  of   127
+     total cpu time spent up to now is       12.3 secs
+
+     Computing kpt #:   127  of   127
+     total cpu time spent up to now is       12.4 secs
+
+     ethr =  1.25E-08,  avg # of iterations = 29.5
+
+     total cpu time spent up to now is       12.4 secs
+
+     End of band structure calculation
+
+          k = 0.0000 0.0000 0.0000 (   941 PWs)   bands (ev):
+
+    -5.8270   5.9932   5.9932   5.9932   8.5442   8.5442   8.5442   9.1150
+    13.7076  13.7076
+
+          k = 0.0160-0.0227 0.0278 (   941 PWs)   bands (ev):
+
+    -5.8137   5.8981   5.9370   5.9370   8.5115   8.6167   8.6167   9.2079
+    13.6002  13.7224
+
+          k = 0.0321-0.0454 0.0556 (   945 PWs)   bands (ev):
+
+    -5.7739   5.6424   5.7855   5.7855   8.4180   8.8172   8.8172   9.4528
+    13.3187  13.7666
+
+          k = 0.0481-0.0680 0.0833 (   945 PWs)   bands (ev):
+
+    -5.7077   5.2822   5.5733   5.5733   8.2758   9.1109   9.1109   9.7758
+    12.9525  13.8404
+
+          k = 0.0642-0.0907 0.1111 (   945 PWs)   bands (ev):
+
+    -5.6151   4.8621   5.3305   5.3305   8.1001   9.4670   9.4670  10.0884
+    12.6062  13.9436
+
+          k = 0.0802-0.1134 0.1389 (   950 PWs)   bands (ev):
+
+    -5.4964   4.4083   5.0770   5.0770   7.9053   9.8650   9.8650  10.2686
+    12.4143  14.0762
+
+          k = 0.0962-0.1361 0.1667 (   962 PWs)   bands (ev):
+
+    -5.3517   3.9356   4.8251   4.8251   7.7037  10.1991  10.2922  10.2922
+    12.5025  14.2382
+
+          k = 0.1123-0.1588 0.1944 (   966 PWs)   bands (ev):
+
+    -5.1813   3.4522   4.5821   4.5821   7.5047   9.9152  10.7406  10.7406
+    12.8412  14.4296
+
+          k = 0.1283-0.1814 0.2222 (   966 PWs)   bands (ev):
+
+    -4.9855   2.9627   4.3528   4.3528   7.3155   9.5340  11.2048  11.2048
+    13.3160  14.6502
+
+          k = 0.1443-0.2041 0.2500 (   982 PWs)   bands (ev):
+
+    -4.7647   2.4704   4.1401   4.1401   7.1416   9.1279  11.6813  11.6813
+    13.8555  14.9000
+
+          k = 0.1604-0.2268 0.2778 (   974 PWs)   bands (ev):
+
+    -4.5194   1.9776   3.9464   3.9464   6.9872   8.7301  12.1678  12.1678
+    14.4260  15.1790
+
+          k = 0.1764-0.2495 0.3056 (   974 PWs)   bands (ev):
+
+    -4.2502   1.4861   3.7730   3.7730   6.8555   8.3562  12.6626  12.6626
+    15.0100  15.4871
+
+          k = 0.1925-0.2722 0.3333 (   962 PWs)   bands (ev):
+
+    -3.9575   0.9979   3.6210   3.6210   6.7491   8.0140  13.1645  13.1645
+    15.5967  15.8240
+
+          k = 0.2085-0.2948 0.3611 (   974 PWs)   bands (ev):
+
+    -3.6422   0.5148   3.4913   3.4913   6.6701   7.7074  13.6725  13.6725
+    16.1786  16.1897
+
+          k = 0.2245-0.3175 0.3889 (   970 PWs)   bands (ev):
+
+    -3.3051   0.0387   3.3845   3.3845   6.6203   7.4385  14.1851  14.1851
+    16.5840  16.7494
+
+          k = 0.2406-0.3402 0.4167 (   962 PWs)   bands (ev):
+
+    -2.9471  -0.4286   3.3011   3.3011   6.6014   7.2079  14.6990  14.6990
+    17.0067  17.3032
+
+          k = 0.2566-0.3629 0.4444 (   974 PWs)   bands (ev):
+
+    -2.5692  -0.8851   3.2412   3.2412   6.6147   7.0155  15.2053  15.2053
+    17.4577  17.6361
+
+          k = 0.2726-0.3856 0.4722 (   982 PWs)   bands (ev):
+
+    -2.1727  -1.3291   3.2052   3.2052   6.6616   6.8609  15.6692  15.6692
+    17.1619  17.1619
+
+          k = 0.2887-0.4082 0.5000 (   982 PWs)   bands (ev):
+
+    -1.7588  -1.7588   3.1932   3.1932   6.7433   6.7433  15.9159  15.9159
+    16.9108  16.9108
+
+          k = 0.2887-0.4082 0.5000 (   982 PWs)   bands (ev):
+
+    -1.7588  -1.7588   3.1932   3.1932   6.7433   6.7433  15.9159  15.9159
+    16.9108  16.9108
+
+          k = 0.2726-0.3856 0.5278 (   974 PWs)   bands (ev):
+
+    -1.7546  -1.7545   3.1542   3.1542   6.8160   6.8160  15.7945  15.7945
+    16.7551  16.7551
+
+          k = 0.2566-0.3629 0.5556 (   970 PWs)   bands (ev):
+
+    -1.7421  -1.7421   3.0475   3.0475   7.0241   7.0241  15.3921  15.3921
+    16.5646  16.5646
+
+          k = 0.2406-0.3402 0.5833 (   962 PWs)   bands (ev):
+
+    -1.7227  -1.7227   2.8976   2.8976   7.3436   7.3436  14.7843  14.7843
+    16.4826  16.4826
+
+          k = 0.2245-0.3175 0.6111 (   970 PWs)   bands (ev):
+
+    -1.6983  -1.6983   2.7308   2.7308   7.7496   7.7496  14.0971  14.0971
+    16.4528  16.4528
+
+          k = 0.2085-0.2948 0.6389 (   970 PWs)   bands (ev):
+
+    -1.6715  -1.6715   2.5687   2.5687   8.2216   8.2216  13.3876  13.3876
+    16.4426  16.4426
+
+          k = 0.1925-0.2722 0.6667 (   970 PWs)   bands (ev):
+
+    -1.6455  -1.6455   2.4273   2.4273   8.7443   8.7443  12.6797  12.6797
+    16.4403  16.4403
+
+          k = 0.1764-0.2495 0.6944 (   964 PWs)   bands (ev):
+
+    -1.6237  -1.6237   2.3182   2.3182   9.3041   9.3041  11.9881  11.9881
+    16.4410  16.4410
+
+          k = 0.1604-0.2268 0.7222 (   968 PWs)   bands (ev):
+
+    -1.6092  -1.6092   2.2495   2.2495   9.8765   9.8765  11.3369  11.3369
+    16.4421  16.4421
+
+          k = 0.1443-0.2041 0.7500 (   952 PWs)   bands (ev):
+
+    -1.6040  -1.6040   2.2260   2.2260  10.2671  10.2671  10.9202  10.9202
+    16.4427  16.4427
+
+          k = 0.1443-0.2041 0.7500 (   952 PWs)   bands (ev):
+
+    -1.6040  -1.6040   2.2260   2.2260  10.2671  10.2671  10.9202  10.9202
+    16.4427  16.4427
+
+          k = 0.1237-0.1750 0.7500 (   962 PWs)   bands (ev):
+
+    -1.7545  -1.4607   2.1126   2.3777   9.8123  10.3132  11.1458  11.1480
+    16.1209  16.6666
+
+          k = 0.1031-0.1458 0.7500 (   966 PWs)   bands (ev):
+
+    -1.8822  -1.3534   2.0147   2.5856   9.1923  10.2776  11.4906  11.5966
+    15.7616  16.6543
+
+          k = 0.0825-0.1166 0.7500 (   970 PWs)   bands (ev):
+
+    -1.9869  -1.2779   1.9334   2.8351   8.5980  10.2244  11.8807  12.0916
+    15.3764  16.3706
+
+          k = 0.0619-0.0875 0.7500 (   974 PWs)   bands (ev):
+
+    -2.0684  -1.2281   1.8694   3.1029   8.0660  10.1753  12.2930  12.6097
+    14.9732  15.9247
+
+          k = 0.0412-0.0583 0.7500 (   968 PWs)   bands (ev):
+
+    -2.1267  -1.1976   1.8234   3.3544   7.6293  10.1375  12.7134  13.1425
+    14.5608  15.4089
+
+          k = 0.0206-0.0292 0.7500 (   965 PWs)   bands (ev):
+
+    -2.1618  -1.1815   1.7956   3.5416   7.3327  10.1141  13.1193  13.6768
+    14.1600  14.8746
+
+          k = 0.0000 0.0000 0.7500 (   967 PWs)   bands (ev):
+
+    -2.1734  -1.1765   1.7863   3.6123   7.2258  10.1061  13.3689  13.9123
+    14.0667  14.4833
+
+          k = 0.0000 0.0000 0.7500 (   967 PWs)   bands (ev):
+
+    -2.1734  -1.1765   1.7863   3.6123   7.2258  10.1061  13.3689  13.9123
+    14.0667  14.4833
+
+          k = 0.0000 0.0000 0.7105 (   969 PWs)   bands (ev):
+
+    -2.3686  -0.9788   1.6909   3.7490   7.3832  10.9025  12.8982  13.4273
+    13.6869  14.0756
+
+          k = 0.0000 0.0000 0.6711 (   981 PWs)   bands (ev):
+
+    -2.6024  -0.7528   1.6737   3.9016   7.5586  11.6930  12.4453  13.0010
+    13.3203  13.6948
+
+          k = 0.0000 0.0000 0.6316 (   967 PWs)   bands (ev):
+
+    -2.8658  -0.4986   1.7286   4.0681   7.7490  12.0128  12.1829  12.9207
+    12.9731  13.3451
+
+          k = 0.0000 0.0000 0.5921 (   967 PWs)   bands (ev):
+
+    -3.1477  -0.2165   1.8468   4.2459   7.9503  11.6023  11.9354  12.6506
+    13.0304  13.6131
+
+          k = 0.0000 0.0000 0.5526 (   971 PWs)   bands (ev):
+
+    -3.4379   0.0932   2.0190   4.4321   8.1571  11.2153  11.5646  12.3589
+    12.7545  14.4464
+
+          k = 0.0000 0.0000 0.5132 (   971 PWs)   bands (ev):
+
+    -3.7278   0.4301   2.2367   4.6232   8.3618  10.8526  11.1984  12.1044
+    12.5218  15.2587
+
+          k = 0.0000 0.0000 0.4737 (   963 PWs)   bands (ev):
+
+    -4.0107   0.7936   2.4931   4.8151   8.5544  10.5150  10.8514  11.8946
+    12.3362  15.9649
+
+          k = 0.0000 0.0000 0.4342 (   961 PWs)   bands (ev):
+
+    -4.2816   1.1833   2.7820   5.0032   8.7227  10.2030  10.5270  11.7370
+    12.2024  16.4400
+
+          k = 0.0000 0.0000 0.3947 (   967 PWs)   bands (ev):
+
+    -4.5366   1.5982   3.0981   5.1828   8.8541   9.9171  10.2263  11.6359
+    12.1242  16.5009
+
+          k =-0.0000-0.0000 0.3553 (   957 PWs)   bands (ev):
+
+    -4.7729   2.0374   3.4361   5.3493   8.9392   9.6577   9.9494  11.5861
+    12.1053  15.6802
+
+          k =-0.0000-0.0000 0.3158 (   953 PWs)   bands (ev):
+
+    -4.9883   2.4994   3.7906   5.4986   8.9767   9.4249   9.6959  11.5627
+    12.1478  14.9276
+
+          k =-0.0000-0.0000 0.2763 (   953 PWs)   bands (ev):
+
+    -5.1811   2.9824   4.1552   5.6279   8.9736   9.2191   9.4653  11.5106
+    12.2521  14.2897
+
+          k =-0.0000-0.0000 0.2368 (   953 PWs)   bands (ev):
+
+    -5.3502   3.4832   4.5224   5.7358   8.9420   9.0404   9.2568  11.3458
+    12.4153  13.8341
+
+          k =-0.0000-0.0000 0.1974 (   955 PWs)   bands (ev):
+
+    -5.4947   3.9971   4.8825   5.8221   8.8890   8.8939   9.0697  11.0082
+    12.6309  13.6035
+
+          k = 0.0000 0.0000 0.1579 (   945 PWs)   bands (ev):
+
+    -5.6137   4.5159   5.2229   5.8883   8.7650   8.8380   8.9040  10.5326
+    12.8870  13.5513
+
+          k = 0.0000 0.0000 0.1184 (   947 PWs)   bands (ev):
+
+    -5.7067   5.0242   5.5268   5.9364   8.6685   8.7616   8.7769  10.0102
+    13.1638  13.5872
+
+          k = 0.0000 0.0000 0.0789 (   945 PWs)   bands (ev):
+
+    -5.7735   5.4905   5.7727   5.9687   8.5995   8.6475   8.7038   9.5360
+    13.4285  13.6456
+
+          k = 0.0000 0.0000 0.0395 (   941 PWs)   bands (ev):
+
+    -5.8136   5.8499   5.9357   5.9872   8.5580   8.5714   8.6061   9.2168
+    13.6301  13.6910
+
+          k = 0.0000 0.0000 0.0000 (   941 PWs)   bands (ev):
+
+    -5.8270   5.9932   5.9932   5.9932   8.5442   8.5442   8.5442   9.1150
+    13.7076  13.7076
+
+          k = 0.0000 0.0000 0.0000 (   941 PWs)   bands (ev):
+
+    -5.8270   5.9932   5.9932   5.9932   8.5442   8.5442   8.5442   9.1150
+    13.7076  13.7076
+
+          k = 0.0192 0.0136 0.0333 (   941 PWs)   bands (ev):
+
+    -5.8127   5.8229   5.9686   5.9686   8.5780   8.5802   8.5802   9.2265
+    13.6573  13.6573
+
+          k = 0.0385 0.0272 0.0667 (   944 PWs)   bands (ev):
+
+    -5.7698   5.3984   5.8997   5.8997   8.5795   8.6814   8.6814   9.5779
+    13.5261  13.5261
+
+          k = 0.0577 0.0408 0.1000 (   950 PWs)   bands (ev):
+
+    -5.6985   4.8483   5.7986   5.7986   8.5100   8.8307   8.8307  10.0885
+    13.3578  13.3578
+
+          k = 0.0770 0.0544 0.1333 (   953 PWs)   bands (ev):
+
+    -5.5992   4.2459   5.6785   5.6785   8.4008   9.0054   9.0054  10.6655
+    13.1976  13.1976
+
+          k = 0.0962 0.0680 0.1667 (   947 PWs)   bands (ev):
+
+    -5.4724   3.6259   5.5508   5.5508   8.2733   9.1809   9.1809  11.2645
+    13.0836  13.0836
+
+          k = 0.1155 0.0816 0.2000 (   956 PWs)   bands (ev):
+
+    -5.3191   3.0066   5.4237   5.4237   8.1402   9.3334   9.3335  11.8649
+    13.0472  13.0472
+
+          k = 0.1347 0.0953 0.2333 (   953 PWs)   bands (ev):
+
+    -5.1405   2.3988   5.3027   5.3027   8.0099   9.4436   9.4436  12.4535
+    13.1117  13.1117
+
+          k = 0.1540 0.1089 0.2667 (   953 PWs)   bands (ev):
+
+    -4.9385   1.8103   5.1916   5.1916   7.8876   9.5027   9.5027  13.0112
+    13.2880  13.2880
+
+          k = 0.1732 0.1225 0.3000 (   962 PWs)   bands (ev):
+
+    -4.7159   1.2475   5.0927   5.0927   7.7772   9.5150   9.5150  13.4887
+    13.5727  13.5727
+
+          k = 0.1925 0.1361 0.3333 (   968 PWs)   bands (ev):
+
+    -4.4771   0.7178   5.0077   5.0077   7.6810   9.4936   9.4936  13.7747
+    13.9529  13.9530
+
+          k = 0.2117 0.1497 0.3667 (   962 PWs)   bands (ev):
+
+    -4.2297   0.2302   4.9374   4.9374   7.6008   9.4545   9.4545  13.8363
+    14.4122  14.4122
+
+          k = 0.2309 0.1633 0.4000 (   951 PWs)   bands (ev):
+
+    -3.9860  -0.2014   4.8824   4.8824   7.5376   9.4112   9.4112  13.8000
+    14.9347  14.9347
+
+          k = 0.2502 0.1769 0.4333 (   969 PWs)   bands (ev):
+
+    -3.7676  -0.5547   4.8430   4.8430   7.4920   9.3738   9.3738  13.7486
+    15.5049  15.5049
+
+          k = 0.2694 0.1905 0.4667 (   969 PWs)   bands (ev):
+
+    -3.6082  -0.7952   4.8193   4.8193   7.4645   9.3490   9.3490  13.7113
+    16.0946  16.0946
+
+          k = 0.2887 0.2041 0.5000 (   960 PWs)   bands (ev):
+
+    -3.5483  -0.8822   4.8114   4.8114   7.4554   9.3403   9.3403  13.6980
+    16.4945  16.4945
+
+          k = 0.2887 0.2041 0.5000 (   960 PWs)   bands (ev):
+
+    -3.5483  -0.8822   4.8114   4.8114   7.4554   9.3403   9.3403  13.6980
+    16.4945  16.4945
+
+          k = 0.2952 0.1670 0.5114 (   969 PWs)   bands (ev):
+
+    -3.5349  -0.8755   4.6860   4.7869   7.5713   9.3192   9.3918  13.7550
+    16.0961  16.3518
+
+          k = 0.3018 0.1299 0.5227 (   969 PWs)   bands (ev):
+
+    -3.4949  -0.8561   4.3677   4.7171   7.8429   9.2848   9.5428  13.8972
+    15.5075  16.0797
+
+          k = 0.3084 0.0928 0.5341 (   966 PWs)   bands (ev):
+
+    -3.4285  -0.8261   3.9515   4.6113   8.1004   9.3372   9.7837  14.0061
+    15.0015  15.7902
+
+          k = 0.3149 0.0557 0.5455 (   964 PWs)   bands (ev):
+
+    -3.3360  -0.7895   3.5009   4.4813   8.1792   9.6072  10.1021  13.8048
+    14.8015  15.5097
+
+          k = 0.3215 0.0186 0.5568 (   967 PWs)   bands (ev):
+
+    -3.2179  -0.7533   3.0532   4.3384   8.0920  10.0727  10.4860  13.3135
+    14.8120  15.2465
+
+          k = 0.3280-0.0186 0.5682 (   969 PWs)   bands (ev):
+
+    -3.0753  -0.7279   2.6356   4.1922   7.9359  10.6338  10.9246  12.7595
+    14.7810  15.0047
+
+          k = 0.3346-0.0557 0.5795 (   967 PWs)   bands (ev):
+
+    -2.9096  -0.7288   2.2735   4.0501   7.7636  11.2234  11.4078  12.2247
+    14.6769  14.7876
+
+          k = 0.3412-0.0928 0.5909 (   965 PWs)   bands (ev):
+
+    -2.7238  -0.7746   1.9931   3.9175   7.5979  11.4997  11.9252  12.0473
+    14.5279  14.6003
+
+          k = 0.3477-0.1299 0.6023 (   965 PWs)   bands (ev):
+
+    -2.5241  -0.8784   1.8167   3.7985   7.4496  11.0592  12.4606  12.6275
+    14.3580  14.4541
+
+          k = 0.3543-0.1670 0.6136 (   970 PWs)   bands (ev):
+
+    -2.3260  -1.0309   1.7516   3.6960   7.3245  10.5722  12.9765  13.2918
+    14.1822  14.3819
+
+          k = 0.3608-0.2041 0.6250 (   967 PWs)   bands (ev):
+
+    -2.1734  -1.1765   1.7863   3.6123   7.2258  10.1061  13.3689  13.9123
+    14.0667  14.4833
+
+          k = 0.3608-0.2041 0.6250 (   967 PWs)   bands (ev):
+
+    -2.1734  -1.1765   1.7863   3.6123   7.2258  10.1061  13.3689  13.9123
+    14.0667  14.4833
+
+          k = 0.3299-0.2041 0.6429 (   965 PWs)   bands (ev):
+
+    -2.1618  -1.1815   1.7956   3.5416   7.3327  10.1141  13.1193  13.6768
+    14.1600  14.8746
+
+          k = 0.2990-0.2041 0.6607 (   968 PWs)   bands (ev):
+
+    -2.1267  -1.1976   1.8234   3.3544   7.6293  10.1375  12.7134  13.1425
+    14.5608  15.4089
+
+          k = 0.2681-0.2041 0.6786 (   974 PWs)   bands (ev):
+
+    -2.0684  -1.2281   1.8694   3.1029   8.0660  10.1753  12.2930  12.6097
+    14.9732  15.9247
+
+          k = 0.2371-0.2041 0.6964 (   970 PWs)   bands (ev):
+
+    -1.9869  -1.2779   1.9334   2.8351   8.5980  10.2244  11.8807  12.0916
+    15.3764  16.3706
+
+          k = 0.2062-0.2041 0.7143 (   966 PWs)   bands (ev):
+
+    -1.8822  -1.3534   2.0147   2.5856   9.1923  10.2776  11.4906  11.5966
+    15.7616  16.6543
+
+          k = 0.1753-0.2041 0.7321 (   962 PWs)   bands (ev):
+
+    -1.7545  -1.4607   2.1126   2.3777   9.8123  10.3132  11.1458  11.1480
+    16.1209  16.6666
+
+          k = 0.1443-0.2041 0.7500 (   952 PWs)   bands (ev):
+
+    -1.6040  -1.6040   2.2260   2.2260  10.2671  10.2671  10.9202  10.9202
+    16.4427  16.4427
+
+          k = 0.1443-0.2041 0.7500 (   952 PWs)   bands (ev):
+
+    -1.6040  -1.6040   2.2260   2.2260  10.2671  10.2671  10.9202  10.9202
+    16.4427  16.4427
+
+          k = 0.1554-0.1727 0.7308 (   960 PWs)   bands (ev):
+
+    -1.8520  -1.3629   2.0668   2.4303  10.0403  10.3061  10.8833  11.1972
+    15.9033  16.8011
+
+          k = 0.1665-0.1413 0.7115 (   962 PWs)   bands (ev):
+
+    -2.0968  -1.1422   1.9680   2.6672   9.8027  10.0964  11.1469  11.5382
+    15.2302  16.9900
+
+          k = 0.1776-0.1099 0.6923 (   968 PWs)   bands (ev):
+
+    -2.3316  -0.9579   1.9466   2.9265   9.5897   9.8407  11.5067  11.9079
+    14.4867  17.0510
+
+          k = 0.1887-0.0785 0.6731 (   964 PWs)   bands (ev):
+
+    -2.5517  -0.8243   2.0174   3.1988   9.4108   9.5895  11.9103  12.2964
+    13.7180  17.0133
+
+          k = 0.1999-0.0471 0.6538 (   966 PWs)   bands (ev):
+
+    -2.7538  -0.7471   2.1854   3.4753   9.2706   9.3509  12.3446  12.6968
+    12.9537  16.8831
+
+          k = 0.2110-0.0157 0.6346 (   964 PWs)   bands (ev):
+
+    -2.9357  -0.7197   2.4430   3.7469   9.1242   9.1726  12.1969  12.8218
+    13.0996  16.6539
+
+          k = 0.2221 0.0157 0.6154 (   962 PWs)   bands (ev):
+
+    -3.0957  -0.7279   2.7733   4.0041   8.9041   9.1186  11.4913  13.3135
+    13.4876  16.3396
+
+          k = 0.2332 0.0471 0.5962 (   966 PWs)   bands (ev):
+
+    -3.2325  -0.7564   3.1563   4.2374   8.6795   9.1084  10.8424  13.8233
+    13.8339  16.0133
+
+          k = 0.2443 0.0785 0.5769 (   966 PWs)   bands (ev):
+
+    -3.3455  -0.7929   3.5713   4.4382   8.4328   9.1374  10.2821  14.0294
+    14.3791  15.8076
+
+          k = 0.2554 0.1099 0.5577 (   970 PWs)   bands (ev):
+
+    -3.4339  -0.8284   3.9940   4.5996   8.1473   9.1950   9.8453  14.0297
+    14.9464  15.8423
+
+          k = 0.2665 0.1413 0.5385 (   968 PWs)   bands (ev):
+
+    -3.4974  -0.8572   4.3883   4.7168   7.8350   9.2633   9.5516  13.8910
+    15.5305  16.0737
+
+          k = 0.2776 0.1727 0.5192 (   968 PWs)   bands (ev):
+
+    -3.5355  -0.8758   4.6917   4.7877   7.5665   9.3188   9.3907  13.7525
+    16.1112  16.3521
+
+          k = 0.2887 0.2041 0.5000 (   960 PWs)   bands (ev):
+
+    -3.5483  -0.8822   4.8114   4.8114   7.4554   9.3403   9.3403  13.6980
+    16.4945  16.4945
+
+          k = 0.2887 0.2041 0.5000 (   960 PWs)   bands (ev):
+
+    -3.5483  -0.8822   4.8114   4.8114   7.4554   9.3403   9.3403  13.6980
+    16.4945  16.4945
+
+          k = 0.2624 0.1856 0.5227 (   969 PWs)   bands (ev):
+
+    -3.5349  -0.8755   4.6860   4.7869   7.5713   9.3192   9.3918  13.7550
+    16.0961  16.3518
+
+          k = 0.2362 0.1670 0.5455 (   969 PWs)   bands (ev):
+
+    -3.4949  -0.8561   4.3677   4.7171   7.8429   9.2848   9.5428  13.8972
+    15.5075  16.0797
+
+          k = 0.2099 0.1485 0.5682 (   966 PWs)   bands (ev):
+
+    -3.4285  -0.8261   3.9515   4.6113   8.1004   9.3372   9.7837  14.0061
+    15.0015  15.7902
+
+          k = 0.1837 0.1299 0.5909 (   964 PWs)   bands (ev):
+
+    -3.3360  -0.7895   3.5009   4.4813   8.1792   9.6072  10.1021  13.8048
+    14.8015  15.5097
+
+          k = 0.1575 0.1113 0.6136 (   967 PWs)   bands (ev):
+
+    -3.2179  -0.7533   3.0532   4.3384   8.0920  10.0727  10.4860  13.3135
+    14.8121  15.2465
+
+          k = 0.1312 0.0928 0.6364 (   969 PWs)   bands (ev):
+
+    -3.0753  -0.7279   2.6356   4.1922   7.9359  10.6338  10.9245  12.7595
+    14.7810  15.0047
+
+          k = 0.1050 0.0742 0.6591 (   967 PWs)   bands (ev):
+
+    -2.9096  -0.7288   2.2735   4.0501   7.7636  11.2234  11.4078  12.2247
+    14.6769  14.7876
+
+          k = 0.0787 0.0557 0.6818 (   965 PWs)   bands (ev):
+
+    -2.7238  -0.7746   1.9931   3.9175   7.5979  11.4997  11.9252  12.0473
+    14.5279  14.6003
+
+          k = 0.0525 0.0371 0.7045 (   965 PWs)   bands (ev):
+
+    -2.5241  -0.8784   1.8167   3.7985   7.4496  11.0592  12.4606  12.6275
+    14.3580  14.4541
+
+          k = 0.0262 0.0186 0.7273 (   970 PWs)   bands (ev):
+
+    -2.3260  -1.0309   1.7516   3.6960   7.3245  10.5722  12.9765  13.2918
+    14.1823  14.3819
+
+          k = 0.0000 0.0000 0.7500 (   967 PWs)   bands (ev):
+
+    -2.1734  -1.1765   1.7863   3.6123   7.2258  10.1061  13.3689  13.9123
+    14.0667  14.4833
+
+          k = 0.3608-0.2041 0.6250 (   967 PWs)   bands (ev):
+
+    -2.1734  -1.1765   1.7863   3.6123   7.2258  10.1061  13.3689  13.9123
+    14.0667  14.4833
+
+          k = 0.3505-0.2333 0.6071 (   967 PWs)   bands (ev):
+
+    -2.0344  -1.3306   1.9399   3.5036   7.1005   9.4106  13.8067  14.3774
+    14.4160  14.8713
+
+          k = 0.3402-0.2624 0.5893 (   965 PWs)   bands (ev):
+
+    -1.9304  -1.4613   2.1501   3.4102   6.9929   8.7514  14.2513  14.7634
+    14.8606  15.2728
+
+          k = 0.3299-0.2916 0.5714 (   961 PWs)   bands (ev):
+
+    -1.8572  -1.5683   2.4026   3.3328   6.9038   8.1414  14.6950  15.0993
+    15.3560  15.6817
+
+          k = 0.3196-0.3208 0.5536 (   964 PWs)   bands (ev):
+
+    -1.8089  -1.6516   2.6740   3.2721   6.8339   7.5995  15.1237  15.4089
+    15.8540  16.0873
+
+          k = 0.3093-0.3499 0.5357 (   970 PWs)   bands (ev):
+
+    -1.7794  -1.7112   2.9297   3.2284   6.7837   7.1550  15.5104  15.6699
+    16.3329  16.4693
+
+          k = 0.2990-0.3791 0.5179 (   974 PWs)   bands (ev):
+
+    -1.7637  -1.7469   3.1208   3.2020   6.7534   6.8525  15.8020  15.8504
+    16.7341  16.7792
+
+          k = 0.2887-0.4082 0.5000 (   982 PWs)   bands (ev):
+
+    -1.7588  -1.7588   3.1932   3.1932   6.7433   6.7433  15.9159  15.9159
+    16.9108  16.9108
+
+     Writing all to output data dir out/mp.save/
+
+     init_run     :      0.57s CPU      0.59s WALL (       1 calls)
+     electrons    :     11.11s CPU     11.72s WALL (       1 calls)
+
+     Called by init_run:
+     wfcinit      :      0.00s CPU      0.00s WALL (       1 calls)
+     wfcinit:atom :      0.01s CPU      0.02s WALL (     127 calls)
+     wfcinit:wfcr :      0.46s CPU      0.51s WALL (     127 calls)
+     potinit      :      0.11s CPU      0.11s WALL (       1 calls)
+     hinit0       :      0.33s CPU      0.34s WALL (       1 calls)
+
+     Called by electrons:
+     c_bands      :     11.11s CPU     11.71s WALL (       1 calls)
+     v_of_rho     :      0.01s CPU      0.02s WALL (       1 calls)
+     v_h          :      0.00s CPU      0.00s WALL (       1 calls)
+     v_xc         :      0.01s CPU      0.02s WALL (       1 calls)
+     newd         :      0.03s CPU      0.04s WALL (       1 calls)
+
+     Called by c_bands:
+     init_us_2    :      0.02s CPU      0.02s WALL (     127 calls)
+     init_us_2:cp :      0.02s CPU      0.02s WALL (     127 calls)
+     cegterg      :     10.47s CPU     10.98s WALL (     260 calls)
+
+     Called by sum_band:
+
+     Called by *egterg:
+     cdiaghg      :      0.73s CPU      0.78s WALL (    3871 calls)
+     cegterg:over :      0.35s CPU      0.37s WALL (    3744 calls)
+     cegterg:upda :      0.18s CPU      0.19s WALL (    3744 calls)
+     cegterg:last :      0.38s CPU      0.40s WALL (    2511 calls)
+     h_psi        :      8.69s CPU      9.15s WALL (    4131 calls)
+     s_psi        :      0.23s CPU      0.25s WALL (    4131 calls)
+     g_psi        :      0.07s CPU      0.07s WALL (    3744 calls)
+
+     Called by h_psi:
+     h_psi:calbec :      0.40s CPU      0.43s WALL (    4131 calls)
+     vloc_psi     :      7.95s CPU      8.37s WALL (    4131 calls)
+     add_vuspsi   :      0.26s CPU      0.28s WALL (    4131 calls)
+
+     General routines
+     calbec       :      0.38s CPU      0.41s WALL (    4131 calls)
+     fft          :      0.18s CPU      0.18s WALL (      13 calls)
+     ffts         :      0.09s CPU      0.09s WALL (       1 calls)
+     fftw         :      6.24s CPU      6.56s WALL (   51322 calls)
+     interpolate  :      0.09s CPU      0.09s WALL (       1 calls)
+     davcio       :      0.01s CPU      0.02s WALL (     254 calls)
+
+     Parallel routines
+
+     PWSCF        :     11.83s CPU     12.50s WALL
+
+
+   This run was terminated on:  18:56:17  22Dec2026            
+
+=------------------------------------------------------------------------------=
+   JOB DONE.
+=------------------------------------------------------------------------------=

@@ -1,0 +1,97 @@
+{
+ "calculation_id": "calc-474da2e5febb",
+ "items": [
+  {
+   "data": {
+    "band_gap_ev": 0.6082,
+    "cbm": {
+     "energy_ev": 6.6014,
+     "frac": [
+      0.4167,
+      0.0,
+      0.4167
+     ],
+     "label": null
+    },
+    "direct": false,
+    "direct_gap_ev": 2.551,
+    "direct_gap_kpoint": {
+     "frac": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "label": "\u0393"
+    },
+    "dispersion": {
+     "conduction_band_width_ev": 3.6657,
+     "valence_band_width_ev": 7.752
+    },
+    "effective_masses": {
+     "electron": [
+      {
+       "direction": "edge\u2192X",
+       "mass": 1.0385,
+       "nonparabolic": false,
+       "points": 3,
+       "spin": "up",
+       "window_inv_angstrom": 0.1277
+      },
+      {
+       "direction": "edge\u2192\u0393",
+       "mass": 0.8985,
+       "nonparabolic": false,
+       "points": 3,
+       "spin": "up",
+       "window_inv_angstrom": 0.1277
+      }
+     ],
+     "hole": [
+      {
+       "direction": "\u0393\u2192X",
+       "mass": 0.1761,
+       "nonparabolic": false,
+       "points": 3,
+       "spin": "up",
+       "window_inv_angstrom": 0.1277
+      },
+      {
+       "direction": "\u0393\u2192K",
+       "mass": 0.1237,
+       "nonparabolic": false,
+       "points": 3,
+       "spin": "up",
+       "window_inv_angstrom": 0.1283
+      },
+      {
+       "direction": "\u0393\u2192L",
+       "mass": 0.1118,
+       "nonparabolic": false,
+       "points": 3,
+       "spin": "up",
+       "window_inv_angstrom": 0.1327
+      }
+     ]
+    },
+    "is_metal": false,
+    "notes": [
+     "Effective masses are parabolic fits along the band path near each band edge; use a dense path for quantitative values."
+    ],
+    "transition": "\\Gamma-(0.417,0.000,0.417)",
+    "vbm": {
+     "energy_ev": 5.9932,
+     "frac": [
+      0.0,
+      0.0,
+      0.0
+     ],
+     "label": "\u0393"
+    }
+   },
+   "error": null,
+   "stage": "nscf_line",
+   "stage_label": "Non-SCF band structure (line mode)"
+  }
+ ],
+ "kind": "band_analysis"
+}

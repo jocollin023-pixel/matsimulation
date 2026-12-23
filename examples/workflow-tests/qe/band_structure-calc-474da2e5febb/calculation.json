@@ -1,0 +1,440 @@
+{
+ "calculation": {
+  "approval": null,
+  "calculation_id": "calc-474da2e5febb",
+  "can_cancel": false,
+  "can_retry": false,
+  "cancellation_requested": false,
+  "completed_at": "2026-12-23T01:56:17.292000+00:00",
+  "completed_properties": [
+   "band_structure"
+  ],
+  "credits": 2.0341,
+  "custom_workflow": null,
+  "diagnostics": {
+   "errors": [],
+   "failed_stage": null
+  },
+  "error_title": null,
+  "estimate": {
+   "credits": 2.0,
+   "estimated_runtime_hours": 0.02,
+   "notes": [
+    "Estimates exclude queue waiting time.",
+    "2 of 3 stages are estimated from measured jobs; the others use the catalog's default numbers until they have been run once."
+   ],
+   "stages": [
+    {
+     "basis": "measured:method",
+     "core_hours": 0.01,
+     "core_hours_per_job": 0.0143,
+     "cores": 2,
+     "depends_on": [],
+     "features": {
+      "calcs": 1.0,
+      "cutoff": 35.0,
+      "elements": 1,
+      "kpoints": 216,
+      "sites": 2,
+      "spin": false
+     },
+     "jobs": 1,
+     "key": "relax",
+     "label": "Geometry and cell optimization",
+     "memory_mb_per_job": 593.0,
+     "nodes": 1,
+     "properties": [
+      "band_structure"
+     ],
+     "samples": 3,
+     "walltime_hours_per_job": 0.25
+    },
+    {
+     "basis": "measured:method",
+     "core_hours": 0.01,
+     "core_hours_per_job": 0.0098,
+     "cores": 2,
+     "depends_on": [
+      "relax"
+     ],
+     "features": {
+      "calcs": 1.0,
+      "cutoff": 35.0,
+      "elements": 1,
+      "kpoints": 216,
+      "sites": 2,
+      "spin": false
+     },
+     "jobs": 1,
+     "key": "static",
+     "label": "Static SCF",
+     "memory_mb_per_job": 457.0,
+     "nodes": 1,
+     "properties": [
+      "band_structure"
+     ],
+     "samples": 3,
+     "walltime_hours_per_job": 0.25
+    },
+    {
+     "basis": "default",
+     "core_hours": 0.01,
+     "core_hours_per_job": 0.01,
+     "cores": 2,
+     "depends_on": [
+      "static"
+     ],
+     "features": {
+      "calcs": 1.0,
+      "cutoff": 35.0,
+      "elements": 1,
+      "kpoints": 216,
+      "sites": 2,
+      "spin": false
+     },
+     "jobs": 1,
+     "key": "nscf_line",
+     "label": "Non-SCF band structure (line mode)",
+     "memory_mb_per_job": null,
+     "nodes": 1,
+     "properties": [
+      "band_structure"
+     ],
+     "samples": 0,
+     "walltime_hours_per_job": 0.25
+    }
+   ],
+   "total_core_hours": 0.03
+  },
+  "history": [
+   {
+    "at": "2026-12-23T01:51:34.856000+00:00",
+    "event": "created"
+   },
+   {
+    "at": "2026-12-23T01:51:34.888000+00:00",
+    "event": "submitting"
+   },
+   {
+    "at": "2026-12-23T01:51:35.737000+00:00",
+    "event": "queued"
+   },
+   {
+    "at": "2026-12-23T01:52:05.797000+00:00",
+    "event": "status",
+    "status": "running"
+   },
+   {
+    "at": "2026-12-23T01:56:35.877000+00:00",
+    "event": "status",
+    "status": "completed"
+   }
+  ],
+  "is_owner": true,
+  "kind": "standard",
+  "material": {
+   "elements": [
+    "Si"
+   ],
+   "formula": "Si2",
+   "material_id": "mat-83680406ba6e4ea7",
+   "name": "Workflow test: Si2",
+   "reduced_formula": "Si"
+  },
+  "method": "PBE",
+  "method_id": "pbe",
+  "outcome": "success",
+  "parameters": {
+   "band_line_density": 15,
+   "conv_thr": 1e-06,
+   "degauss": 0.01,
+   "ecutrho": 280.0,
+   "ecutwfc": 35.0,
+   "kspacing": 0.35,
+   "relax_first": true,
+   "relax_fmax": 0.05,
+   "relax_steps": 100,
+   "smearing": true,
+   "spin_polarized": false
+  },
+  "plan": {
+   "edges": [
+    [
+     "relax",
+     "static"
+    ],
+    [
+     "static",
+     "nscf_line"
+    ]
+   ],
+   "estimate": {
+    "credits": 2.0,
+    "estimated_runtime_hours": 0.02,
+    "notes": [
+     "Estimates exclude queue waiting time.",
+     "2 of 3 stages are estimated from measured jobs; the others use the catalog's default numbers until they have been run once."
+    ],
+    "stages": [
+     {
+      "basis": "measured:method",
+      "core_hours": 0.01,
+      "core_hours_per_job": 0.0143,
+      "cores": 2,
+      "depends_on": [],
+      "features": {
+       "calcs": 1.0,
+       "cutoff": 35.0,
+       "elements": 1,
+       "kpoints": 216,
+       "sites": 2,
+       "spin": false
+      },
+      "jobs": 1,
+      "key": "relax",
+      "label": "Geometry and cell optimization",
+      "memory_mb_per_job": 593.0,
+      "nodes": 1,
+      "properties": [
+       "band_structure"
+      ],
+      "samples": 3,
+      "walltime_hours_per_job": 0.25
+     },
+     {
+      "basis": "measured:method",
+      "core_hours": 0.01,
+      "core_hours_per_job": 0.0098,
+      "cores": 2,
+      "depends_on": [
+       "relax"
+      ],
+      "features": {
+       "calcs": 1.0,
+       "cutoff": 35.0,
+       "elements": 1,
+       "kpoints": 216,
+       "sites": 2,
+       "spin": false
+      },
+      "jobs": 1,
+      "key": "static",
+      "label": "Static SCF",
+      "memory_mb_per_job": 457.0,
+      "nodes": 1,
+      "properties": [
+       "band_structure"
+      ],
+      "samples": 3,
+      "walltime_hours_per_job": 0.25
+     },
+     {
+      "basis": "default",
+      "core_hours": 0.01,
+      "core_hours_per_job": 0.01,
+      "cores": 2,
+      "depends_on": [
+       "static"
+      ],
+      "features": {
+       "calcs": 1.0,
+       "cutoff": 35.0,
+       "elements": 1,
+       "kpoints": 216,
+       "sites": 2,
+       "spin": false
+      },
+      "jobs": 1,
+      "key": "nscf_line",
+      "label": "Non-SCF band structure (line mode)",
+      "memory_mb_per_job": null,
+      "nodes": 1,
+      "properties": [
+       "band_structure"
+      ],
+      "samples": 0,
+      "walltime_hours_per_job": 0.25
+     }
+    ],
+    "total_core_hours": 0.03
+   },
+   "program_id": "qe",
+   "property_stages": {
+    "band_structure": [
+     "relax",
+     "static",
+     "nscf_line"
+    ]
+   },
+   "stages": [
+    {
+     "core_hours": 0.01,
+     "cores": 2,
+     "depends_on": [],
+     "fingerprint": "09bd84221e400b0ca50d388fa9abafa0ecc09fe23eeebde825168b4a53a253d2",
+     "jobs": 1,
+     "key": "relax",
+     "label": "Geometry and cell optimization",
+     "nodes": 1,
+     "position": [
+      0.0,
+      0.0
+     ],
+     "properties": [
+      "band_structure"
+     ],
+     "reusable_from": "calc-3108b7512728",
+     "shared": false,
+     "walltime_hours_per_job": 0.25
+    },
+    {
+     "core_hours": 0.01,
+     "cores": 2,
+     "depends_on": [
+      "relax"
+     ],
+     "fingerprint": "ce8100f6a794d7b21144c12d828f0af79c6d15d754a710df8e0aa547e157e99e",
+     "jobs": 1,
+     "key": "static",
+     "label": "Static SCF",
+     "nodes": 1,
+     "position": [
+      1.0,
+      0.0
+     ],
+     "properties": [
+      "band_structure"
+     ],
+     "reusable_from": "calc-3108b7512728",
+     "shared": false,
+     "walltime_hours_per_job": 0.25
+    },
+    {
+     "core_hours": 0.01,
+     "cores": 2,
+     "depends_on": [
+      "static"
+     ],
+     "fingerprint": "f3f12468ca46c890dc1cedf4b02effde54b29b1f11aec29e71c1cdc8748fb71e",
+     "jobs": 1,
+     "key": "nscf_line",
+     "label": "Non-SCF band structure (line mode)",
+     "nodes": 1,
+     "position": [
+      2.0,
+      0.0
+     ],
+     "properties": [
+      "band_structure"
+     ],
+     "reusable_from": null,
+     "shared": false,
+     "walltime_hours_per_job": 0.25
+    }
+   ],
+   "workflow_version": "qe-pw/3"
+  },
+  "profile_id": "quick",
+  "program": "qe",
+  "project_id": "proj-d0794aae2f0f41816",
+  "properties": [
+   "band_structure"
+  ],
+  "readable_error": null,
+  "retry_count": 0,
+  "slurm_job_ids": [
+   "42",
+   "43",
+   "44"
+  ],
+  "stages": [
+   {
+    "depends_on": [],
+    "fingerprint": "09bd84221e400b0ca50d388fa9abafa0ecc09fe23eeebde825168b4a53a253d2",
+    "jobs": [
+     {
+      "end_time": "2026-12-23T01:52:43.634000+00:00",
+      "error": null,
+      "index": 1,
+      "name": "relax",
+      "queue_state": null,
+      "slurm_job_id": "42",
+      "start_time": "2026-12-23T01:52:34.956000+00:00",
+      "state": "COMPLETED",
+      "uuid": "92791b7b-facb-463c-9aa2-456d2dd51d52",
+      "worker": "vasp_single"
+     }
+    ],
+    "key": "relax",
+    "label": "Geometry and cell optimization",
+    "properties": [
+     "band_structure"
+    ],
+    "state": "completed"
+   },
+   {
+    "depends_on": [
+     "relax"
+    ],
+    "fingerprint": "ce8100f6a794d7b21144c12d828f0af79c6d15d754a710df8e0aa547e157e99e",
+    "jobs": [
+     {
+      "end_time": "2026-12-23T01:54:42.749000+00:00",
+      "error": null,
+      "index": 1,
+      "name": "static",
+      "queue_state": null,
+      "slurm_job_id": "43",
+      "start_time": "2026-12-23T01:54:33.017000+00:00",
+      "state": "COMPLETED",
+      "uuid": "155b99fc-b251-4d30-86d8-fe14f362a0d2",
+      "worker": "vasp_single"
+     }
+    ],
+    "key": "static",
+    "label": "Static SCF",
+    "properties": [
+     "band_structure"
+    ],
+    "state": "completed"
+   },
+   {
+    "depends_on": [
+     "static"
+    ],
+    "fingerprint": "f3f12468ca46c890dc1cedf4b02effde54b29b1f11aec29e71c1cdc8748fb71e",
+    "jobs": [
+     {
+      "end_time": "2026-12-23T01:56:17.292000+00:00",
+      "error": null,
+      "index": 1,
+      "name": "nscf_line",
+      "queue_state": null,
+      "slurm_job_id": "44",
+      "start_time": "2026-12-23T01:56:03.120000+00:00",
+      "state": "COMPLETED",
+      "uuid": "02a15165-6280-4946-86fb-6c30b1057387",
+      "worker": "vasp_single"
+     }
+    ],
+    "key": "nscf_line",
+    "label": "Non-SCF band structure (line mode)",
+    "properties": [
+     "band_structure"
+    ],
+    "state": "completed"
+   }
+  ],
+  "started_at": "2026-12-23T01:52:34.956000+00:00",
+  "status": "completed",
+  "submission_error": null,
+  "submission_state": "submitted",
+  "submitted_at": "2026-12-23T01:51:34.856000+00:00",
+  "sync_error": null,
+  "synced_at": "2026-12-23T01:56:35.875000+00:00",
+  "updated_at": "2026-12-23T01:56:35.875000+00:00",
+  "warnings": [],
+  "workflow_id": "2f232fa0-adcf-4e10-83c2-d279e8748299",
+  "workflow_version": "qe-pw/3"
+ }
+}
