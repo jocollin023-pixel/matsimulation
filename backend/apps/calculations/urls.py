@@ -102,6 +102,11 @@ urlpatterns = [
         name="calculation-file-detail",
     ),
     path(
+        "<str:calculation_id>/files/<str:file_id>/folder/",
+        rv.FolderDeleteView.as_view(),
+        name="calculation-folder-delete",
+    ),
+    path(
         "<str:calculation_id>/files/<str:file_id>/download/",
         rv.FileDownloadView.as_view(),
         name="calculation-file-download",

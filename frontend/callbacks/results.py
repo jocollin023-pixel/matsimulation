@@ -265,24 +265,54 @@ def render_files(listing, categories, search, calc_id):
     return files_view(calc_id, listing, categories, search)
 
 
+def _folder_files(listing: dict | None, file_id: str, path: str) -> list[dict]:
+    """Listed files inside ``path`` of the run directory that holds ``file_id``."""
+    files = (listing or {}).get("files") or []
+    sample = next((f for f in files if f["file_id"] == file_id), None)
+    if sample is None:
+        return []
+    return [
+        f
+        for f in files
+        if (f.get("job_name"), f.get("job_index"), f.get("stage"))
+        == (sample.get("job_name"), sample.get("job_index"), sample.get("stage"))
+        and f["name"].startswith(path + "/")
+    ]
+
+
+def delete_question(target: dict, listing: dict | None) -> str:
+    """The confirmation asked before deleting a file or a folder."""
+    if target.get("path"):
+        count = len(_folder_files(listing, target["file_id"], target["path"]))
+        plural = "s" if count != 1 else ""
+        return (
+            f"Delete the folder {target['path']} and everything in it ({count} listed"
+            f" file{plural})? It is removed from the run directory for good."
+        )
+    files = (listing or {}).get("files") or []
+    name = next(
+        (f["name"] for f in files if f["file_id"] == target["file_id"]), "this file"
+    )
+    return f"Delete {name}? The file is removed from the run directory for good."
+
+
 @callback(
     Output("files-delete-target", "data"),
     Output("files-delete-confirm", "message"),
     Output("files-delete-confirm", "displayed"),
     Input({"type": "file-delete", "file_id": ALL}, "n_clicks"),
+    Input({"type": "folder-delete", "file_id": ALL, "path": ALL}, "n_clicks"),
     State("files-data", "data"),
     prevent_initial_call=True,
 )
-def ask_delete_file(clicks, listing):
-    """A delete button was pressed: remember the file and ask for confirmation."""
+def ask_delete_file(file_clicks, folder_clicks, listing):
+    """A delete button was pressed: remember the file or folder and ask for
+    confirmation."""
     trigger = ctx.triggered_id
-    if not trigger or not any(clicks or []):
+    if not trigger or not any([*(file_clicks or []), *(folder_clicks or [])]):
         return no_update, no_update, no_update  # buttons were just rendered
-    file_id = trigger["file_id"]
-    files = (listing or {}).get("files") or []
-    name = next((f["name"] for f in files if f["file_id"] == file_id), "this file")
-    message = f"Delete {name}? The file is removed from the run directory for good."
-    return file_id, message, True
+    target = {"file_id": trigger["file_id"], "path": trigger.get("path")}
+    return target, delete_question(target, listing), True
 
 
 @callback(
@@ -293,12 +323,18 @@ def ask_delete_file(clicks, listing):
     State("calc-id", "data"),
     prevent_initial_call=True,
 )
-def delete_file(confirmed, file_id, calc_id):
-    if not confirmed or not file_id or not calc_id:
+def delete_file(confirmed, target, calc_id):
+    """Delete the confirmed file or folder, then list the files again."""
+    if not confirmed or not target or not calc_id:
         return no_update, no_update
     client = session_client()
     try:
-        deleted = client.delete_calculation_file(calc_id, file_id)
+        if target.get("path"):
+            deleted = client.delete_calculation_folder(
+                calc_id, target["file_id"], target["path"]
+            )
+        else:
+            deleted = client.delete_calculation_file(calc_id, target["file_id"])
         listing = client.calculation_files(calc_id)
     except AuthExpired:
         return no_update, session_expired()

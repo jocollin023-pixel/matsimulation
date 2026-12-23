@@ -9,6 +9,8 @@
     GET files/<file_id>/download/     stream one listed file
     DELETE files/<file_id>/           remove one listed file (owner or administrator,
                                       finished calculations only)
+    DELETE files/<file_id>/folder/?path=<folder>
+                                      remove a folder of that file's run directory
 
 Visibility is the same as for the calculation itself: owners (and users it is shared
 with) and administrators; everyone else gets 404.
@@ -112,19 +114,24 @@ def _check_file_id(file_id: str) -> None:
         raise NotFound("File not found.")
 
 
+def _deletable_file(request, calculation_id: str, file_id: str):
+    """(calculation, listed file) when the viewer may delete the calculation's files
+    (owner or administrator, finished calculation)."""
+    _check_file_id(file_id)
+    doc = visible_calculation(request, calculation_id, sync=False)
+    actions = viewer_actions(
+        doc, viewer_id=request.user.id, viewer_is_admin=request.user.is_admin
+    )
+    if not actions["can_delete_files"]:
+        raise submission_service.ActionNotAllowed(
+            "Files can be deleted only by the owner, once the calculation has finished."
+        )
+    return doc, _listed_file(doc, file_id)
+
+
 class FileDetailView(APIView):
     def delete(self, request, calculation_id: str, file_id: str):
-        _check_file_id(file_id)
-        doc = visible_calculation(request, calculation_id, sync=False)
-        actions = viewer_actions(
-            doc, viewer_id=request.user.id, viewer_is_admin=request.user.is_admin
-        )
-        if not actions["can_delete_files"]:
-            raise submission_service.ActionNotAllowed(
-                "Files can be deleted only by the owner, once the calculation"
-                " has finished."
-            )
-        found = _listed_file(doc, file_id)
+        _, found = _deletable_file(request, calculation_id, file_id)
         try:
             files_service.delete_file(found)
         except FileNotFoundError as exc:
@@ -137,6 +144,42 @@ class FileDetailView(APIView):
             details={"file": found.relpath, "stage": found.stage, "size": found.size},
         )
         return Response({"deleted": found.relpath, "stage": found.stage})
+
+
+class FolderDeleteView(APIView):
+    """DELETE files/<file_id>/folder/?path=<folder>: remove a folder of the run
+    directory holding the listed file (the file names the job and proves the folder
+    is one the viewer can see)."""
+
+    def delete(self, request, calculation_id: str, file_id: str):
+        doc, found = _deletable_file(request, calculation_id, file_id)
+        folder = files_service.folder_of(found, request.query_params.get("path", ""))
+        if folder is None:
+            raise NotFound("Folder not found.")
+        listed = [
+            f
+            for f in files_service.list_files(doc)["files"]
+            if f.job_uuid == found.job_uuid
+            and f.job_index == found.job_index
+            and f.relpath.startswith(folder + "/")
+        ]
+        try:
+            files_service.delete_folder(found, folder)
+        except FileNotFoundError as exc:
+            raise NotFound("Folder not found.") from exc
+        AuditLog().record(
+            "calculation.folder_deleted",
+            actor_id=request.user.id,
+            target_type="calculation",
+            target_id=calculation_id,
+            details={
+                "folder": folder,
+                "stage": found.stage,
+                "files": len(listed),
+                "size": sum(f.size for f in listed),
+            },
+        )
+        return Response({"deleted": folder, "stage": found.stage, "files": len(listed)})
 
 
 class FileDownloadView(APIView):

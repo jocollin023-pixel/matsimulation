@@ -639,6 +639,8 @@ Django AppConfig of this app.
 - `list_files()`: Files of every job of the calculation, grouped by stage order.
 - `find_file()`
 - `delete_file()`: Remove one listed file from its job's run directory. A symlink is removed as a
+- `folder_of()`: ``folder`` normalized, if it is a folder of the run directory that holds the
+- `delete_folder()`: Remove ``folder`` (see folder_of) of the file's run directory with everything
 - `max_download_bytes()`
 
 #### `backend/apps/calculations/idempotency.py`
@@ -763,6 +765,8 @@ Django AppConfig of this app.
 >     GET files/<file_id>/download/     stream one listed file
 >     DELETE files/<file_id>/           remove one listed file (owner or administrator,
 >                                       finished calculations only)
+>     DELETE files/<file_id>/folder/?path=<folder>
+>                                       remove a folder of that file's run directory
 >
 > Visibility is the same as for the calculation itself: owners (and users it is shared
 > with) and administrators; everyone else gets 404.
@@ -773,6 +777,7 @@ Django AppConfig of this app.
 - class `StructuresView`
 - class `FilesView`
 - class `FileDetailView`
+- class `FolderDeleteView`: DELETE files/<file_id>/folder/?path=<folder>: remove a folder of the run
 - class `FileDownloadView`
 - class `SearchView`: GET /api/v1/calculations/search/ - the results browser.
 - class `ExportOneView`: GET /api/v1/calculations/<id>/export/?as=json|cif|csv (not ?format=: DRF
@@ -5076,6 +5081,7 @@ Package marker.
   - `import_materials()`: Import structures from the external materials database (next.md C4).
   - `bulk_materials()`: Add many structures (files, a base64 ZIP, database IDs) at once (next.md
   - `material_structure()`: pymatgen ``Structure.as_dict()`` of an uploaded material.
+  - `delete_calculation_folder()`: Remove the folder ``path`` of the run directory holding file ``file_id``.
   - `open_file_download()`: Streaming response for one job file (caller must close it). Raises
   - `import_structure()`: A material's structure written into a step's input files: {files,
   - `lab_upload()`: Upload a file in parts that each fit the backend's request size limit.
@@ -5314,8 +5320,9 @@ Package marker.
 - `load_results()`
 - `load_files()`
 - `render_files()`
-- `ask_delete_file()`: A delete button was pressed: remember the file and ask for confirmation.
-- `delete_file()`
+- `delete_question()`: The confirmation asked before deleting a file or a folder.
+- `ask_delete_file()`: A delete button was pressed: remember the file or folder and ask for
+- `delete_file()`: Delete the confirmed file or folder, then list the files again.
 
 #### `frontend/callbacks/results_browser.py`
 
@@ -5453,6 +5460,7 @@ Package marker.
 - `filter_files()`
 - `build_tree()`: Top-level folders: one per stage (in listing order), holding one folder per job
 - `file_delete_id()`: Pattern-matching ID of a file's delete button.
+- `folder_delete_id()`: Pattern-matching ID of a folder's delete button: any listed file in the folder
 - `file_tree()`: Stages are open; folders inside a job are closed unless ``expand_all`` (a
 - `files_view()`
 

@@ -434,3 +434,49 @@ def test_files_of_a_running_calculation_cannot_be_deleted(setup, gateway, run_di
     fid = next(f["file_id"] for f in listing["files"] if f["name"] == "OUTCAR")
     assert client.delete(f"{url}{fid}/").status_code == 409
     assert (run_dirs / "OUTCAR").exists()
+
+
+def test_owner_deletes_a_folder_of_a_run_directory(
+    setup, gateway, run_dirs, auth_client, tmp_path
+):
+    client, _, mid = setup
+    (run_dirs / "sub" / "deeper").mkdir()
+    (run_dirs / "sub" / "deeper" / "wfc1.dat").write_bytes(b"x" * 10)
+    outside = tmp_path / "keep"
+    outside.mkdir()
+    (outside / "precious.txt").write_text("keep")
+    (run_dirs / "sub" / "link-out").symlink_to(outside)
+    calc = submitted(client, req(mid, ["static"], profile="custom", relax_first=False))
+    calc_id = calc["calculation_id"]
+    complete_flow(gateway, {"static": vasp_task(st.silicon())}, run_dir=run_dirs)
+    detail(client, calc_id)
+    url = f"/api/v1/calculations/{calc_id}/files/"
+    names = _listed(client, url)
+    deep = names["sub/deeper/wfc1.dat"]["file_id"]
+
+    # only folders above the named file, inside the run directory
+    for bad in ("", "..", "sub/deeper/wfc1.dat", "INCAR", "../ab", "sub/../sub", ".x"):
+        resp = client.delete(f"{url}{deep}/folder/", QUERY_STRING=f"path={bad}")
+        assert resp.status_code == 404, bad
+    reader, _ = auth_client("erin", role=UserRole.EXPERT)
+    client.post(
+        f"/api/v1/calculations/{calc_id}/share/", {"usernames": ["erin"]}, format="json"
+    )
+    assert (
+        reader.delete(f"{url}{deep}/folder/", QUERY_STRING="path=sub").status_code
+        == 409
+    )
+
+    resp = client.delete(f"{url}{deep}/folder/", QUERY_STRING="path=sub/")
+    assert resp.status_code == 200
+    assert resp.json() == {"deleted": "sub", "stage": "static", "files": 2}
+    assert not (run_dirs / "sub").exists() and (run_dirs / "INCAR").exists()
+    assert (outside / "precious.txt").exists()  # links inside are not followed
+    assert not any(n.startswith("sub/") for n in _listed(client, url))
+    audit = collection(AUDIT_LOGS).find_one({"action": "calculation.folder_deleted"})
+    assert audit["details"]["folder"] == "sub" and audit["details"]["files"] == 2
+    # the file (and so its folder) is gone now
+    assert (
+        client.delete(f"{url}{deep}/folder/", QUERY_STRING="path=sub").status_code
+        == 404
+    )

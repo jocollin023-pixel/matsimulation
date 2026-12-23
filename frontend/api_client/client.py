@@ -546,6 +546,16 @@ class ApiClient:
             "DELETE", f"calculations/{calculation_id}/files/{file_id}/"
         )
 
+    def delete_calculation_folder(
+        self, calculation_id: str, file_id: str, path: str
+    ) -> dict:
+        """Remove the folder ``path`` of the run directory holding file ``file_id``."""
+        return self._request(
+            "DELETE",
+            f"calculations/{calculation_id}/files/{file_id}/folder/",
+            params={"path": path},
+        )
+
     def open_file_download(self, calculation_id: str, file_id: str):
         """Streaming response for one job file (caller must close it). Raises
         ApiError on failure."""

@@ -228,21 +228,83 @@ def test_deleting_a_file_asks_first_then_refreshes_the_list(app, fake_api, monke
     trigger = {"type": "file-delete", "file_id": file_id}
     monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": trigger})())
     # freshly rendered buttons (no clicks yet) do not open the dialog
-    assert cb.ask_delete_file([0], listing) == (
+    assert cb.ask_delete_file([0], [], listing) == (
         cb.no_update,
         cb.no_update,
         cb.no_update,
     )
-    target, message, displayed = cb.ask_delete_file([1], listing)
-    assert target == file_id and "pw_scf.in" in message and displayed is True
+    target, message, displayed = cb.ask_delete_file([1], [], listing)
+    assert (
+        target == {"file_id": file_id, "path": None}
+        and "pw_scf.in" in message
+        and displayed is True
+    )
 
     with app.server.test_request_context("/"):
         auth_session.login_session(token_pair(), USER)
-        assert cb.delete_file(None, file_id, "calc-1") == (
+        assert cb.delete_file(None, target, "calc-1") == (
             cb.no_update,
             cb.no_update,
         )
-        refreshed, feedback = cb.delete_file(1, file_id, "calc-1")
+        refreshed, feedback = cb.delete_file(1, target, "calc-1")
     assert refreshed == {"available": True, "files": []}
     assert "Deleted pw_scf.in" in _render(feedback)
     assert [call[0] for call in http.calls] == ["DELETE", "GET"]
+
+
+def test_run_directory_folders_get_a_delete_button():
+    files = [
+        _file("a", "pw_scf.in", "static"),
+        _file("b", "out/pwscf.save/charge-density.dat", "static"),
+        _file("c", "out/pwscf.save/wfc1.dat", "static"),
+    ]
+    rendered = _render(
+        fv.files_view("calc-1", {"available": True, "files": files, "can_delete": True})
+    )
+    assert json.dumps(fv.folder_delete_id("b" * 32, "out")) in rendered
+    assert json.dumps(fv.folder_delete_id("b" * 32, "out/pwscf.save")) in rendered
+    assert '"path": "static"' not in rendered  # the stage folder is a run directory
+    read_only = _render(fv.files_view("calc-1", {"available": True, "files": files}))
+    assert "folder-delete" not in read_only
+
+    # several jobs in a stage: the job folders are not deletable, their folders are
+    two_jobs = [
+        _file("a", "out/x.dat", "nscf", job_index=1),
+        _file("b", "out/x.dat", "nscf", job_index=2),
+    ]
+    tree = fv.build_tree(two_jobs)["nscf"]
+    assert all(job.run_path is None for job in tree.folders.values())
+    assert {job.folders["out"].run_path for job in tree.folders.values()} == {"out"}
+
+
+def test_deleting_a_folder_asks_with_its_file_count(app, fake_api, monkeypatch):
+    from frontend.callbacks import results as cb
+
+    files = [
+        _file("a", "pw_scf.in", "static"),
+        _file("b", "out/pwscf.save/charge-density.dat", "static"),
+        _file("c", "out/wfc1.dat", "static"),
+    ]
+    listing = {"available": True, "files": files}
+    http = fake_api(
+        {
+            ("DELETE", f"/calculations/calc-1/files/{'b' * 32}/folder/"): (
+                200,
+                {"deleted": "out", "stage": "static", "files": 2},
+            ),
+            ("GET", "/calculations/calc-1/files/"): (200, listing),
+        },
+        cb,
+    )
+    trigger = fv.folder_delete_id("b" * 32, "out")
+    monkeypatch.setattr(cb, "ctx", type("Ctx", (), {"triggered_id": trigger})())
+    target, message, displayed = cb.ask_delete_file([], [1], listing)
+    assert target == {"file_id": "b" * 32, "path": "out"} and displayed is True
+    assert "folder out" in message and "2 listed files" in message
+
+    with app.server.test_request_context("/"):
+        auth_session.login_session(token_pair(), USER)
+        _, feedback = cb.delete_file(1, target, "calc-1")
+    assert "Deleted out" in _render(feedback)
+    method, url, kwargs = http.calls[0]
+    assert method == "DELETE" and kwargs["params"] == {"path": "out"}

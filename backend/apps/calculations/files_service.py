@@ -20,6 +20,7 @@ import fnmatch
 import hashlib
 import logging
 import os
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -116,6 +117,7 @@ class JobFile:
     category: str
     path: Path  # server path (symlinks resolved), never serialized
     link_path: Path  # the entry in the run directory itself, never serialized
+    run_dir: Path  # the job's run directory (resolved), never serialized
 
     def public(self) -> dict:
         return {
@@ -250,6 +252,7 @@ def list_files(doc: dict) -> dict:
                         category=category_of(relpath),
                         path=path,
                         link_path=resolved / relpath,
+                        run_dir=resolved,
                     )
                 )
     result = {"available": True, "files": files}
@@ -279,6 +282,33 @@ def delete_file(found: JobFile) -> None:
         entry.unlink()
         return
     raise FileNotFoundError(entry.name)
+
+
+def folder_of(found: JobFile, folder: str) -> str | None:
+    """``folder`` normalized, if it is a folder of the run directory that holds the
+    file (a proper ancestor of its path); None otherwise."""
+    parts = [p for p in (folder or "").strip("/").split("/") if p]
+    if not parts or any(p in (".", "..") or p.startswith(".") for p in parts):
+        return None
+    normalized = "/".join(parts)
+    return normalized if found.relpath.startswith(normalized + "/") else None
+
+
+def delete_folder(found: JobFile, folder: str) -> None:
+    """Remove ``folder`` (see folder_of) of the file's run directory with everything
+    in it. A symlinked folder is removed as a link; nothing outside the run directory
+    is touched (shutil.rmtree does not follow links inside the tree)."""
+    entry = found.run_dir / folder
+    if entry.is_symlink():
+        entry.unlink()
+        return
+    try:
+        entry.resolve().relative_to(found.run_dir)
+    except ValueError:
+        raise FileNotFoundError(folder) from None
+    if not entry.is_dir() or not _inside(entry.resolve(), allowed_roots()):
+        raise FileNotFoundError(folder)
+    shutil.rmtree(entry)
 
 
 def max_download_bytes() -> int:

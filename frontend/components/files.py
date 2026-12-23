@@ -63,12 +63,18 @@ def filter_files(
 class _Folder:
     folders: dict[str, _Folder] = field(default_factory=dict)
     files: list[dict] = field(default_factory=list)
+    # path inside the job's run directory; None for the stage and job folders
+    run_path: str | None = None
 
     def add(self, parts: list[str], file: dict) -> None:
         if len(parts) == 1:
             self.files.append(file)
             return
-        self.folders.setdefault(parts[0], _Folder()).add(parts[1:], file)
+        name = parts[0]
+        if name not in self.folders:
+            run_path = f"{self.run_path}/{name}" if self.run_path else name
+            self.folders[name] = _Folder(run_path=run_path)
+        self.folders[name].add(parts[1:], file)
 
     def all_files(self) -> list[dict]:
         nested = [f for folder in self.folders.values() for f in folder.all_files()]
@@ -88,9 +94,10 @@ def build_tree(files: list[dict]) -> dict[str, _Folder]:
     for file in files:
         stage = file.get("stage") or "other"
         parts = [p for p in (file.get("name") or "").split("/") if p]
+        job_folder = stages.setdefault(stage, _Folder())
         if len(jobs_per_stage[stage]) > 1:
-            parts = [_job_label(file), *parts]
-        stages.setdefault(stage, _Folder()).add(parts or ["?"], file)
+            job_folder = job_folder.folders.setdefault(_job_label(file), _Folder())
+        job_folder.add(parts or ["?"], file)
     return stages
 
 
@@ -151,11 +158,31 @@ def _file_line(calculation_id: str, file: dict, *, can_delete: bool) -> html.Li:
     )
 
 
+def folder_delete_id(file_id: str, path: str) -> dict:
+    """Pattern-matching ID of a folder's delete button: any listed file in the folder
+    names the job, ``path`` is the folder inside the job's run directory."""
+    return {"type": "folder-delete", "file_id": file_id, "path": path}
+
+
+def _folder_delete_button(folder: _Folder) -> html.Button | None:
+    contents = folder.all_files()
+    if folder.run_path is None or not contents:
+        return None  # stage and job folders are whole run directories
+    return html.Button(
+        "🗑",
+        id=folder_delete_id(contents[0]["file_id"], folder.run_path),
+        n_clicks=0,
+        title=f"Delete the folder {folder.run_path}",
+        className="btn btn-sm btn-link text-danger ms-2 p-0 msp-file-delete",
+        **{"aria-label": f"Delete the folder {folder.run_path}"},
+    )
+
+
 def _file_name(file: dict) -> str:
     return file.get("name") or ""
 
 
-def _folder_summary(label: str, folder: _Folder) -> html.Summary:
+def _folder_summary(label: str, folder: _Folder, *, can_delete: bool) -> html.Summary:
     contents = folder.all_files()
     total = sum(file.get("size") or 0 for file in contents)
     plural = "s" if len(contents) != 1 else ""
@@ -167,6 +194,7 @@ def _folder_summary(label: str, folder: _Folder) -> html.Summary:
                 f"{len(contents)} file{plural} · {human_size(total)}",
                 className="small text-muted ms-2",
             ),
+            _folder_delete_button(folder) if can_delete else None,
         ]
     )
 
@@ -188,7 +216,7 @@ def _folder_node(
     )
     details = html.Details(
         [
-            _folder_summary(label, folder),
+            _folder_summary(label, folder, can_delete=can_delete),
             contents,
         ],
         open=is_open,

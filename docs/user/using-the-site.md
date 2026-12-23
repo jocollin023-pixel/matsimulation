@@ -137,7 +137,9 @@ All of these are interactive Plotly charts. The **Files** tab shows the input an
 (stage, then job, then the folders of the job's run directory) for download, so you can check exactly what was
 run. Folders open with a click; when you filter by type or name, every folder opens so the matches are visible.
 Once a calculation has finished, its owner (or an administrator) can remove a file with the 🗑 button next to
-it; you are asked to confirm, and the file is deleted from the run directory for good. **Export** on the calculation, or in the Results browser,
+it, or a folder of a job's run directory (for example `out/pwscf.save`) with everything in it. You are
+asked to confirm, and it is deleted from the run directory for good. Stage and job folders themselves cannot be
+removed. **Export** on the calculation, or in the Results browser,
 gives JSON, CIF and CSV.
 
 ## 8. Sharing and asking for help
