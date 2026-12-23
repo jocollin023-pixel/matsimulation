@@ -265,7 +265,9 @@ def test_every_method_builds_a_complete_flow(module):
 
 
 @pytest.mark.parametrize("module", CATALOGS, ids=lambda m: m.PROGRAM_ID)
-def test_api_lists_program_properties_and_validates_each(auth_client, catalog, module):
+def test_api_lists_program_properties_and_validates_each(
+    auth_client, catalog, reference_cluster, module
+):
     client, _ = auth_client()
     pid = module.PROGRAM_ID
     props = client.get(f"/api/v1/modeling-programs/{pid}/properties/").json()["results"]
@@ -293,6 +295,33 @@ def test_api_lists_program_properties_and_validates_each(auth_client, catalog, m
         ).json()
         assert body["valid"] is True, (pid, prop, body.get("errors"))
         assert body["estimate"]["total_core_hours"] > 0
+
+
+def test_stages_longer_than_the_walltime_limit_are_rejected():
+    """A stage whose estimated walltime per job exceeds the cluster's limit makes the
+    request invalid, with the stage and both numbers in the message."""
+    module = vasp_catalog
+    adapter = ADAPTERS[module.PROGRAM["workflow_implementation"]]
+    method = module.METHODS[0]
+    md = [p for p in module.PROPERTIES if p["property_id"] == "molecular_dynamics"]
+    request = CalculationRequest(
+        module.PROGRAM, md, method, module.PROFILES[1], _defaults(module), SI_FACTS
+    )
+    small_cluster = ClusterLimits(
+        cores_per_node=16,
+        max_nodes=1,
+        max_concurrent_jobs=1,
+        max_walltime_hours=48,
+        single_node_walltime_hours=12,
+    )
+
+    errors, _ = adapter.check_request(request, small_cluster)
+    assert [issue.field for issue in errors] == ["parameters"]
+    assert "Molecular dynamics" in errors[0].message
+    assert "above the 48 h limit" in errors[0].message
+
+    errors, _ = adapter.check_request(request, LIMITS)
+    assert errors == []
 
 
 def test_parameters_never_cross_programs(auth_client, catalog):

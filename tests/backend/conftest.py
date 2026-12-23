@@ -103,6 +103,29 @@ def col():
 
 
 @pytest.fixture
+def reference_cluster(monkeypatch):
+    """Cluster limits of the API-level property tests: 8 nodes x 32 cores, 48 h (the
+    same as ``LIMITS`` in test_programs.py), independent of the site default in
+    ``settings.CLUSTER_LIMITS``. The catalog's default estimates of the heaviest
+    supercell stages (MD, NEB) exceed 48 h per job on a smaller cluster, and these
+    tests check planning and building, not cluster capacity."""
+    from django.conf import settings
+
+    monkeypatch.setattr(
+        settings,
+        "CLUSTER_LIMITS",
+        {
+            **settings.CLUSTER_LIMITS,
+            "CORES_PER_NODE": 32,
+            "MAX_NODES": 8,
+            "MAX_CONCURRENT_JOBS": 8,
+            "MAX_WALLTIME_HOURS": 48.0,
+            "SINGLE_NODE_WALLTIME_HOURS": 12.0,
+        },
+    )
+
+
+@pytest.fixture
 def catalog():
     from io import StringIO
 

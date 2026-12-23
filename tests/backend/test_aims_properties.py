@@ -799,7 +799,9 @@ def aims_req(mid, properties, method="pbe", **params):
         ),
     ],
 )
-def test_engine_properties_plan_and_build(auth_client, catalog, gateway, props, stages):
+def test_engine_properties_plan_and_build(
+    auth_client, catalog, gateway, reference_cluster, props, stages
+):
     from shared.enums import UserRole
 
     client, _ = auth_client("erin", role=UserRole.EXPERT)

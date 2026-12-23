@@ -1003,7 +1003,9 @@ def test_vacancy_migration_with_abinit_forces(abinit):
     assert "neb1_img1" in abinit.inputs and "ABINIT" in out["method"]
 
 
-def test_phase4_properties_plan_and_build(auth_client, catalog, gateway):
+def test_phase4_properties_plan_and_build(
+    auth_client, catalog, gateway, reference_cluster
+):
     from shared.enums import UserRole
 
     client, _ = auth_client("erin", role=UserRole.EXPERT)
